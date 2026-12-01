@@ -51,7 +51,7 @@
       <button class="btn ghost" type="button" data-act="open">Open show</button>
       <button class="btn ghost" type="button" data-act="close">Close show</button>
       <span class="sep"></span>
-      <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture. To come back: press H, double-click the stage, or move the mouse to the top-right corner.">Clean view</button>
+      <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture. To come back: move the mouse and click Exit, or press Esc.">Clean view</button>
       <span class="status" id="status" role="status">Ready</span>
     </div>
   </main>
@@ -123,7 +123,7 @@
       <label class="check"><input type="checkbox" id="set-reminder"> Spoken reflection reminder every 5 readings</label>
       <label class="check"><input type="checkbox" id="set-captions"> Show captions on stage</label>
       <label class="check"><input type="checkbox" id="set-silent"> Captions only (no voice)</label>
-      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p><p>To leave clean view: press <kbd>H</kbd>, double-click the stage, or move the mouse to the top-right corner and click "Exit clean view".</p></div>
+      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p><p>To leave clean view: move the mouse and click "Exit clean view" (it shows for a few seconds, then hides so viewers never see it), or press <kbd>Esc</kbd> or <kbd>H</kbd>, or double-click the stage.</p></div>
     </section>
 
     <section class="tabpanel" id="tab-script" hidden>
@@ -132,8 +132,8 @@
     </section>
   </aside>
 </div>
-<button class="clean-exit" id="clean-exit" type="button">Exit clean view</button>
-<div class="clean-hint" id="clean-hint" hidden>Clean view · press <kbd>H</kbd>, double-click the stage, or move the mouse to this corner to come back</div>
+<button class="clean-exit" id="clean-exit" type="button">Exit clean view <kbd>Esc</kbd></button>
+<div class="clean-hint" id="clean-hint" hidden>Clean view · move the mouse to show the <b>Exit</b> button, or press <kbd>Esc</kbd></div>
 <div class="toast" id="toast" hidden></div>
 
 <script src="../../birth-chart/src/vendor/astronomy.browser.min.js"></script>

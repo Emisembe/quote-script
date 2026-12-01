@@ -211,12 +211,16 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
 .stage.solo .center, .stage.solo .layers { left: 38cqw; right: 3cqw; }
 .stage.solo .mini-areas { width: 36cqw; }
 
-/* Ways back from clean view that viewers never see: the exit button stays invisible until the
-   mouse reaches the top-right corner; a short hint shows the first few times only. */
+/* Ways back from clean view: like a video player, any mouse movement, touch or click shows
+   the exit button; it fades out again after a few seconds of stillness so it never stays on the
+   captured stage. Esc, H and double-click also exit. */
 .clean-exit { display: none; }
-body.clean .clean-exit { display: block; position: fixed; top: 0; right: 0; z-index: 60; padding: 14px 18px 22px 40px; border: 0; border-bottom-left-radius: 14px;
-  background: #111725EE; color: var(--ink); font: 600 14px var(--sans); cursor: pointer; opacity: 0; transition: opacity .2s; }
-body.clean .clean-exit:hover, body.clean .clean-exit:focus-visible { opacity: 1; }
+body.clean .clean-exit { display: flex; align-items: center; gap: 10px; position: fixed; top: 14px; right: 14px; z-index: 60; padding: 12px 18px; border: 1px solid var(--line-2); border-radius: 999px;
+  background: #111725F2; color: var(--ink); font: 600 15px var(--sans); cursor: pointer; box-shadow: 0 8px 30px #0009; opacity: 0; pointer-events: none; transition: opacity .25s; }
+body.clean .clean-exit kbd { font: 600 12px var(--sans); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--ink-2); }
+body.clean.clean-awake .clean-exit, body.clean .clean-exit:focus-visible { opacity: 1; pointer-events: auto; }
+body.clean.clean-awake .clean-exit:hover { background: #1B2336; }
+body.clean:not(.clean-awake) { cursor: none; }
 .clean-hint { position: fixed; top: 12px; right: 12px; z-index: 61; pointer-events: none; max-width: 320px; padding: 10px 14px; border-radius: 10px; background: #111725F2; border: 1px solid var(--line-2); font-size: 13.5px; color: var(--ink-2); box-shadow: 0 8px 30px #0008; animation: hintout 3.2s ease forwards; }
 @keyframes hintout { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -266,7 +270,7 @@ body.clean .clean-exit:hover, body.clean .clean-exit:focus-visible { opacity: 1;
       <button class="btn ghost" type="button" data-act="open">Open show</button>
       <button class="btn ghost" type="button" data-act="close">Close show</button>
       <span class="sep"></span>
-      <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture. To come back: press H, double-click the stage, or move the mouse to the top-right corner.">Clean view</button>
+      <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture. To come back: move the mouse and click Exit, or press Esc.">Clean view</button>
       <span class="status" id="status" role="status">Ready</span>
     </div>
   </main>
@@ -338,7 +342,7 @@ body.clean .clean-exit:hover, body.clean .clean-exit:focus-visible { opacity: 1;
       <label class="check"><input type="checkbox" id="set-reminder"> Spoken reflection reminder every 5 readings</label>
       <label class="check"><input type="checkbox" id="set-captions"> Show captions on stage</label>
       <label class="check"><input type="checkbox" id="set-silent"> Captions only (no voice)</label>
-      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p><p>To leave clean view: press <kbd>H</kbd>, double-click the stage, or move the mouse to the top-right corner and click "Exit clean view".</p></div>
+      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p><p>To leave clean view: move the mouse and click "Exit clean view" (it shows for a few seconds, then hides so viewers never see it), or press <kbd>Esc</kbd> or <kbd>H</kbd>, or double-click the stage.</p></div>
     </section>
 
     <section class="tabpanel" id="tab-script" hidden>
@@ -347,8 +351,8 @@ body.clean .clean-exit:hover, body.clean .clean-exit:focus-visible { opacity: 1;
     </section>
   </aside>
 </div>
-<button class="clean-exit" id="clean-exit" type="button">Exit clean view</button>
-<div class="clean-hint" id="clean-hint" hidden>Clean view · press <kbd>H</kbd>, double-click the stage, or move the mouse to this corner to come back</div>
+<button class="clean-exit" id="clean-exit" type="button">Exit clean view <kbd>Esc</kbd></button>
+<div class="clean-hint" id="clean-hint" hidden>Clean view · move the mouse to show the <b>Exit</b> button, or press <kbd>Esc</kbd></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -6035,6 +6039,8 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   // times, a short hint says how to come back.
   function toggleClean() {
     const on = document.body.classList.toggle('clean');
+    document.body.classList.remove('clean-awake'); clearTimeout(wakeT);
+    if (on) setTimeout(wake, 50);
     const hint = $('#clean-hint');
     if (on && store.get('cleanHints', 0) < 3) {
       store.set('cleanHints', store.get('cleanHints', 0) + 1);
@@ -6042,7 +6048,15 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       clearTimeout(hint._t); hint._t = setTimeout(() => { hint.hidden = true; }, 3300);
     } else hint.hidden = true;
   }
-  $('#clean-exit').addEventListener('click', () => { if (document.body.classList.contains('clean')) toggleClean(); });
+  const isClean = () => document.body.classList.contains('clean');
+  let wakeT = 0;
+  function wake() {
+    if (!isClean()) return;
+    document.body.classList.add('clean-awake');
+    clearTimeout(wakeT); wakeT = setTimeout(() => document.body.classList.remove('clean-awake'), 3000);
+  }
+  ['mousemove', 'mousedown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
+  $('#clean-exit').addEventListener('click', () => { if (isClean()) toggleClean(); });
   $('#stage').addEventListener('dblclick', () => { if (document.body.classList.contains('clean')) toggleClean(); });
   const ACT = { next: readNext, pause: togglePause, skip, stop, hold: () => oneLiner('hold', { name: currentName() }), call: () => oneLiner('next'), open: () => oneLiner('open'), close: () => oneLiner('close'), clean: toggleClean };
   const currentName = () => (queue.find(q => q.status === 'reading') || queue.find(q => q.status === 'waiting') || { label: 'our next guest' }).label.split(' · ')[0];
@@ -6051,6 +6065,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     const map = { n: 'next', p: 'pause', s: 'skip', escape: 'stop', w: 'hold', c: 'call', h: 'clean' };
+    if (k === 'escape' && isClean()) { e.preventDefault(); toggleClean(); return; }
     if (map[k]) { e.preventDefault(); ACT[map[k]](); }
   });
   $('#copy-script').addEventListener('click', () => {

@@ -203,11 +203,15 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
 .stage.solo .center, .stage.solo .layers { left: 38cqw; right: 3cqw; }
 .stage.solo .mini-areas { width: 36cqw; }
 
-/* Ways back from clean view that viewers never see: the exit button stays invisible until the
-   mouse reaches the top-right corner; a short hint shows the first few times only. */
+/* Ways back from clean view: like a video player, any mouse movement, touch or click shows
+   the exit button; it fades out again after a few seconds of stillness so it never stays on the
+   captured stage. Esc, H and double-click also exit. */
 .clean-exit { display: none; }
-body.clean .clean-exit { display: block; position: fixed; top: 0; right: 0; z-index: 60; padding: 14px 18px 22px 40px; border: 0; border-bottom-left-radius: 14px;
-  background: #111725EE; color: var(--ink); font: 600 14px var(--sans); cursor: pointer; opacity: 0; transition: opacity .2s; }
-body.clean .clean-exit:hover, body.clean .clean-exit:focus-visible { opacity: 1; }
+body.clean .clean-exit { display: flex; align-items: center; gap: 10px; position: fixed; top: 14px; right: 14px; z-index: 60; padding: 12px 18px; border: 1px solid var(--line-2); border-radius: 999px;
+  background: #111725F2; color: var(--ink); font: 600 15px var(--sans); cursor: pointer; box-shadow: 0 8px 30px #0009; opacity: 0; pointer-events: none; transition: opacity .25s; }
+body.clean .clean-exit kbd { font: 600 12px var(--sans); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--ink-2); }
+body.clean.clean-awake .clean-exit, body.clean .clean-exit:focus-visible { opacity: 1; pointer-events: auto; }
+body.clean.clean-awake .clean-exit:hover { background: #1B2336; }
+body.clean:not(.clean-awake) { cursor: none; }
 .clean-hint { position: fixed; top: 12px; right: 12px; z-index: 61; pointer-events: none; max-width: 320px; padding: 10px 14px; border-radius: 10px; background: #111725F2; border: 1px solid var(--line-2); font-size: 13.5px; color: var(--ink-2); box-shadow: 0 8px 30px #0008; animation: hintout 3.2s ease forwards; }
 @keyframes hintout { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }

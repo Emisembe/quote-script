@@ -465,6 +465,8 @@
   // times, a short hint says how to come back.
   function toggleClean() {
     const on = document.body.classList.toggle('clean');
+    document.body.classList.remove('clean-awake'); clearTimeout(wakeT);
+    if (on) setTimeout(wake, 50);
     const hint = $('#clean-hint');
     if (on && store.get('cleanHints', 0) < 3) {
       store.set('cleanHints', store.get('cleanHints', 0) + 1);
@@ -472,7 +474,15 @@
       clearTimeout(hint._t); hint._t = setTimeout(() => { hint.hidden = true; }, 3300);
     } else hint.hidden = true;
   }
-  $('#clean-exit').addEventListener('click', () => { if (document.body.classList.contains('clean')) toggleClean(); });
+  const isClean = () => document.body.classList.contains('clean');
+  let wakeT = 0;
+  function wake() {
+    if (!isClean()) return;
+    document.body.classList.add('clean-awake');
+    clearTimeout(wakeT); wakeT = setTimeout(() => document.body.classList.remove('clean-awake'), 3000);
+  }
+  ['mousemove', 'mousedown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
+  $('#clean-exit').addEventListener('click', () => { if (isClean()) toggleClean(); });
   $('#stage').addEventListener('dblclick', () => { if (document.body.classList.contains('clean')) toggleClean(); });
   const ACT = { next: readNext, pause: togglePause, skip, stop, hold: () => oneLiner('hold', { name: currentName() }), call: () => oneLiner('next'), open: () => oneLiner('open'), close: () => oneLiner('close'), clean: toggleClean };
   const currentName = () => (queue.find(q => q.status === 'reading') || queue.find(q => q.status === 'waiting') || { label: 'our next guest' }).label.split(' · ')[0];
@@ -481,6 +491,7 @@
     if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     const map = { n: 'next', p: 'pause', s: 'skip', escape: 'stop', w: 'hold', c: 'call', h: 'clean' };
+    if (k === 'escape' && isClean()) { e.preventDefault(); toggleClean(); return; }
     if (map[k]) { e.preventDefault(); ACT[map[k]](); }
   });
   $('#copy-script').addEventListener('click', () => {
