@@ -7,6 +7,7 @@
 (function (root) {
   'use strict';
   const E = root.ChartEngine, C = root.ChartContent, ST = root.ChartSignText, SM = root.ChartSunMoon;
+  const HT = root.ChartHouseText, TR = root.ChartTransitText, CR = root.ChartCareer;
   const AT = root.ChartAspectText, CN = root.ChartConnect, T = root.ChartTopics, CF = root.ChartConflict;
   const CP = root.ChartCompat, MB = root.ChartMBTI, RH = root.ChartRhythms, CITY = root.ChartCities, KC = root.KICards;
 
@@ -117,6 +118,10 @@
       'That was {prev}\'s story. Thank you for sharing it with us. Now a new chapter begins, and it belongs to {next}.',
       'Let us leave {prev} with that thought, and open the next story: {next}.'
     ],
+    report: [
+      '{name}, you asked for a written report, so all of this, and more, is being prepared for you. Watch your messages.',
+      'And {name}, because you asked for a report, you will receive the full story in writing, with the dates for the year ahead.'
+    ],
     react: [
       'Mm, that tracks.', 'I felt that one.', 'That is a big one, take a breath with it.', 'Honestly, that is beautiful.',
       'Chat, tell me if that sounds familiar.', 'That explains a lot, doesn\'t it?', 'Okay, I see you.', 'That part is important, I want to underline it.'
@@ -138,7 +143,71 @@
   const line = (key, vars, r = Math.random) => fill(Array.isArray(LINES[key]) ? pick(r, LINES[key]) : LINES[key], vars || {});
 
   // ---------- person ----------
-  function personReading(p) {
+  // The Moon phase someone was born under.
+  const BIRTH_PHASE = {
+    'New Moon': 'a New Moon, the very start of the lunar cycle. People born under it tend to begin things by instinct, and feel most alive at the start of something new.',
+    'Waxing Crescent': 'a Waxing Crescent Moon, when the first light returns. It gives a hopeful, determined streak: you push past early doubts to make things grow.',
+    'First Quarter': 'a First Quarter Moon, the phase of action and decisions. You were born to meet challenges head on, and you grow through courage.',
+    'Waxing Gibbous': 'a Waxing Gibbous Moon, the phase of refining. You improve, polish and perfect, and you keep learning long after others stop.',
+    'Full Moon': 'a Full Moon, when the Sun and Moon face each other. Relationships are a mirror for you, and you grow by learning to hold two sides at once.',
+    'Waning Gibbous': 'a Waning Gibbous Moon, the phase of sharing what has been learned. You are a natural teacher and messenger.',
+    'Last Quarter': 'a Last Quarter Moon, the phase of turning points. You often see what needs to change before others do, and you are not afraid to let go.',
+    'Waning Crescent': 'a Waning Crescent Moon, the quiet before a new cycle. You carry a reflective, intuitive, old-soul quality.'
+  };
+  const MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const monthYear = d => `${MONTHS_FULL[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  const transitTone = k => k === 'conjunction' ? 0 : ['trine', 'sextile'].includes(k) ? 1 : 2;
+  // The next big life turning points (the same cycles as the chart app's Life cycles), searched
+  // only over the next 30 years, which is all a reading needs and far faster than from birth.
+  const CYCLES = [
+    { key: 'jupiter', body: 'Jupiter', angle: 0, name: 'Jupiter return', note: 'A new twelve-year cycle of growth and opportunity.' },
+    { key: 'saturn', body: 'Saturn', angle: 90, name: 'Saturn square', note: 'A test of the structures you have been building.' },
+    { key: 'saturn', body: 'Saturn', angle: 180, name: 'Saturn opposition', note: 'Mid-cycle review of commitments and ambitions.' },
+    { key: 'saturn', body: 'Saturn', angle: 0, name: 'Saturn return', note: 'Adulthood recalibrated. What is truly yours becomes clear.' },
+    { key: 'uranus', body: 'Uranus', angle: 90, name: 'Uranus square', note: 'A push for independence and self-definition.' },
+    { key: 'uranus', body: 'Uranus', angle: 180, name: 'Uranus opposition', note: 'The midlife awakening: change what feels false.' },
+    { key: 'neptune', body: 'Neptune', angle: 90, name: 'Neptune square', note: 'Old certainties dissolve; ideals are re-examined.' },
+    { key: 'pluto', body: 'Pluto', angle: 90, name: 'Pluto square', note: 'A deep reckoning with power and control.' }
+  ];
+  function nextCycles(c, now) {
+    const A = root.Astronomy, step = 15 * 86400e3, start = now.getTime(), end = start + 30 * 365.25 * 86400e3;
+    const lon = (body, t) => A.Ecliptic(A.GeoVector(A.Body[body], A.MakeTime(new Date(t)), true)).elon;
+    const samples = {};
+    const series = body => samples[body] || (samples[body] = (() => { const out = []; for (let t = start; t <= end; t += step) out.push([t, lon(body, t)]); return out; })());
+    const out = [];
+    CYCLES.forEach(d => {
+      const natal = at(c, d.key).lon;
+      (d.angle === 0 || d.angle === 180 ? [d.angle] : [d.angle, -d.angle]).forEach(off => {
+        const target = E.norm(natal + off), sr = series(d.body);
+        for (let i = 1; i < sr.length; i++) {
+          const a = E.angDiff(sr[i - 1][1], target), b = E.angDiff(sr[i][1], target);
+          if (Math.sign(a) !== Math.sign(b) && Math.abs(a) < 10 && Math.abs(b) < 10) {
+            const date = new Date(sr[i - 1][0] + (a / (a - b)) * step);
+            out.push({ name: d.name, note: d.note, date, age: Math.floor((date - c.time.date) / (365.25 * 86400e3)) });
+            break;
+          }
+        }
+      });
+    });
+    const seen = new Set();
+    return out.sort((x, y) => x.date - y.date).filter(x => !seen.has(x.name) && seen.add(x.name)).slice(0, 3);
+  }
+
+  // The coming year (Jupiter and Saturn on personal points) and the next big life turning point.
+  function lookAhead(c, now = new Date()) {
+    const keys = ['sun', 'moon', 'mercury', 'venus', 'mars'].concat(c.noHouses ? [] : ['asc', 'mc']);
+    const natal = c.points.filter(pt => keys.includes(pt.key) && !(pt.key === 'moon' && c.moonOptions));
+    const seen = new Set();
+    const year = E.transitsBetween(natal, now, new Date(now.getTime() + 365 * 86400e3), { movers: ['jupiter', 'saturn'] })
+      .filter(x => { const k = x.mover + x.natal + x.aspect.key; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(x => ({ date: x.date, mover: x.mover, natal: x.natal, aspect: x.aspect.name.toLowerCase(), good: x.mover === 'jupiter' || ['trine', 'sextile'].includes(x.aspect.key),
+        text: (TR[`${x.mover}|${x.natal}`] || [])[transitTone(x.aspect.key)] || '' }));
+    let cycles = [];
+    try { cycles = nextCycles(c, now); } catch (e) { /* outside the ephemeris range */ }
+    return { year, cycles };
+  }
+
+  function personReading(p, depth) {
     const r = rng(p.name + p.date);
     const c = chartOf(p);
     const sun = sign(c, 'sun'), sunI = signIdx(c, 'sun'), moonI = signIdx(c, 'moon'), venI = signIdx(c, 'venus'), marI = signIdx(c, 'mars');
@@ -206,8 +275,38 @@
       `${pick(r, ['Something you may need to hear today:', 'And a sentence that is just for you:'])} ${ms.say[0].replace(/^"|"$/g, '')}`,
       `Chat, if you also have your Sun in ${sun.name}, or a lot of ${dom} in your chart, type ${dom} in the chat. ${line('next', {}, r)}`
     ];
-    return { kind: 'person', title: name, subtitle: `Sun ${sun.name} · Moon ${c.moonOptions ? E.SIGNS[c.moonOptions[0]].name + ' or ' + E.SIGNS[c.moonOptions[1]].name : E.SIGNS[moonI].name}${c.noHouses ? '' : ' · Rising ' + sign(c, 'asc').name}`,
-      intro: pick(r, STORY.intro), sections: build([surface, deeper, insight, reflect]), visual: { type: 'person', sun: sun.name, element: dom } };
+    // ---------- Deep: more of the chart, woven into the same four chapters ----------
+    const deep = depth === 'deep';
+    const phase = RH.phaseOf(E.norm(at(c, 'moon').lon - at(c, 'sun').lon));
+    const merI = signIdx(c, 'mercury'), satI = signIdx(c, 'saturn'), chiI = signIdx(c, 'chiron'), nnI = signIdx(c, 'nnode');
+    const careerI = c.noHouses ? sunI : signIdx(c, 'mc');
+    const career = CR.SIGN_CAREER[careerI];
+    const ahead = deep ? lookAhead(c) : null;
+    if (deep) {
+      surface.splice(4, 0, `And the sky held one more detail that day, ${name}: you were born under ${BIRTH_PHASE[phase.name]}`);
+      if (!c.noHouses) surface.push(`Your Sun sits in the ${ordinal(at(c, 'sun').house)} house, so this is where your light is meant to shine. ${sentences(HT.sun[at(c, 'sun').house - 1], 2)}`);
+      deeper.splice(deeper.length - (asp ? 1 : 0), 0,
+        `Your mind runs on Mercury in ${E.SIGNS[merI].name}. ${sentences(ST.mercury[merI], 2)}`,
+        `Saturn in ${E.SIGNS[satI].name} is your life teacher, the one who makes you earn things the slow way. ${sentences(ST.saturn[satI], 2)}`,
+        `And Chiron in ${E.SIGNS[chiI].name} shows the wound that slowly becomes your wisdom. ${sentences(ST.chiron[chiI], 2)}`);
+      if (!c.noHouses && !c.moonOptions) deeper.push(`Your Moon lives in the ${ordinal(at(c, 'moon').house)} house, which is where you look for comfort. ${sentences(HT.moon[at(c, 'moon').house - 1], 1)}`);
+      insight.push(`Love is only one part of the story, ${name}. In work, your ${c.noHouses ? 'Sun' : 'Midheaven'} in ${E.SIGNS[careerI].name} points to roles like ${career.roles.slice(0, 4).join(', ')}. ${career.env}`,
+        `A first step on that path: ${lower1(career.start)}`,
+        `And with money: ${lower1(T.MONEY_BY_SIGN[venI])}`);
+      const extra = [pick(r, [`Before we close this chapter, ${name}, two more pages of your story: where you are growing, and what is coming next.`, `We are nearly at the end of this chapter, ${name}. But first, where your story is heading.`]),
+        `Your growth path, the North Node in ${E.SIGNS[nnI].name}, points here: ${lower1(sentences(ST.nnode[nnI], 2))}`];
+      if (ahead.year.length) {
+        extra.push(`Now let us look forward, because every story continues. Here is what the coming year holds for you, ${name}.`);
+        ahead.year.slice(0, 3).forEach(x => extra.push(`In ${monthYear(x.date)}, ${P(x.mover)} makes ${an(x.aspect)} to your ${P(x.natal)}. ${x.text}`));
+      } else extra.push(`Looking at the coming year, the slow planets leave your personal points alone, ${name}. That is a steadier chapter, good for building quietly.`);
+      if (ahead.cycles[0]) extra.push(`And a bigger turning point waits further down the road: around ${ahead.cycles[0].date.getUTCFullYear()}, at about age ${ahead.cycles[0].age}, comes your ${ahead.cycles[0].name}. ${ahead.cycles[0].note}`);
+      reflect.unshift(...extra);
+    }
+    const facts = { phase: phase.name, sun: sun.name, moon: c.moonOptions ? `${E.SIGNS[c.moonOptions[0]].name} or ${E.SIGNS[c.moonOptions[1]].name}` : E.SIGNS[moonI].name,
+      rising: c.noHouses ? null : sign(c, 'asc').name, venus: E.SIGNS[venI].name, mars: E.SIGNS[marI].name, mercury: E.SIGNS[merI].name, saturn: E.SIGNS[satI].name, node: E.SIGNS[nnI].name,
+      element: m, dominant: dom, mode: domMd, career: { sign: E.SIGNS[careerI].name, ...career }, love: { attracted: vs.attracted, connect: vs.connect, needs: ms.needs, avoid: vs.avoid, dates: CN.SIGNS[sunI].dates, gives: ll.gives, feels: lm.needs }, ahead };
+    return { kind: 'person', depth: deep ? 'deep' : 'standard', facts, birth: { date: p.date, time: p.time || '', place: p.place || '' }, title: name, subtitle: `Sun ${sun.name} · Moon ${c.moonOptions ? E.SIGNS[c.moonOptions[0]].name + ' or ' + E.SIGNS[c.moonOptions[1]].name : E.SIGNS[moonI].name}${c.noHouses ? '' : ' · Rising ' + sign(c, 'asc').name}`,
+      intro: pick(r, STORY.intro), sections: build([surface, deeper, insight, reflect], deep ? ['Surface and vibe', 'Deeper pattern', 'Love, work and money', 'Growth, timing and reflection'] : null), visual: { type: 'person', sun: sun.name, element: dom } };
   }
 
   // Topic answer for a question attached to a person's reading.
@@ -442,7 +541,7 @@
   }
 
   function questionReading(entry) {
-    if (entry.person && entry.person.date) return personReading({ ...entry.person, question: entry.question });
+    if (entry.person && entry.person.date) return personReading({ ...entry.person, question: entry.question }, entry.depth);
     const r = rng(entry.question + Date.now());
     const card = drawCard(r);
     const topic = T.routeQuestion(entry.question);
@@ -466,7 +565,7 @@
     if (entry.type === 'pair') return pairReading(entry.a, entry.b, entry.mode);
     if (entry.type === 'card') return cardReading(entry);
     if (entry.type === 'question') return questionReading(entry);
-    return personReading(entry.person || entry);
+    return personReading(entry.person || entry, entry.depth);
   }
 
   // ---------- input parsing ----------
@@ -488,7 +587,13 @@
   }
   // One line of bulk input: "Name, date" / "Name, date, time" / "A & B, dateA, dateB" / "? question".
   function parseLine(raw) {
-    const s = raw.trim(); if (!s) return null;
+    const e = parseLineCore(raw);
+    if (e && /\bdeep\b/i.test(raw)) e.depth = 'deep';
+    if (e && /\breport\b/i.test(raw)) e.report = true;
+    return e;
+  }
+  function parseLineCore(raw) {
+    const s = raw.trim().replace(/[,;|]?\s*\b(deep|report)\b/gi, ''); if (!s) return null;
     if (/^\?/.test(s)) return { type: 'question', question: s.replace(/^\?\s*/, '') };
     const parts = s.split(/\s*[,;|]\s*/);
     const names = parts[0].split(/\s+(?:&|and|und|\+|x)\s+/i);
@@ -511,5 +616,5 @@
   }
 
   const PAIR_MODES = { love: 'Love and relationship', work: 'Business and work partners', friendship: 'Friendship', family: 'Family', conflict: 'Conflict and resolution' };
-  root.KIReadings = { PAIR_MODES, reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
+  root.KIReadings = { PAIR_MODES, lookAhead, spokenDate, reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
 })(typeof window !== 'undefined' ? window : globalThis);

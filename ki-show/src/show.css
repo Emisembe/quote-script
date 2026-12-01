@@ -174,6 +174,8 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .queue .q-tools { display: flex; gap: 4px; }
 .queue .q-tools button { min-width: 32px; min-height: 32px; border-radius: 7px; border: 1px solid var(--line-2); background: transparent; color: var(--ink-2); cursor: pointer; }
 .queue .q-tools button:hover { border-color: var(--gold-2); color: var(--ink); }
+.queue .q-tools button[data-q=report] { font-size: 12px; padding: 0 8px; }
+.queue .q-tools button.wants { border-color: var(--gold); color: var(--gold); }
 .queue .empty { grid-template-columns: 1fr; color: var(--ink-3); font-size: 13.5px; }
 .host-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; display: grid; gap: 8px; }
 .host-card h3 { display: flex; align-items: center; gap: 8px; font: 700 15px var(--serif); }

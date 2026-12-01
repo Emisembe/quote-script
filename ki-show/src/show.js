@@ -15,7 +15,7 @@
   };
   const DEFAULTS = {
     title: 'Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
-    stage: 'both', hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
+    stage: 'both', depth: 'standard', hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
     // Two seats on stage ("lady" = left seat, "guy" = right seat), each with a character from the cast.
     hosts: { lady: { character: 'amara', name: 'Amara', voice: '', rate: 0.95, pitch: 1, volume: 1 }, guy: { character: 'kwame', name: 'Kwame', voice: '', rate: 0.93, pitch: 1, volume: 1 } }
   };
@@ -166,7 +166,7 @@
   async function performReading(item) {
     busy = true; stopAll = false;
     let rd;
-    try { rd = R.reading(item.entry); } catch (err) { console.error(err); toast('That entry could not be read. Check the date.'); busy = false; return; }
+    try { rd = R.reading({ ...item.entry, depth: item.entry.depth || S.depth }); } catch (err) { console.error(err); toast('That entry could not be read. Check the date.'); busy = false; return; }
     item.status = 'reading'; saveQueue(); renderQueue();
     scriptHTML = [`<h4>${esc(rd.title)}</h4><p>${esc(rd.subtitle || '')}</p>`];
     const cast = castFor(rd.sections.length);
@@ -194,6 +194,7 @@
         if (S.beats && !stopAll) { status(`Beat · ${rd.title}`); await beat(S.beatLen); status(`Reading: ${rd.title}`); }
       }
     }
+    if (!stopAll && item.entry.report) await say(cast.partner, R.line('report', { name: rd.title }));
     readCount++;
     if (!stopAll && S.reminder && readCount % 5 === 0) await say(cast.partner, R.LINES.disclaimer);
     item.status = stopAll ? 'waiting' : 'done';
@@ -228,9 +229,18 @@
     clearCaption(); busy = false; stopAll = false;
   }
 
+  // ---------- reports ----------
+  function openReport(entry) {
+    try {
+      const how = window.KIReport.open(entry, { title: S.title, hosts: S.stage === 'both' ? `${S.hosts.lady.name} and ${S.hosts.guy.name}` : S.hosts[S.stage].name });
+      if (how === 'download') toast('Your browser blocked a new window, so the report was downloaded. Open it to print or save as PDF.');
+    } catch (err) { console.error(err); toast('The report could not be created for this entry.'); }
+  }
+
   // ---------- queue ----------
   const fmtDate = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } };
-  function labelFor(e) {
+  function labelFor(e) { return baseLabel(e) + (e.depth === 'deep' ? ' · deep' : '') + (e.report ? ' · report' : ''); }
+  function baseLabel(e) {
     if (e.type === 'pair') return `${e.a.name} & ${e.b.name} · ${({ love: 'love', work: 'work', friendship: 'friends', family: 'family', conflict: 'conflict' })[e.mode] || 'love'}`;
     if (e.type === 'card') return `Card${e.name ? ' · ' + e.name : ''}${Number.isInteger(e.card) ? ' · ' + KC.CARDS[e.card].name : ''}`;
     if (e.type === 'question') return `${e.name || (e.person && e.person.name) || 'Question'} · ${e.question}`;
@@ -248,6 +258,7 @@
     $('#queue').innerHTML = queue.length ? queue.map((q, i) => `<li class="${q.status}" data-id="${q.id}">
       <div class="q-main"><b>${esc(q.label.split(' · ')[0])}</b><span>${esc(q.label.split(' · ').slice(1).join(' · '))}${q.status === 'reading' ? ' · reading now' : q.status === 'done' ? ' · done' : ''}</span></div>
       <div class="q-tools">
+        <button type="button" data-q="report" class="${q.entry.report ? 'wants' : ''}" title="Open the written report" aria-label="Open the report for ${esc(q.label)}">Report</button>
         <button type="button" data-q="read" title="Read this now" aria-label="Read ${esc(q.label)} now">&#9654;</button>
         <button type="button" data-q="up" title="Move up" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>&#8593;</button>
         <button type="button" data-q="down" title="Move down" aria-label="Move down" ${i === queue.length - 1 ? 'disabled' : ''}>&#8595;</button>
@@ -262,6 +273,7 @@
     if (act === 'del') { if (queue[i].status === 'reading') { toast('Stop the reading before removing it.'); return; } queue.splice(i, 1); }
     if (act === 'up' && i > 0) [queue[i - 1], queue[i]] = [queue[i], queue[i - 1]];
     if (act === 'down' && i < queue.length - 1) [queue[i + 1], queue[i]] = [queue[i], queue[i + 1]];
+    if (act === 'report') { openReport(queue[i].entry); return; }
     if (act === 'read') { if (busy) { toast('A reading is in progress. Skip or Stop first.'); return; } queue[i].status = 'waiting'; runReading(queue[i]); return; }
     saveQueue(); renderQueue();
   });
@@ -277,7 +289,10 @@
     </fieldset>`;
   function renderForm() {
     const f = $('#entry-form');
-    const actions = `<div class="form-actions"><button class="btn" type="submit" name="add">Add to queue</button><button class="btn primary" type="submit" name="now" value="1">Read now</button></div>`;
+    const depthField = entryType === 'person' || entryType === 'question'
+      ? `<label class="field">Depth<select name="depth"><option value="">Show default (${S.depth === 'deep' ? 'Deep' : 'Standard'})</option><option value="standard">Standard, about 3 to 4 minutes</option><option value="deep">Deep, about 6 to 7 minutes</option></select></label>` : '';
+    const actions = `${depthField}<label class="check"><input type="checkbox" name="report"> Report requested (a written report to send them)</label>
+      <div class="form-actions"><button class="btn" type="submit" name="add">Add to queue</button><button class="btn primary" type="submit" name="now" value="1">Read now</button></div>`;
     if (entryType === 'person') f.innerHTML = personFields('', '') + `<label class="field">Question (optional)<input type="text" name="question" placeholder="For example: What kind of partner suits me?"></label>` + actions;
     if (entryType === 'pair') f.innerHTML = personFields('a', 'Person one') + personFields('b', 'Person two') + `<label class="field">Reading type<select name="mode">${Object.entries(R.PAIR_MODES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>` + actions;
     if (entryType === 'question') f.innerHTML = `<label class="field">Question<input type="text" name="question" placeholder="Type the question from chat"></label><div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Birthdate (optional)<input type="text" name="date" placeholder="15.09.1990"></label></div><p class="hint">With a birthdate the answer uses their chart; without one, a card is drawn.</p>` + actions;
@@ -333,6 +348,8 @@
       }
       if (entryType === 'card') entry = { type: 'card', name: (fd.get('name') || '').trim(), question: (fd.get('question') || '').trim(), card: fd.get('card') === '' ? null : +fd.get('card') };
     } catch (err) { const el = $('#form-error'); el.textContent = err.message; el.hidden = false; return; }
+    if (fd.get('depth')) entry.depth = fd.get('depth');
+    if (fd.get('report')) entry.report = true;
     const item = addEntry(entry, now);
     e.target.reset(); e.target.querySelectorAll('[data-place]').forEach(i => { delete i.dataset.lat; });
     $('#form-error').hidden = true;
@@ -430,8 +447,9 @@
   const bindSetting = (id, key, type) => {
     const el = $(id);
     if (type === 'check') el.checked = !!S[key]; else el.value = S[key];
-    el.addEventListener(type === 'check' ? 'change' : 'input', () => { S[key] = type === 'check' ? el.checked : type === 'num' ? +el.value : el.value; saveSettings(); applyShow(); if (key === 'title' && !busy) renderIdle(); });
+    el.addEventListener(type === 'check' ? 'change' : 'input', () => { S[key] = type === 'check' ? el.checked : type === 'num' ? +el.value : el.value; saveSettings(); applyShow(); if (key === 'title' && !busy) renderIdle(); if (key === 'depth') renderForm(); });
   };
+  bindSetting('#set-depth', 'depth');
   bindSetting('#set-title', 'title'); bindSetting('#set-tagline', 'tagline');
   ['hold', 'beats', 'react', 'prompts', 'auto', 'reminder', 'captions', 'silent'].forEach(k => bindSetting('#set-' + k, k, 'check'));
   bindSetting('#set-beat-len', 'beatLen', 'num');

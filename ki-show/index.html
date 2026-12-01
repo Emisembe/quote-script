@@ -182,6 +182,8 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .queue .q-tools { display: flex; gap: 4px; }
 .queue .q-tools button { min-width: 32px; min-height: 32px; border-radius: 7px; border: 1px solid var(--line-2); background: transparent; color: var(--ink-2); cursor: pointer; }
 .queue .q-tools button:hover { border-color: var(--gold-2); color: var(--ink); }
+.queue .q-tools button[data-q=report] { font-size: 12px; padding: 0 8px; }
+.queue .q-tools button.wants { border-color: var(--gold); color: var(--gold); }
 .queue .empty { grid-template-columns: 1fr; color: var(--ink-3); font-size: 13.5px; }
 .host-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; display: grid; gap: 8px; }
 .host-card h3 { display: flex; align-items: center; gap: 8px; font: 700 15px var(--serif); }
@@ -290,7 +292,7 @@ body.clean .clean-exit:hover, body.clean .clean-exit:focus-visible { opacity: 1;
 
       <details class="bulk">
         <summary>Paste several from chat</summary>
-        <p class="hint">One per line. Examples:<br><code>Wanjiru, 15.09.1990</code><br><code>Amina &amp; Brian, 04.03.1992, 20.11.1988</code><br><code>Kofi &amp; Zawadi, 1985-06-01, 1993-12-12, work</code><br><code>Njeri &amp; Wambui, 02.05.1994, 11.08.1996, friends</code><br>Also: <code>family</code> or <code>conflict</code> at the end.<br><code>? Will I find love this year</code></p>
+        <p class="hint">One per line. Examples:<br><code>Wanjiru, 15.09.1990</code><br><code>Amina &amp; Brian, 04.03.1992, 20.11.1988</code><br><code>Kofi &amp; Zawadi, 1985-06-01, 1993-12-12, work</code><br><code>Njeri &amp; Wambui, 02.05.1994, 11.08.1996, friends</code><br>Also: <code>family</code> or <code>conflict</code> at the end. Add <code>deep</code> for a deep reading and <code>report</code> if they asked for a written report.<br><code>? Will I find love this year</code></p>
         <textarea id="bulk" rows="5" placeholder="Name, birthdate"></textarea>
         <button class="btn" type="button" id="bulk-add">Add all to queue</button>
         <p class="hint" id="bulk-note"></p>
@@ -324,6 +326,7 @@ body.clean .clean-exit:hover, body.clean .clean-exit:focus-visible { opacity: 1;
 
     <section class="tabpanel" id="tab-show" hidden>
       <h2>Show settings</h2>
+      <label class="field">Reading depth (default)<select id="set-depth"><option value="standard">Standard: about 3 to 4 minutes a person</option><option value="deep">Deep: about 6 to 7 minutes, adds birth Moon phase, mind, life lessons, work and money, the year ahead and turning points</option></select></label>
       <label class="field">Show title<input id="set-title" type="text"></label>
       <label class="field">Tagline<input id="set-tagline" type="text"></label>
       <label class="check"><input type="checkbox" id="set-hold"> Ask chat to wait before each reading</label>
@@ -1720,6 +1723,331 @@ return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prot
   IN_SIGN.ic = IN_SIGN.asc.map((_, i) => 'Your private foundations have the flavour of ' + ['Aries: a lively, independent home where you learned to fend for yourself', 'Taurus: a need for a comfortable, stable and well-furnished base', 'Gemini: a busy home full of talk, books and movement', 'Cancer: strong family bonds and a deep need for a nest', 'Leo: a home that is a stage for warmth, pride and creativity', 'Virgo: an orderly, practical home where usefulness was valued', 'Libra: a harmonious home where peace and beauty matter', 'Scorpio: emotional intensity and privacy at the roots', 'Sagittarius: a home linked to travel, faith or other cultures', 'Capricorn: responsibility and structure learned early at home', 'Aquarius: an unconventional home or a sense of not quite belonging', 'Pisces: a sensitive, fluid home with blurred boundaries'][i] + '.');
 
   root.ChartSignText = IN_SIGN;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* content-houses.js */
+/*
+ * Placement-in-house interpretations, houses 1–12 in order.
+ */
+(function (root) {
+  'use strict';
+  const IN_HOUSE = {
+    sun: [
+      'Your personality is front and centre. You are recognisable, self-directed and happiest when leading your own life.',
+      'You build identity through earning, owning and valuing. Financial independence is part of your self-respect.',
+      'You shine through communication, learning and your local world. Writing, teaching and siblings may be important.',
+      'Your identity is rooted in home, family and heritage. Private life matters more than public show.',
+      'You shine through creativity, romance, play and children. You need a stage for self-expression.',
+      'You find purpose in work, skill and health. Being useful and improving things is where you feel most yourself.',
+      'You come alive in partnership. Close relationships and collaborations are central to your sense of self.',
+      'You are drawn to depth, crisis and transformation. Shared resources, intimacy and research shape who you become.',
+      'You grow through travel, study and belief. A search for meaning drives your identity.',
+      'Your identity is tied to career and public life. Achievement and reputation matter, and you may be well known in your field.',
+      'You shine among friends, groups and causes. Your identity is bound up with the future you want to help build.',
+      'Your light works behind the scenes. You need solitude, reflection and spiritual life, and you may do your best work out of view.'
+    ],
+    moon: [
+      'Your feelings show on your face. You are emotionally responsive and people read your moods easily.',
+      'You feel safe when you have resources. Money and possessions carry emotional weight.',
+      'You process feelings through talk and writing. You need a busy, connected everyday life.',
+      'The Moon is at home here. Family, home and roots are central to your emotional wellbeing.',
+      'You need fun, romance and creative outlets to feel emotionally alive. Children may be very important.',
+      'You find emotional security in routines and work. Your body and health respond strongly to your moods.',
+      'You need a close partner to feel emotionally complete. You are sensitive to others and may take on their feelings.',
+      'Your emotions run very deep. You are drawn to intense bonds and may feel the need to control emotional risk.',
+      'You need freedom, travel and meaning to feel emotionally satisfied. Foreign places may feel like home.',
+      'Your emotional life is linked to public life. You may work with the public or care deeply about reputation.',
+      'You find emotional belonging in friendship and groups. You care about community and social causes.',
+      'Your feelings are private and sometimes hidden even from yourself. You need regular retreat and quiet.'
+    ],
+    mercury: [
+      'You are quick-witted and talkative, and your mind is part of your identity.',
+      'You think about money and value, and you may earn through ideas, words or trade.',
+      'Mercury is at home here. You are a natural communicator, learner and networker.',
+      'You think about home and family, and you may work from home or keep family records.',
+      'You communicate creatively and playfully, and you may teach, write or perform.',
+      'You have a practical, analytical mind suited to detailed work and problem-solving.',
+      'You think best in dialogue with others, and you may negotiate, advise or consult.',
+      'You have an investigative mind drawn to secrets, psychology and research.',
+      'You think in big ideas and may study, publish, teach or travel for learning.',
+      'Your career involves communication, and your words carry public weight.',
+      'You think collectively and connect people through ideas and networks.',
+      'You think intuitively and privately. Much of your thinking goes on beneath the surface.'
+    ],
+    venus: [
+      'You are charming and attractive, and grace and beauty come naturally to you.',
+      'You enjoy comfort and beautiful things, and you may earn through art or beauty.',
+      'You speak pleasantly and enjoy social exchange, and relationships with siblings may be warm.',
+      'You create a beautiful, harmonious home and value family closeness.',
+      'You love romance, pleasure and creativity, and you have an artistic streak.',
+      'You find pleasure in work and service, and relationships may start at work.',
+      'Venus is at home here. Partnership is a major source of happiness.',
+      'You seek intense, transformative love and may benefit from shared resources.',
+      'You love adventure and may fall for someone from a different culture.',
+      'Charm helps your career, and you may work in art, beauty or diplomacy.',
+      'You enjoy friendship and social groups, and friends may become lovers.',
+      'You love secretly or selflessly, and your compassion runs deep.'
+    ],
+    mars: [
+      'You are energetic, assertive and competitive, and you come across as a doer.',
+      'You work hard for money and fight for financial independence.',
+      'You are quick to speak your mind and can be argumentative or persuasive.',
+      'You put energy into home and family, though tension at home can flare.',
+      'You pursue pleasure, romance and creative projects with passion.',
+      'You work tirelessly and need physical activity to stay well.',
+      'You attract strong partners and may experience relationships as a place of conflict or drive.',
+      'You have intense desires and strength in crisis, and you may deal with shared finances or power struggles.',
+      'You fight for your beliefs and are drawn to adventure, sport or travel.',
+      'You are ambitious and driven to succeed in a visible career.',
+      'You work hard for groups and causes and may lead a team or movement.',
+      'Your drive works behind the scenes. Anger may be suppressed, and energy is best spent on hidden or spiritual work.'
+    ],
+    jupiter: [
+      'You are optimistic, generous and larger than life.',
+      'You have good potential for wealth and generosity with resources.',
+      'You learn easily and benefit from communication, writing and short travel.',
+      'Your home and family bring blessings, and your home may be spacious.',
+      'You have luck in creativity, romance and children.',
+      'You find opportunities through work and service, and your health tends to recover well.',
+      'Partners bring growth and benefits, and marriage can be fortunate.',
+      'You benefit from shared resources, inheritance or research, and you come through crises well.',
+      'Jupiter is at home here. Travel, study and philosophy bring great rewards.',
+      'Career success and public recognition are likely.',
+      'Friends and groups bring luck, and your hopes tend to be realised.',
+      'Hidden protection and spiritual growth. You help others quietly.'
+    ],
+    saturn: [
+      'You may seem serious or reserved and grow into confidence over time.',
+      'Financial lessons teach you to build security slowly and wisely.',
+      'You may doubt your communication skills and become careful and precise with words.',
+      'Home life may have felt heavy or strict, and building your own foundations becomes a lifelong task.',
+      'Fun and creativity may feel difficult at first, and you develop creative mastery with time.',
+      'You are a hard worker who needs to guard against overwork and health neglect.',
+      'Relationships carry responsibility and may come later, and commitments are serious and lasting.',
+      'Lessons about trust, sexuality and shared resources shape you.',
+      'You question belief deeply and build a practical personal philosophy.',
+      'Career success comes through hard work and patience, and authority grows with time.',
+      'You may feel like an outsider in groups and become a responsible organiser.',
+      'Hidden fears and solitude are lessons, and inner discipline grows through reflection.'
+    ],
+    uranus: [
+      'You come across as unusual, independent and hard to predict.', 'Your income may be irregular, and you earn through innovative work.',
+      'Your mind is original and you learn in unconventional ways.', 'Your home life is unconventional or often changing.',
+      'You love freedom in romance and have unusual creative talents.', 'You need variety at work and may work with technology.',
+      'You need freedom inside relationships and may attract unusual partners.', 'Sudden changes come through shared resources or crises.',
+      'Your beliefs are unconventional and you may travel unexpectedly.', 'Your career takes unusual turns and you may be an innovator in your field.',
+      'You are drawn to progressive groups and unusual friends.', 'Hidden inventiveness and sudden intuitive insights.'
+    ],
+    neptune: [
+      'You seem dreamy, gentle or elusive, and people project onto you.', 'Your attitude to money may be idealistic or vague.',
+      'You have an imaginative, poetic mind but may struggle with details.', 'Your home or family carries an ideal or a confusion.',
+      'Your creativity and romantic imagination are strong.', 'You are drawn to service, healing or artistic work.',
+      'You may idealise partners and need clear agreements.', 'You have deep psychic sensitivity and blurred boundaries in intimacy.',
+      'You are drawn to spirituality, mysticism and distant places.', 'Your career may involve art, film, healing or charity.',
+      'Your friendships are idealistic and you are drawn to spiritual groups.', 'Neptune is at home here. You have a rich inner life and deep compassion.'
+    ],
+    pluto: [
+      'You have a powerful, intense presence that others feel immediately.', 'You experience deep transformation around money and possessions.',
+      'You have a penetrating mind and powerful words.', 'Intense family dynamics are the root of personal transformation.',
+      'Creativity and love are intense and transformative.', 'You transform through work and health, and you may be drawn to healing professions.',
+      'Relationships transform you, and power dynamics play out with partners.', 'Pluto is at home here. You are fearless around crisis, sexuality and shared resources.',
+      'Your beliefs undergo radical change, and travel can transform you.', 'You pursue power and influence in your career.',
+      'Group involvement transforms you, and you may lead movements.', 'Hidden strength and deep psychological insight.'
+    ],
+    nnode: [
+      'Growth comes through developing yourself and taking the lead.', 'Growth comes through building your own resources and values.',
+      'Growth comes through learning, asking and everyday communication.', 'Growth comes through home, family and emotional roots.',
+      'Growth comes through creativity, joy and self-expression.', 'Growth comes through service, routine and health.',
+      'Growth comes through partnership and cooperation.', 'Growth comes through intimacy and shared resources.',
+      'Growth comes through study, travel and meaning.', 'Growth comes through career and public responsibility.',
+      'Growth comes through friendship and community.', 'Growth comes through spirituality, rest and letting go.'
+    ],
+    chiron: [
+      'The sore spot concerns identity and appearance.', 'The sore spot concerns money and self-worth.', 'The sore spot concerns learning and being heard.',
+      'The sore spot concerns family and home.', 'The sore spot concerns creativity and being seen.', 'The sore spot concerns health and work.',
+      'The sore spot concerns partnership.', 'The sore spot concerns trust and intimacy.', 'The sore spot concerns belief and education.',
+      'The sore spot concerns career and authority.', 'The sore spot concerns belonging to groups.', 'The sore spot concerns solitude and the spiritual life.'
+    ],
+    lilith: [
+      'Your untamed side shows in how you present yourself.', 'Your untamed side shows around money and pleasure.', 'Your untamed side shows in how you speak.',
+      'Your untamed side shows at home and in family roles.', 'Your untamed side shows in romance and creativity.', 'Your untamed side shows at work and in your body.',
+      'Your untamed side shows in partnerships.', 'Your untamed side shows in sexuality and power.', 'Your untamed side shows in belief and freedom.',
+      'Your untamed side shows in career and in how you deal with authority.', 'Your untamed side shows among groups and friends.', 'Your untamed side lives in the unconscious.'
+    ]
+  };
+  IN_HOUSE.snode = IN_HOUSE.nnode.map((_, i) => 'Familiar territory lies in ' + ['self-reliance', 'possessions and security', 'information and small talk', 'family and the past', 'personal drama and attention', 'work and routine', 'pleasing partners', 'crisis and intensity', 'certainty and belief', 'status and control', 'the group and detachment', 'escape and withdrawal'][i] + '. Useful skills, but not the direction of growth.');
+  IN_HOUSE.fortune = ['Ease comes from being yourself.', 'Ease comes from earning and resources.', 'Ease comes from learning and talk.', 'Ease comes from home.', 'Ease comes from creativity and play.', 'Ease comes from useful work.', 'Ease comes from partnership.', 'Ease comes from shared resources.', 'Ease comes from travel and study.', 'Ease comes from career.', 'Ease comes from friends.', 'Ease comes from solitude and reflection.'];
+  IN_HOUSE.vertex = ['Encounters shape your identity.', 'Encounters change your finances or values.', 'Encounters come through neighbours and siblings.', 'Encounters come through family.', 'Encounters come through romance.', 'Encounters come through work.', 'Encounters come through partners.', 'Encounters come through crisis or intimacy.', 'Encounters come through travel.', 'Encounters come through career.', 'Encounters come through friends.', 'Encounters come through hidden places.'];
+
+  root.ChartHouseText = IN_HOUSE;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* content-transits.js */
+/*
+ * Specific transit interpretations: "mover|natal" -> [conjunction, harmonious (trine/sextile), challenging (square/opposition)].
+ */
+(function (root) {
+  'use strict';
+  const TR = {
+    // ---- Jupiter ----
+    'jupiter|sun': ['A high point for confidence and recognition. A good time to start ventures, ask for opportunities and be visible.', 'Things flow your way. Luck, support and optimism make this a good time to grow and take reasonable risks.', 'Opportunities come with the risk of overdoing it. Watch overconfidence, overspending and overcommitting.'],
+    'jupiter|moon': ['Emotional warmth and generosity. Home and family may expand, through a move, a birth or a reunion.', 'You feel content and emotionally supported. A good time for home improvements and family time.', 'Emotional excess or overindulgence is possible. Keep your comfort habits in check.'],
+    'jupiter|mercury': ['Big ideas and good news. A great time for study, writing, contracts and travel.', 'Clear, optimistic thinking. Good for negotiations, learning and publishing.', 'Details may be overlooked. Read contracts carefully and avoid overpromising.'],
+    'jupiter|venus': ['A lucky period for love, pleasure and money. Relationships and creative work flourish.', 'Harmony in love and finances. A good time for socialising, art and purchases.', 'Overspending or indulgence in pleasure is the risk. Enjoy yourself, within limits.'],
+    'jupiter|mars': ['High energy and courage. Good for bold action, sport and new projects.', 'Your efforts succeed. A great time to push forward with confidence.', 'Rash action or overconfidence can backfire. Plan before you charge.'],
+    'jupiter|jupiter': ['Your Jupiter return: a new twelve-year cycle of growth. Set intentions for the next chapter.', 'Growth comes steadily. Opportunities fit your values.', 'Growth pains. Choose which opportunities truly matter.'],
+    'jupiter|saturn': ['Expansion meets structure. A good time to grow something solid.', 'Effort pays off. Recognition for long-term work.', 'Tension between growth and limits. Balance ambition with realism.'],
+    'jupiter|asc': ['You feel confident and look good. People respond warmly, and a new personal chapter opens.', 'Personal opportunities and good first impressions come your way.', 'You may overextend yourself personally. Pace yourself.'],
+    'jupiter|mc': ['Career breakthroughs and public recognition are likely. Promotions and new roles.', 'Career support and good reputation.', 'Career opportunities may clash with home life. Choose carefully.'],
+    // ---- Saturn ----
+    'saturn|sun': ['A defining test of identity and purpose. Hard work, responsibility and maturity, often with lasting rewards. Energy can feel low, so rest.', 'Steady progress through effort. Your authority and reputation grow.', 'Pressure, obstacles or authority conflicts. A reality check that strips away what is not essential. Persist.'],
+    'saturn|moon': ['Emotional seriousness. Family responsibilities or feelings of loneliness can arise, and emotional maturity follows.', 'Emotional stability grows. A good time to establish home and routines.', 'Emotional heaviness or family pressure. Allow support and practise self-care.'],
+    'saturn|mercury': ['Serious thinking and study. Good for focused learning, planning and important documents.', 'Clear, disciplined thinking. Good for contracts and long-term plans.', 'Communication delays or worries. Be patient and double-check.'],
+    'saturn|venus': ['Relationships are tested and either deepen into commitment or end. Finances need care.', 'Love and money stabilise. A good time for commitment and saving.', 'Loneliness, relationship strain or tight money. Focus on what is truly valuable.'],
+    'saturn|mars': ['Energy meets resistance. Disciplined effort works, and force does not.', 'Persistent effort brings real results. Great for long projects and training.', 'Frustration and blocked energy. Avoid conflict and use structured exercise.'],
+    'saturn|jupiter': ['Growth is put through a reality check. Consolidate rather than expand.', 'Steady, well-planned growth.', 'Tension between expansion and limits. Simplify your plans.'],
+    'saturn|saturn': ['Your Saturn return (around ages 29, 58 and 87): a major life review. What is authentic stays, and what is not falls away.', 'Structures you have built are rewarded.', 'A Saturn square or opposition: a checkpoint that tests your life structures. Adjust where needed.'],
+    'saturn|asc': ['A serious new personal chapter. You take on responsibility, and your health and appearance need care.', 'You come across as mature and capable. Good for self-discipline.', 'Personal pressure or relationship strain. Take care of your body.'],
+    'saturn|mc': ['A career peak or restructuring. You reap what you have built, for better or worse.', 'Solid career progress through effort.', 'Career pressure or conflict with authority. Reassess your direction.'],
+    // ---- Uranus ----
+    'uranus|sun': ['A liberation of identity. Sudden change, new freedom and reinvention. Expect the unexpected.', 'Exciting, positive changes. Fresh starts feel natural.', 'Disruption and restlessness. You may break free from what no longer fits, sometimes abruptly.'],
+    'uranus|moon': ['Emotional awakening. Changes at home, a move or new freedom in family life.', 'Welcome changes in home and emotional life.', 'Emotional upheaval or sudden changes at home. Stay flexible.'],
+    'uranus|mercury': ['Brilliant, sudden ideas. Great for technology, learning new skills and new ways of thinking.', 'Inventive, fast thinking and exciting news.', 'Nervous tension and scattered thinking. Unexpected news.'],
+    'uranus|venus': ['Sudden attractions or changes in relationships. You need freedom in love, and your taste changes.', 'Exciting new connections, creative breakthroughs and a financial windfall are possible.', 'Relationships may be disrupted or end suddenly, and money can be unpredictable.'],
+    'uranus|mars': ['A surge of restless, rebellious energy. Great for bold new starts. Take care with accidents.', 'Energetic, original action and quick success.', 'Impulsiveness and accident risk. Slow down and channel the energy.'],
+    'uranus|jupiter': ['Sudden opportunities and lucky breaks.', 'Unexpected growth.', 'Rash decisions. Think before you jump.'],
+    'uranus|saturn': ['Old structures change. Reform your life.', 'You modernise traditions and structures in a positive way.', 'Tension between security and freedom. A midlife reform.'],
+    'uranus|asc': ['A personal reinvention: new image, new relationships, new direction.', 'Refreshing personal changes.', 'Unsettling changes in relationships or self-image.'],
+    'uranus|mc': ['A sudden career change or breakthrough. You may go freelance or take a new path.', 'Innovative career developments.', 'Career instability or sudden changes.'],
+    // ---- Neptune ----
+    'neptune|sun': ['Identity becomes softer and more spiritual. Your ego dissolves and something inspired emerges. Energy can be low, so avoid major decisions based on illusion.', 'Inspiration, compassion and creative flow.', 'Confusion about direction, fatigue or disillusionment. Seek clarity and truth.'],
+    'neptune|moon': ['Heightened sensitivity and intuition. Emotional boundaries soften.', 'Emotional and spiritual nourishment.', 'Emotional confusion or family uncertainty. Protect your boundaries.'],
+    'neptune|mercury': ['Imaginative thinking. Great for creative writing, but check facts.', 'Intuitive insight and artistic communication.', 'Confusion, misunderstandings or deception. Read the small print.'],
+    'neptune|venus': ['Romantic idealism and artistic inspiration. Love feels magical.', 'Spiritual love and creative flow.', 'Illusions in love or money. See people clearly.'],
+    'neptune|mars': ['Energy is linked to ideals, and drive can be low or inspired.', 'Compassionate, inspired action.', 'Low energy or unclear goals. Rest and refocus.'],
+    'neptune|jupiter': ['Spiritual expansion and faith.', 'Inspired optimism.', 'Unrealistic hopes. Ground your dreams.'],
+    'neptune|saturn': ['Structures dissolve and dreams take form.', 'Practical idealism.', 'Uncertainty about foundations. Clarify what is real.'],
+    'neptune|asc': ['Your self-image softens and you become more sensitive to your surroundings.', 'An inspired, compassionate presence.', 'Confusion in relationships or self-image.'],
+    'neptune|mc': ['Your career becomes more idealistic, creative or spiritual.', 'Inspired career direction.', 'Career uncertainty. Avoid illusions about your path.'],
+    // ---- Pluto ----
+    'pluto|sun': ['Deep transformation of identity. An old self dies and a stronger one emerges. Power issues arise.', 'Personal empowerment and regeneration.', 'Power struggles and intense pressure. Profound growth through crisis.'],
+    'pluto|moon': ['Deep emotional transformation. Family dynamics change fundamentally.', 'Emotional healing and depth.', 'Emotional intensity or family crisis. Let old patterns go.'],
+    'pluto|mercury': ['Deep, obsessive thinking. Research and psychology are favoured.', 'Powerful insight and persuasion.', 'Mental intensity or power struggles through words.'],
+    'pluto|venus': ['Love and values transform. Intense relationships.', 'Deep, renewing love and financial regeneration.', 'Jealousy, obsession or financial pressure. Let go of control.'],
+    'pluto|mars': ['Immense drive and willpower.', 'Powerful, effective action.', 'Conflicts and power struggles. Use strength wisely.'],
+    'pluto|jupiter': ['Ambition grows, and so does your influence.', 'Growth in power and resources.', 'Overreaching or power conflicts.'],
+    'pluto|saturn': ['Structures are rebuilt from the ground up.', 'Deep, lasting consolidation.', 'Intense pressure on life structures.'],
+    'pluto|asc': ['A personal metamorphosis.', 'Personal empowerment.', 'Intense relationship dynamics.'],
+    'pluto|mc': ['A career transformation or rise to power.', 'Growing influence.', 'Career power struggles.']
+  };
+  root.ChartTransitText = TR;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* content-career.js */
+/*
+ * Detailed career guidance and team building for the Life guidance tab.
+ * SIGN_CAREER follows zodiac order (Aries ... Pisces).
+ */
+(function (root) {
+  'use strict';
+
+  // Concrete roles, the environment that suits, what to avoid and a first step, per sign.
+  const SIGN_CAREER = [
+    { roles: ['founder or start-up lead', 'sales manager', 'emergency or rescue worker', 'personal trainer or coach', 'project launcher', 'surgeon', 'police or military officer', 'competitive athlete'],
+      env: 'Fast, competitive and goal-driven, with room to act on your own initiative and clear wins to aim for.', avoid: 'Slow bureaucracy, endless meetings and roles where you only maintain what others started.', start: 'Pick one bold project with a deadline and lead it from start to finish. Results are your CV.' },
+    { roles: ['financial adviser or banker', 'chef or food entrepreneur', 'interior or product designer', 'real-estate agent', 'farmer or landscape designer', 'jeweller or craftsperson', 'singer or music producer', 'property manager'],
+      env: 'Stable, well-paid and comfortable, where quality matters and you can build something lasting at your own pace.', avoid: 'Constant change, unstable income and rushed work that cannot be done properly.', start: 'Turn a practical skill into steady income, then grow it slowly. Certifications and a strong portfolio matter for you.' },
+    { roles: ['journalist or content writer', 'teacher or trainer', 'marketing or social-media manager', 'salesperson or trader', 'translator or interpreter', 'podcaster or broadcaster', 'logistics coordinator', 'IT support or developer'],
+      env: 'Varied, social and full of information, with several projects at once and plenty of conversation.', avoid: 'Repetitive, isolated work with one task all day and no one to talk to.', start: 'Write, speak or teach publicly about what you know. Several income streams suit you better than one.' },
+    { roles: ['nurse or midwife', 'chef or caterer', 'childcare worker or teacher', 'social worker', 'real-estate or housing officer', 'historian or museum curator', 'family therapist', 'hospitality manager'],
+      env: 'Warm and supportive, where people feel like family and your care makes a visible difference.', avoid: 'Cold, cut-throat cultures and roles with no emotional meaning.', start: 'Start where you already care: a cause, a community or a home-based business. Trust grows your work.' },
+    { roles: ['manager or director', 'actor, presenter or performer', 'event organiser', 'brand manager', 'fashion or luxury retail', 'youth leader or teacher', 'creative director', 'politician or public figure'],
+      env: 'Visible and creative, where your work is recognised and you can lead or perform.', avoid: 'Invisible back-office roles and bosses who take the credit.', start: 'Put yourself in front of an audience: present, lead an event or build a personal brand.' },
+    { roles: ['doctor, nurse or pharmacist', 'data analyst', 'editor or proofreader', 'accountant', 'nutritionist or dietitian', 'quality-control or compliance officer', 'administrator or office manager', 'engineer'],
+      env: 'Orderly and useful, with clear standards and work that helps people in practical ways.', avoid: 'Chaos, sloppy standards and roles with no tangible result.', start: 'Become the person who fixes and improves things. Specialise and get certified.' },
+    { roles: ['lawyer or mediator', 'HR manager', 'diplomat or public-relations officer', 'graphic or fashion designer', 'beauty or styling professional', 'counsellor', 'wedding or event planner', 'business partner in a firm'],
+      env: 'Harmonious and attractive, with partnership, fairness and good relationships at its heart.', avoid: 'Hostile, unfair or ugly environments and working entirely alone.', start: 'Partner with someone whose skills complement yours, and offer mediation, design or advice.' },
+    { roles: ['psychologist or therapist', 'researcher or investigator', 'surgeon', 'financial analyst or investor', 'insurance or risk specialist', 'crisis or turnaround manager', 'forensic scientist', 'detective or security specialist'],
+      env: 'Deep, private and intense, where you can investigate, transform and hold real power or trust.', avoid: 'Superficial work, office politics without depth and being micromanaged.', start: 'Specialise deeply in one area that others find difficult or taboo. Mastery is your edge.' },
+    { roles: ['lecturer or professor', 'travel or tour professional', 'publisher or author', 'lawyer', 'international business manager', 'religious or spiritual leader', 'coach or motivational speaker', 'import/export trader'],
+      env: 'Free, meaningful and broad, with learning, travel and a bigger purpose.', avoid: 'Narrow, repetitive roles and being tied to one desk or one place.', start: 'Study or teach something you believe in. International connections open doors for you.' },
+    { roles: ['executive or general manager', 'civil servant', 'architect', 'engineer or construction manager', 'accountant or auditor', 'management consultant', 'business owner', 'project manager'],
+      env: 'Structured and ambitious, with a clear ladder, real responsibility and long-term rewards.', avoid: 'Disorganised places, unclear authority and work with no future.', start: 'Choose a field with a clear ladder and climb it patiently. Your authority grows with age.' },
+    { roles: ['software developer or IT specialist', 'scientist or engineer', 'NGO or social-enterprise worker', 'product innovator', 'pilot or aviation professional', 'community or network organiser', 'UX researcher', 'freelancer in technology'],
+      env: 'Innovative, independent and future-focused, with like-minded people and a cause.', avoid: 'Rigid hierarchies, outdated methods and dress codes for their own sake.', start: 'Join or build a community around a new idea. Technology and networks multiply your reach.' },
+    { roles: ['artist, musician or filmmaker', 'therapist or healer', 'nurse or carer', 'photographer', 'charity or aid worker', 'spiritual teacher', 'marine biologist', 'pharmacist'],
+      env: 'Creative, compassionate and calm, where imagination and kindness are valued.', avoid: 'Harsh, purely numbers-driven or highly political workplaces.', start: 'Give your creativity or compassion a practical channel and a steady routine to protect your energy.' }
+  ];
+
+  // Talents and roles linked to a strong planet.
+  const PLANET_CAREER = {
+    sun: { talent: 'leadership and being seen', roles: ['team leader', 'self-employed professional', 'presenter'] },
+    moon: { talent: 'caring for people and reading the public mood', roles: ['carer', 'customer-experience lead', 'hospitality'] },
+    mercury: { talent: 'communication, analysis and trade', roles: ['writer', 'analyst', 'salesperson', 'teacher'] },
+    venus: { talent: 'beauty, harmony and relationships', roles: ['designer', 'diplomat', 'stylist'] },
+    mars: { talent: 'drive, courage and competition', roles: ['entrepreneur', 'athlete', 'engineer', 'surgeon'] },
+    jupiter: { talent: 'growth, teaching and opportunity', roles: ['teacher', 'lawyer', 'consultant', 'publisher'] },
+    saturn: { talent: 'structure, discipline and expertise', roles: ['manager', 'administrator', 'architect'] },
+    uranus: { talent: 'innovation and independent thinking', roles: ['technologist', 'inventor', 'freelancer'] },
+    neptune: { talent: 'imagination, healing and compassion', roles: ['artist', 'healer', 'charity worker'] },
+    pluto: { talent: 'depth, research and transformation', roles: ['psychologist', 'researcher', 'investor'] }
+  };
+
+  // Questions to judge a job offer, keyed by what the chart most needs.
+  const OFFER_CHECK = {
+    fire: 'Will I lead something of my own within the first year?', earth: 'Is the pay fair and stable, and are the expectations clear?',
+    air: 'Will I learn and talk with interesting people every week?', water: 'Do I trust these people, and does the work mean something to me?',
+    cardinal: 'Can I start new things here?', fixed: 'Can I stay and build here for years?', mutable: 'Will the work stay varied?'
+  };
+
+  // Team roles. A chart covers a role when the listed planets are prominent.
+  const TEAM_ROLES = [
+    { key: 'lead', name: 'Leader', does: 'Sets direction, makes final calls and represents the team.', planets: ['sun', 'jupiter'], signs: ['Leo', 'Aries', 'Capricorn'], mbti: 'EJ types (ENTJ, ESTJ, ENFJ)', ask: 'Tell me about a time you had to make an unpopular decision.' },
+    { key: 'drive', name: 'Driver', does: 'Pushes for results, deadlines and momentum when things stall.', planets: ['mars', 'pluto'], signs: ['Aries', 'Scorpio', 'Capricorn'], mbti: 'ESTP, ENTJ, ESTJ', ask: 'What is the hardest target you have hit, and how?' },
+    { key: 'vision', name: 'Visionary', does: 'Sees the big picture, new ideas and where the market is going.', planets: ['jupiter', 'uranus', 'neptune'], signs: ['Sagittarius', 'Aquarius', 'Pisces'], mbti: 'NP types (ENTP, ENFP, INTP)', ask: 'Where do you think this field will be in five years?' },
+    { key: 'build', name: 'Organiser', does: 'Turns plans into systems, schedules and budgets that work.', planets: ['saturn', 'mercury'], signs: ['Capricorn', 'Virgo', 'Taurus'], mbti: 'SJ types (ISTJ, ESTJ, ISFJ)', ask: 'Walk me through how you would plan a project from scratch.' },
+    { key: 'finish', name: 'Finisher', does: 'Checks quality and details and makes sure work is actually completed.', planets: ['saturn'], signs: ['Virgo', 'Taurus', 'Scorpio'], mbti: 'ISTJ, ISFJ, INTJ', ask: 'Tell me about a mistake you caught before anyone else did.' },
+    { key: 'connect', name: 'Connector', does: 'Brings in clients, partners and resources, and keeps the network alive.', planets: ['mercury', 'venus', 'jupiter'], signs: ['Gemini', 'Libra', 'Sagittarius'], mbti: 'EP and EF types (ENFP, ESFP, ESFJ)', ask: 'Who in your network could help us in the first month?' },
+    { key: 'care', name: 'Team carer', does: 'Notices how people feel, keeps morale up and resolves friction.', planets: ['moon', 'venus', 'neptune'], signs: ['Cancer', 'Pisces', 'Libra'], mbti: 'SF and NF types (ISFJ, ESFJ, INFJ)', ask: 'How have you helped a struggling colleague?' },
+    { key: 'expert', name: 'Specialist', does: 'Brings deep technical knowledge the team relies on.', planets: ['mercury', 'saturn', 'uranus', 'pluto'], signs: ['Virgo', 'Aquarius', 'Scorpio'], mbti: 'IT types (INTJ, INTP, ISTP)', ask: 'Explain the most complex thing you know in simple words.' }
+  ];
+
+  // What each element brings to a team, and who to recruit when it is missing.
+  const ELEMENT_TEAM = {
+    fire: { brings: 'energy, courage and the will to start', recruit: 'someone with fire (Aries, Leo or Sagittarius strong in their chart) to start things, sell and keep morale and momentum high', role: 'drive' },
+    earth: { brings: 'practicality, budgets and follow-through', recruit: 'someone with earth (Taurus, Virgo or Capricorn strong) to handle operations, money and deadlines', role: 'build' },
+    air: { brings: 'ideas, communication and contacts', recruit: 'someone with air (Gemini, Libra or Aquarius strong) for communication, networking and fresh ideas', role: 'connect' },
+    water: { brings: 'empathy, loyalty and reading people', recruit: 'someone with water (Cancer, Scorpio or Pisces strong) to care for clients and the team and to read the mood', role: 'care' }
+  };
+  const MODE_TEAM = {
+    cardinal: { brings: 'starting and initiative', recruit: 'an initiator (Aries, Cancer, Libra or Capricorn) to launch and push new things' },
+    fixed: { brings: 'persistence and finishing', recruit: 'a finisher (Taurus, Leo, Scorpio or Aquarius) who stays the course and completes the work' },
+    mutable: { brings: 'flexibility and adapting', recruit: 'an adapter (Gemini, Virgo, Sagittarius or Pisces) who handles change and juggles priorities' }
+  };
+
+  const LEAD_STYLE = {
+    fire: 'You lead from the front by example and enthusiasm. Give people a clear goal and a reason to be excited, then let them run.',
+    earth: 'You lead through structure, reliability and fairness. People trust you because you deliver. Remember to share the vision, not only the plan.',
+    air: 'You lead through ideas, conversation and inclusion. People follow because they feel heard. Make sure decisions actually get made.',
+    water: 'You lead through care, loyalty and intuition. People feel safe with you. Set boundaries so kindness does not become carrying everyone.'
+  };
+
+  const HIRING = [
+    'Hire for character first and skills second: skills can be taught, honesty and reliability cannot.',
+    'Fill the gaps in your chart rather than hiring people just like you. Similar people agree easily but share the same blind spots.',
+    'Give a small paid trial task before committing. How someone works beats how they interview.',
+    'Check how they speak about past teams and bosses. Blame on everyone else is a warning.',
+    'Agree roles, decision rights and how disagreements are settled in writing at the start.',
+    'Compare your chart with a key person\'s chart on Compatibility → Business & work before a partnership.'
+  ];
+
+  root.ChartCareer = { SIGN_CAREER, PLANET_CAREER, OFFER_CHECK, TEAM_ROLES, ELEMENT_TEAM, MODE_TEAM, LEAD_STYLE, HIRING };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -4490,6 +4818,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
 (function (root) {
   'use strict';
   const E = root.ChartEngine, C = root.ChartContent, ST = root.ChartSignText, SM = root.ChartSunMoon;
+  const HT = root.ChartHouseText, TR = root.ChartTransitText, CR = root.ChartCareer;
   const AT = root.ChartAspectText, CN = root.ChartConnect, T = root.ChartTopics, CF = root.ChartConflict;
   const CP = root.ChartCompat, MB = root.ChartMBTI, RH = root.ChartRhythms, CITY = root.ChartCities, KC = root.KICards;
 
@@ -4600,6 +4929,10 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       'That was {prev}\'s story. Thank you for sharing it with us. Now a new chapter begins, and it belongs to {next}.',
       'Let us leave {prev} with that thought, and open the next story: {next}.'
     ],
+    report: [
+      '{name}, you asked for a written report, so all of this, and more, is being prepared for you. Watch your messages.',
+      'And {name}, because you asked for a report, you will receive the full story in writing, with the dates for the year ahead.'
+    ],
     react: [
       'Mm, that tracks.', 'I felt that one.', 'That is a big one, take a breath with it.', 'Honestly, that is beautiful.',
       'Chat, tell me if that sounds familiar.', 'That explains a lot, doesn\'t it?', 'Okay, I see you.', 'That part is important, I want to underline it.'
@@ -4621,7 +4954,71 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   const line = (key, vars, r = Math.random) => fill(Array.isArray(LINES[key]) ? pick(r, LINES[key]) : LINES[key], vars || {});
 
   // ---------- person ----------
-  function personReading(p) {
+  // The Moon phase someone was born under.
+  const BIRTH_PHASE = {
+    'New Moon': 'a New Moon, the very start of the lunar cycle. People born under it tend to begin things by instinct, and feel most alive at the start of something new.',
+    'Waxing Crescent': 'a Waxing Crescent Moon, when the first light returns. It gives a hopeful, determined streak: you push past early doubts to make things grow.',
+    'First Quarter': 'a First Quarter Moon, the phase of action and decisions. You were born to meet challenges head on, and you grow through courage.',
+    'Waxing Gibbous': 'a Waxing Gibbous Moon, the phase of refining. You improve, polish and perfect, and you keep learning long after others stop.',
+    'Full Moon': 'a Full Moon, when the Sun and Moon face each other. Relationships are a mirror for you, and you grow by learning to hold two sides at once.',
+    'Waning Gibbous': 'a Waning Gibbous Moon, the phase of sharing what has been learned. You are a natural teacher and messenger.',
+    'Last Quarter': 'a Last Quarter Moon, the phase of turning points. You often see what needs to change before others do, and you are not afraid to let go.',
+    'Waning Crescent': 'a Waning Crescent Moon, the quiet before a new cycle. You carry a reflective, intuitive, old-soul quality.'
+  };
+  const MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const monthYear = d => `${MONTHS_FULL[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  const transitTone = k => k === 'conjunction' ? 0 : ['trine', 'sextile'].includes(k) ? 1 : 2;
+  // The next big life turning points (the same cycles as the chart app's Life cycles), searched
+  // only over the next 30 years, which is all a reading needs and far faster than from birth.
+  const CYCLES = [
+    { key: 'jupiter', body: 'Jupiter', angle: 0, name: 'Jupiter return', note: 'A new twelve-year cycle of growth and opportunity.' },
+    { key: 'saturn', body: 'Saturn', angle: 90, name: 'Saturn square', note: 'A test of the structures you have been building.' },
+    { key: 'saturn', body: 'Saturn', angle: 180, name: 'Saturn opposition', note: 'Mid-cycle review of commitments and ambitions.' },
+    { key: 'saturn', body: 'Saturn', angle: 0, name: 'Saturn return', note: 'Adulthood recalibrated. What is truly yours becomes clear.' },
+    { key: 'uranus', body: 'Uranus', angle: 90, name: 'Uranus square', note: 'A push for independence and self-definition.' },
+    { key: 'uranus', body: 'Uranus', angle: 180, name: 'Uranus opposition', note: 'The midlife awakening: change what feels false.' },
+    { key: 'neptune', body: 'Neptune', angle: 90, name: 'Neptune square', note: 'Old certainties dissolve; ideals are re-examined.' },
+    { key: 'pluto', body: 'Pluto', angle: 90, name: 'Pluto square', note: 'A deep reckoning with power and control.' }
+  ];
+  function nextCycles(c, now) {
+    const A = root.Astronomy, step = 15 * 86400e3, start = now.getTime(), end = start + 30 * 365.25 * 86400e3;
+    const lon = (body, t) => A.Ecliptic(A.GeoVector(A.Body[body], A.MakeTime(new Date(t)), true)).elon;
+    const samples = {};
+    const series = body => samples[body] || (samples[body] = (() => { const out = []; for (let t = start; t <= end; t += step) out.push([t, lon(body, t)]); return out; })());
+    const out = [];
+    CYCLES.forEach(d => {
+      const natal = at(c, d.key).lon;
+      (d.angle === 0 || d.angle === 180 ? [d.angle] : [d.angle, -d.angle]).forEach(off => {
+        const target = E.norm(natal + off), sr = series(d.body);
+        for (let i = 1; i < sr.length; i++) {
+          const a = E.angDiff(sr[i - 1][1], target), b = E.angDiff(sr[i][1], target);
+          if (Math.sign(a) !== Math.sign(b) && Math.abs(a) < 10 && Math.abs(b) < 10) {
+            const date = new Date(sr[i - 1][0] + (a / (a - b)) * step);
+            out.push({ name: d.name, note: d.note, date, age: Math.floor((date - c.time.date) / (365.25 * 86400e3)) });
+            break;
+          }
+        }
+      });
+    });
+    const seen = new Set();
+    return out.sort((x, y) => x.date - y.date).filter(x => !seen.has(x.name) && seen.add(x.name)).slice(0, 3);
+  }
+
+  // The coming year (Jupiter and Saturn on personal points) and the next big life turning point.
+  function lookAhead(c, now = new Date()) {
+    const keys = ['sun', 'moon', 'mercury', 'venus', 'mars'].concat(c.noHouses ? [] : ['asc', 'mc']);
+    const natal = c.points.filter(pt => keys.includes(pt.key) && !(pt.key === 'moon' && c.moonOptions));
+    const seen = new Set();
+    const year = E.transitsBetween(natal, now, new Date(now.getTime() + 365 * 86400e3), { movers: ['jupiter', 'saturn'] })
+      .filter(x => { const k = x.mover + x.natal + x.aspect.key; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(x => ({ date: x.date, mover: x.mover, natal: x.natal, aspect: x.aspect.name.toLowerCase(), good: x.mover === 'jupiter' || ['trine', 'sextile'].includes(x.aspect.key),
+        text: (TR[`${x.mover}|${x.natal}`] || [])[transitTone(x.aspect.key)] || '' }));
+    let cycles = [];
+    try { cycles = nextCycles(c, now); } catch (e) { /* outside the ephemeris range */ }
+    return { year, cycles };
+  }
+
+  function personReading(p, depth) {
     const r = rng(p.name + p.date);
     const c = chartOf(p);
     const sun = sign(c, 'sun'), sunI = signIdx(c, 'sun'), moonI = signIdx(c, 'moon'), venI = signIdx(c, 'venus'), marI = signIdx(c, 'mars');
@@ -4689,8 +5086,38 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       `${pick(r, ['Something you may need to hear today:', 'And a sentence that is just for you:'])} ${ms.say[0].replace(/^"|"$/g, '')}`,
       `Chat, if you also have your Sun in ${sun.name}, or a lot of ${dom} in your chart, type ${dom} in the chat. ${line('next', {}, r)}`
     ];
-    return { kind: 'person', title: name, subtitle: `Sun ${sun.name} · Moon ${c.moonOptions ? E.SIGNS[c.moonOptions[0]].name + ' or ' + E.SIGNS[c.moonOptions[1]].name : E.SIGNS[moonI].name}${c.noHouses ? '' : ' · Rising ' + sign(c, 'asc').name}`,
-      intro: pick(r, STORY.intro), sections: build([surface, deeper, insight, reflect]), visual: { type: 'person', sun: sun.name, element: dom } };
+    // ---------- Deep: more of the chart, woven into the same four chapters ----------
+    const deep = depth === 'deep';
+    const phase = RH.phaseOf(E.norm(at(c, 'moon').lon - at(c, 'sun').lon));
+    const merI = signIdx(c, 'mercury'), satI = signIdx(c, 'saturn'), chiI = signIdx(c, 'chiron'), nnI = signIdx(c, 'nnode');
+    const careerI = c.noHouses ? sunI : signIdx(c, 'mc');
+    const career = CR.SIGN_CAREER[careerI];
+    const ahead = deep ? lookAhead(c) : null;
+    if (deep) {
+      surface.splice(4, 0, `And the sky held one more detail that day, ${name}: you were born under ${BIRTH_PHASE[phase.name]}`);
+      if (!c.noHouses) surface.push(`Your Sun sits in the ${ordinal(at(c, 'sun').house)} house, so this is where your light is meant to shine. ${sentences(HT.sun[at(c, 'sun').house - 1], 2)}`);
+      deeper.splice(deeper.length - (asp ? 1 : 0), 0,
+        `Your mind runs on Mercury in ${E.SIGNS[merI].name}. ${sentences(ST.mercury[merI], 2)}`,
+        `Saturn in ${E.SIGNS[satI].name} is your life teacher, the one who makes you earn things the slow way. ${sentences(ST.saturn[satI], 2)}`,
+        `And Chiron in ${E.SIGNS[chiI].name} shows the wound that slowly becomes your wisdom. ${sentences(ST.chiron[chiI], 2)}`);
+      if (!c.noHouses && !c.moonOptions) deeper.push(`Your Moon lives in the ${ordinal(at(c, 'moon').house)} house, which is where you look for comfort. ${sentences(HT.moon[at(c, 'moon').house - 1], 1)}`);
+      insight.push(`Love is only one part of the story, ${name}. In work, your ${c.noHouses ? 'Sun' : 'Midheaven'} in ${E.SIGNS[careerI].name} points to roles like ${career.roles.slice(0, 4).join(', ')}. ${career.env}`,
+        `A first step on that path: ${lower1(career.start)}`,
+        `And with money: ${lower1(T.MONEY_BY_SIGN[venI])}`);
+      const extra = [pick(r, [`Before we close this chapter, ${name}, two more pages of your story: where you are growing, and what is coming next.`, `We are nearly at the end of this chapter, ${name}. But first, where your story is heading.`]),
+        `Your growth path, the North Node in ${E.SIGNS[nnI].name}, points here: ${lower1(sentences(ST.nnode[nnI], 2))}`];
+      if (ahead.year.length) {
+        extra.push(`Now let us look forward, because every story continues. Here is what the coming year holds for you, ${name}.`);
+        ahead.year.slice(0, 3).forEach(x => extra.push(`In ${monthYear(x.date)}, ${P(x.mover)} makes ${an(x.aspect)} to your ${P(x.natal)}. ${x.text}`));
+      } else extra.push(`Looking at the coming year, the slow planets leave your personal points alone, ${name}. That is a steadier chapter, good for building quietly.`);
+      if (ahead.cycles[0]) extra.push(`And a bigger turning point waits further down the road: around ${ahead.cycles[0].date.getUTCFullYear()}, at about age ${ahead.cycles[0].age}, comes your ${ahead.cycles[0].name}. ${ahead.cycles[0].note}`);
+      reflect.unshift(...extra);
+    }
+    const facts = { phase: phase.name, sun: sun.name, moon: c.moonOptions ? `${E.SIGNS[c.moonOptions[0]].name} or ${E.SIGNS[c.moonOptions[1]].name}` : E.SIGNS[moonI].name,
+      rising: c.noHouses ? null : sign(c, 'asc').name, venus: E.SIGNS[venI].name, mars: E.SIGNS[marI].name, mercury: E.SIGNS[merI].name, saturn: E.SIGNS[satI].name, node: E.SIGNS[nnI].name,
+      element: m, dominant: dom, mode: domMd, career: { sign: E.SIGNS[careerI].name, ...career }, love: { attracted: vs.attracted, connect: vs.connect, needs: ms.needs, avoid: vs.avoid, dates: CN.SIGNS[sunI].dates, gives: ll.gives, feels: lm.needs }, ahead };
+    return { kind: 'person', depth: deep ? 'deep' : 'standard', facts, birth: { date: p.date, time: p.time || '', place: p.place || '' }, title: name, subtitle: `Sun ${sun.name} · Moon ${c.moonOptions ? E.SIGNS[c.moonOptions[0]].name + ' or ' + E.SIGNS[c.moonOptions[1]].name : E.SIGNS[moonI].name}${c.noHouses ? '' : ' · Rising ' + sign(c, 'asc').name}`,
+      intro: pick(r, STORY.intro), sections: build([surface, deeper, insight, reflect], deep ? ['Surface and vibe', 'Deeper pattern', 'Love, work and money', 'Growth, timing and reflection'] : null), visual: { type: 'person', sun: sun.name, element: dom } };
   }
 
   // Topic answer for a question attached to a person's reading.
@@ -4925,7 +5352,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   }
 
   function questionReading(entry) {
-    if (entry.person && entry.person.date) return personReading({ ...entry.person, question: entry.question });
+    if (entry.person && entry.person.date) return personReading({ ...entry.person, question: entry.question }, entry.depth);
     const r = rng(entry.question + Date.now());
     const card = drawCard(r);
     const topic = T.routeQuestion(entry.question);
@@ -4949,7 +5376,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     if (entry.type === 'pair') return pairReading(entry.a, entry.b, entry.mode);
     if (entry.type === 'card') return cardReading(entry);
     if (entry.type === 'question') return questionReading(entry);
-    return personReading(entry.person || entry);
+    return personReading(entry.person || entry, entry.depth);
   }
 
   // ---------- input parsing ----------
@@ -4971,7 +5398,13 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   }
   // One line of bulk input: "Name, date" / "Name, date, time" / "A & B, dateA, dateB" / "? question".
   function parseLine(raw) {
-    const s = raw.trim(); if (!s) return null;
+    const e = parseLineCore(raw);
+    if (e && /\bdeep\b/i.test(raw)) e.depth = 'deep';
+    if (e && /\breport\b/i.test(raw)) e.report = true;
+    return e;
+  }
+  function parseLineCore(raw) {
+    const s = raw.trim().replace(/[,;|]?\s*\b(deep|report)\b/gi, ''); if (!s) return null;
     if (/^\?/.test(s)) return { type: 'question', question: s.replace(/^\?\s*/, '') };
     const parts = s.split(/\s*[,;|]\s*/);
     const names = parts[0].split(/\s+(?:&|and|und|\+|x)\s+/i);
@@ -4994,7 +5427,142 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   }
 
   const PAIR_MODES = { love: 'Love and relationship', work: 'Business and work partners', friendship: 'Friendship', family: 'Family', conflict: 'Conflict and resolution' };
-  root.KIReadings = { PAIR_MODES, reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
+  root.KIReadings = { PAIR_MODES, lookAhead, spokenDate, reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* report.js */
+/*
+ * Personal reports: a polished, printable page for one entry (person, pair, question or card),
+ * always at full depth. Opens in a new window to print or save as PDF; downloads as an HTML
+ * file when the browser blocks new windows.
+ */
+(function (root) {
+  'use strict';
+  const R = root.KIReadings, E = root.ChartEngine, KC = root.KICards;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const EL = { fire: '#D9643A', earth: '#A7862A', air: '#5D8FBF', water: '#2A9C8E' };
+  // Lines meant for the live chat do not belong in a personal report.
+  const forReport = line => !/\bchat\b|drop your first name|type your name|next up, it could be you/i.test(line);
+  const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+  function chapters(rd) {
+    return rd.sections.map((s, i) => {
+      const lines = s.lines.filter(forReport);
+      return lines.length ? `<section class="chapter"><div class="ch-num">Chapter ${i + 1}</div><h2>${esc(s.label)}</h2>${lines.map(l => `<p>${esc(l)}</p>`).join('')}</section>` : '';
+    }).join('');
+  }
+
+  function personParts(rd) {
+    const f = rd.facts, m = f.element, pct = k => Math.round(m.el[k] / m.tot * 100);
+    const tiles = [['Sun', f.sun], ['Moon', f.moon], ['Rising', f.rising || 'Needs birth time'], ['Venus', f.venus], ['Mars', f.mars], ['Mercury', f.mercury], ['Born under', f.phase]];
+    const year = f.ahead ? f.ahead.year.slice(0, 6) : [], cycles = f.ahead ? f.ahead.cycles : [];
+    const PN = k => (root.ChartContent.POINTS[k] || { name: k }).name;
+    return `
+      <div class="tiles">${tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+      <div class="two">
+        <div class="box"><h3>Element balance</h3>${['fire', 'earth', 'air', 'water'].map(k => `<div class="bar"><span>${k[0].toUpperCase() + k.slice(1)}</span><i><em style="width:${pct(k)}%;background:${EL[k]}"></em></i><b>${pct(k)}%</b></div>`).join('')}
+          <p class="small">Strongest: ${esc(f.dominant)}, ${esc(f.mode)}.</p></div>
+        <div class="box"><h3>In love</h3><p><b>Drawn to:</b> ${esc(f.love.attracted)}</p><p><b>The way in:</b> ${esc(f.love.connect)}</p><p><b>To feel safe:</b> ${esc(f.love.needs)}</p><p><b>Gives love through</b> ${esc(f.love.gives)}; <b>feels loved through</b> ${esc(f.love.feels)}.</p></div>
+      </div>
+      ${chapters(rd)}
+      <div class="two print-stack">
+        <div class="box"><h3>Work and calling</h3><p class="small">From the ${rd.facts.rising ? 'Midheaven' : 'Sun'} in ${esc(f.career.sign)}</p><ul>${f.career.roles.slice(0, 6).map(r => `<li>${esc(r)}</li>`).join('')}</ul><p><b>Thrives in:</b> ${esc(f.career.env)}</p><p><b>Avoid:</b> ${esc(f.career.avoid)}</p><p><b>First step:</b> ${esc(f.career.start)}</p></div>
+        <div class="box flow"><h3>The year ahead</h3>${year.length ? `<table>${year.map(x => `<tr><td class="date">${esc(fmt(x.date))}</td><td><b>${esc(PN(x.mover))} ${esc(x.aspect)} your ${esc(PN(x.natal))}</b><br><span class="small">${esc(x.text)}</span></td></tr>`).join('')}</table>` : '<p>No major Jupiter or Saturn contacts to your personal points in the next twelve months: a steadier year for building quietly.</p>'}
+          ${cycles.length ? `<h3 style="margin-top:12px">Turning points</h3><table>${cycles.map(x => `<tr><td class="date">around ${x.date.getUTCFullYear()} (age ${x.age})</td><td><b>${esc(x.name)}</b><br><span class="small">${esc(x.note)}</span></td></tr>`).join('')}</table>` : ''}</div>
+      </div>`;
+  }
+
+  function pairParts(rd) {
+    const v = rd.visual, C = 2 * Math.PI * 42;
+    const ring = `<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#EEE6DA" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="#B98B2E" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - v.score / 100)).toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="47" text-anchor="middle" font-size="24" font-weight="700" fill="#2A2220" font-family="Georgia, serif">${v.score}</text><text x="50" y="64" text-anchor="middle" font-size="8" letter-spacing="1.2" fill="#6B625C" font-family="Arial, sans-serif">${esc(v.label.toUpperCase())}</text></svg>`;
+    return `<div class="two"><div class="box center">${ring}<p class="small">Out of 100. 50 and above is healthy; 65 and above is a real strength.</p></div>
+      <div class="box"><h3>By area</h3>${v.areas.slice().sort((a, b) => b.score - a.score).map(a => `<div class="bar"><span>${esc(a.name)}</span><i><em style="width:${a.score}%;background:${a.score >= 65 ? '#2A8C6E' : a.score >= 50 ? '#B98B2E' : '#C2553F'}"></em></i><b>${a.score}</b></div>`).join('')}</div></div>
+      ${chapters(rd)}`;
+  }
+
+  function cardParts(rd) {
+    const card = rd.visual && rd.visual.card;
+    return `${card ? `<div class="cardwrap">${KC.cardSVG(card)}<div><h3>${esc(card.name)}</h3><p>${esc(card.key)}</p></div></div>` : ''}${chapters(rd)}`;
+  }
+
+  function build(entry, show = {}) {
+    const deepEntry = { ...entry, depth: 'deep', person: entry.person ? { ...entry.person } : entry.person };
+    const rd = R.reading(deepEntry);
+    const kind = rd.kind === 'person' ? 'Personal reading' : rd.kind === 'pair' ? (rd.subtitle.split(' · ')[0] + ' reading') : rd.kind === 'card' ? 'Card reading' : 'Question reading';
+    const birth = rd.kind === 'person' && rd.birth ? `Born ${R.spokenDate(rd.birth.date).replace(/^the /, 'on the ')}${rd.birth.time ? ' at ' + rd.birth.time : ''}${rd.birth.place ? ', ' + rd.birth.place : ''}` : esc(rd.subtitle || '');
+    const body = rd.kind === 'person' ? personParts(rd) : rd.kind === 'pair' ? pairParts(rd) : cardParts(rd);
+    const name = rd.kind === "question" && /chat/i.test(rd.title) ? "Your question" : rd.title;
+    const title = `${show.title || 'Reading Room'} · ${name}`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: #F4EFE7; color: #2A2220; font: 15px/1.6 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  .page { max-width: 820px; margin: 24px auto; background: #FFFDF9; padding: 40px 48px; border-radius: 14px; box-shadow: 0 10px 40px #0001; }
+  .bar-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin: 0 auto; max-width: 820px; padding: 0 8px; }
+  .bar-top button { font: 600 14px inherit; padding: 9px 16px; border-radius: 9px; border: 1px solid #C9B48A; background: #E8C36A; color: #241A08; cursor: pointer; }
+  .bar-top button.ghost { background: transparent; color: #5A4A30; }
+  header { border-bottom: 2px solid #E8C36A; padding-bottom: 16px; margin-bottom: 20px; }
+  .brand { font: 700 13px Arial, sans-serif; letter-spacing: .22em; text-transform: uppercase; color: #9A7424; }
+  h1 { font: 700 34px/1.15 Georgia, "Times New Roman", serif; margin: 6px 0 4px; }
+  .sub { color: #6B625C; }
+  .intro { font: italic 17px/1.6 Georgia, serif; color: #3E3430; margin: 18px 0 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 18px 0; }
+  @media (max-width: 640px) { .tiles { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); } }
+  .tile { border: 1px solid #EADFCB; border-radius: 10px; padding: 8px 8px; min-width: 0; background: #FBF6EE; }
+  .tile span { display: block; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #8A7E74; }
+  .tile b { font: 700 15px Georgia, serif; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+  .box { border: 1px solid #EADFCB; border-radius: 12px; padding: 14px 16px; background: #FFFCF6; break-inside: avoid; }
+  .box.center { text-align: center; }
+  .box h3, .cardwrap h3 { font: 700 16px Georgia, serif; margin: 0 0 8px; }
+  .box p { margin: 6px 0; }
+  .box ul { margin: 6px 0; padding-left: 18px; }
+  .small { font-size: 13px; color: #6B625C; }
+  .bar { display: grid; grid-template-columns: 9.5em 1fr 2.6em; gap: 8px; align-items: center; font-size: 13.5px; margin: 5px 0; }
+  .bar i { height: 9px; border-radius: 6px; background: #EFE7DA; overflow: hidden; display: block; }
+  .bar em { display: block; height: 100%; border-radius: 6px; }
+  .bar b { text-align: right; }
+  .ring { width: 150px; height: 150px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  td { padding: 6px 4px; vertical-align: top; border-top: 1px solid #F0E7D8; }
+  td.date { white-space: nowrap; color: #9A7424; font-weight: 600; width: 1%; padding-right: 10px; }
+  .chapter { margin: 22px 0; break-inside: auto; }
+  .chapter h2 { font: 700 22px Georgia, serif; margin: 2px 0 8px; break-after: avoid; }
+  .ch-num { font: 700 11px Arial, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #B98B2E; }
+  .chapter p { margin: 0 0 9px; orphans: 3; widows: 3; }
+  .cardwrap { display: flex; gap: 18px; align-items: center; margin: 18px 0; }
+  .cardwrap svg { width: 120px; height: auto; flex: none; }
+  footer { margin-top: 26px; padding-top: 12px; border-top: 1px solid #EADFCB; font-size: 12.5px; color: #8A7E74; }
+  @media (max-width: 640px) { .page { padding: 24px 18px; margin: 8px; } .two { grid-template-columns: 1fr; } h1 { font-size: 27px; } }
+  .box.flow { break-inside: auto; } tr { break-inside: avoid; }
+  @media print { .print-stack { grid-template-columns: 1fr; } body { background: #fff; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; border-radius: 0; } .bar-top { display: none; } }
+</style></head><body>
+<div class="bar-top"><span class="small">Your report is ready. Print it, or choose "Save as PDF" in the print window.</span><span><button type="button" onclick="window.print()">Print or save as PDF</button> <button type="button" class="ghost" onclick="window.close()">Close</button></span></div>
+<main class="page">
+  <header><div class="brand">${esc(show.title || 'Reading Room')} · ${esc(kind)}</div><h1>${esc(name)}</h1><div class="sub">${birth}</div></header>
+  <p class="intro">${esc(forReport(rd.intro) ? rd.intro : 'Your question, read layer by layer.')}</p>
+  ${body}
+  <footer>Prepared ${esc(fmt(new Date()))}${show.hosts ? ` · read by ${esc(show.hosts)}` : ''}. This reading is for reflection and entertainment only. It is not a prediction, and not medical, legal or financial advice. Take what resonates and leave the rest.</footer>
+</main></body></html>`;
+  }
+
+  // Open the report in a new window; if the browser blocks it, download it as a file instead.
+  function open(entry, show) {
+    const html = build(entry, show);
+    const w = root.open('', '_blank');
+    if (w && w.document) { w.document.open(); w.document.write(html); w.document.close(); return 'window'; }
+    const name = (entry.person && entry.person.name) || (entry.a && `${entry.a.name}-${entry.b.name}`) || entry.name || 'reading';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    a.download = `report-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`;
+    document.body.appendChild(a); a.click(); a.remove();
+    return 'download';
+  }
+
+  root.KIReport = { build, open };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -5017,7 +5585,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   };
   const DEFAULTS = {
     title: 'Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
-    stage: 'both', hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
+    stage: 'both', depth: 'standard', hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
     // Two seats on stage ("lady" = left seat, "guy" = right seat), each with a character from the cast.
     hosts: { lady: { character: 'amara', name: 'Amara', voice: '', rate: 0.95, pitch: 1, volume: 1 }, guy: { character: 'kwame', name: 'Kwame', voice: '', rate: 0.93, pitch: 1, volume: 1 } }
   };
@@ -5168,7 +5736,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   async function performReading(item) {
     busy = true; stopAll = false;
     let rd;
-    try { rd = R.reading(item.entry); } catch (err) { console.error(err); toast('That entry could not be read. Check the date.'); busy = false; return; }
+    try { rd = R.reading({ ...item.entry, depth: item.entry.depth || S.depth }); } catch (err) { console.error(err); toast('That entry could not be read. Check the date.'); busy = false; return; }
     item.status = 'reading'; saveQueue(); renderQueue();
     scriptHTML = [`<h4>${esc(rd.title)}</h4><p>${esc(rd.subtitle || '')}</p>`];
     const cast = castFor(rd.sections.length);
@@ -5196,6 +5764,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
         if (S.beats && !stopAll) { status(`Beat · ${rd.title}`); await beat(S.beatLen); status(`Reading: ${rd.title}`); }
       }
     }
+    if (!stopAll && item.entry.report) await say(cast.partner, R.line('report', { name: rd.title }));
     readCount++;
     if (!stopAll && S.reminder && readCount % 5 === 0) await say(cast.partner, R.LINES.disclaimer);
     item.status = stopAll ? 'waiting' : 'done';
@@ -5230,9 +5799,18 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     clearCaption(); busy = false; stopAll = false;
   }
 
+  // ---------- reports ----------
+  function openReport(entry) {
+    try {
+      const how = window.KIReport.open(entry, { title: S.title, hosts: S.stage === 'both' ? `${S.hosts.lady.name} and ${S.hosts.guy.name}` : S.hosts[S.stage].name });
+      if (how === 'download') toast('Your browser blocked a new window, so the report was downloaded. Open it to print or save as PDF.');
+    } catch (err) { console.error(err); toast('The report could not be created for this entry.'); }
+  }
+
   // ---------- queue ----------
   const fmtDate = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } };
-  function labelFor(e) {
+  function labelFor(e) { return baseLabel(e) + (e.depth === 'deep' ? ' · deep' : '') + (e.report ? ' · report' : ''); }
+  function baseLabel(e) {
     if (e.type === 'pair') return `${e.a.name} & ${e.b.name} · ${({ love: 'love', work: 'work', friendship: 'friends', family: 'family', conflict: 'conflict' })[e.mode] || 'love'}`;
     if (e.type === 'card') return `Card${e.name ? ' · ' + e.name : ''}${Number.isInteger(e.card) ? ' · ' + KC.CARDS[e.card].name : ''}`;
     if (e.type === 'question') return `${e.name || (e.person && e.person.name) || 'Question'} · ${e.question}`;
@@ -5250,6 +5828,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     $('#queue').innerHTML = queue.length ? queue.map((q, i) => `<li class="${q.status}" data-id="${q.id}">
       <div class="q-main"><b>${esc(q.label.split(' · ')[0])}</b><span>${esc(q.label.split(' · ').slice(1).join(' · '))}${q.status === 'reading' ? ' · reading now' : q.status === 'done' ? ' · done' : ''}</span></div>
       <div class="q-tools">
+        <button type="button" data-q="report" class="${q.entry.report ? 'wants' : ''}" title="Open the written report" aria-label="Open the report for ${esc(q.label)}">Report</button>
         <button type="button" data-q="read" title="Read this now" aria-label="Read ${esc(q.label)} now">&#9654;</button>
         <button type="button" data-q="up" title="Move up" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>&#8593;</button>
         <button type="button" data-q="down" title="Move down" aria-label="Move down" ${i === queue.length - 1 ? 'disabled' : ''}>&#8595;</button>
@@ -5264,6 +5843,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     if (act === 'del') { if (queue[i].status === 'reading') { toast('Stop the reading before removing it.'); return; } queue.splice(i, 1); }
     if (act === 'up' && i > 0) [queue[i - 1], queue[i]] = [queue[i], queue[i - 1]];
     if (act === 'down' && i < queue.length - 1) [queue[i + 1], queue[i]] = [queue[i], queue[i + 1]];
+    if (act === 'report') { openReport(queue[i].entry); return; }
     if (act === 'read') { if (busy) { toast('A reading is in progress. Skip or Stop first.'); return; } queue[i].status = 'waiting'; runReading(queue[i]); return; }
     saveQueue(); renderQueue();
   });
@@ -5279,7 +5859,10 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     </fieldset>`;
   function renderForm() {
     const f = $('#entry-form');
-    const actions = `<div class="form-actions"><button class="btn" type="submit" name="add">Add to queue</button><button class="btn primary" type="submit" name="now" value="1">Read now</button></div>`;
+    const depthField = entryType === 'person' || entryType === 'question'
+      ? `<label class="field">Depth<select name="depth"><option value="">Show default (${S.depth === 'deep' ? 'Deep' : 'Standard'})</option><option value="standard">Standard, about 3 to 4 minutes</option><option value="deep">Deep, about 6 to 7 minutes</option></select></label>` : '';
+    const actions = `${depthField}<label class="check"><input type="checkbox" name="report"> Report requested (a written report to send them)</label>
+      <div class="form-actions"><button class="btn" type="submit" name="add">Add to queue</button><button class="btn primary" type="submit" name="now" value="1">Read now</button></div>`;
     if (entryType === 'person') f.innerHTML = personFields('', '') + `<label class="field">Question (optional)<input type="text" name="question" placeholder="For example: What kind of partner suits me?"></label>` + actions;
     if (entryType === 'pair') f.innerHTML = personFields('a', 'Person one') + personFields('b', 'Person two') + `<label class="field">Reading type<select name="mode">${Object.entries(R.PAIR_MODES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>` + actions;
     if (entryType === 'question') f.innerHTML = `<label class="field">Question<input type="text" name="question" placeholder="Type the question from chat"></label><div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Birthdate (optional)<input type="text" name="date" placeholder="15.09.1990"></label></div><p class="hint">With a birthdate the answer uses their chart; without one, a card is drawn.</p>` + actions;
@@ -5335,6 +5918,8 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       }
       if (entryType === 'card') entry = { type: 'card', name: (fd.get('name') || '').trim(), question: (fd.get('question') || '').trim(), card: fd.get('card') === '' ? null : +fd.get('card') };
     } catch (err) { const el = $('#form-error'); el.textContent = err.message; el.hidden = false; return; }
+    if (fd.get('depth')) entry.depth = fd.get('depth');
+    if (fd.get('report')) entry.report = true;
     const item = addEntry(entry, now);
     e.target.reset(); e.target.querySelectorAll('[data-place]').forEach(i => { delete i.dataset.lat; });
     $('#form-error').hidden = true;
@@ -5432,8 +6017,9 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   const bindSetting = (id, key, type) => {
     const el = $(id);
     if (type === 'check') el.checked = !!S[key]; else el.value = S[key];
-    el.addEventListener(type === 'check' ? 'change' : 'input', () => { S[key] = type === 'check' ? el.checked : type === 'num' ? +el.value : el.value; saveSettings(); applyShow(); if (key === 'title' && !busy) renderIdle(); });
+    el.addEventListener(type === 'check' ? 'change' : 'input', () => { S[key] = type === 'check' ? el.checked : type === 'num' ? +el.value : el.value; saveSettings(); applyShow(); if (key === 'title' && !busy) renderIdle(); if (key === 'depth') renderForm(); });
   };
+  bindSetting('#set-depth', 'depth');
   bindSetting('#set-title', 'title'); bindSetting('#set-tagline', 'tagline');
   ['hold', 'beats', 'react', 'prompts', 'auto', 'reminder', 'captions', 'silent'].forEach(k => bindSetting('#set-' + k, k, 'check'));
   bindSetting('#set-beat-len', 'beatLen', 'num');

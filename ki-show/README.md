@@ -17,13 +17,17 @@ Open `index.html` in a browser. It needs no internet connection and no other fil
   - `Wanjiru, 15.09.1990`
   - `Amina & Brian, 04.03.1992, 20.11.1988`
   - `Kofi & Zawadi, 1985-06-01, 1993-12-12, work`
+  - `Njeri & Wambui, 02.05.1994, 11.08.1996, friends` (also `family` or `conflict`)
+  - `Wanjiru, 15.09.1990, deep, report`
   - `? Will I find love this year`
 
   Dates can be written 1990-09-15, 15.09.1990, 15/09/1990, 15 Sep 1990 or September 15, 1990. Lines that cannot be read are reported, not added.
 - **Four-layer readings, thorough on the first pass.** Surface and vibe, Deeper pattern, Pairing insight, Reflection and next prompt. A person reading is about 400 to 500 words (around three minutes); a pair about 350 to 400.
   - Person: Sun, Moon (both possible signs when the Moon changed sign that day and there is no birth time), Sun–Moon blend, rising sign with a birth time, element and modality balance, Venus, Mars, the tightest aspect, how to reach their heart, love language, what does not work, personality type in love, an answer to their question, a reflection question and something they need to hear.
   - Pair: element pairing, overall score, similarity, strongest and weakest areas, the contacts that bond and that rub, how each reaches the other's heart, polarity, how each argues and the fix, personality pairing, the first improvement steps. Business mode reads working style, pressure and who leads.
+  - Deep (Show tab → Reading depth, or per entry in the form, or `deep` at the end of a pasted line): about 900 words, six to seven minutes. Adds the Moon phase they were born under, the Sun and Moon houses (with a birth time), how their mind works (Mercury), their life teacher (Saturn), their tender spot (Chiron), work and calling with suitable roles and a first step, money, their growth path (North Node), the year ahead (Jupiter and Saturn contacts to their chart over the next twelve months, by month) and their next big turning point (Saturn return, Jupiter return and similar).
   - Card: 24 connection cards (The Baobab, The Calabash, The Talking Drum, The Weaver and more) with the current Moon phase.
+- **Written reports on request.** Tick "Report requested" in the form, or add `report` to a pasted line. On stream, the host tells the person their report is being prepared. Afterwards, press **Report** next to their name in the queue: a print-ready A4 page opens in a new window (never on the stage), always at deep level: their placements, element balance, love, the full reading in four chapters, work and calling, the year ahead and turning points; pairs get the score ring and area bars. Use the Print button and "Save as PDF", then send it to them yourself. The app collects no email addresses or contact details, which keeps you clear of storing personal data.
 - **Paced beats.** Optional breath pause between layers (1 to 10 seconds, with a ring on stage), co-host reactions and chat prompts, so a reading fills time without dead air.
 - **Live controls.** Read next, Pause or Resume, Skip layer (jumps straight on), Stop (silences instantly), Ask chat to wait, Call for next, Open show, Close show, Clean view. Keys: `N` `P` `S` `Esc` `W` `C` `H`.
 - **Stream-ready stage.** 16:9, dark studio, LIVE badge and clock, up-next line, a centre visual (Sun-sign emblem, score ring with top areas, or the card), progress through the four layers, a lower third and broadcast-style captions with the current word highlighted. Clean view shows only the stage, full window, with notices hidden. To come back: press `H`, double-click the stage, or move the mouse to the top-right corner and click "Exit clean view" (invisible until the mouse is there). The first few times, a short reminder shows in the corner.
@@ -47,6 +51,7 @@ Open `index.html` in a browser. It needs no internet connection and no other fil
 | `src/voice.js` | Speech engine: voices, sentence chunks, cancel, pause, word events, captions-only fallback, voice-safe text |
 | `src/hosts.js` | The two SVG co-hosts and their animation |
 | `src/readings.js` | Four-layer readings for people, pairs, questions and cards; show lines; date and chat-line parsing |
+| `src/report.js` | The printable A4 report for any entry |
 | `src/cards.js` | The 24 connection cards and their card faces |
 | `src/show.js`, `src/show.css`, `src/index.html` | Stage, queue, controls and settings |
 
