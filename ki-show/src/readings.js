@@ -234,6 +234,7 @@
 
   // ---------- pair ----------
   function pairReading(A, B, mode = 'love') {
+    if (BOND[mode]) return bondReading(A, B, mode);
     const r = rng(A.name + A.date + B.name + B.date + mode);
     const ca = chartOf(A), cb = chartOf(B);
     const res = CP.compare(ca, cb, mode);
@@ -301,6 +302,124 @@
     return { kind: 'pair', title: `${nA} and ${nB}`, subtitle: `${work ? 'Working partnership' : 'Connection'} · ${res.overall} out of 100 · ${CP.label(res.overall).text}`,
       intro: pick(r, PSTORY.intro), sections: build([surface, deeper, insight, reflect], ['Surface and vibe', 'Deeper dynamic', work ? 'Working insight' : 'Pairing insight', 'Reflection and next prompt']),
       visual: { type: 'pair', score: res.overall, label: CP.label(res.overall).text, areas: res.areas.map(a => ({ name: a.name, score: a.score })) } };
+  }
+
+  // ---------- friendship, family and conflict ----------
+  // Each bond type reads the love-mode areas that matter for it, under its own names.
+  const BOND = {
+    friendship: { title: 'Friendship', areas: { communication: 'Conversation and fun', growth: 'Growing together', values: 'Shared values', harmony: 'Handling disagreements', emotional: 'Emotional ease' } },
+    family: { title: 'Family bond', areas: { emotional: 'Emotional closeness', values: 'Shared values', harmony: 'Handling disagreements', communication: 'Understanding each other', commitment: 'Loyalty and duty' } },
+    conflict: { title: 'Conflict and resolution', areas: { harmony: 'Handling conflict', communication: 'Talking it through', emotional: 'Emotional safety' } }
+  };
+  const BOND_TIPS = {
+    friendship: {
+      communication: ['Have one real conversation a week, not just quick messages.', 'Plan something new together once a month, so the friendship keeps growing.'],
+      growth: ['Cheer each other on out loud when one of you takes a risk.', 'Learn something together: a class, a book, a trip.'],
+      values: ['Talk openly about what matters most to each of you, and respect the differences.', 'Do not make the other choose between you and their other friends.'],
+      harmony: ['When something bothers you, say it within a day, kindly and in private.', 'Agree that a disagreement is never the end of the friendship.'],
+      emotional: ['Ask "How are you really?" and wait for the real answer.', 'Show up in hard times, not only in good ones.']
+    },
+    family: {
+      emotional: ['Create one small ritual together: a weekly call, a shared meal, a walk.', 'Say the warm things out loud. Family often assumes them and never says them.'],
+      values: ['Accept that you can love each other and still live differently.', 'Focus on the values you share, and let the rest be personal.'],
+      harmony: ['Leave old arguments in the past. Discuss today, not every year at once.', 'Take a break when voices rise, and come back to it when calm.'],
+      communication: ['Ask before giving advice: "Do you want my opinion, or just my ear?"', 'Repeat back what you heard before you answer.'],
+      commitment: ['Agree who carries which responsibility, so nobody silently carries too much.', 'Thank each other for the duties you each take on.']
+    }
+  };
+  function bondReading(A, B, mode) {
+    const r = rng(A.name + A.date + B.name + B.date + mode);
+    const ca = chartOf(A), cb = chartOf(B), cfg = BOND[mode];
+    const res = CP.compare(ca, cb, 'love');
+    const nA = A.name || 'Person one', nB = B.name || 'Person two';
+    const sa = sign(ca, 'sun'), sb = sign(cb, 'sun');
+    const areas = res.areas.filter(a => cfg.areas[a.key]).map(a => ({ ...a, name: cfg.areas[a.key] })).sort((x, y) => y.score - x.score);
+    const score = Math.round(areas.reduce((t, a) => t + a.score, 0) / areas.length);
+    const lb = CP.label(score).text.toLowerCase();
+    const best = areas[0], low = areas[areas.length - 1];
+    const tone = k => ['trine', 'sextile'].includes(k) ? 'flow' : ['square', 'opposition'].includes(k) ? 'tension' : 'blend';
+    const sup = res.aspects.filter(x => x.weight > 0).sort((x, y) => y.weight - x.weight)[0];
+    const strains = res.aspects.filter(x => x.weight < 0).sort((x, y) => x.weight - y.weight);
+    const el = (c, k) => sign(c, k).element;
+    const moonEl = c => c.moonOptions ? E.SIGNS[c.moonOptions[0]].element : el(c, 'moon');
+    const heartOf = c => CN.SIGNS[c.moonOptions ? c.moonOptions[0] : signIdx(c, 'moon')];
+    const ll = (c, k) => T.LOVE_LANGUAGE[k === 'moon' ? moonEl(c) : el(c, k)];
+    const fight = (n, c) => `${n} ${lower1(CF.FIGHT[el(c, 'mars')]).replace(/\.$/, '')}`;
+    const readStrain = x => `${nA}'s ${P(x.a)} and ${nB}'s ${P(x.b)}. ${sentences(AT.readAspect(x.a, x.b, x.aspect.key, tone(x.aspect.key), [nA + "'s " + P(x.a), nB + "'s " + P(x.b)]), 2)}`;
+    let intro, surface, deeper, insight, reflect, labels;
+
+    if (mode === 'friendship') {
+      const idea = c => pick(r, CN.SIGNS[signIdx(c, 'sun')].dates);
+      intro = pick(r, [`This is the story of a friendship: ${nA} and ${nB}, ${an(sa.name)} and ${an(sb.name)}. Let us see what keeps these two coming back to each other.`,
+        `Some of the best stories are about friends. Tonight it is ${nA} and ${nB}, so let us read what this friendship is made of.`]);
+      surface = [`In the elements, that is ${sa.element} meeting ${sb.element}. ${elementPair(sa.element, sb.element)}`,
+        `As friends, you come out at ${score} out of 100, which reads as ${lb}.`,
+        `Your charts are ${res.similarity.score} percent alike. ${res.similarity.score >= 55 ? 'You probably finish each other\'s sentences.' : 'You bring each other into worlds you would not find alone.'}`];
+      deeper = [pick(r, [`So that is the friendship on the surface. But what really makes ${nA} and ${nB} click? Let us look underneath.`, `Every friendship has a secret ingredient. Let us find the one between ${nA} and ${nB}.`]),
+        `Your strongest area as friends is ${best.name.toLowerCase()}, at ${best.score}.`,
+        sup ? `The contact that bonds you: ${nA}'s ${P(sup.a)} meets ${nB}'s ${P(sup.b)}. ${sentences(AT.readAspect(sup.a, sup.b, sup.aspect.key, tone(sup.aspect.key), [nA + "'s " + P(sup.a), nB + "'s " + P(sup.b)]), 2)}` : '',
+        `The part that needs the most care is ${low.name.toLowerCase()}, at ${low.score}.`,
+        `Things you would love doing together: ${lower1(idea(ca)).replace(/\.$/, '')}, or ${lower1(idea(cb)).replace(/\.$/, '')}.`];
+      insight = [pick(r, [`Which brings us to the heart of it: what kind of friend is each of them?`, `Now, the real question in any friendship: who are you to each other when it counts?`]),
+        `${nA} shows friendship through ${ll(ca, 'venus').gives}, and needs ${ll(ca, 'moon').needs} from a friend.`,
+        `${nB} shows friendship through ${ll(cb, 'venus').gives}, and needs ${ll(cb, 'moon').needs}.`,
+        `When you disagree, ${fight(nA, ca)}, and ${fight(nB, cb)}. ${strains[0] ? CF.fixFor(strains[0].a, strains[0].b) : 'Say it early and kindly, and it stays small.'}`,
+        A.mbti && B.mbti && CN.mbtiMatch(A.mbti, B.mbti) ? `By personality type, ${A.mbti} with ${B.mbti}: ${CN.mbtiMatch(A.mbti, B.mbti).text}` : ''];
+      const tips = BOND_TIPS.friendship[low.key] || [];
+      reflect = [pick(r, [`Every good friendship story has a next chapter. Here is how ${nA} and ${nB} could write theirs.`, `So how do these two keep this friendship strong? Here is where I would start.`]),
+        tips.join(' '), `A question for both of you: ${pick(r, ['When did you last tell each other what this friendship means to you?', 'What adventure have you been meaning to have together?'])}`,
+        `Chat, tag the friend you would want a reading with. ${line('next', {}, r)}`];
+      labels = ['Surface and vibe', 'What makes it click', 'Friendship insight', 'Reflection and next prompt'];
+    } else if (mode === 'family') {
+      const moonPair = moonEl(ca) === moonEl(cb) ? 'Your Moons share an element, so the emotional climate between you feels familiar, even when you disagree.'
+        : COMPLEMENT[moonEl(ca)] === moonEl(cb) ? 'Your Moons complement each other, so home feels warmer when you are both in it.'
+        : `Your Moons speak different emotional languages, ${moonEl(ca)} and ${moonEl(cb)}, so you may need to translate feelings for each other.`;
+      intro = pick(r, [`Family is the first story we are written into. Tonight we read the bond between ${nA} and ${nB}.`,
+        `Some stories we choose, and some we are born into. This is the family story of ${nA} and ${nB}.`]);
+      surface = [`In the elements, that is ${sa.element} meeting ${sb.element}. ${elementPair(sa.element, sb.element)}`,
+        `As family, your bond comes out at ${score} out of 100, which reads as ${lb}.`, moonPair];
+      deeper = [pick(r, [`That is how the bond looks from the outside. But family is never just the surface, so let us look at what each of them carries underneath.`, `Every family has its unspoken patterns. Let us gently look at the ones between ${nA} and ${nB}.`]),
+        `Your strongest area is ${best.name.toLowerCase()}, at ${best.score}.`,
+        sup ? `What holds you together: ${nA}'s ${P(sup.a)} meets ${nB}'s ${P(sup.b)}. ${sentences(AT.readAspect(sup.a, sup.b, sup.aspect.key, tone(sup.aspect.key), [nA + "'s " + P(sup.a), nB + "'s " + P(sup.b)]), 2)}` : '',
+        `The area that needs the most care is ${low.name.toLowerCase()}, at ${low.score}. In families this is usually old and familiar, which also means it can change slowly with patience.`];
+      insight = [pick(r, [`Which brings us to what matters most at home: what each of them needs to feel safe and loved.`, `So here is the heart of this family story: how ${nA} and ${nB} can take care of each other.`]),
+        `To feel at home, ${nA} needs ${lower1(heartOf(ca).needs).replace(/\.$/, '')}, and shows care through ${ll(ca, 'venus').gives}.`,
+        `To feel at home, ${nB} needs ${lower1(heartOf(cb).needs).replace(/\.$/, '')}, and shows care through ${ll(cb, 'venus').gives}.`,
+        `Under stress, ${fight(nA, ca)}, and ${fight(nB, cb)}. What calms ${nA} is ${CF.CALM[moonEl(ca)]}. What calms ${nB} is ${CF.CALM[moonEl(cb)]}.`];
+      const tips = BOND_TIPS.family[low.key] || [];
+      reflect = [pick(r, [`Family stories are long, and there is always another chapter. Here is how ${nA} and ${nB} could begin the next one.`, `So what can this family do with all of this? Here is where I would start.`]),
+        tips.join(' '), `A question for both of you: ${pick(r, ['What is one family tradition you could start, or bring back?', 'What have you never thanked each other for?'])}`,
+        `Chat, is there someone in your family you would love a reading with? ${line('next', {}, r)}`];
+      labels = ['Surface and vibe', 'The family pattern', 'What each needs', 'Reflection and next prompt'];
+    } else {
+      // Fighting style comes from Mars, so the bridge uses the Mars elements, like the layer before it.
+      const ma = el(ca, 'mars'), mb = el(cb, 'mars');
+      const bridge = ma === mb ? `You argue in the same style, both ${ma}. You understand each other's anger, but you can also escalate together, so one of you has to be the first to slow down.` : CF.bridge(ma, mb);
+      const modeLine = sa.mode === sb.mode ? `You are both ${sa.mode}, so you tend to dig in the same way. Agree in advance who calls the pause.` : (CF.modeBridge(sa.mode, sb.mode) || '');
+      intro = pick(r, [`Every close bond has a fault line. Tonight we look at the one between ${nA} and ${nB}, not to blame anyone, but to understand it and find the way back to each other.`,
+        `This is a story about friction, and about repair. ${nA} and ${nB}, let us look at what happens when you clash, and how you can come back together.`]);
+      surface = [`In the elements, that is ${sa.element} meeting ${sb.element}. ${elementPair(sa.element, sb.element)}`,
+        (h => `On handling conflict, you come out at ${h} out of 100, which reads as ${CP.label(h).text.toLowerCase()}.`)(areas.find(a => a.key === 'harmony').score),
+        strains.length ? `There ${strains.length === 1 ? 'is one contact' : `are ${strains.length} contacts`} between your charts that can spark friction.` : 'Few contacts between your charts create friction on their own, so most of the tension comes from how differently you each handle stress.'];
+      deeper = [pick(r, [`So that is the shape of the friction. Now let us see what actually happens inside each of them when a disagreement starts.`, `Every argument has two inner stories. Here are the ones of ${nA} and ${nB}.`]),
+        `${upper1(fight(nA, ca))}.`, `${upper1(fight(nB, cb))}.`,
+        strains[0] ? `The main friction point: ${readStrain(strains[0])}` : '',
+        strains[1] ? `And a second one: ${nA}'s ${P(strains[1].a)} and ${nB}'s ${P(strains[1].b)}. ${CF.fixFor(strains[1].a, strains[1].b)}` : ''];
+      insight = [pick(r, [`Knowing how each of them fights, here is the bridge between ${nA} and ${nB}.`, `So how do two people who fight so differently find the way back? Here is the bridge.`]),
+        bridge, modeLine,
+        `To calm ${nA}: ${CF.CALM[moonEl(ca)]}. To calm ${nB}: ${CF.CALM[moonEl(cb)]}.`,
+        `How to talk to ${nA}: ${lower1(CF.TALK[el(ca, 'mercury')])} How to talk to ${nB}: ${lower1(CF.TALK[el(cb, 'mercury')])}`,
+        strains[0] ? `And the specific fix for your main friction point: ${CF.fixFor(strains[0].a, strains[0].b)}` : ''];
+      reflect = [pick(r, [`Understanding is only half of the story. The other half is what ${nA} and ${nB} do next, so here are the steps.`, `So how does this story end? With repair. Here is how to do it, step by step.`]),
+        ...CF.STEPS.love.slice(0, 4).map((t, i) => `Step ${i + 1}: ${t}`),
+        CF.TIMING[1] || '',
+        'One more thing: if a conflict ever involves fear, threats or harm, that is not a matter for a reading. Please reach out to someone you trust or to local support services.',
+        `Chat, what is one thing that always helps you make up after a fight? ${line('next', {}, r)}`];
+      labels = ['The shape of the friction', 'How each one fights', 'The bridge between you', 'Steps to repair'];
+    }
+    const sec = [surface, deeper, insight, reflect].map(x => x.filter(Boolean));
+    return { kind: 'pair', title: `${nA} and ${nB}`, subtitle: `${cfg.title} · ${score} out of 100 · ${CP.label(score).text}`,
+      intro, sections: build(sec, labels), visual: { type: 'pair', score, label: CP.label(score).text, areas: areas.map(a => ({ name: a.name, score: a.score })) } };
   }
 
   // ---------- card and question ----------
@@ -380,7 +499,10 @@
       if (two && !one) { dates.push(two); i++; } else if (one) dates.push(one);
     }
     const time = rest.find(x => /^\d{1,2}:\d{2}$/.test(x));
-    if (names.length === 2 && dates.length >= 2) return { type: 'pair', mode: /\bwork|business|biz\b/i.test(s) ? 'work' : 'love', a: { name: names[0], date: dates[0] }, b: { name: names[1], date: dates[1] } };
+    if (names.length === 2 && dates.length >= 2) {
+      const mode = /\b(work|business|biz)\b/i.test(s) ? 'work' : /\b(friend|friends|friendship)\b/i.test(s) ? 'friendship' : /\b(family|mother|father|mum|mom|dad|sister|brother|sibling|parent)\b/i.test(s) ? 'family' : /\b(conflict|fight|argue|argument|fighting)\b/i.test(s) ? 'conflict' : 'love';
+      return { type: 'pair', mode, a: { name: names[0], date: dates[0] }, b: { name: names[1], date: dates[1] } };
+    }
     if (dates.length) return { type: 'person', person: { name: names[0], date: dates[0], time: time || '' } };
     // No date: "Name, question" or a line ending in a question mark is a question; anything else is not understood.
     if (rest.length && /[a-z]{3,}/i.test(rest.join(' '))) return { type: 'question', name: names[0], question: rest.join(', ') };
@@ -388,5 +510,6 @@
     return null;
   }
 
-  root.KIReadings = { reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
+  const PAIR_MODES = { love: 'Love and relationship', work: 'Business and work partners', friendship: 'Friendship', family: 'Family', conflict: 'Conflict and resolution' };
+  root.KIReadings = { PAIR_MODES, reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
 })(typeof window !== 'undefined' ? window : globalThis);

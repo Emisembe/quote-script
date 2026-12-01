@@ -16,12 +16,15 @@
   const DEFAULTS = {
     title: 'Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
     stage: 'both', hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
-    hosts: { lady: { name: 'Amara', voice: '', rate: 0.95, pitch: 1, volume: 1 }, guy: { name: 'Kwame', voice: '', rate: 0.93, pitch: 1, volume: 1 } }
+    // Two seats on stage ("lady" = left seat, "guy" = right seat), each with a character from the cast.
+    hosts: { lady: { character: 'amara', name: 'Amara', voice: '', rate: 0.95, pitch: 1, volume: 1 }, guy: { character: 'kwame', name: 'Kwame', voice: '', rate: 0.93, pitch: 1, volume: 1 } }
   };
   const saved = store.get('settings', {});
   const S = { ...DEFAULTS, ...saved, hosts: { lady: { ...DEFAULTS.hosts.lady, ...(saved.hosts || {}).lady }, guy: { ...DEFAULTS.hosts.guy, ...(saved.hosts || {}).guy } } };
   // Earlier versions were called "KI Reading Room" and shifted pitch, which makes natural voices sound artificial.
   if (S.title === 'KI Reading Room') S.title = 'Reading Room';
+  if (!S.hosts.lady.character) S.hosts.lady.character = 'amara';
+  if (!S.hosts.guy.character) S.hosts.guy.character = 'kwame';
   if (S.hosts.lady.pitch === 1.05) S.hosts.lady.pitch = 1;
   if (S.hosts.guy.pitch === 0.95) S.hosts.guy.pitch = 1;
   const saveSettings = () => store.set('settings', S);
@@ -30,7 +33,8 @@
   let readCount = 0, leadToggle = 0, lastTitle = '', lastEnd = 0;
 
   // ---------- hosts ----------
-  const hosts = { lady: H.create($('#host-lady'), 'lady'), guy: H.create($('#host-guy'), 'guy') };
+  const castOf = id => H.CAST.find(c => c.id === id) || H.CAST[0];
+  const hosts = { lady: H.create($('#host-lady'), S.hosts.lady.character), guy: H.create($('#host-guy'), S.hosts.guy.character) };
   H.start();
   const other = k => (k === 'lady' ? 'guy' : 'lady');
 
@@ -227,7 +231,7 @@
   // ---------- queue ----------
   const fmtDate = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } };
   function labelFor(e) {
-    if (e.type === 'pair') return `${e.a.name} & ${e.b.name} · ${e.mode === 'work' ? 'work' : 'love'}`;
+    if (e.type === 'pair') return `${e.a.name} & ${e.b.name} · ${({ love: 'love', work: 'work', friendship: 'friends', family: 'family', conflict: 'conflict' })[e.mode] || 'love'}`;
     if (e.type === 'card') return `Card${e.name ? ' · ' + e.name : ''}${Number.isInteger(e.card) ? ' · ' + KC.CARDS[e.card].name : ''}`;
     if (e.type === 'question') return `${e.name || (e.person && e.person.name) || 'Question'} · ${e.question}`;
     const p = e.person; return `${p.name} · ${fmtDate(p.date)}${p.time ? ' ' + p.time : ''}`;
@@ -275,7 +279,7 @@
     const f = $('#entry-form');
     const actions = `<div class="form-actions"><button class="btn" type="submit" name="add">Add to queue</button><button class="btn primary" type="submit" name="now" value="1">Read now</button></div>`;
     if (entryType === 'person') f.innerHTML = personFields('', '') + `<label class="field">Question (optional)<input type="text" name="question" placeholder="For example: What kind of partner suits me?"></label>` + actions;
-    if (entryType === 'pair') f.innerHTML = personFields('a', 'Person one') + personFields('b', 'Person two') + `<label class="field">Reading type<select name="mode"><option value="love">Love and relationship</option><option value="work">Business and work partners</option></select></label>` + actions;
+    if (entryType === 'pair') f.innerHTML = personFields('a', 'Person one') + personFields('b', 'Person two') + `<label class="field">Reading type<select name="mode">${Object.entries(R.PAIR_MODES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>` + actions;
     if (entryType === 'question') f.innerHTML = `<label class="field">Question<input type="text" name="question" placeholder="Type the question from chat"></label><div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Birthdate (optional)<input type="text" name="date" placeholder="15.09.1990"></label></div><p class="hint">With a birthdate the answer uses their chart; without one, a card is drawn.</p>` + actions;
     if (entryType === 'card') f.innerHTML = `<div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Card<select name="card"><option value="">Draw at random</option>${KC.CARDS.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('')}</select></label></div><label class="field">Question (optional)<input type="text" name="question"></label>` + actions;
     f.querySelectorAll('[data-place]').forEach(attachPlace);
@@ -349,7 +353,8 @@
     const nice = v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online\s+\(Natural\)/, '').replace(/\s+-\s+/, ', '));
     const opts = sel => voices.length ? TIERS.map(([t, label]) => { const vs = voices.filter(v => V.quality(v) === t); return vs.length ? `<optgroup label="${label}">${vs.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${nice(v)} · ${esc(v.lang)}</option>`).join('')}</optgroup>` : ''; }).join('') : '<option value="">No voices found</option>';
     $('#host-settings').innerHTML = ['lady', 'guy'].map(k => { const h = S.hosts[k]; return `<div class="host-card" data-host="${k}">
-      <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Lady KI' : 'Guy KI'}</h3>
+      <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Left seat' : 'Right seat'}</h3>
+      <label class="field">Character<select data-k="character">${H.CAST.map(c => `<option value="${c.id}" ${c.id === h.character ? 'selected' : ''}>${esc(c.name)} · ${esc(c.label)}</option>`).join('')}</select></label>
       <label class="field">Name<input type="text" data-k="name" value="${esc(h.name)}"></label>
       <label class="field">Voice<select data-k="voice">${opts(h.voice)}</select></label>
       <label class="field inline">Rate<input type="range" data-k="rate" min="0.6" max="1.4" step="0.05" value="${h.rate}"><output>${h.rate}</output></label>
@@ -372,6 +377,7 @@
     const card = e.target.closest('[data-host]'); if (!card) return;
     const k = card.dataset.host, key = e.target.dataset.k; if (!key) return;
     S.hosts[k][key] = e.target.type === 'range' ? +e.target.value : e.target.value;
+    if (key === 'character') { setCharacter(k, e.target.value); return; }
     if (key === 'voice') { saveSettings(); renderHostSettings(); return; }
     if (e.target.type === 'range') e.target.nextElementSibling.textContent = e.target.value;
     if (key === 'name') { $('#name-' + k).textContent = e.target.value; applyShow(); }
@@ -382,6 +388,15 @@
     busy = true; stopAll = false; const k = b.dataset.test;
     await say(k, `Hello chat, I am ${S.hosts[k].name}. Welcome to ${S.title}.`); clearCaption(); busy = false;
   });
+  // Put a different character in a seat: redraw them, and take their default name and voice.
+  function setCharacter(seat, id) {
+    if (busy) { stop(); }
+    const c = castOf(id);
+    S.hosts[seat] = { ...S.hosts[seat], character: c.id, name: c.name, voice: V.voices().length ? V.pickDefault(c.id, S.hosts[other(seat)].voice) : '' };
+    hosts[seat] = H.create($('#host-' + seat), c.id);
+    saveSettings(); applyShow(); renderHostSettings();
+    toast(`${c.name} is now in the ${seat === 'lady' ? 'left' : 'right'} seat`);
+  }
   $('#speaker-mode').addEventListener('change', e => { S.speaker = e.target.value; saveSettings(); });
   $('#on-stage').addEventListener('click', e => {
     const b = e.target.closest('[data-stage]'); if (!b) return;
@@ -389,8 +404,8 @@
   });
   V.onVoices(() => {
     let changed = false;
-    if (!S.hosts.lady.voice || !V.voices().some(v => v.voiceURI === S.hosts.lady.voice)) { S.hosts.lady.voice = V.pickDefault('lady'); changed = true; }
-    if (!S.hosts.guy.voice || !V.voices().some(v => v.voiceURI === S.hosts.guy.voice)) { S.hosts.guy.voice = V.pickDefault('guy', S.hosts.lady.voice); changed = true; }
+    if (!S.hosts.lady.voice || !V.voices().some(v => v.voiceURI === S.hosts.lady.voice)) { S.hosts.lady.voice = V.pickDefault(S.hosts.lady.character); changed = true; }
+    if (!S.hosts.guy.voice || !V.voices().some(v => v.voiceURI === S.hosts.guy.voice)) { S.hosts.guy.voice = V.pickDefault(S.hosts.guy.character, S.hosts.lady.voice); changed = true; }
     if (changed) saveSettings();
     renderHostSettings();
   });
@@ -406,6 +421,8 @@
     $('#on-stage [data-stage=lady]').textContent = `${S.hosts.lady.name} only`;
     $('#on-stage [data-stage=guy]').textContent = `${S.hosts.guy.name} only`;
     $('#speaker-mode').disabled = S.stage !== 'both';
+    $('#speaker-mode option[value=lady]').textContent = `${S.hosts.lady.name} only (left seat)`;
+    $('#speaker-mode option[value=guy]').textContent = `${S.hosts.guy.name} only (right seat)`;
     $('#speaker-note').hidden = S.stage === 'both';
     V.setSilent(S.silent);
     $('#beat-len-out').textContent = S.beatLen + ' s';
@@ -426,8 +443,19 @@
     document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t));
     document.querySelectorAll('.tabpanel').forEach(p => { p.hidden = p.id !== 'tab-' + t.dataset.tab; });
   });
-  // Notices are hidden in clean view so they never appear on the captured stage.
-  function toggleClean() { document.body.classList.toggle('clean'); }
+  // Notices are hidden in clean view so they never appear on the captured stage. The first few
+  // times, a short hint says how to come back.
+  function toggleClean() {
+    const on = document.body.classList.toggle('clean');
+    const hint = $('#clean-hint');
+    if (on && store.get('cleanHints', 0) < 3) {
+      store.set('cleanHints', store.get('cleanHints', 0) + 1);
+      hint.hidden = false; hint.style.animation = 'none'; void hint.offsetWidth; hint.style.animation = '';
+      clearTimeout(hint._t); hint._t = setTimeout(() => { hint.hidden = true; }, 3300);
+    } else hint.hidden = true;
+  }
+  $('#clean-exit').addEventListener('click', () => { if (document.body.classList.contains('clean')) toggleClean(); });
+  $('#stage').addEventListener('dblclick', () => { if (document.body.classList.contains('clean')) toggleClean(); });
   const ACT = { next: readNext, pause: togglePause, skip, stop, hold: () => oneLiner('hold', { name: currentName() }), call: () => oneLiner('next'), open: () => oneLiner('open'), close: () => oneLiner('close'), clean: toggleClean };
   const currentName = () => (queue.find(q => q.status === 'reading') || queue.find(q => q.status === 'waiting') || { label: 'our next guest' }).label.split(' · ')[0];
   $('#transport').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](); });

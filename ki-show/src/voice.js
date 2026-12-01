@@ -7,11 +7,18 @@
   'use strict';
   const synth = root.speechSynthesis || null;
 
-  // Preferred voices, best first. African English voices come first (Edge "Natural" voices),
-  // then natural British and American voices, then common system voices.
+  // Preferred voices per character, best first: voices that match the character's background,
+  // then natural voices of the same gender, then common system voices.
+  const FEMALE = [/Emma/i, /Sonia/i, /Libby/i, /Ava\b/i, /Jenny/i, /Aria/i, /Natasha/i, /Google UK English Female/i, /Samantha/i, /Serena/i, /Zira/i, /\bfemale\b/i];
+  const MALE = [/Andrew/i, /Ryan/i, /Brian/i, /\bGuy\b/i, /Christopher/i, /Davis/i, /William/i, /Google UK English Male/i, /Daniel/i, /David/i, /Mark\b/i, /\bmale\b/i];
   const PREF = {
-    lady: [/Asilia/i, /Ezinne/i, /Leah/i, /Imani/i, /Emma/i, /Sonia/i, /Libby/i, /Maisie/i, /Ava\b/i, /Jenny/i, /Aria/i, /Natasha/i, /Google UK English Female/i, /Samantha/i, /Serena/i, /Zira/i, /\bfemale\b/i],
-    guy: [/Chilemba/i, /Abeo/i, /Luke/i, /Elimu/i, /Andrew/i, /Ryan/i, /Brian/i, /Thomas/i, /\bGuy\b/i, /Christopher/i, /Davis/i, /William/i, /Google UK English Male/i, /Daniel/i, /David/i, /Mark\b/i, /\bmale\b/i]
+    amara: [/Asilia/i, /Ezinne/i, /Leah/i, /Imani/i, ...FEMALE],
+    kwame: [/Chilemba/i, /Abeo/i, /Luke/i, /Elimu/i, ...MALE],
+    charlotte: [/Sonia/i, /Libby/i, /Maisie/i, /Hollie/i, /Bella/i, /Google UK English Female/i, /Serena/i, /Kate\b/i, ...FEMALE],
+    james: [/Ryan/i, /Thomas/i, /Oliver/i, /Alfie/i, /Elliot/i, /Ethan/i, /Noah/i, /Google UK English Male/i, /Daniel/i, /Arthur/i, ...MALE],
+    mei: [/Luna/i, /\bYan\b/i, /Rosa/i, /Neerja/i, /Tingting/i, ...FEMALE],
+    arjun: [/Prabhat/i, /Rishi/i, /Wayne/i, /\bSam\b/i, /\bJames\b.*Philippines/i, ...MALE],
+    lady: FEMALE, guy: MALE
   };
 
   let voiceList = [];
@@ -25,13 +32,13 @@
 
   function onVoices(fn) { listeners.push(fn); if (voiceList.length) fn(voiceList); }
   function voices() { return voiceList; }
-  // Best default voice for a host ('lady' or 'guy'): the most natural voice first, then the
+  // Best default voice for a character (see PREF): the most natural voice first, then the
   // preferred names in order, avoiding the other host's voice when possible.
   function pickDefault(kind, avoid) {
     const en = voiceList.filter(v => /^en/i.test(v.lang) && v.voiceURI !== avoid);
     for (const tier of ['natural', 'good', 'basic']) {
       const pool = en.filter(v => quality(v) === tier);
-      for (const re of PREF[kind]) { const v = pool.find(x => re.test(x.name)); if (v) return v.voiceURI; }
+      for (const re of PREF[kind] || PREF.lady) { const v = pool.find(x => re.test(x.name)); if (v) return v.voiceURI; }
     }
     const other = en.find(v => quality(v) === 'natural') || en[0] || voiceList[0];
     return other ? other.voiceURI : '';

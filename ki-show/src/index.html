@@ -51,7 +51,7 @@
       <button class="btn ghost" type="button" data-act="open">Open show</button>
       <button class="btn ghost" type="button" data-act="close">Close show</button>
       <span class="sep"></span>
-      <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture (H)">Clean view</button>
+      <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture. To come back: press H, double-click the stage, or move the mouse to the top-right corner.">Clean view</button>
       <span class="status" id="status" role="status">Ready</span>
     </div>
   </main>
@@ -77,7 +77,7 @@
 
       <details class="bulk">
         <summary>Paste several from chat</summary>
-        <p class="hint">One per line. Examples:<br><code>Wanjiru, 15.09.1990</code><br><code>Amina &amp; Brian, 04.03.1992, 20.11.1988</code><br><code>Kofi &amp; Zawadi, 1985-06-01, 1993-12-12, work</code><br><code>? Will I find love this year</code></p>
+        <p class="hint">One per line. Examples:<br><code>Wanjiru, 15.09.1990</code><br><code>Amina &amp; Brian, 04.03.1992, 20.11.1988</code><br><code>Kofi &amp; Zawadi, 1985-06-01, 1993-12-12, work</code><br><code>Njeri &amp; Wambui, 02.05.1994, 11.08.1996, friends</code><br>Also: <code>family</code> or <code>conflict</code> at the end.<br><code>? Will I find love this year</code></p>
         <textarea id="bulk" rows="5" placeholder="Name, birthdate"></textarea>
         <button class="btn" type="button" id="bulk-add">Add all to queue</button>
         <p class="hint" id="bulk-note"></p>
@@ -88,7 +88,7 @@
     </section>
 
     <section class="tabpanel" id="tab-hosts" hidden>
-      <h2>Co-hosts and voices</h2>
+      <h2>Hosts and voices</h2>
       <div class="field">On stage
         <div class="seg seg3" id="on-stage" role="group" aria-label="Hosts on stage">
           <button type="button" data-stage="both" aria-pressed="true">Both</button>
@@ -100,8 +100,8 @@
         <select id="speaker-mode">
           <option value="cohost">Co-hosting (lead reads, partner reacts and closes)</option>
           <option value="alternate">Alternate layer by layer</option>
-          <option value="lady">Lady KI only</option>
-          <option value="guy">Guy KI only</option>
+          <option value="lady">Left seat only</option>
+          <option value="guy">Right seat only</option>
         </select>
       </label>
       <p class="hint" id="speaker-note" hidden>One host is on stage, so they read every layer, welcome the chat and handle requests themselves.</p>
@@ -122,7 +122,7 @@
       <label class="check"><input type="checkbox" id="set-reminder"> Spoken reflection reminder every 5 readings</label>
       <label class="check"><input type="checkbox" id="set-captions"> Show captions on stage</label>
       <label class="check"><input type="checkbox" id="set-silent"> Captions only (no voice)</label>
-      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p></div>
+      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p><p>To leave clean view: press <kbd>H</kbd>, double-click the stage, or move the mouse to the top-right corner and click "Exit clean view".</p></div>
     </section>
 
     <section class="tabpanel" id="tab-script" hidden>
@@ -131,6 +131,8 @@
     </section>
   </aside>
 </div>
+<button class="clean-exit" id="clean-exit" type="button">Exit clean view</button>
+<div class="clean-hint" id="clean-hint" hidden>Clean view · press <kbd>H</kbd>, double-click the stage, or move the mouse to this corner to come back</div>
 <div class="toast" id="toast" hidden></div>
 
 <script src="../../birth-chart/src/vendor/astronomy.browser.min.js"></script>

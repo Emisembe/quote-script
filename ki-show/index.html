@@ -209,6 +209,15 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
 .stage.solo .center, .stage.solo .layers { left: 38cqw; right: 3cqw; }
 .stage.solo .mini-areas { width: 36cqw; }
 
+/* Ways back from clean view that viewers never see: the exit button stays invisible until the
+   mouse reaches the top-right corner; a short hint shows the first few times only. */
+.clean-exit { display: none; }
+body.clean .clean-exit { display: block; position: fixed; top: 0; right: 0; z-index: 60; padding: 14px 18px 22px 40px; border: 0; border-bottom-left-radius: 14px;
+  background: #111725EE; color: var(--ink); font: 600 14px var(--sans); cursor: pointer; opacity: 0; transition: opacity .2s; }
+body.clean .clean-exit:hover, body.clean .clean-exit:focus-visible { opacity: 1; }
+.clean-hint { position: fixed; top: 12px; right: 12px; z-index: 61; pointer-events: none; max-width: 320px; padding: 10px 14px; border-radius: 10px; background: #111725F2; border: 1px solid var(--line-2); font-size: 13.5px; color: var(--ink-2); box-shadow: 0 8px 30px #0008; animation: hintout 3.2s ease forwards; }
+@keyframes hintout { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
 </style>
 </head>
 <body>
@@ -255,7 +264,7 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
       <button class="btn ghost" type="button" data-act="open">Open show</button>
       <button class="btn ghost" type="button" data-act="close">Close show</button>
       <span class="sep"></span>
-      <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture (H)">Clean view</button>
+      <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture. To come back: press H, double-click the stage, or move the mouse to the top-right corner.">Clean view</button>
       <span class="status" id="status" role="status">Ready</span>
     </div>
   </main>
@@ -281,7 +290,7 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
 
       <details class="bulk">
         <summary>Paste several from chat</summary>
-        <p class="hint">One per line. Examples:<br><code>Wanjiru, 15.09.1990</code><br><code>Amina &amp; Brian, 04.03.1992, 20.11.1988</code><br><code>Kofi &amp; Zawadi, 1985-06-01, 1993-12-12, work</code><br><code>? Will I find love this year</code></p>
+        <p class="hint">One per line. Examples:<br><code>Wanjiru, 15.09.1990</code><br><code>Amina &amp; Brian, 04.03.1992, 20.11.1988</code><br><code>Kofi &amp; Zawadi, 1985-06-01, 1993-12-12, work</code><br><code>Njeri &amp; Wambui, 02.05.1994, 11.08.1996, friends</code><br>Also: <code>family</code> or <code>conflict</code> at the end.<br><code>? Will I find love this year</code></p>
         <textarea id="bulk" rows="5" placeholder="Name, birthdate"></textarea>
         <button class="btn" type="button" id="bulk-add">Add all to queue</button>
         <p class="hint" id="bulk-note"></p>
@@ -292,7 +301,7 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
     </section>
 
     <section class="tabpanel" id="tab-hosts" hidden>
-      <h2>Co-hosts and voices</h2>
+      <h2>Hosts and voices</h2>
       <div class="field">On stage
         <div class="seg seg3" id="on-stage" role="group" aria-label="Hosts on stage">
           <button type="button" data-stage="both" aria-pressed="true">Both</button>
@@ -304,8 +313,8 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
         <select id="speaker-mode">
           <option value="cohost">Co-hosting (lead reads, partner reacts and closes)</option>
           <option value="alternate">Alternate layer by layer</option>
-          <option value="lady">Lady KI only</option>
-          <option value="guy">Guy KI only</option>
+          <option value="lady">Left seat only</option>
+          <option value="guy">Right seat only</option>
         </select>
       </label>
       <p class="hint" id="speaker-note" hidden>One host is on stage, so they read every layer, welcome the chat and handle requests themselves.</p>
@@ -326,7 +335,7 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
       <label class="check"><input type="checkbox" id="set-reminder"> Spoken reflection reminder every 5 readings</label>
       <label class="check"><input type="checkbox" id="set-captions"> Show captions on stage</label>
       <label class="check"><input type="checkbox" id="set-silent"> Captions only (no voice)</label>
-      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p></div>
+      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p><p>To leave clean view: press <kbd>H</kbd>, double-click the stage, or move the mouse to the top-right corner and click "Exit clean view".</p></div>
     </section>
 
     <section class="tabpanel" id="tab-script" hidden>
@@ -335,6 +344,8 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
     </section>
   </aside>
 </div>
+<button class="clean-exit" id="clean-exit" type="button">Exit clean view</button>
+<div class="clean-hint" id="clean-hint" hidden>Clean view · press <kbd>H</kbd>, double-click the stage, or move the mouse to this corner to come back</div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -3662,11 +3673,18 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   'use strict';
   const synth = root.speechSynthesis || null;
 
-  // Preferred voices, best first. African English voices come first (Edge "Natural" voices),
-  // then natural British and American voices, then common system voices.
+  // Preferred voices per character, best first: voices that match the character's background,
+  // then natural voices of the same gender, then common system voices.
+  const FEMALE = [/Emma/i, /Sonia/i, /Libby/i, /Ava\b/i, /Jenny/i, /Aria/i, /Natasha/i, /Google UK English Female/i, /Samantha/i, /Serena/i, /Zira/i, /\bfemale\b/i];
+  const MALE = [/Andrew/i, /Ryan/i, /Brian/i, /\bGuy\b/i, /Christopher/i, /Davis/i, /William/i, /Google UK English Male/i, /Daniel/i, /David/i, /Mark\b/i, /\bmale\b/i];
   const PREF = {
-    lady: [/Asilia/i, /Ezinne/i, /Leah/i, /Imani/i, /Emma/i, /Sonia/i, /Libby/i, /Maisie/i, /Ava\b/i, /Jenny/i, /Aria/i, /Natasha/i, /Google UK English Female/i, /Samantha/i, /Serena/i, /Zira/i, /\bfemale\b/i],
-    guy: [/Chilemba/i, /Abeo/i, /Luke/i, /Elimu/i, /Andrew/i, /Ryan/i, /Brian/i, /Thomas/i, /\bGuy\b/i, /Christopher/i, /Davis/i, /William/i, /Google UK English Male/i, /Daniel/i, /David/i, /Mark\b/i, /\bmale\b/i]
+    amara: [/Asilia/i, /Ezinne/i, /Leah/i, /Imani/i, ...FEMALE],
+    kwame: [/Chilemba/i, /Abeo/i, /Luke/i, /Elimu/i, ...MALE],
+    charlotte: [/Sonia/i, /Libby/i, /Maisie/i, /Hollie/i, /Bella/i, /Google UK English Female/i, /Serena/i, /Kate\b/i, ...FEMALE],
+    james: [/Ryan/i, /Thomas/i, /Oliver/i, /Alfie/i, /Elliot/i, /Ethan/i, /Noah/i, /Google UK English Male/i, /Daniel/i, /Arthur/i, ...MALE],
+    mei: [/Luna/i, /\bYan\b/i, /Rosa/i, /Neerja/i, /Tingting/i, ...FEMALE],
+    arjun: [/Prabhat/i, /Rishi/i, /Wayne/i, /\bSam\b/i, /\bJames\b.*Philippines/i, ...MALE],
+    lady: FEMALE, guy: MALE
   };
 
   let voiceList = [];
@@ -3680,13 +3698,13 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
 
   function onVoices(fn) { listeners.push(fn); if (voiceList.length) fn(voiceList); }
   function voices() { return voiceList; }
-  // Best default voice for a host ('lady' or 'guy'): the most natural voice first, then the
+  // Best default voice for a character (see PREF): the most natural voice first, then the
   // preferred names in order, avoiding the other host's voice when possible.
   function pickDefault(kind, avoid) {
     const en = voiceList.filter(v => /^en/i.test(v.lang) && v.voiceURI !== avoid);
     for (const tier of ['natural', 'good', 'basic']) {
       const pool = en.filter(v => quality(v) === tier);
-      for (const re of PREF[kind]) { const v = pool.find(x => re.test(x.name)); if (v) return v.voiceURI; }
+      for (const re of PREF[kind] || PREF.lady) { const v = pool.find(x => re.test(x.name)); if (v) return v.voiceURI; }
     }
     const other = en.find(v => quality(v) === 'natural') || en[0] || voiceList[0];
     return other ? other.voiceURI : '';
@@ -3855,198 +3873,289 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
 <script>
 /* hosts.js */
 /*
- * The two KI co-hosts: layered SVG portraits (an African woman and an African man) with
+ * The KI co-hosts: layered SVG portraits of a cast of characters (African, British and Asian
+ * women and men) with
  * breathing, head movement, natural blinking, eye movement, expressive brows and lip sync
  * driven by spoken words. One animation loop drives every host on the page.
  */
 (function (root) {
   'use strict';
-  const NS = 'http://www.w3.org/2000/svg';
   const f = n => Math.round(n * 10) / 10;
 
-  // Proportions shared by both faces (viewBox 400 x 520).
+  // Proportions shared by every face (viewBox 400 x 520).
   const EYE = { y: 258, lx: 162, rx: 238, w: 23, top: 245, bottom: 266 };
+  const FACE_F = 'M200,146 C256,146 290,186 291,244 C292,294 279,334 257,364 C239,389 221,402 200,404 C179,402 161,389 143,364 C121,334 108,294 109,244 C110,186 144,146 200,146 Z';
+  const FACE_M = 'M200,140 C262,140 298,182 299,240 C300,296 290,334 270,366 C251,394 227,408 200,410 C173,408 149,394 130,366 C110,334 100,296 101,240 C102,182 138,140 200,140 Z';
+  const gold = id => `<linearGradient id="${id}-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE9A8"/><stop offset=".45" stop-color="#D9A333"/><stop offset="1" stop-color="#8A5E12"/></linearGradient>`;
+  const hairGrad = (id, c) => `<linearGradient id="${id}-hair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[2]}"/><stop offset=".45" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>`;
+  const texture = (id, name, base, a, b) => `<pattern id="${id}-${name}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="${base}"/><circle cx="1.6" cy="1.6" r="1.2" fill="${a}"/><circle cx="4.6" cy="4.4" r="1" fill="${b}"/></pattern>`;
+  const earsPlain = id => `<path d="M103,250 C88,252 86,292 104,300 C112,286 112,262 103,250 Z" fill="url(#${id}-skin)"/><path d="M297,250 C312,252 314,292 296,300 C288,286 288,262 297,250 Z" fill="url(#${id}-skin)"/>
+        <path d="M100,262 C94,270 96,284 102,290" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="2"/><path d="M300,262 C306,270 304,284 298,290" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="2"/>`;
+  const neck = (id, f) => `<path d="M160,372 L160,452 C178,468 222,468 240,452 L240,372 Z" fill="url(#${id}-neck)"/><ellipse cx="200" cy="${f ? 404 : 410}" rx="${f ? 44 : 48}" ry="16" fill="#000" opacity=".28" filter="url(#${id}-soft)"/>`;
 
-  const LOOKS = {
-    lady: {
+  // The cast. Each character brings its own skin, eyes, brows, lips, hair, clothes and accessories.
+  const CHARACTERS = {
+    amara: {
+      name: 'Amara', label: 'African woman', gender: 'f', face: FACE_F,
       skin: ['#B07650', '#8E5A3B', '#5F3824'], lip: ['#7A3530', '#5A2421'], cheek: '#C0715A', iris: ['#5A3420', '#24130A'],
-      face: 'M200,146 C256,146 290,186 291,244 C292,294 279,334 257,364 C239,389 221,402 200,404 C179,402 161,389 143,364 C121,334 108,294 109,244 C110,186 144,146 200,146 Z',
-      mouthY: 354, mouthW: 31, browY: 232, browThick: 5, noseW: 22
+      mouthY: 354, mouthW: 31, lipT: 10, lipB: 13, shine: 0.32, browY: 232, browThick: 5, brow: '#1a100a', noseW: 22,
+      liner: '#6B3A2A', lash: '#120a06', line: '#2b160d', nostril: '#1d0e08', eyeLine: '#3a2014',
+      defs: id => `
+        <pattern id="${id}-ankara" width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+          <rect width="44" height="44" fill="#C8461E"/>
+          <circle cx="22" cy="22" r="13" fill="#F2B233"/><circle cx="22" cy="22" r="8" fill="#0F6E6A"/><circle cx="22" cy="22" r="3.4" fill="#F7E7C6"/>
+          <path d="M0 0 L11 11 M44 0 L33 11 M0 44 L11 33 M44 44 L33 33" stroke="#0F6E6A" stroke-width="5"/>
+          <circle cx="0" cy="0" r="5" fill="#F7E7C6"/><circle cx="44" cy="0" r="5" fill="#F7E7C6"/><circle cx="0" cy="44" r="5" fill="#F7E7C6"/><circle cx="44" cy="44" r="5" fill="#F7E7C6"/>
+        </pattern>
+        <linearGradient id="${id}-wrapshade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>${gold(id)}`,
+      hair: id => ({
+        back: `<path d="M96,250 C82,150 140,96 205,94 C270,94 322,150 304,250 C296,214 280,190 200,186 C120,190 104,214 96,250 Z" fill="#160d08"/>`,
+        front: `<g class="gele">
+          <path d="M92,214 C70,150 96,58 190,34 C268,16 336,58 330,150 C328,190 312,214 300,226 C282,190 250,168 200,166 C150,168 116,190 92,214 Z" fill="url(#${id}-ankara)"/>
+          <path d="M150,58 C212,8 312,20 344,86 C330,64 290,48 240,54 C210,58 178,66 150,58 Z" fill="url(#${id}-ankara)"/>
+          <path d="M262,34 C300,8 352,22 352,70 C332,48 300,42 262,34 Z" fill="url(#${id}-ankara)"/>
+          <path d="M92,214 C70,150 96,58 190,34 C268,16 336,58 330,150 C328,190 312,214 300,226 C282,190 250,168 200,166 C150,168 116,190 92,214 Z" fill="url(#${id}-wrapshade)"/>
+          <path d="M110,170 C150,120 250,110 316,150 M104,128 C160,80 262,74 326,112 M128,82 C180,48 262,44 318,78 M210,40 C250,64 268,110 262,168" fill="none" stroke="#5a1a08" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+          <path d="M112,176 C160,128 248,118 312,156" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
+          <path d="M120,206 C150,182 182,176 200,176 C222,176 254,184 284,208" fill="none" stroke="#160d08" stroke-width="5" stroke-linecap="round"/>
+        </g>`,
+        ears: `<g class="earrings">
+          <path d="M108,262 C98,264 96,292 110,296 C116,284 116,270 108,262 Z" fill="url(#${id}-skin)"/><path d="M292,262 C302,264 304,292 290,296 C284,284 284,270 292,262 Z" fill="url(#${id}-skin)"/>
+          <circle cx="106" cy="318" r="17" fill="none" stroke="url(#${id}-gold)" stroke-width="4.5"/><circle cx="294" cy="318" r="17" fill="none" stroke="url(#${id}-gold)" stroke-width="4.5"/>
+          <circle cx="106" cy="300" r="3.2" fill="url(#${id}-gold)"/><circle cx="294" cy="300" r="3.2" fill="url(#${id}-gold)"/>
+        </g>`
+      }),
+      body: id => `${neck(id, true)}
+        <path d="M26,520 C34,470 80,446 150,436 C170,470 230,470 250,436 C320,446 366,470 374,520 Z" fill="url(#${id}-ankara)"/>
+        <path d="M26,520 C34,470 80,446 150,436 C170,470 230,470 250,436 C320,446 366,470 374,520 Z" fill="url(#${id}-wrapshade)" opacity=".8"/>
+        <path d="M150,436 C170,470 230,470 250,436" fill="none" stroke="#5a1a08" stroke-width="4"/>
+        <path d="M164,446 C180,466 220,466 236,446" fill="none" stroke="url(#${id}-gold)" stroke-width="3.5"/>
+        <circle cx="200" cy="466" r="6" fill="url(#${id}-gold)"/>`
     },
-    guy: {
+    kwame: {
+      name: 'Kwame', label: 'African man', gender: 'm', face: FACE_M,
       skin: ['#8A5A3A', '#6A4129', '#40261A'], lip: ['#5C3027', '#3E1E18'], cheek: '#8A4A36', iris: ['#4A2A18', '#1C0E07'],
-      face: 'M200,140 C262,140 298,182 299,240 C300,296 290,334 270,366 C251,394 227,408 200,410 C173,408 149,394 130,366 C110,334 100,296 101,240 C102,182 138,140 200,140 Z',
-      mouthY: 358, mouthW: 33, browY: 230, browThick: 7, noseW: 27
+      mouthY: 358, mouthW: 33, lipT: 7, lipB: 10, shine: 0.12, browY: 230, browThick: 7, brow: '#1a100a', noseW: 27,
+      lash: '#120a06', line: '#2b160d', nostril: '#1d0e08', eyeLine: '#3a2014',
+      defs: id => `${texture(id, 'hairtex', '#16100c', '#2b2019', '#0b0705')}${texture(id, 'beardtex', '#140d09', '#2a1d15', '#070403')}
+        <pattern id="${id}-kente" width="60" height="24" patternUnits="userSpaceOnUse">
+          <rect width="60" height="24" fill="#E0A21B"/><rect y="0" width="60" height="5" fill="#0C6B3A"/><rect y="12" width="60" height="4" fill="#B3261E"/><rect y="19" width="60" height="5" fill="#111"/>
+          <rect x="0" y="5" width="12" height="7" fill="#111"/><rect x="30" y="5" width="12" height="7" fill="#0C6B3A"/><rect x="15" y="16" width="10" height="3" fill="#0C6B3A"/><rect x="45" y="16" width="10" height="3" fill="#B3261E"/>
+        </pattern>
+        <linearGradient id="${id}-shirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E2C3F"/><stop offset="1" stop-color="#121B28"/></linearGradient>`,
+      hair: id => ({
+        back: '',
+        front: `<g class="hair">
+          <path d="M101,236 C96,170 132,118 200,114 C268,118 304,170 299,236 C292,206 282,186 272,178 C246,166 222,163 200,163 C178,163 154,166 128,178 C118,186 108,206 101,236 Z" fill="url(#${id}-hairtex)"/>
+          <path d="M101,236 C98,214 104,196 112,186 L112,240 Z M299,236 C302,214 296,196 288,186 L288,240 Z" fill="#1b130e" opacity=".55"/>
+          <path d="M128,178 C154,166 178,163 200,163 C222,163 246,166 272,178" fill="none" stroke="#0b0705" stroke-width="2.4" opacity=".7"/>
+        </g>`,
+        ears: earsPlain(id)
+      }),
+      facial: id => `<g class="beard">
+        <path d="M118,318 C122,352 140,384 166,400 C182,410 192,412 200,412 C208,412 218,410 234,400 C260,384 278,352 282,318 C276,340 266,356 254,366 C246,372 236,375 226,378 C222,372 212,369 200,369 C188,369 178,372 174,378 C164,375 154,372 146,366 C134,356 124,340 118,318 Z" fill="url(#${id}-beardtex)" opacity=".96"/>
+        <path class="moustache" d="M168,340 C176,332 190,330 200,334 C210,330 224,332 232,340 C224,342 212,340 200,343 C188,340 176,342 168,340 Z" fill="url(#${id}-beardtex)"/>
+        <path d="M190,392 C194,398 206,398 210,392 L208,404 C204,406 196,406 192,404 Z" fill="url(#${id}-beardtex)"/>
+      </g>`,
+      body: id => `${neck(id, false)}
+        <path d="M18,520 C26,466 82,440 152,430 L200,470 L248,430 C318,440 374,466 382,520 Z" fill="url(#${id}-shirt)"/>
+        <path d="M152,430 L172,420 L200,470 L180,476 Z M248,430 L228,420 L200,470 L220,476 Z" fill="#253751"/>
+        <path d="M40,520 C52,476 96,452 150,440 L176,520 Z" fill="url(#${id}-kente)"/><path d="M360,520 C348,476 304,452 250,440 L224,520 Z" fill="url(#${id}-kente)"/>
+        <path d="M40,520 C52,476 96,452 150,440 L176,520 Z M360,520 C348,476 304,452 250,440 L224,520 Z" fill="#000" opacity=".18"/>`
+    },
+    charlotte: {
+      name: 'Charlotte', label: 'British woman', gender: 'f', face: FACE_F,
+      skin: ['#F7DAC7', '#EBBFA4', '#C08B70'], lip: ['#C45E66', '#9E414C'], cheek: '#EE8F8C', iris: ['#79A9D0', '#2E5A80'],
+      mouthY: 354, mouthW: 28, lipT: 8, lipB: 10, shine: 0.3, browY: 233, browThick: 4, brow: '#7A5534', noseW: 15,
+      liner: '#A97B68', lash: '#2B1A12', line: '#9A6450', nostril: '#8A5040', eyeLine: '#9A6A58', hairColors: ['#C99A5B', '#8E6630', '#EBCB8E'],
+      defs: id => `${hairGrad(id, ['#C99A5B', '#8E6630', '#EBCB8E'])}
+        <radialGradient id="${id}-pearl" cx="35%" cy="35%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#CFC6BC"/></radialGradient>
+        <linearGradient id="${id}-blazer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26355A"/><stop offset="1" stop-color="#151E36"/></linearGradient>`,
+      hair: id => ({
+        back: `<path d="M94,300 C80,190 120,104 202,98 C284,102 324,190 308,300 C310,352 300,404 284,434 C264,440 248,424 242,404 L158,404 C152,424 136,440 116,434 C100,404 90,352 94,300 Z" fill="url(#${id}-hair)"/>`,
+        front: `<g class="hair">
+          <path d="M174,138 C128,144 102,192 101,252 C102,296 108,336 118,366 C112,324 113,284 121,244 C131,200 160,172 204,170 C238,170 262,182 282,204 C270,168 232,140 174,138 Z" fill="url(#${id}-hair)"/>
+          <path d="M226,148 C276,154 302,200 300,258 C300,304 292,340 282,366 C285,322 286,286 281,250 C276,212 258,186 232,176 Z" fill="url(#${id}-hair)"/>
+          <path d="M150,156 C126,180 116,222 118,272 M176,150 C150,170 136,206 134,246 M240,166 C266,190 278,226 280,270 M206,146 C236,150 260,168 276,192" fill="none" stroke="#F3DBA8" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M140,190 C122,216 116,250 116,290 M262,196 C280,226 286,260 286,300" fill="none" stroke="#7A5526" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>
+        </g>`,
+        ears: `${earsPlain(id)}<circle cx="108" cy="300" r="5" fill="url(#${id}-pearl)"/><circle cx="292" cy="300" r="5" fill="url(#${id}-pearl)"/>`
+      }),
+      body: id => `${neck(id, true)}
+        <path d="M150,436 L200,506 L250,436 Z" fill="#F4F1EC"/>
+        <path d="M24,520 C32,470 80,446 150,436 L184,520 Z M376,520 C368,470 320,446 250,436 L216,520 Z" fill="url(#${id}-blazer)"/>
+        <path d="M150,436 L172,430 L196,500 L184,520 Z M250,436 L228,430 L204,500 L216,520 Z" fill="#33446E"/>
+        <path d="M176,452 C188,462 212,462 224,452" fill="none" stroke="#E8D9B0" stroke-width="2"/><circle cx="200" cy="463" r="3.4" fill="#F4F1EC" stroke="#CFC6BC"/>`
+    },
+    james: {
+      name: 'James', label: 'British man', gender: 'm', face: FACE_M,
+      skin: ['#F3D2BC', '#E0AE91', '#AE765E'], lip: ['#B8726B', '#8F504B'], cheek: '#E58C82', iris: ['#8FADC4', '#3E5A72'],
+      mouthY: 358, mouthW: 31, lipT: 6, lipB: 8, shine: 0.1, browY: 231, browThick: 6, brow: '#4A3020', noseW: 17,
+      lash: '#3A2418', line: '#93604C', nostril: '#6E4232', eyeLine: '#94664F',
+      defs: id => `${hairGrad(id, ['#5E3E22', '#3A2512', '#86603A'])}${texture(id, 'stubble', 'transparent', '#5a3c26', '#3a2616')}
+        <linearGradient id="${id}-blazer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A5F68"/><stop offset="1" stop-color="#3A3E45"/></linearGradient>`,
+      hair: id => ({
+        back: '',
+        front: `<g class="hair">
+          <path d="M101,238 C94,166 134,112 204,108 C272,110 308,160 299,236 C294,206 288,190 280,182 C262,168 240,160 214,162 C188,156 158,158 138,170 C118,182 106,206 101,238 Z" fill="url(#${id}-hair)"/>
+          <path d="M150,124 C176,112 214,108 248,118 C226,120 196,128 176,140 Z" fill="#86603A" opacity=".7"/>
+          <path d="M160,150 C190,128 236,124 276,146 M140,164 C170,140 214,134 258,146" fill="none" stroke="#2A1A0C" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+          <path d="M101,238 C99,218 104,200 112,188 L112,244 Z M299,236 C301,216 296,200 288,190 L288,244 Z" fill="#3A2512" opacity=".8"/>
+        </g>`,
+        ears: earsPlain(id)
+      }),
+      facial: id => `<path d="M122,320 C128,356 146,386 170,400 C184,408 194,410 200,410 C206,410 216,408 230,400 C254,386 272,356 278,320 C270,346 258,362 244,372 C232,378 216,381 200,381 C184,381 168,378 156,372 C142,362 130,346 122,320 Z" fill="url(#${id}-stubble)" opacity=".35"/>
+        <path d="M168,338 C180,332 192,332 200,335 C208,332 220,332 232,338 C220,340 210,339 200,341 C190,339 180,340 168,338 Z" fill="url(#${id}-stubble)" opacity=".45"/>`,
+      body: id => `${neck(id, false)}
+        <path d="M150,432 L200,512 L250,432 Z" fill="#C9DAEA"/>
+        <path d="M150,432 L176,424 L198,470 L184,478 Z M250,432 L224,424 L202,470 L216,478 Z" fill="#E3EDF6"/>
+        <path d="M194,462 L206,462 L212,520 L188,520 Z" fill="#22314F"/><path d="M192,452 L208,452 L206,464 L194,464 Z" fill="#2C3E63"/>
+        <path d="M18,520 C26,466 82,440 150,432 L186,520 Z M382,520 C374,466 318,440 250,432 L214,520 Z" fill="url(#${id}-blazer)"/>
+        <path d="M150,432 L170,428 L190,500 L186,520 Z M250,432 L230,428 L210,500 L214,520 Z" fill="#6A707A"/>`
+    },
+    mei: {
+      name: 'Mei', label: 'East Asian woman', gender: 'f', face: FACE_F,
+      skin: ['#F6D8BD', '#E8BC98', '#BD8A64'], lip: ['#CC6670', '#A24852'], cheek: '#F09C92', iris: ['#4A2A18', '#1C0E07'],
+      mouthY: 354, mouthW: 27, lipT: 8, lipB: 10, shine: 0.3, browY: 233, browThick: 4.5, brow: '#1A1210', noseW: 16,
+      liner: '#9A6A58', lash: '#140C08', line: '#9A6448', nostril: '#7A4A34', eyeLine: '#9A6A50', eye: { top: 248, bottom: 264, tilt: 3, crease: 0.08 },
+      defs: id => `${hairGrad(id, ['#141116', '#050406', '#45404C'])}
+        <linearGradient id="${id}-silk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16856F"/><stop offset=".5" stop-color="#0E6B59"/><stop offset="1" stop-color="#08493D"/></linearGradient>
+        <radialGradient id="${id}-jade" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#9BE3C4"/><stop offset="1" stop-color="#1E7F5C"/></radialGradient>${gold(id)}`,
+      hair: id => ({
+        back: `<path d="M96,250 C88,150 136,98 200,96 C264,98 312,150 304,250 L314,476 L258,476 L250,388 L150,388 L142,476 L86,476 Z" fill="url(#${id}-hair)"/>`,
+        front: `<g class="hair">
+          <path d="M106,232 C104,152 146,114 200,112 C254,114 296,152 294,232 C284,218 276,212 268,210 L266,222 C244,212 222,214 200,214 C178,214 156,212 134,222 L132,210 C124,212 116,218 106,232 Z" fill="url(#${id}-hair)"/>
+          <path d="M106,232 C100,284 104,344 118,398 L140,398 C126,344 124,286 128,236 Z M294,232 C300,284 296,344 282,398 L260,398 C274,344 276,286 272,236 Z" fill="url(#${id}-hair)"/>
+          <path d="M140,138 C170,122 230,122 262,140" fill="none" stroke="#8A8494" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>
+          <path d="M150,214 L152,196 M172,215 L173,194 M196,215 L196,192 M220,215 L219,193 M244,214 L242,195" stroke="#000" stroke-opacity=".35" stroke-width="1.6"/>
+        </g>`,
+        ears: `${earsPlain(id)}<path d="M108,300 L108,312" stroke="url(#${id}-gold)" stroke-width="1.6"/><ellipse cx="108" cy="318" rx="4.5" ry="6" fill="url(#${id}-jade)"/>
+          <path d="M292,300 L292,312" stroke="url(#${id}-gold)" stroke-width="1.6"/><ellipse cx="292" cy="318" rx="4.5" ry="6" fill="url(#${id}-jade)"/>`
+      }),
+      body: id => `${neck(id, true)}
+        <path d="M26,520 C34,470 80,446 150,436 C164,452 236,452 250,436 C320,446 366,470 374,520 Z" fill="url(#${id}-silk)"/>
+        <path d="M156,430 C170,446 230,446 244,430 L244,444 C230,458 170,458 156,444 Z" fill="#0B5A4B"/>
+        <path d="M200,452 L200,520" stroke="#08493D" stroke-width="2"/><circle cx="200" cy="470" r="3" fill="url(#${id}-gold)"/><circle cx="200" cy="492" r="3" fill="url(#${id}-gold)"/>`
+    },
+    arjun: {
+      name: 'Arjun', label: 'South Asian man', gender: 'm', face: FACE_M,
+      skin: ['#BE8B65', '#9D6C4A', '#6C4430'], lip: ['#7E4C40', '#5C352B'], cheek: '#A8644C', iris: ['#3A2416', '#170C06'],
+      mouthY: 358, mouthW: 32, lipT: 7, lipB: 10, shine: 0.12, browY: 230, browThick: 7, brow: '#120C08', noseW: 22,
+      lash: '#120a06', line: '#4a2a18', nostril: '#2a160d', eyeLine: '#4a2a18',
+      defs: id => `${hairGrad(id, ['#15100C', '#060403', '#3A2E26'])}${texture(id, 'beardtex', '#120C08', '#2A1E16', '#060403')}
+        <linearGradient id="${id}-nehru" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6B2432"/><stop offset="1" stop-color="#40141E"/></linearGradient>`,
+      hair: id => ({
+        back: '',
+        front: `<g class="hair">
+          <path d="M101,236 C94,158 134,98 206,96 C272,98 310,152 299,236 C294,206 286,188 276,178 C252,160 226,154 200,156 C174,154 150,160 126,176 C114,188 106,206 101,236 Z" fill="url(#${id}-hair)"/>
+          <path d="M140,128 C172,104 236,100 270,130 M132,150 C170,122 238,118 284,152 M156,116 C188,106 226,106 252,118" fill="none" stroke="#5A4A3E" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M101,236 C99,216 104,198 112,188 L112,242 Z M299,236 C301,216 296,198 288,188 L288,242 Z" fill="#0A0705" opacity=".75"/>
+        </g>`,
+        ears: earsPlain(id)
+      }),
+      facial: id => `<g class="beard">
+        <path d="M124,330 C130,362 148,390 170,402 C184,410 194,412 200,412 C206,412 216,410 230,402 C252,390 270,362 276,330 C268,352 256,366 244,374 C236,378 226,381 218,383 C214,378 208,376 200,376 C192,376 186,378 182,383 C174,381 164,378 156,374 C144,366 132,352 124,330 Z" fill="url(#${id}-beardtex)" opacity=".92"/>
+        <path class="moustache" d="M170,340 C178,333 190,332 200,336 C210,332 222,333 230,340 C222,342 212,341 200,344 C188,341 178,342 170,340 Z" fill="url(#${id}-beardtex)"/>
+      </g>`,
+      body: id => `${neck(id, false)}
+        <path d="M154,426 C170,444 230,444 246,426 L246,444 C230,460 170,460 154,444 Z" fill="#F3EFE6"/>
+        <path d="M18,520 C26,466 82,440 154,434 C170,456 230,456 246,434 C318,440 374,466 382,520 Z" fill="url(#${id}-nehru)"/>
+        <path d="M150,434 C164,452 184,460 200,462 C216,460 236,452 250,434 L246,446 C232,462 216,468 200,470 C184,468 168,462 154,446 Z" fill="#7E2C3C"/>
+        <path d="M200,470 L200,520" stroke="#2A0C12" stroke-width="2"/><circle cx="200" cy="482" r="3.2" fill="#D9A333"/><circle cx="200" cy="504" r="3.2" fill="#D9A333"/>`
     }
   };
 
   // ---------- drawing ----------
-  function defs(id, L, kind) {
-    const k = kind === 'lady';
+  function defs(id, C) {
     return `<defs>
-      <radialGradient id="${id}-skin" cx="46%" cy="38%" r="70%"><stop offset="0" stop-color="${L.skin[0]}"/><stop offset=".55" stop-color="${L.skin[1]}"/><stop offset="1" stop-color="${L.skin[2]}"/></radialGradient>
-      <linearGradient id="${id}-neck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${L.skin[2]}"/><stop offset=".35" stop-color="${L.skin[1]}"/><stop offset="1" stop-color="${L.skin[1]}"/></linearGradient>
-      <radialGradient id="${id}-iris" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="${L.iris[0]}"/><stop offset=".7" stop-color="${L.iris[1]}"/><stop offset="1" stop-color="#0d0603"/></radialGradient>
+      <radialGradient id="${id}-skin" cx="46%" cy="38%" r="70%"><stop offset="0" stop-color="${C.skin[0]}"/><stop offset=".55" stop-color="${C.skin[1]}"/><stop offset="1" stop-color="${C.skin[2]}"/></radialGradient>
+      <linearGradient id="${id}-neck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.skin[2]}"/><stop offset=".35" stop-color="${C.skin[1]}"/><stop offset="1" stop-color="${C.skin[1]}"/></linearGradient>
+      <radialGradient id="${id}-iris" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="${C.iris[0]}"/><stop offset=".7" stop-color="${C.iris[1]}"/><stop offset="1" stop-color="#0d0603"/></radialGradient>
       <radialGradient id="${id}-sclera" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#FBF6EF"/><stop offset="1" stop-color="#D9CBBE"/></radialGradient>
-      <linearGradient id="${id}-lip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${L.lip[0]}"/><stop offset="1" stop-color="${L.lip[1]}"/></linearGradient>
+      <linearGradient id="${id}-lip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.lip[0]}"/><stop offset="1" stop-color="${C.lip[1]}"/></linearGradient>
       <radialGradient id="${id}-glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
       <filter id="${id}-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
       <filter id="${id}-softer" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>
-      <clipPath id="${id}-faceclip"><path d="${L.face}"/></clipPath>
-      ${k ? `
-      <pattern id="${id}-ankara" width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
-        <rect width="44" height="44" fill="#C8461E"/>
-        <circle cx="22" cy="22" r="13" fill="#F2B233"/><circle cx="22" cy="22" r="8" fill="#0F6E6A"/><circle cx="22" cy="22" r="3.4" fill="#F7E7C6"/>
-        <path d="M0 0 L11 11 M44 0 L33 11 M0 44 L11 33 M44 44 L33 33" stroke="#0F6E6A" stroke-width="5"/>
-        <circle cx="0" cy="0" r="5" fill="#F7E7C6"/><circle cx="44" cy="0" r="5" fill="#F7E7C6"/><circle cx="0" cy="44" r="5" fill="#F7E7C6"/><circle cx="44" cy="44" r="5" fill="#F7E7C6"/>
-      </pattern>
-      <linearGradient id="${id}-wrapshade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
-      <linearGradient id="${id}-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE9A8"/><stop offset=".45" stop-color="#D9A333"/><stop offset="1" stop-color="#8A5E12"/></linearGradient>` : `
-      <pattern id="${id}-hairtex" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#16100c"/><circle cx="2" cy="2" r="1.5" fill="#2b2019"/><circle cx="5.5" cy="5" r="1.2" fill="#0b0705"/></pattern>
-      <pattern id="${id}-beardtex" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#140d09"/><circle cx="1.5" cy="1.5" r="1.1" fill="#2a1d15"/><circle cx="4" cy="3.8" r=".9" fill="#070403"/></pattern>
-      <pattern id="${id}-kente" width="60" height="24" patternUnits="userSpaceOnUse">
-        <rect width="60" height="24" fill="#E0A21B"/><rect y="0" width="60" height="5" fill="#0C6B3A"/><rect y="12" width="60" height="4" fill="#B3261E"/><rect y="19" width="60" height="5" fill="#111"/>
-        <rect x="0" y="5" width="12" height="7" fill="#111"/><rect x="30" y="5" width="12" height="7" fill="#0C6B3A"/><rect x="15" y="16" width="10" height="3" fill="#0C6B3A"/><rect x="45" y="16" width="10" height="3" fill="#B3261E"/>
-      </pattern>
-      <linearGradient id="${id}-shirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E2C3F"/><stop offset="1" stop-color="#121B28"/></linearGradient>`}
+      <clipPath id="${id}-faceclip"><path d="${C.face}"/></clipPath>
+      ${C.defs(id)}
     </defs>`;
   }
+  const eyeOf = C => ({ top: EYE.top, bottom: EYE.bottom, tilt: 0, crease: 0.35, ...(C.eye || {}) });
 
-  function eye(id, cx, side, kind) {
-    const w = EYE.w, t = EYE.top, b = EYE.bottom, y = EYE.y;
-    const outer = cx + side * w, inner = cx - side * w;
-    const shape = `M${inner},${y} Q${f(cx - side * 10)},${t - 1} ${cx},${t} Q${f(cx + side * 13)},${t} ${outer},${y - 2} Q${f(cx + side * 11)},${b} ${cx},${b} Q${f(cx - side * 11)},${b} ${inner},${y} Z`;
-    const lady = kind === 'lady';
+  function eye(id, cx, side, C) {
+    const G = eyeOf(C), w = EYE.w, t = G.top, b = G.bottom, y = EYE.y;
+    const outer = cx + side * w, inner = cx - side * w, oy = y - 2 - G.tilt;
+    const shape = `M${inner},${y} Q${f(cx - side * 10)},${t - 1} ${cx},${t} Q${f(cx + side * 13)},${t - G.tilt * 0.5} ${outer},${oy} Q${f(cx + side * 11)},${b} ${cx},${b} Q${f(cx - side * 11)},${b} ${inner},${y} Z`;
     return `<g class="eye" data-side="${side}">
       <clipPath id="${id}-eye${side}"><path d="${shape}"/></clipPath>
-      <path d="M${inner - 3},${y + 1} Q${cx},${t - 16} ${outer + 4},${y - 4}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="5" filter="url(#${id}-softer)"/>
-      ${lady ? `<path d="M${inner},${y - 4} Q${cx},${t - 14} ${outer + 3},${y - 6} Q${cx},${t - 4} ${inner},${y - 4} Z" fill="#6B3A2A" opacity=".55" filter="url(#${id}-softer)"/>` : ''}
+      <path d="M${inner - 3},${y + 1} Q${cx},${t - 16} ${outer + 4},${oy - 2}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="5" filter="url(#${id}-softer)"/>
+      ${C.liner ? `<path d="M${inner},${y - 4} Q${cx},${t - 14} ${outer + 3},${oy - 4} Q${cx},${t - 4} ${inner},${y - 4} Z" fill="${C.liner}" opacity=".5" filter="url(#${id}-softer)"/>` : ''}
       <path d="${shape}" fill="url(#${id}-sclera)"/>
       <g clip-path="url(#${id}-eye${side})">
         <g class="iris"><circle cx="${cx}" cy="${y}" r="9.4" fill="url(#${id}-iris)"/><circle cx="${cx}" cy="${y}" r="9.4" fill="none" stroke="#0b0603" stroke-opacity=".6" stroke-width="1.2"/>
           <circle cx="${cx}" cy="${y}" r="4" fill="#060302"/><circle cx="${cx + 3.2}" cy="${y - 3.4}" r="2.2" fill="#fff" opacity=".95"/><circle cx="${cx - 2.6}" cy="${y + 2.8}" r="1" fill="#fff" opacity=".6"/></g>
-        <path d="M${inner},${y} Q${cx},${t - 4} ${outer},${y - 2} L${outer},${t - 6} L${inner},${t - 6} Z" fill="#000" opacity=".22"/>
+        <path d="M${inner},${y} Q${cx},${t - 4} ${outer},${oy} L${outer},${t - 6} L${inner},${t - 6} Z" fill="#000" opacity=".2"/>
       </g>
       <path class="lid" fill="url(#${id}-skin)" d=""/>
-      <path class="lash" fill="none" stroke="#120a06" stroke-width="${lady ? 2.8 : 2.2}" stroke-linecap="round" d=""/>
-      ${lady ? `<path d="M${outer - side * 2},${y - 3} q${side * 7},-3 ${side * 10},-8" stroke="#120a06" stroke-width="2.2" fill="none" stroke-linecap="round"/>` : ''}
-      <path d="M${inner + side * 3},${y + 3} Q${cx},${b + 2.5} ${outer - side * 2},${y + 1}" fill="none" stroke="#3a2014" stroke-opacity=".45" stroke-width="1.1"/>
-      <path d="M${inner - side * 2},${t - 3} Q${cx},${t - 13} ${outer + side * 2},${t - 5}" fill="none" stroke="#3a2014" stroke-opacity=".35" stroke-width="1.3"/>
+      <path class="lash" fill="none" stroke="${C.lash}" stroke-width="${C.gender === 'f' ? 2.8 : 2.2}" stroke-linecap="round" d=""/>
+      ${C.liner ? `<path d="M${outer - side * 2},${oy - 1} q${side * 7},-3 ${side * 10},-8" stroke="${C.lash}" stroke-width="2.2" fill="none" stroke-linecap="round"/>` : ''}
+      <path d="M${inner + side * 3},${y + 3} Q${cx},${b + 2.5} ${outer - side * 2},${oy + 3}" fill="none" stroke="${C.eyeLine}" stroke-opacity=".45" stroke-width="1.1"/>
+      <path d="M${inner - side * 2},${t - 3} Q${cx},${t - 13} ${outer + side * 2},${oy - 3}" fill="none" stroke="${C.eyeLine}" stroke-opacity="${G.crease}" stroke-width="1.3"/>
     </g>`;
   }
 
-  function brow(cx, side, L) {
-    const y = L.browY, th = L.browThick, inner = cx - side * 22, outer = cx + side * 26;
+  function brow(cx, side, C) {
+    const y = C.browY, th = C.browThick, inner = cx - side * 22, outer = cx + side * 26;
     // Inner end slightly raised and the arch toward the outer third: a warm, open expression.
-    return `<path class="brow" data-side="${side}" fill="#1a100a" d="M${inner},${y + 1} Q${f(cx + side * 6)},${y - 9} ${outer},${y + 4} Q${f(cx + side * 6)},${y - 9 + th} ${inner},${y + 1 + th * 0.6} Z"/>`;
+    return `<path class="brow" data-side="${side}" fill="${C.brow}" d="M${inner},${y + 1} Q${f(cx + side * 6)},${y - 9} ${outer},${y + 4} Q${f(cx + side * 6)},${y - 9 + th} ${inner},${y + 1 + th * 0.6} Z"/>`;
   }
 
-  function nose(L) {
-    const w = L.noseW, y = 318;
+  function nose(id, C) {
+    const w = C.noseW, y = 318;
     return `<g class="nose">
-      <path d="M190,262 Q186,292 ${200 - w},${y - 2}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="4" filter="url(#ID-softer)"/>
-      <path d="M210,262 Q214,292 ${200 + w},${y - 2}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="4" filter="url(#ID-softer)"/>
-      <ellipse cx="200" cy="${y - 4}" rx="${w * 0.55}" ry="9" fill="#fff" opacity=".1" filter="url(#ID-softer)"/>
-      <path d="M${200 - w},${y} Q${200 - w - 4},${y + 10} ${200 - w * 0.45},${y + 11} Q200,${y + 16} ${200 + w * 0.45},${y + 11} Q${200 + w + 4},${y + 10} ${200 + w},${y}" fill="none" stroke="#2b160d" stroke-opacity=".55" stroke-width="2"/>
-      <ellipse cx="${200 - w * 0.48}" cy="${y + 7}" rx="5" ry="3" fill="#1d0e08" opacity=".75"/><ellipse cx="${200 + w * 0.48}" cy="${y + 7}" rx="5" ry="3" fill="#1d0e08" opacity=".75"/>
+      <path d="M190,262 Q186,292 ${200 - w},${y - 2}" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="4" filter="url(#${id}-softer)"/>
+      <path d="M210,262 Q214,292 ${200 + w},${y - 2}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="4" filter="url(#${id}-softer)"/>
+      <ellipse cx="200" cy="${y - 4}" rx="${w * 0.55}" ry="9" fill="#fff" opacity=".1" filter="url(#${id}-softer)"/>
+      <path d="M${200 - w},${y} Q${200 - w - 4},${y + 10} ${200 - w * 0.45},${y + 11} Q200,${y + 16} ${200 + w * 0.45},${y + 11} Q${200 + w + 4},${y + 10} ${200 + w},${y}" fill="none" stroke="${C.line}" stroke-opacity=".55" stroke-width="2"/>
+      <ellipse cx="${200 - w * 0.48}" cy="${y + 7}" rx="${f(Math.max(3.2, w * 0.22))}" ry="${f(Math.max(2.2, w * 0.13))}" fill="${C.nostril}" opacity=".7"/><ellipse cx="${200 + w * 0.48}" cy="${y + 7}" rx="${f(Math.max(3.2, w * 0.22))}" ry="${f(Math.max(2.2, w * 0.13))}" fill="${C.nostril}" opacity=".7"/>
     </g>`;
   }
 
-  function ladyHair(id) {
-    return {
-      back: `<path d="M96,250 C82,150 140,96 205,94 C270,94 322,150 304,250 C296,214 280,190 200,186 C120,190 104,214 96,250 Z" fill="#160d08"/>`,
-      front: `<g class="gele">
-        <path d="M92,214 C70,150 96,58 190,34 C268,16 336,58 330,150 C328,190 312,214 300,226 C282,190 250,168 200,166 C150,168 116,190 92,214 Z" fill="url(#${id}-ankara)"/>
-        <path d="M150,58 C212,8 312,20 344,86 C330,64 290,48 240,54 C210,58 178,66 150,58 Z" fill="url(#${id}-ankara)"/>
-        <path d="M262,34 C300,8 352,22 352,70 C332,48 300,42 262,34 Z" fill="url(#${id}-ankara)"/>
-        <path d="M92,214 C70,150 96,58 190,34 C268,16 336,58 330,150 C328,190 312,214 300,226 C282,190 250,168 200,166 C150,168 116,190 92,214 Z" fill="url(#${id}-wrapshade)"/>
-        <path d="M110,170 C150,120 250,110 316,150 M104,128 C160,80 262,74 326,112 M128,82 C180,48 262,44 318,78 M210,40 C250,64 268,110 262,168" fill="none" stroke="#5a1a08" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
-        <path d="M112,176 C160,128 248,118 312,156" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
-        <path d="M120,206 C150,182 182,176 200,176 C222,176 254,184 284,208" fill="none" stroke="#160d08" stroke-width="5" stroke-linecap="round"/>
-      </g>`,
-      ears: `<g class="earrings">
-        <path d="M108,262 C98,264 96,292 110,296 C116,284 116,270 108,262 Z" fill="url(#${id}-skin)"/><path d="M292,262 C302,264 304,292 290,296 C284,284 284,270 292,262 Z" fill="url(#${id}-skin)"/>
-        <circle cx="106" cy="318" r="17" fill="none" stroke="url(#${id}-gold)" stroke-width="4.5"/><circle cx="294" cy="318" r="17" fill="none" stroke="url(#${id}-gold)" stroke-width="4.5"/>
-        <circle cx="106" cy="300" r="3.2" fill="url(#${id}-gold)"/><circle cx="294" cy="300" r="3.2" fill="url(#${id}-gold)"/>
-      </g>`
-    };
-  }
-
-  function guyHair(id) {
-    return {
-      back: '',
-      front: `<g class="hair">
-        <path d="M101,236 C96,170 132,118 200,114 C268,118 304,170 299,236 C292,206 282,186 272,178 C246,166 222,163 200,163 C178,163 154,166 128,178 C118,186 108,206 101,236 Z" fill="url(#${id}-hairtex)"/>
-        <path d="M101,236 C98,214 104,196 112,186 L112,240 Z M299,236 C302,214 296,196 288,186 L288,240 Z" fill="#1b130e" opacity=".55"/>
-        <path d="M128,178 C154,166 178,163 200,163 C222,163 246,166 272,178" fill="none" stroke="#0b0705" stroke-width="2.4" opacity=".7"/>
-      </g>`,
-      ears: `<path d="M103,250 C88,252 86,292 104,300 C112,286 112,262 103,250 Z" fill="url(#${id}-skin)"/><path d="M297,250 C312,252 314,292 296,300 C288,286 288,262 297,250 Z" fill="url(#${id}-skin)"/>
-        <path d="M100,262 C94,270 96,284 102,290" fill="none" stroke="#2b160d" stroke-opacity=".5" stroke-width="2"/><path d="M300,262 C306,270 304,284 298,290" fill="none" stroke="#2b160d" stroke-opacity=".5" stroke-width="2"/>`
-    };
-  }
-
-  function beard(id) {
-    return `<g class="beard">
-      <path d="M118,318 C122,352 140,384 166,400 C182,410 192,412 200,412 C208,412 218,410 234,400 C260,384 278,352 282,318 C276,340 266,356 254,366 C246,372 236,375 226,378 C222,372 212,369 200,369 C188,369 178,372 174,378 C164,375 154,372 146,366 C134,356 124,340 118,318 Z" fill="url(#${id}-beardtex)" opacity=".96"/>
-      <path class="moustache" d="M168,340 C176,332 190,330 200,334 C210,330 224,332 232,340 C224,342 212,340 200,343 C188,340 176,342 168,340 Z" fill="url(#${id}-beardtex)"/>
-      <path d="M190,392 C194,398 206,398 210,392 L208,404 C204,406 196,406 192,404 Z" fill="url(#${id}-beardtex)"/>
-    </g>`;
-  }
-
-  function body(id, kind) {
-    if (kind === 'lady') return `<g class="body">
-      <path d="M160,372 L160,452 C178,468 222,468 240,452 L240,372 Z" fill="url(#${id}-neck)"/>
-      <ellipse cx="200" cy="404" rx="44" ry="16" fill="#000" opacity=".28" filter="url(#${id}-soft)"/>
-      <path d="M26,520 C34,470 80,446 150,436 C170,470 230,470 250,436 C320,446 366,470 374,520 Z" fill="url(#${id}-ankara)"/>
-      <path d="M26,520 C34,470 80,446 150,436 C170,470 230,470 250,436 C320,446 366,470 374,520 Z" fill="url(#${id}-wrapshade)" opacity=".8"/>
-      <path d="M150,436 C170,470 230,470 250,436" fill="none" stroke="#5a1a08" stroke-width="4"/>
-      <path d="M164,446 C180,466 220,466 236,446" fill="none" stroke="url(#${id}-gold)" stroke-width="3.5"/>
-      <circle cx="200" cy="466" r="6" fill="url(#${id}-gold)"/>
-    </g>`;
-    return `<g class="body">
-      <path d="M158,376 L158,450 C178,466 222,466 242,450 L242,376 Z" fill="url(#${id}-neck)"/>
-      <ellipse cx="200" cy="410" rx="48" ry="17" fill="#000" opacity=".3" filter="url(#${id}-soft)"/>
-      <path d="M18,520 C26,466 82,440 152,430 L200,470 L248,430 C318,440 374,466 382,520 Z" fill="url(#${id}-shirt)"/>
-      <path d="M152,430 L172,420 L200,470 L180,476 Z M248,430 L228,420 L200,470 L220,476 Z" fill="#253751"/>
-      <path d="M40,520 C52,476 96,452 150,440 L176,520 Z" fill="url(#${id}-kente)"/><path d="M360,520 C348,476 304,452 250,440 L224,520 Z" fill="url(#${id}-kente)"/>
-      <path d="M40,520 C52,476 96,452 150,440 L176,520 Z M360,520 C348,476 304,452 250,440 L224,520 Z" fill="#000" opacity=".18"/>
-    </g>`;
-  }
-
-  function svgFor(id, kind) {
-    const L = LOOKS[kind], hair = kind === 'lady' ? ladyHair(id) : guyHair(id);
-    return `<svg class="host-svg" viewBox="0 0 400 520" role="img" aria-label="${kind === 'lady' ? 'KI co-host, a woman' : 'KI co-host, a man'}">
-      ${defs(id, L, kind)}
+  function svgFor(id, C) {
+    const hair = C.hair(id);
+    return `<svg class="host-svg" viewBox="0 0 400 520" role="img" aria-label="${esc(C.name)}, KI co-host, ${esc(C.label)}">
+      ${defs(id, C)}
       <ellipse cx="200" cy="250" rx="190" ry="210" fill="url(#${id}-glow)"/>
-      <g class="torso">${body(id, kind)}</g>
+      <g class="torso"><g class="body">${C.body(id)}</g></g>
       <g class="head">
         ${hair.back}
         <g class="ears">${hair.ears}</g>
-        <path d="${L.face}" fill="url(#${id}-skin)"/>
+        <path d="${C.face}" fill="url(#${id}-skin)"/>
         <g clip-path="url(#${id}-faceclip)">
           <ellipse cx="200" cy="196" rx="62" ry="30" fill="#fff" opacity=".1" filter="url(#${id}-soft)"/>
-          <ellipse cx="150" cy="300" rx="28" ry="18" fill="${L.cheek}" opacity=".28" filter="url(#${id}-soft)"/>
-          <ellipse cx="250" cy="300" rx="28" ry="18" fill="${L.cheek}" opacity=".28" filter="url(#${id}-soft)"/>
+          <ellipse cx="150" cy="300" rx="28" ry="18" fill="${C.cheek}" opacity=".28" filter="url(#${id}-soft)"/>
+          <ellipse cx="250" cy="300" rx="28" ry="18" fill="${C.cheek}" opacity=".28" filter="url(#${id}-soft)"/>
           <ellipse cx="146" cy="284" rx="22" ry="10" fill="#fff" opacity=".1" filter="url(#${id}-soft)"/>
           <ellipse cx="254" cy="284" rx="22" ry="10" fill="#fff" opacity=".1" filter="url(#${id}-soft)"/>
-          <path d="M108,250 C120,330 160,392 200,404 C240,392 280,330 292,250 L300,420 L100,420 Z" fill="#000" opacity=".16" filter="url(#${id}-soft)"/>
+          <path d="M108,250 C120,330 160,392 200,404 C240,392 280,330 292,250 L300,420 L100,420 Z" fill="#000" opacity=".14" filter="url(#${id}-soft)"/>
         </g>
-        ${eye(id, EYE.lx, -1, kind)}${eye(id, EYE.rx, 1, kind)}
-        <g class="brows">${brow(EYE.lx, -1, L)}${brow(EYE.rx, 1, L)}</g>
-        ${nose(L).replace(/ID-/g, id + '-')}
+        ${eye(id, EYE.lx, -1, C)}${eye(id, EYE.rx, 1, C)}
+        <g class="brows">${brow(EYE.lx, -1, C)}${brow(EYE.rx, 1, C)}</g>
+        ${nose(id, C)}
         <g class="mouth">
           <path class="m-inner" fill="#2a0e0b"/>
           <path class="m-teeth" fill="#F4EEE6"/>
           <path class="m-tongue" fill="#9A4040" opacity=".85"/>
           <path class="m-upper" fill="url(#${id}-lip)"/>
           <path class="m-lower" fill="url(#${id}-lip)"/>
-          <path class="m-shine" fill="#fff" opacity="${kind === 'lady' ? 0.32 : 0.12}"/>
+          <path class="m-shine" fill="#fff" opacity="${C.shine}"/>
         </g>
-        ${kind === 'guy' ? beard(id) : ''}
+        ${C.facial ? C.facial(id) : ''}
         ${hair.front}
       </g>
     </svg>`;
   }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------- animation ----------
   const hosts = [];
@@ -4069,14 +4178,18 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     return out.slice(0, 6);
   }
 
-  function create(container, kind, opts = {}) {
+  // Draw a character into a container. Replaces any host already drawn there.
+  function create(container, charId, opts = {}) {
+    const C = CHARACTERS[charId] || CHARACTERS.amara;
+    destroy(container);
     const id = `ki${++counter}`;
-    container.innerHTML = svgFor(id, kind);
+    container.innerHTML = svgFor(id, C);
     const svg = container.querySelector('svg');
-    const L = LOOKS[kind];
+    const L = C;
+    const kind = C.gender === 'f' ? 'lady' : 'guy';
     const q = s => svg.querySelector(s);
     const h = {
-      kind, container, svg, L,
+      kind, charId: C === CHARACTERS[charId] ? charId : 'amara', container, svg, L, eye: eyeOf(C),
       torso: q('.torso'), head: q('.head'), brows: [...svg.querySelectorAll('.brow')],
       irises: [...svg.querySelectorAll('.iris')], lids: [...svg.querySelectorAll('.lid')], lashes: [...svg.querySelectorAll('.lash')],
       m: { inner: q('.m-inner'), teeth: q('.m-teeth'), tongue: q('.m-tongue'), upper: q('.m-upper'), lower: q('.m-lower'), shine: q('.m-shine') },
@@ -4109,7 +4222,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     const corner = cy - s * 5 + o * 1.5;
     const gapTop = cy - o * 3.2, gapBot = cy + o * 17 * (1 + 0.18 * r);
     const lx = cx - hw, rx = cx + hw;
-    const lipT = h.kind === 'lady' ? 10 : 7, lipB = h.kind === 'lady' ? 13 : 10;
+    const lipT = h.L.lipT, lipB = h.L.lipB;
     const upper = `M${f(lx)},${f(corner)} C${f(cx - hw * 0.62)},${f(cy - lipT * 0.8)} ${f(cx - hw * 0.28)},${f(cy - lipT * 1.15)} ${cx},${f(cy - lipT * 0.72)} C${f(cx + hw * 0.28)},${f(cy - lipT * 1.15)} ${f(cx + hw * 0.62)},${f(cy - lipT * 0.8)} ${f(rx)},${f(corner)} C${f(cx + hw * 0.5)},${f(gapTop + 2.4)} ${f(cx - hw * 0.5)},${f(gapTop + 2.4)} ${f(lx)},${f(corner)} Z`;
     const inner = `M${f(lx + 2)},${f(corner)} C${f(cx - hw * 0.5)},${f(gapTop + 2)} ${f(cx + hw * 0.5)},${f(gapTop + 2)} ${f(rx - 2)},${f(corner)} C${f(cx + hw * 0.55)},${f(gapBot + 1)} ${f(cx - hw * 0.55)},${f(gapBot + 1)} ${f(lx + 2)},${f(corner)} Z`;
     const lower = `M${f(lx)},${f(corner)} C${f(cx - hw * 0.55)},${f(gapBot + 1.2)} ${f(cx + hw * 0.55)},${f(gapBot + 1.2)} ${f(rx)},${f(corner)} C${f(cx + hw * 0.62)},${f(gapBot + lipB + 2)} ${f(cx - hw * 0.62)},${f(gapBot + lipB + 2)} ${f(lx)},${f(corner)} Z`;
@@ -4121,11 +4234,11 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   }
 
   function lidPaths(h, side, closed) {
-    const cx = side < 0 ? EYE.lx : EYE.rx, w = EYE.w, y = EYE.y;
-    const outer = cx + side * w, inner = cx - side * w;
-    const top = EYE.top + (EYE.bottom - EYE.top + 1) * closed;      // lid edge moves down to the lower lash line
-    const edge = `M${inner},${y} Q${f(cx - side * 10)},${f(top - 1 + closed * 3)} ${cx},${f(top)} Q${f(cx + side * 13)},${f(top)} ${outer},${y - 2}`;
-    return { lid: `${edge} L${outer + side * 4},${EYE.top - 12} L${inner - side * 4},${EYE.top - 12} Z`, lash: edge };
+    const G = h.eye, cx = side < 0 ? EYE.lx : EYE.rx, w = EYE.w, y = EYE.y;
+    const outer = cx + side * w, inner = cx - side * w, oy = y - 2 - G.tilt;
+    const top = G.top + (G.bottom - G.top + 1) * closed;      // lid edge moves down to the lower lash line
+    const edge = `M${inner},${y} Q${f(cx - side * 10)},${f(top - 1 + closed * 3)} ${cx},${f(top)} Q${f(cx + side * 13)},${f(top - G.tilt * 0.5 * (1 - closed))} ${outer},${f(oy + G.tilt * closed)}`;
+    return { lid: `${edge} L${outer + side * 4},${G.top - 12} L${inner - side * 4},${G.top - 12} Z`, lash: edge };
   }
 
   function draw(h, now) {
@@ -4186,7 +4299,10 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   }
   function start() { if (!running) { running = true; requestAnimationFrame(loop); } }
 
-  root.KIHosts = { create, start, visemes };
+  function destroy(container) { const i = hosts.findIndex(h => h.container === container); if (i >= 0) hosts.splice(i, 1); }
+  // The cast, for menus: id, default name, description, gender.
+  const CAST = Object.entries(CHARACTERS).map(([id, c]) => ({ id, name: c.name, label: c.label, gender: c.gender }));
+  root.KIHosts = { create, destroy, start, visemes, CAST };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -4601,6 +4717,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
 
   // ---------- pair ----------
   function pairReading(A, B, mode = 'love') {
+    if (BOND[mode]) return bondReading(A, B, mode);
     const r = rng(A.name + A.date + B.name + B.date + mode);
     const ca = chartOf(A), cb = chartOf(B);
     const res = CP.compare(ca, cb, mode);
@@ -4668,6 +4785,124 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     return { kind: 'pair', title: `${nA} and ${nB}`, subtitle: `${work ? 'Working partnership' : 'Connection'} · ${res.overall} out of 100 · ${CP.label(res.overall).text}`,
       intro: pick(r, PSTORY.intro), sections: build([surface, deeper, insight, reflect], ['Surface and vibe', 'Deeper dynamic', work ? 'Working insight' : 'Pairing insight', 'Reflection and next prompt']),
       visual: { type: 'pair', score: res.overall, label: CP.label(res.overall).text, areas: res.areas.map(a => ({ name: a.name, score: a.score })) } };
+  }
+
+  // ---------- friendship, family and conflict ----------
+  // Each bond type reads the love-mode areas that matter for it, under its own names.
+  const BOND = {
+    friendship: { title: 'Friendship', areas: { communication: 'Conversation and fun', growth: 'Growing together', values: 'Shared values', harmony: 'Handling disagreements', emotional: 'Emotional ease' } },
+    family: { title: 'Family bond', areas: { emotional: 'Emotional closeness', values: 'Shared values', harmony: 'Handling disagreements', communication: 'Understanding each other', commitment: 'Loyalty and duty' } },
+    conflict: { title: 'Conflict and resolution', areas: { harmony: 'Handling conflict', communication: 'Talking it through', emotional: 'Emotional safety' } }
+  };
+  const BOND_TIPS = {
+    friendship: {
+      communication: ['Have one real conversation a week, not just quick messages.', 'Plan something new together once a month, so the friendship keeps growing.'],
+      growth: ['Cheer each other on out loud when one of you takes a risk.', 'Learn something together: a class, a book, a trip.'],
+      values: ['Talk openly about what matters most to each of you, and respect the differences.', 'Do not make the other choose between you and their other friends.'],
+      harmony: ['When something bothers you, say it within a day, kindly and in private.', 'Agree that a disagreement is never the end of the friendship.'],
+      emotional: ['Ask "How are you really?" and wait for the real answer.', 'Show up in hard times, not only in good ones.']
+    },
+    family: {
+      emotional: ['Create one small ritual together: a weekly call, a shared meal, a walk.', 'Say the warm things out loud. Family often assumes them and never says them.'],
+      values: ['Accept that you can love each other and still live differently.', 'Focus on the values you share, and let the rest be personal.'],
+      harmony: ['Leave old arguments in the past. Discuss today, not every year at once.', 'Take a break when voices rise, and come back to it when calm.'],
+      communication: ['Ask before giving advice: "Do you want my opinion, or just my ear?"', 'Repeat back what you heard before you answer.'],
+      commitment: ['Agree who carries which responsibility, so nobody silently carries too much.', 'Thank each other for the duties you each take on.']
+    }
+  };
+  function bondReading(A, B, mode) {
+    const r = rng(A.name + A.date + B.name + B.date + mode);
+    const ca = chartOf(A), cb = chartOf(B), cfg = BOND[mode];
+    const res = CP.compare(ca, cb, 'love');
+    const nA = A.name || 'Person one', nB = B.name || 'Person two';
+    const sa = sign(ca, 'sun'), sb = sign(cb, 'sun');
+    const areas = res.areas.filter(a => cfg.areas[a.key]).map(a => ({ ...a, name: cfg.areas[a.key] })).sort((x, y) => y.score - x.score);
+    const score = Math.round(areas.reduce((t, a) => t + a.score, 0) / areas.length);
+    const lb = CP.label(score).text.toLowerCase();
+    const best = areas[0], low = areas[areas.length - 1];
+    const tone = k => ['trine', 'sextile'].includes(k) ? 'flow' : ['square', 'opposition'].includes(k) ? 'tension' : 'blend';
+    const sup = res.aspects.filter(x => x.weight > 0).sort((x, y) => y.weight - x.weight)[0];
+    const strains = res.aspects.filter(x => x.weight < 0).sort((x, y) => x.weight - y.weight);
+    const el = (c, k) => sign(c, k).element;
+    const moonEl = c => c.moonOptions ? E.SIGNS[c.moonOptions[0]].element : el(c, 'moon');
+    const heartOf = c => CN.SIGNS[c.moonOptions ? c.moonOptions[0] : signIdx(c, 'moon')];
+    const ll = (c, k) => T.LOVE_LANGUAGE[k === 'moon' ? moonEl(c) : el(c, k)];
+    const fight = (n, c) => `${n} ${lower1(CF.FIGHT[el(c, 'mars')]).replace(/\.$/, '')}`;
+    const readStrain = x => `${nA}'s ${P(x.a)} and ${nB}'s ${P(x.b)}. ${sentences(AT.readAspect(x.a, x.b, x.aspect.key, tone(x.aspect.key), [nA + "'s " + P(x.a), nB + "'s " + P(x.b)]), 2)}`;
+    let intro, surface, deeper, insight, reflect, labels;
+
+    if (mode === 'friendship') {
+      const idea = c => pick(r, CN.SIGNS[signIdx(c, 'sun')].dates);
+      intro = pick(r, [`This is the story of a friendship: ${nA} and ${nB}, ${an(sa.name)} and ${an(sb.name)}. Let us see what keeps these two coming back to each other.`,
+        `Some of the best stories are about friends. Tonight it is ${nA} and ${nB}, so let us read what this friendship is made of.`]);
+      surface = [`In the elements, that is ${sa.element} meeting ${sb.element}. ${elementPair(sa.element, sb.element)}`,
+        `As friends, you come out at ${score} out of 100, which reads as ${lb}.`,
+        `Your charts are ${res.similarity.score} percent alike. ${res.similarity.score >= 55 ? 'You probably finish each other\'s sentences.' : 'You bring each other into worlds you would not find alone.'}`];
+      deeper = [pick(r, [`So that is the friendship on the surface. But what really makes ${nA} and ${nB} click? Let us look underneath.`, `Every friendship has a secret ingredient. Let us find the one between ${nA} and ${nB}.`]),
+        `Your strongest area as friends is ${best.name.toLowerCase()}, at ${best.score}.`,
+        sup ? `The contact that bonds you: ${nA}'s ${P(sup.a)} meets ${nB}'s ${P(sup.b)}. ${sentences(AT.readAspect(sup.a, sup.b, sup.aspect.key, tone(sup.aspect.key), [nA + "'s " + P(sup.a), nB + "'s " + P(sup.b)]), 2)}` : '',
+        `The part that needs the most care is ${low.name.toLowerCase()}, at ${low.score}.`,
+        `Things you would love doing together: ${lower1(idea(ca)).replace(/\.$/, '')}, or ${lower1(idea(cb)).replace(/\.$/, '')}.`];
+      insight = [pick(r, [`Which brings us to the heart of it: what kind of friend is each of them?`, `Now, the real question in any friendship: who are you to each other when it counts?`]),
+        `${nA} shows friendship through ${ll(ca, 'venus').gives}, and needs ${ll(ca, 'moon').needs} from a friend.`,
+        `${nB} shows friendship through ${ll(cb, 'venus').gives}, and needs ${ll(cb, 'moon').needs}.`,
+        `When you disagree, ${fight(nA, ca)}, and ${fight(nB, cb)}. ${strains[0] ? CF.fixFor(strains[0].a, strains[0].b) : 'Say it early and kindly, and it stays small.'}`,
+        A.mbti && B.mbti && CN.mbtiMatch(A.mbti, B.mbti) ? `By personality type, ${A.mbti} with ${B.mbti}: ${CN.mbtiMatch(A.mbti, B.mbti).text}` : ''];
+      const tips = BOND_TIPS.friendship[low.key] || [];
+      reflect = [pick(r, [`Every good friendship story has a next chapter. Here is how ${nA} and ${nB} could write theirs.`, `So how do these two keep this friendship strong? Here is where I would start.`]),
+        tips.join(' '), `A question for both of you: ${pick(r, ['When did you last tell each other what this friendship means to you?', 'What adventure have you been meaning to have together?'])}`,
+        `Chat, tag the friend you would want a reading with. ${line('next', {}, r)}`];
+      labels = ['Surface and vibe', 'What makes it click', 'Friendship insight', 'Reflection and next prompt'];
+    } else if (mode === 'family') {
+      const moonPair = moonEl(ca) === moonEl(cb) ? 'Your Moons share an element, so the emotional climate between you feels familiar, even when you disagree.'
+        : COMPLEMENT[moonEl(ca)] === moonEl(cb) ? 'Your Moons complement each other, so home feels warmer when you are both in it.'
+        : `Your Moons speak different emotional languages, ${moonEl(ca)} and ${moonEl(cb)}, so you may need to translate feelings for each other.`;
+      intro = pick(r, [`Family is the first story we are written into. Tonight we read the bond between ${nA} and ${nB}.`,
+        `Some stories we choose, and some we are born into. This is the family story of ${nA} and ${nB}.`]);
+      surface = [`In the elements, that is ${sa.element} meeting ${sb.element}. ${elementPair(sa.element, sb.element)}`,
+        `As family, your bond comes out at ${score} out of 100, which reads as ${lb}.`, moonPair];
+      deeper = [pick(r, [`That is how the bond looks from the outside. But family is never just the surface, so let us look at what each of them carries underneath.`, `Every family has its unspoken patterns. Let us gently look at the ones between ${nA} and ${nB}.`]),
+        `Your strongest area is ${best.name.toLowerCase()}, at ${best.score}.`,
+        sup ? `What holds you together: ${nA}'s ${P(sup.a)} meets ${nB}'s ${P(sup.b)}. ${sentences(AT.readAspect(sup.a, sup.b, sup.aspect.key, tone(sup.aspect.key), [nA + "'s " + P(sup.a), nB + "'s " + P(sup.b)]), 2)}` : '',
+        `The area that needs the most care is ${low.name.toLowerCase()}, at ${low.score}. In families this is usually old and familiar, which also means it can change slowly with patience.`];
+      insight = [pick(r, [`Which brings us to what matters most at home: what each of them needs to feel safe and loved.`, `So here is the heart of this family story: how ${nA} and ${nB} can take care of each other.`]),
+        `To feel at home, ${nA} needs ${lower1(heartOf(ca).needs).replace(/\.$/, '')}, and shows care through ${ll(ca, 'venus').gives}.`,
+        `To feel at home, ${nB} needs ${lower1(heartOf(cb).needs).replace(/\.$/, '')}, and shows care through ${ll(cb, 'venus').gives}.`,
+        `Under stress, ${fight(nA, ca)}, and ${fight(nB, cb)}. What calms ${nA} is ${CF.CALM[moonEl(ca)]}. What calms ${nB} is ${CF.CALM[moonEl(cb)]}.`];
+      const tips = BOND_TIPS.family[low.key] || [];
+      reflect = [pick(r, [`Family stories are long, and there is always another chapter. Here is how ${nA} and ${nB} could begin the next one.`, `So what can this family do with all of this? Here is where I would start.`]),
+        tips.join(' '), `A question for both of you: ${pick(r, ['What is one family tradition you could start, or bring back?', 'What have you never thanked each other for?'])}`,
+        `Chat, is there someone in your family you would love a reading with? ${line('next', {}, r)}`];
+      labels = ['Surface and vibe', 'The family pattern', 'What each needs', 'Reflection and next prompt'];
+    } else {
+      // Fighting style comes from Mars, so the bridge uses the Mars elements, like the layer before it.
+      const ma = el(ca, 'mars'), mb = el(cb, 'mars');
+      const bridge = ma === mb ? `You argue in the same style, both ${ma}. You understand each other's anger, but you can also escalate together, so one of you has to be the first to slow down.` : CF.bridge(ma, mb);
+      const modeLine = sa.mode === sb.mode ? `You are both ${sa.mode}, so you tend to dig in the same way. Agree in advance who calls the pause.` : (CF.modeBridge(sa.mode, sb.mode) || '');
+      intro = pick(r, [`Every close bond has a fault line. Tonight we look at the one between ${nA} and ${nB}, not to blame anyone, but to understand it and find the way back to each other.`,
+        `This is a story about friction, and about repair. ${nA} and ${nB}, let us look at what happens when you clash, and how you can come back together.`]);
+      surface = [`In the elements, that is ${sa.element} meeting ${sb.element}. ${elementPair(sa.element, sb.element)}`,
+        (h => `On handling conflict, you come out at ${h} out of 100, which reads as ${CP.label(h).text.toLowerCase()}.`)(areas.find(a => a.key === 'harmony').score),
+        strains.length ? `There ${strains.length === 1 ? 'is one contact' : `are ${strains.length} contacts`} between your charts that can spark friction.` : 'Few contacts between your charts create friction on their own, so most of the tension comes from how differently you each handle stress.'];
+      deeper = [pick(r, [`So that is the shape of the friction. Now let us see what actually happens inside each of them when a disagreement starts.`, `Every argument has two inner stories. Here are the ones of ${nA} and ${nB}.`]),
+        `${upper1(fight(nA, ca))}.`, `${upper1(fight(nB, cb))}.`,
+        strains[0] ? `The main friction point: ${readStrain(strains[0])}` : '',
+        strains[1] ? `And a second one: ${nA}'s ${P(strains[1].a)} and ${nB}'s ${P(strains[1].b)}. ${CF.fixFor(strains[1].a, strains[1].b)}` : ''];
+      insight = [pick(r, [`Knowing how each of them fights, here is the bridge between ${nA} and ${nB}.`, `So how do two people who fight so differently find the way back? Here is the bridge.`]),
+        bridge, modeLine,
+        `To calm ${nA}: ${CF.CALM[moonEl(ca)]}. To calm ${nB}: ${CF.CALM[moonEl(cb)]}.`,
+        `How to talk to ${nA}: ${lower1(CF.TALK[el(ca, 'mercury')])} How to talk to ${nB}: ${lower1(CF.TALK[el(cb, 'mercury')])}`,
+        strains[0] ? `And the specific fix for your main friction point: ${CF.fixFor(strains[0].a, strains[0].b)}` : ''];
+      reflect = [pick(r, [`Understanding is only half of the story. The other half is what ${nA} and ${nB} do next, so here are the steps.`, `So how does this story end? With repair. Here is how to do it, step by step.`]),
+        ...CF.STEPS.love.slice(0, 4).map((t, i) => `Step ${i + 1}: ${t}`),
+        CF.TIMING[1] || '',
+        'One more thing: if a conflict ever involves fear, threats or harm, that is not a matter for a reading. Please reach out to someone you trust or to local support services.',
+        `Chat, what is one thing that always helps you make up after a fight? ${line('next', {}, r)}`];
+      labels = ['The shape of the friction', 'How each one fights', 'The bridge between you', 'Steps to repair'];
+    }
+    const sec = [surface, deeper, insight, reflect].map(x => x.filter(Boolean));
+    return { kind: 'pair', title: `${nA} and ${nB}`, subtitle: `${cfg.title} · ${score} out of 100 · ${CP.label(score).text}`,
+      intro, sections: build(sec, labels), visual: { type: 'pair', score, label: CP.label(score).text, areas: areas.map(a => ({ name: a.name, score: a.score })) } };
   }
 
   // ---------- card and question ----------
@@ -4747,7 +4982,10 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       if (two && !one) { dates.push(two); i++; } else if (one) dates.push(one);
     }
     const time = rest.find(x => /^\d{1,2}:\d{2}$/.test(x));
-    if (names.length === 2 && dates.length >= 2) return { type: 'pair', mode: /\bwork|business|biz\b/i.test(s) ? 'work' : 'love', a: { name: names[0], date: dates[0] }, b: { name: names[1], date: dates[1] } };
+    if (names.length === 2 && dates.length >= 2) {
+      const mode = /\b(work|business|biz)\b/i.test(s) ? 'work' : /\b(friend|friends|friendship)\b/i.test(s) ? 'friendship' : /\b(family|mother|father|mum|mom|dad|sister|brother|sibling|parent)\b/i.test(s) ? 'family' : /\b(conflict|fight|argue|argument|fighting)\b/i.test(s) ? 'conflict' : 'love';
+      return { type: 'pair', mode, a: { name: names[0], date: dates[0] }, b: { name: names[1], date: dates[1] } };
+    }
     if (dates.length) return { type: 'person', person: { name: names[0], date: dates[0], time: time || '' } };
     // No date: "Name, question" or a line ending in a question mark is a question; anything else is not understood.
     if (rest.length && /[a-z]{3,}/i.test(rest.join(' '))) return { type: 'question', name: names[0], question: rest.join(', ') };
@@ -4755,7 +4993,8 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     return null;
   }
 
-  root.KIReadings = { reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
+  const PAIR_MODES = { love: 'Love and relationship', work: 'Business and work partners', friendship: 'Friendship', family: 'Family', conflict: 'Conflict and resolution' };
+  root.KIReadings = { PAIR_MODES, reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -4779,12 +5018,15 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   const DEFAULTS = {
     title: 'Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
     stage: 'both', hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
-    hosts: { lady: { name: 'Amara', voice: '', rate: 0.95, pitch: 1, volume: 1 }, guy: { name: 'Kwame', voice: '', rate: 0.93, pitch: 1, volume: 1 } }
+    // Two seats on stage ("lady" = left seat, "guy" = right seat), each with a character from the cast.
+    hosts: { lady: { character: 'amara', name: 'Amara', voice: '', rate: 0.95, pitch: 1, volume: 1 }, guy: { character: 'kwame', name: 'Kwame', voice: '', rate: 0.93, pitch: 1, volume: 1 } }
   };
   const saved = store.get('settings', {});
   const S = { ...DEFAULTS, ...saved, hosts: { lady: { ...DEFAULTS.hosts.lady, ...(saved.hosts || {}).lady }, guy: { ...DEFAULTS.hosts.guy, ...(saved.hosts || {}).guy } } };
   // Earlier versions were called "KI Reading Room" and shifted pitch, which makes natural voices sound artificial.
   if (S.title === 'KI Reading Room') S.title = 'Reading Room';
+  if (!S.hosts.lady.character) S.hosts.lady.character = 'amara';
+  if (!S.hosts.guy.character) S.hosts.guy.character = 'kwame';
   if (S.hosts.lady.pitch === 1.05) S.hosts.lady.pitch = 1;
   if (S.hosts.guy.pitch === 0.95) S.hosts.guy.pitch = 1;
   const saveSettings = () => store.set('settings', S);
@@ -4793,7 +5035,8 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   let readCount = 0, leadToggle = 0, lastTitle = '', lastEnd = 0;
 
   // ---------- hosts ----------
-  const hosts = { lady: H.create($('#host-lady'), 'lady'), guy: H.create($('#host-guy'), 'guy') };
+  const castOf = id => H.CAST.find(c => c.id === id) || H.CAST[0];
+  const hosts = { lady: H.create($('#host-lady'), S.hosts.lady.character), guy: H.create($('#host-guy'), S.hosts.guy.character) };
   H.start();
   const other = k => (k === 'lady' ? 'guy' : 'lady');
 
@@ -4990,7 +5233,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   // ---------- queue ----------
   const fmtDate = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } };
   function labelFor(e) {
-    if (e.type === 'pair') return `${e.a.name} & ${e.b.name} · ${e.mode === 'work' ? 'work' : 'love'}`;
+    if (e.type === 'pair') return `${e.a.name} & ${e.b.name} · ${({ love: 'love', work: 'work', friendship: 'friends', family: 'family', conflict: 'conflict' })[e.mode] || 'love'}`;
     if (e.type === 'card') return `Card${e.name ? ' · ' + e.name : ''}${Number.isInteger(e.card) ? ' · ' + KC.CARDS[e.card].name : ''}`;
     if (e.type === 'question') return `${e.name || (e.person && e.person.name) || 'Question'} · ${e.question}`;
     const p = e.person; return `${p.name} · ${fmtDate(p.date)}${p.time ? ' ' + p.time : ''}`;
@@ -5038,7 +5281,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     const f = $('#entry-form');
     const actions = `<div class="form-actions"><button class="btn" type="submit" name="add">Add to queue</button><button class="btn primary" type="submit" name="now" value="1">Read now</button></div>`;
     if (entryType === 'person') f.innerHTML = personFields('', '') + `<label class="field">Question (optional)<input type="text" name="question" placeholder="For example: What kind of partner suits me?"></label>` + actions;
-    if (entryType === 'pair') f.innerHTML = personFields('a', 'Person one') + personFields('b', 'Person two') + `<label class="field">Reading type<select name="mode"><option value="love">Love and relationship</option><option value="work">Business and work partners</option></select></label>` + actions;
+    if (entryType === 'pair') f.innerHTML = personFields('a', 'Person one') + personFields('b', 'Person two') + `<label class="field">Reading type<select name="mode">${Object.entries(R.PAIR_MODES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>` + actions;
     if (entryType === 'question') f.innerHTML = `<label class="field">Question<input type="text" name="question" placeholder="Type the question from chat"></label><div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Birthdate (optional)<input type="text" name="date" placeholder="15.09.1990"></label></div><p class="hint">With a birthdate the answer uses their chart; without one, a card is drawn.</p>` + actions;
     if (entryType === 'card') f.innerHTML = `<div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Card<select name="card"><option value="">Draw at random</option>${KC.CARDS.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('')}</select></label></div><label class="field">Question (optional)<input type="text" name="question"></label>` + actions;
     f.querySelectorAll('[data-place]').forEach(attachPlace);
@@ -5112,7 +5355,8 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     const nice = v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online\s+\(Natural\)/, '').replace(/\s+-\s+/, ', '));
     const opts = sel => voices.length ? TIERS.map(([t, label]) => { const vs = voices.filter(v => V.quality(v) === t); return vs.length ? `<optgroup label="${label}">${vs.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${nice(v)} · ${esc(v.lang)}</option>`).join('')}</optgroup>` : ''; }).join('') : '<option value="">No voices found</option>';
     $('#host-settings').innerHTML = ['lady', 'guy'].map(k => { const h = S.hosts[k]; return `<div class="host-card" data-host="${k}">
-      <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Lady KI' : 'Guy KI'}</h3>
+      <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Left seat' : 'Right seat'}</h3>
+      <label class="field">Character<select data-k="character">${H.CAST.map(c => `<option value="${c.id}" ${c.id === h.character ? 'selected' : ''}>${esc(c.name)} · ${esc(c.label)}</option>`).join('')}</select></label>
       <label class="field">Name<input type="text" data-k="name" value="${esc(h.name)}"></label>
       <label class="field">Voice<select data-k="voice">${opts(h.voice)}</select></label>
       <label class="field inline">Rate<input type="range" data-k="rate" min="0.6" max="1.4" step="0.05" value="${h.rate}"><output>${h.rate}</output></label>
@@ -5135,6 +5379,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     const card = e.target.closest('[data-host]'); if (!card) return;
     const k = card.dataset.host, key = e.target.dataset.k; if (!key) return;
     S.hosts[k][key] = e.target.type === 'range' ? +e.target.value : e.target.value;
+    if (key === 'character') { setCharacter(k, e.target.value); return; }
     if (key === 'voice') { saveSettings(); renderHostSettings(); return; }
     if (e.target.type === 'range') e.target.nextElementSibling.textContent = e.target.value;
     if (key === 'name') { $('#name-' + k).textContent = e.target.value; applyShow(); }
@@ -5145,6 +5390,15 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     busy = true; stopAll = false; const k = b.dataset.test;
     await say(k, `Hello chat, I am ${S.hosts[k].name}. Welcome to ${S.title}.`); clearCaption(); busy = false;
   });
+  // Put a different character in a seat: redraw them, and take their default name and voice.
+  function setCharacter(seat, id) {
+    if (busy) { stop(); }
+    const c = castOf(id);
+    S.hosts[seat] = { ...S.hosts[seat], character: c.id, name: c.name, voice: V.voices().length ? V.pickDefault(c.id, S.hosts[other(seat)].voice) : '' };
+    hosts[seat] = H.create($('#host-' + seat), c.id);
+    saveSettings(); applyShow(); renderHostSettings();
+    toast(`${c.name} is now in the ${seat === 'lady' ? 'left' : 'right'} seat`);
+  }
   $('#speaker-mode').addEventListener('change', e => { S.speaker = e.target.value; saveSettings(); });
   $('#on-stage').addEventListener('click', e => {
     const b = e.target.closest('[data-stage]'); if (!b) return;
@@ -5152,8 +5406,8 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   });
   V.onVoices(() => {
     let changed = false;
-    if (!S.hosts.lady.voice || !V.voices().some(v => v.voiceURI === S.hosts.lady.voice)) { S.hosts.lady.voice = V.pickDefault('lady'); changed = true; }
-    if (!S.hosts.guy.voice || !V.voices().some(v => v.voiceURI === S.hosts.guy.voice)) { S.hosts.guy.voice = V.pickDefault('guy', S.hosts.lady.voice); changed = true; }
+    if (!S.hosts.lady.voice || !V.voices().some(v => v.voiceURI === S.hosts.lady.voice)) { S.hosts.lady.voice = V.pickDefault(S.hosts.lady.character); changed = true; }
+    if (!S.hosts.guy.voice || !V.voices().some(v => v.voiceURI === S.hosts.guy.voice)) { S.hosts.guy.voice = V.pickDefault(S.hosts.guy.character, S.hosts.lady.voice); changed = true; }
     if (changed) saveSettings();
     renderHostSettings();
   });
@@ -5169,6 +5423,8 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     $('#on-stage [data-stage=lady]').textContent = `${S.hosts.lady.name} only`;
     $('#on-stage [data-stage=guy]').textContent = `${S.hosts.guy.name} only`;
     $('#speaker-mode').disabled = S.stage !== 'both';
+    $('#speaker-mode option[value=lady]').textContent = `${S.hosts.lady.name} only (left seat)`;
+    $('#speaker-mode option[value=guy]').textContent = `${S.hosts.guy.name} only (right seat)`;
     $('#speaker-note').hidden = S.stage === 'both';
     V.setSilent(S.silent);
     $('#beat-len-out').textContent = S.beatLen + ' s';
@@ -5189,8 +5445,19 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t));
     document.querySelectorAll('.tabpanel').forEach(p => { p.hidden = p.id !== 'tab-' + t.dataset.tab; });
   });
-  // Notices are hidden in clean view so they never appear on the captured stage.
-  function toggleClean() { document.body.classList.toggle('clean'); }
+  // Notices are hidden in clean view so they never appear on the captured stage. The first few
+  // times, a short hint says how to come back.
+  function toggleClean() {
+    const on = document.body.classList.toggle('clean');
+    const hint = $('#clean-hint');
+    if (on && store.get('cleanHints', 0) < 3) {
+      store.set('cleanHints', store.get('cleanHints', 0) + 1);
+      hint.hidden = false; hint.style.animation = 'none'; void hint.offsetWidth; hint.style.animation = '';
+      clearTimeout(hint._t); hint._t = setTimeout(() => { hint.hidden = true; }, 3300);
+    } else hint.hidden = true;
+  }
+  $('#clean-exit').addEventListener('click', () => { if (document.body.classList.contains('clean')) toggleClean(); });
+  $('#stage').addEventListener('dblclick', () => { if (document.body.classList.contains('clean')) toggleClean(); });
   const ACT = { next: readNext, pause: togglePause, skip, stop, hold: () => oneLiner('hold', { name: currentName() }), call: () => oneLiner('next'), open: () => oneLiner('open'), close: () => oneLiner('close'), clean: toggleClean };
   const currentName = () => (queue.find(q => q.status === 'reading') || queue.find(q => q.status === 'waiting') || { label: 'our next guest' }).label.split(' · ')[0];
   $('#transport').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](); });
