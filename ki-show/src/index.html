@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KI Reading Room</title>
+<meta name="description" content="A live-stream reading show with two animated African KI co-hosts: names, birthdates, pairs, questions and cards, read in four layers.">
+<link rel="stylesheet" href="show.css">
+</head>
+<body>
+<div class="app">
+  <main class="left">
+    <!-- The stage: capture this area in your streaming software. -->
+    <div class="stage" id="stage" aria-label="Show stage">
+      <div class="studio" aria-hidden="true"><i class="spot s1"></i><i class="spot s2"></i><i class="spot s3"></i><i class="floor"></i><i class="pattern"></i></div>
+      <header class="topbar">
+        <div class="brand"><b id="show-title">KI Reading Room</b><span id="show-tagline">Love · Pairing · Reflection</span></div>
+        <div class="upnext" id="upnext"></div>
+        <div class="live"><span class="dot"></span>LIVE<span class="clock" id="clock"></span></div>
+      </header>
+
+      <section class="host-frame lady" id="frame-lady">
+        <div class="host-art" id="host-lady"></div>
+        <div class="nameplate"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b id="name-lady">Amara</b><small>KI co-host</small></div>
+      </section>
+      <section class="host-frame guy" id="frame-guy">
+        <div class="host-art" id="host-guy"></div>
+        <div class="nameplate"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b id="name-guy">Kwame</b><small>KI co-host</small></div>
+      </section>
+
+      <section class="center" id="center"></section>
+      <div class="layers" id="layers" aria-label="Reading progress"></div>
+
+      <div class="lower-third" id="lower-third" hidden>
+        <div><b id="lt-title"></b><span id="lt-sub"></span></div>
+        <div class="lt-section" id="lt-section"></div>
+      </div>
+      <div class="caption" id="caption" aria-live="polite"></div>
+      <div class="beat" id="beat" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="beat-ring" cx="50" cy="50" r="44"/></svg><span>Breathe</span></div>
+      <div class="disclaimer">For reflection and entertainment only · not advice</div>
+    </div>
+
+    <div class="transport" id="transport">
+      <button class="btn primary" type="button" data-act="next" title="Read the next entry in the queue (N)">Read next</button>
+      <button class="btn" type="button" data-act="pause" id="btn-pause" title="Pause or resume (P)">Pause</button>
+      <button class="btn" type="button" data-act="skip" title="Skip to the next layer (S)">Skip layer</button>
+      <button class="btn danger" type="button" data-act="stop" title="Stop speaking now (Esc)">Stop</button>
+      <span class="sep"></span>
+      <button class="btn ghost" type="button" data-act="hold" title="Ask chat to wait (W)">Ask chat to wait</button>
+      <button class="btn ghost" type="button" data-act="call" title="Invite the next entry (C)">Call for next</button>
+      <button class="btn ghost" type="button" data-act="open">Open show</button>
+      <button class="btn ghost" type="button" data-act="close">Close show</button>
+      <span class="sep"></span>
+      <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture (H)">Clean view</button>
+      <span class="status" id="status" role="status">Ready</span>
+    </div>
+  </main>
+
+  <aside class="panel" id="panel">
+    <nav class="tabs" role="tablist">
+      <button role="tab" class="tab" data-tab="queue" aria-selected="true">Queue</button>
+      <button role="tab" class="tab" data-tab="hosts" aria-selected="false">Hosts</button>
+      <button role="tab" class="tab" data-tab="show" aria-selected="false">Show</button>
+      <button role="tab" class="tab" data-tab="script" aria-selected="false">Script</button>
+    </nav>
+
+    <section class="tabpanel" id="tab-queue">
+      <h2>Wait &amp; Pick</h2>
+      <div class="seg" id="entry-type" role="group" aria-label="Entry type">
+        <button type="button" data-type="person" aria-pressed="true">Person</button>
+        <button type="button" data-type="pair" aria-pressed="false">Pair</button>
+        <button type="button" data-type="question" aria-pressed="false">Question</button>
+        <button type="button" data-type="card" aria-pressed="false">Card</button>
+      </div>
+      <form id="entry-form" autocomplete="off"></form>
+      <p class="form-error" id="form-error" hidden></p>
+
+      <details class="bulk">
+        <summary>Paste several from chat</summary>
+        <p class="hint">One per line. Examples:<br><code>Wanjiru, 15.09.1990</code><br><code>Amina &amp; Brian, 04.03.1992, 20.11.1988</code><br><code>Kofi &amp; Zawadi, 1985-06-01, 1993-12-12, work</code><br><code>? Will I find love this year</code></p>
+        <textarea id="bulk" rows="5" placeholder="Name, birthdate"></textarea>
+        <button class="btn" type="button" id="bulk-add">Add all to queue</button>
+        <p class="hint" id="bulk-note"></p>
+      </details>
+
+      <div class="queue-head"><h3>Queue <span id="queue-count"></span></h3><button class="btn small ghost" type="button" id="clear-done">Clear done</button></div>
+      <ol class="queue" id="queue"></ol>
+    </section>
+
+    <section class="tabpanel" id="tab-hosts" hidden>
+      <h2>Co-hosts and voices</h2>
+      <label class="field">Who speaks
+        <select id="speaker-mode">
+          <option value="cohost">Co-hosting (lead reads, partner reacts and closes)</option>
+          <option value="alternate">Alternate layer by layer</option>
+          <option value="lady">Lady KI only</option>
+          <option value="guy">Guy KI only</option>
+        </select>
+      </label>
+      <div id="host-settings"></div>
+      <p class="hint" id="voice-note"></p>
+    </section>
+
+    <section class="tabpanel" id="tab-show" hidden>
+      <h2>Show settings</h2>
+      <label class="field">Show title<input id="set-title" type="text"></label>
+      <label class="field">Tagline<input id="set-tagline" type="text"></label>
+      <label class="check"><input type="checkbox" id="set-hold"> Ask chat to wait before each reading</label>
+      <label class="check"><input type="checkbox" id="set-beats"> Paced beat between layers</label>
+      <label class="field inline">Beat length <input id="set-beat-len" type="range" min="1" max="10" step="0.5"><output id="beat-len-out"></output></label>
+      <label class="check"><input type="checkbox" id="set-react"> Co-host reactions between layers</label>
+      <label class="check"><input type="checkbox" id="set-prompts"> Chat prompts between layers</label>
+      <label class="check"><input type="checkbox" id="set-auto"> Continue to the next entry automatically</label>
+      <label class="check"><input type="checkbox" id="set-reminder"> Spoken reflection reminder every 5 readings</label>
+      <label class="check"><input type="checkbox" id="set-captions"> Show captions on stage</label>
+      <label class="check"><input type="checkbox" id="set-silent"> Captions only (no voice)</label>
+      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p></div>
+    </section>
+
+    <section class="tabpanel" id="tab-script" hidden>
+      <div class="queue-head"><h2>Reading script</h2><button class="btn small" type="button" id="copy-script">Copy</button></div>
+      <div class="script" id="script"><p class="hint">The current reading appears here as it is read, layer by layer.</p></div>
+    </section>
+  </aside>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="../../birth-chart/src/vendor/astronomy.browser.min.js"></script>
+<script src="../../birth-chart/src/ephem-data.js"></script>
+<script src="../../birth-chart/src/engine.js"></script>
+<script src="../../birth-chart/src/content.js"></script>
+<script src="../../birth-chart/src/content-signs.js"></script>
+<script src="../../birth-chart/src/content-aspects.js"></script>
+<script src="../../birth-chart/src/content-aspects-natal.js"></script>
+<script src="../../birth-chart/src/content-sunmoon.js"></script>
+<script src="../../birth-chart/src/content-connect.js"></script>
+<script src="../../birth-chart/src/content-topics.js"></script>
+<script src="../../birth-chart/src/content-conflict.js"></script>
+<script src="../../birth-chart/src/content-mbti.js"></script>
+<script src="../../birth-chart/src/content-rhythms.js"></script>
+<script src="../../birth-chart/src/cities-data.js"></script>
+<script src="../../birth-chart/src/cities.js"></script>
+<script src="../../birth-chart/src/compat.js"></script>
+<script src="voice.js"></script>
+<script src="hosts.js"></script>
+<script src="cards.js"></script>
+<script src="readings.js"></script>
+<script src="show.js"></script>
+</body>
+</html>

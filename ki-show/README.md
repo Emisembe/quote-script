@@ -1,0 +1,58 @@
+# KI Reading Room
+
+A live-stream reading show in one HTML file. Two animated African KI co-hosts, a woman (Amara) and a man (Kwame), read names, birthdates, pairs, questions and cards from the chat in four layers, with browser voices, captions and stream-ready framing.
+
+Open `index.html` in a browser. It needs no internet connection and no other files.
+
+## What it does
+
+- **Two co-hosts.** Layered SVG portraits with shaded skin, eyes with irises and highlights, natural and double blinks, small glances, breathing, gentle head movement, expressive brows, and mouth shapes driven by each spoken word (open, wide, round and closed shapes from the word's letters). The speaking host gets a coloured glow, a raised frame and moving level bars.
+- **Voices.** Each host has its own voice, rate, pitch and volume (Hosts tab). Defaults prefer African English voices where the browser has them: in Microsoft Edge, Asilia and Chilemba (Kenya), Ezinne and Abeo (Nigeria), Leah and Luke (South Africa), Imani and Elimu (Tanzania); then natural British and American voices.
+- **Who speaks.** Co-hosting (lead reads, partner asks chat to wait, reacts between layers and closes), alternate layer by layer, or one host only. The lead alternates between readings.
+- **Wait & Pick queue.** Add a person (name, birthdate, optional time, birthplace, personality type and question), a pair (love or business), a question (with or without a birthdate) or a card (random or chosen). Or paste several lines from chat at once:
+  - `Wanjiru, 15.09.1990`
+  - `Amina & Brian, 04.03.1992, 20.11.1988`
+  - `Kofi & Zawadi, 1985-06-01, 1993-12-12, work`
+  - `? Will I find love this year`
+
+  Dates can be written 1990-09-15, 15.09.1990, 15/09/1990, 15 Sep 1990 or September 15, 1990. Lines that cannot be read are reported, not added.
+- **Four-layer readings, thorough on the first pass.** Surface and vibe, Deeper pattern, Pairing insight, Reflection and next prompt. A person reading is about 400 to 500 words (around three minutes); a pair about 350 to 400.
+  - Person: Sun, Moon (both possible signs when the Moon changed sign that day and there is no birth time), Sun–Moon blend, rising sign with a birth time, element and modality balance, Venus, Mars, the tightest aspect, how to reach their heart, love language, what does not work, personality type in love, an answer to their question, a reflection question and something they need to hear.
+  - Pair: element pairing, overall score, similarity, strongest and weakest areas, the contacts that bond and that rub, how each reaches the other's heart, polarity, how each argues and the fix, personality pairing, the first improvement steps. Business mode reads working style, pressure and who leads.
+  - Card: 24 connection cards (The Baobab, The Calabash, The Talking Drum, The Weaver and more) with the current Moon phase.
+- **Paced beats.** Optional breath pause between layers (1 to 10 seconds, with a ring on stage), co-host reactions and chat prompts, so a reading fills time without dead air.
+- **Live controls.** Read next, Pause or Resume, Skip layer (jumps straight on), Stop (silences instantly), Ask chat to wait, Call for next, Open show, Close show, Clean view. Keys: `N` `P` `S` `Esc` `W` `C` `H`.
+- **Stream-ready stage.** 16:9, dark studio, LIVE badge and clock, up-next line, a centre visual (Sun-sign emblem, score ring with top areas, or the card), progress through the four layers, a lower third and broadcast-style captions with the current word highlighted. Clean view (`H`) shows only the stage, full window, with notices hidden.
+- **Voice-safe text.** Everything spoken passes through a cleaner: no emojis, markdown, symbols or links are read aloud; "68/100" becomes "68 out of 100", "&" becomes "and", line breaks become pauses. Long text is split into sentences so Chrome does not cut it off.
+- **Framing.** The show opens with a reflection-and-entertainment statement, the stage always shows "For reflection and entertainment only · not advice", an optional spoken reminder plays every five readings, and health answers say they are not medical advice.
+- **Never stuck.** If the browser has no voices, or a voice fails, the show switches to captions with mouth movement and keeps going.
+
+## Streaming it
+
+- Use **Microsoft Edge** for the best free voices (the "Natural" online voices, including the African English ones).
+- Capture the browser **window** (OBS: Window Capture, or Display Capture) and the **desktop audio**. Press `H` for clean view, or crop to the stage.
+- OBS's own Browser Source does not support browser speech voices; use window capture for sound, or turn on "Captions only" in the Show tab if you only need visuals there.
+- Run the controls from a second window or a phone browser if you like: the layout works down to phone width.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `index.html` | The single file to open or host (built) |
+| `build.py` | Inlines everything from `src/` and the shared chart modules into `index.html` |
+| `src/voice.js` | Speech engine: voices, sentence chunks, cancel, pause, word events, captions-only fallback, voice-safe text |
+| `src/hosts.js` | The two SVG co-hosts and their animation |
+| `src/readings.js` | Four-layer readings for people, pairs, questions and cards; show lines; date and chat-line parsing |
+| `src/cards.js` | The 24 connection cards and their card faces |
+| `src/show.js`, `src/show.css`, `src/index.html` | Stage, queue, controls and settings |
+
+The readings reuse the chart engine and texts from `../birth-chart/src` (Natal Chart Studio), so a reading on stream agrees with the full app.
+
+Edit files in `src/`, then run `python3 build.py`.
+
+## Limits of a browser-only show
+
+- **Voices depend on the browser and computer.** Chrome on Windows has a few voices, Edge has many natural ones, Safari uses the Mac's voices. The exact voice in a recording (for example a Kokoro "bf_emma" sample) cannot be reproduced without that model.
+- **Readings are written from templates**, built from the chart and card texts. They do not invent new sentences or answer free questions the way an AI model would.
+- **Lip sync follows word timings** reported by the voice, not the audio itself, so it is close but not frame-exact. Some voices report no word timings; the mouth then moves in a natural speaking rhythm instead.
+- Possible upgrades: an AI API behind a small server for freely written readings (needs a key and a server; never put a key in this file), a local neural voice such as Kokoro running in the browser (large download, needs a fast computer), or pre-generated audio and scripts for planned segments.

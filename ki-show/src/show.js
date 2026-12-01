@@ -1,0 +1,419 @@
+/*
+ * KI Reading Room: queue ("Wait & Pick"), host voices, speaker modes, the reading flow
+ * with paced beats and co-host reactions, captions, stage visuals and shortcuts.
+ */
+(function () {
+  'use strict';
+  const V = window.KIVoice, H = window.KIHosts, R = window.KIReadings, KC = window.KICards, E = window.ChartEngine, CN = window.ChartConnect, CITY = window.ChartCities;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- storage ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('ki:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('ki:' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+  };
+  const DEFAULTS = {
+    title: 'KI Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
+    hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
+    hosts: { lady: { name: 'Amara', voice: '', rate: 0.95, pitch: 1.05, volume: 1 }, guy: { name: 'Kwame', voice: '', rate: 0.92, pitch: 0.95, volume: 1 } }
+  };
+  const saved = store.get('settings', {});
+  const S = { ...DEFAULTS, ...saved, hosts: { lady: { ...DEFAULTS.hosts.lady, ...(saved.hosts || {}).lady }, guy: { ...DEFAULTS.hosts.guy, ...(saved.hosts || {}).guy } } };
+  const saveSettings = () => store.set('settings', S);
+  let queue = store.get('queue', []);
+  const saveQueue = () => store.set('queue', queue);
+  let readCount = 0, leadToggle = 0;
+
+  // ---------- hosts ----------
+  const hosts = { lady: H.create($('#host-lady'), 'lady'), guy: H.create($('#host-guy'), 'guy') };
+  H.start();
+  const other = k => (k === 'lady' ? 'guy' : 'lady');
+
+  // ---------- status, toast, clock ----------
+  const status = t => { $('#status').textContent = t; };
+  let toastTimer;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2400); }
+  const tick = () => { $('#clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+  tick(); setInterval(tick, 15000);
+
+  // ---------- captions ----------
+  // Broadcast-style captions: the sentence is shown in pages of about 16 words, so it
+  // never takes more than two lines, with the current word highlighted.
+  const PAGE = 16;
+  let capWords = [], capHost = '', capPage = -1;
+  function captionChunk(hostKey, chunk) {
+    let pos = 0; capHost = hostKey; capPage = -1;
+    capWords = chunk.split(/\s+/).map(w => { const start = chunk.indexOf(w, pos); pos = start + w.length; return { w, start }; });
+    showCaptionPage(0, -1);
+  }
+  function showCaptionPage(page, idx) {
+    if (page !== capPage) {
+      capPage = page;
+      const words = capWords.slice(page * PAGE, page * PAGE + PAGE);
+      $('#caption').innerHTML = `<p><span class="who ${capHost}">${esc(S.hosts[capHost].name)}</span>${words.map((x, i) => `<span class="w todo" data-i="${page * PAGE + i}">${esc(x.w)}</span>`).join(' ')}</p>`;
+    }
+    $('#caption').querySelectorAll('.w').forEach(el => { const i = +el.dataset.i; el.className = 'w ' + (i < idx ? 'said' : i === idx ? 'now' : 'todo'); });
+  }
+  function captionWord(charIndex) {
+    const idx = capWords.findIndex((x, i) => charIndex >= x.start && (i === capWords.length - 1 || charIndex < capWords[i + 1].start));
+    if (idx >= 0) showCaptionPage(Math.floor(idx / PAGE), idx);
+  }
+  const clearCaption = () => { $('#caption').innerHTML = ''; };
+
+  // ---------- speaking ----------
+  let stopAll = false, skipLayer = false, busy = false;
+  function setSpeaker(key) {
+    ['lady', 'guy'].forEach(k => {
+      $('#frame-' + k).classList.toggle('is-speaking', k === key);
+      $('#frame-' + k).classList.toggle('quiet', !!key && k !== key);
+      hosts[k].setSpeaking(k === key);
+    });
+  }
+  async function say(hostKey, text, logLabel) {
+    if (stopAll || !text) return 'cancelled';
+    const h = S.hosts[hostKey];
+    hosts[hostKey].setRate(h.rate);
+    logLine(hostKey, text, logLabel);
+    const res = await V.speak(text, {
+      voiceURI: h.voice, rate: h.rate, pitch: h.pitch, volume: h.volume,
+      onStart: () => setSpeaker(hostKey),
+      onChunk: c => captionChunk(hostKey, c),
+      onWord: (w, i) => { hosts[hostKey].word(w); captionWord(i); }
+    });
+    setSpeaker(null);
+    return res;
+  }
+  async function beat(seconds) {
+    const el = $('#beat'), ring = el.querySelector('.beat-ring');
+    el.hidden = false;
+    ring.style.transition = 'none'; ring.style.strokeDashoffset = '0';
+    requestAnimationFrame(() => { ring.style.transition = `stroke-dashoffset ${seconds}s linear`; ring.style.strokeDashoffset = '276.5'; });
+    const r = await V.pause(seconds * 1000);
+    el.hidden = true;
+    return r;
+  }
+
+  // Which host reads each layer, by speaker mode.
+  function castFor(sectionCount) {
+    const lead = S.speaker === 'guy' ? 'guy' : S.speaker === 'lady' ? 'lady' : (leadToggle % 2 ? 'guy' : 'lady');
+    const partner = S.speaker === 'lady' || S.speaker === 'guy' ? lead : other(lead);
+    const layers = Array.from({ length: sectionCount }, (_, i) => S.speaker === 'alternate' ? (i % 2 ? partner : lead) : S.speaker === 'cohost' && i === sectionCount - 1 ? partner : lead);
+    return { lead, partner, layers };
+  }
+
+  // ---------- stage visuals ----------
+  const EL_COLOR = { fire: '#E0703A', earth: '#C9A227', air: '#7FB7E6', water: '#2FB3A1' };
+  function renderIdle() {
+    $('#center').innerHTML = `<div class="idle-card"><div class="ring">KI</div><b>${esc(S.title)}</b><p>Drop your name and birthdate in the chat for a reading, or two names for a pairing.</p></div>`;
+    $('#lower-third').hidden = true; renderLayers(null, -1); clearCaption();
+  }
+  function renderVisual(rd) {
+    const v = rd.visual || {};
+    if (v.type === 'person') {
+      const s = E.SIGNS.find(x => x.name === v.sun);
+      $('#center').innerHTML = `<div><div class="emblem" style="--el:${EL_COLOR[s.element]}"><span class="glyph">${s.glyph}&#xFE0E;</span><span class="sign">${esc(s.name)}</span></div><div class="vis-title">${esc(rd.title)}</div><div class="vis-sub">${esc(s.element)} · ${esc(s.mode)}</div></div>`;
+    } else if (v.type === 'pair') {
+      const C = 2 * Math.PI * 42, top = v.areas.slice().sort((a, b) => b.score - a.score).slice(0, 3);
+      $('#center').innerHTML = `<div style="display:grid;justify-items:center"><svg class="score-ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/><text x="50" y="46">${v.score}</text><text class="lbl" x="50" y="66">${esc(v.label.toUpperCase())}</text></svg>
+        <div class="mini-areas">${top.map(a => `<div><span>${esc(a.name)}</span><i style="--w:${a.score}%"></i><span>${a.score}</span></div>`).join('')}</div></div>`;
+      requestAnimationFrame(() => { const fg = $('#center .fg'); if (fg) fg.style.strokeDashoffset = (C * (1 - v.score / 100)).toFixed(1); });
+    } else if (v.type === 'card') {
+      $('#center').innerHTML = `<div class="card-wrap">${KC.cardSVG(v.card)}<div class="vis-title">${esc(v.card.name)}</div><div class="vis-sub">${esc(v.card.key)}</div></div>`;
+    }
+    $('#lt-title').textContent = rd.title; $('#lt-sub').textContent = rd.subtitle || '';
+    $('#lower-third').hidden = false;
+  }
+  function renderLayers(rd, active) {
+    const SHORT = ['Surface', 'Deeper', 'Insight', 'Reflect'];
+    $('#layers').innerHTML = rd ? rd.sections.map((s, i) => `<span class="${i < active ? 'done' : i === active ? 'on' : ''}" title="${esc(s.label)}"><i></i>${SHORT[i] || esc(s.label)}</span>`).join('') : '';
+    $('#lt-section').textContent = rd && rd.sections[active] ? rd.sections[active].label : rd && active >= rd.sections.length ? 'Complete' : '';
+  }
+  function renderUpNext() {
+    const next = queue.filter(q => q.status === 'waiting').slice(0, 4).map(q => q.label.split(' · ')[0]);
+    $('#upnext').innerHTML = next.length ? `<b>Up next</b>${esc(next.join('  ·  '))}` : '';
+  }
+
+  // ---------- script log ----------
+  let scriptHTML = [];
+  function logLine(hostKey, text, label) {
+    if (label) scriptHTML.push(`<h4>${esc(label)}</h4>`);
+    scriptHTML.push(`<p><b>${esc(S.hosts[hostKey].name)}:</b> ${esc(V.sanitize(text))}</p>`);
+    const el = $('#script'); el.innerHTML = scriptHTML.join(''); el.scrollTop = el.scrollHeight;
+  }
+
+  // ---------- the reading flow ----------
+  async function runReading(item) {
+    if (busy) return;
+    try { await performReading(item); }
+    catch (err) {
+      // Never leave the show stuck mid-reading.
+      console.error(err); V.cancel(); setSpeaker(null); clearCaption(); $('#beat').hidden = true;
+      item.status = 'waiting'; saveQueue(); renderQueue(); busy = false; stopAll = false;
+      status('Something went wrong with that reading. It is back in the queue.');
+    }
+  }
+  async function performReading(item) {
+    busy = true; stopAll = false;
+    let rd;
+    try { rd = R.reading(item.entry); } catch (err) { console.error(err); toast('That entry could not be read. Check the date.'); busy = false; return; }
+    item.status = 'reading'; saveQueue(); renderQueue();
+    scriptHTML = [`<h4>${esc(rd.title)}</h4><p>${esc(rd.subtitle || '')}</p>`];
+    const cast = castFor(rd.sections.length);
+    leadToggle++;
+    renderVisual(rd); renderLayers(rd, -1);
+    status(`Reading: ${rd.title}`);
+    const name = rd.kind === 'pair' ? rd.title : rd.title;
+    if (S.hold && rd.kind !== 'card') await say(cast.partner, R.line('hold', { name }));
+    await say(cast.lead, rd.intro, 'Intro');
+    for (let i = 0; i < rd.sections.length && !stopAll; i++) {
+      skipLayer = false;
+      renderLayers(rd, i);
+      const sec = rd.sections[i], who = cast.layers[i];
+      let first = true;
+      for (const ln of sec.lines) {
+        const r = await say(who, ln, first ? sec.label : null); first = false;
+        if (stopAll || skipLayer || r === 'cancelled') break;
+      }
+      if (stopAll) break;
+      // After a skip, go straight to the next layer: no reaction, prompt or beat.
+      if (i < rd.sections.length - 1 && !skipLayer) {
+        if (S.react && S.speaker === 'cohost' && Math.random() < 0.75) await say(other(who), R.line('react'));
+        if (S.prompts && i === 1) await say(cast.lead, R.line('beat'));
+        if (S.beats && !stopAll) { status(`Beat · ${rd.title}`); await beat(S.beatLen); status(`Reading: ${rd.title}`); }
+      }
+    }
+    readCount++;
+    if (!stopAll && S.reminder && readCount % 5 === 0) await say(cast.partner, R.LINES.disclaimer);
+    item.status = stopAll ? 'waiting' : 'done';
+    saveQueue(); renderQueue();
+    renderLayers(rd, stopAll ? -1 : rd.sections.length);
+    clearCaption(); setSpeaker(null);
+    busy = false;
+    const wasStopped = stopAll; stopAll = false;
+    status(wasStopped ? 'Stopped' : `Finished: ${rd.title}`);
+    if (!wasStopped && S.auto && queue.some(q => q.status === 'waiting')) { await V.pause(1500); if (!busy) readNext(); }
+  }
+  function readNext() {
+    if (busy) { toast('A reading is in progress. Skip or Stop first.'); return; }
+    const item = queue.find(q => q.status === 'waiting');
+    if (!item) { toast('The queue is empty. Add a name, pair, question or card.'); return; }
+    runReading(item);
+  }
+  function stop() { stopAll = true; V.cancel(); setSpeaker(null); $('#beat').hidden = true; clearCaption(); $('#btn-pause').textContent = 'Pause'; status('Stopped'); }
+  function skip() { if (!busy) return; skipLayer = true; V.cancel(); $('#beat').hidden = true; }
+  function togglePause() { V.setPaused(!V.paused); $('#btn-pause').textContent = V.paused ? 'Resume' : 'Pause'; $('#btn-pause').classList.toggle('on', V.paused); status(V.paused ? 'Paused' : 'Resumed'); }
+  async function oneLiner(key, vars) {
+    if (busy) { toast('Wait for the reading to finish, or Stop it first.'); return; }
+    busy = true; stopAll = false;
+    // The lead host opens and closes; in co-hosting mode the partner handles chat requests.
+    const who = S.speaker === 'guy' || (S.speaker === 'cohost' && (key === 'hold' || key === 'next')) ? 'guy' : 'lady';
+    const text = key === 'open' || key === 'close' ? R.line(key, { lady: S.hosts.lady.name, guy: S.hosts.guy.name }) : R.line(key, vars || { name: 'the current guest' });
+    await say(who, text);
+    if (key === 'open' && S.speaker === 'cohost' && !stopAll) await say('guy', `And I am ${S.hosts.guy.name}. Let us begin.`);
+    clearCaption(); busy = false; stopAll = false;
+  }
+
+  // ---------- queue ----------
+  const fmtDate = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } };
+  function labelFor(e) {
+    if (e.type === 'pair') return `${e.a.name} & ${e.b.name} · ${e.mode === 'work' ? 'work' : 'love'}`;
+    if (e.type === 'card') return `Card${e.name ? ' · ' + e.name : ''}${Number.isInteger(e.card) ? ' · ' + KC.CARDS[e.card].name : ''}`;
+    if (e.type === 'question') return `${e.name || (e.person && e.person.name) || 'Question'} · ${e.question}`;
+    const p = e.person; return `${p.name} · ${fmtDate(p.date)}${p.time ? ' ' + p.time : ''}`;
+  }
+  function addEntry(entry, front) {
+    const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), entry, label: labelFor(entry), status: 'waiting' };
+    if (front) { const i = queue.findIndex(q => q.status === 'waiting'); queue.splice(i < 0 ? queue.length : i, 0, item); } else queue.push(item);
+    saveQueue(); renderQueue();
+    return item;
+  }
+  function renderQueue() {
+    const waiting = queue.filter(q => q.status === 'waiting').length;
+    $('#queue-count').textContent = waiting ? `(${waiting} waiting)` : '';
+    $('#queue').innerHTML = queue.length ? queue.map((q, i) => `<li class="${q.status}" data-id="${q.id}">
+      <div class="q-main"><b>${esc(q.label.split(' · ')[0])}</b><span>${esc(q.label.split(' · ').slice(1).join(' · '))}${q.status === 'reading' ? ' · reading now' : q.status === 'done' ? ' · done' : ''}</span></div>
+      <div class="q-tools">
+        <button type="button" data-q="read" title="Read this now" aria-label="Read ${esc(q.label)} now">&#9654;</button>
+        <button type="button" data-q="up" title="Move up" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>&#8593;</button>
+        <button type="button" data-q="down" title="Move down" aria-label="Move down" ${i === queue.length - 1 ? 'disabled' : ''}>&#8595;</button>
+        <button type="button" data-q="del" title="Remove" aria-label="Remove">&#10005;</button>
+      </div></li>`).join('') : '<li class="empty">No entries yet. Add a name, a pair, a question or a card above.</li>';
+    renderUpNext();
+  }
+  $('#queue').addEventListener('click', e => {
+    const b = e.target.closest('[data-q]'); if (!b) return;
+    const id = b.closest('li').dataset.id, i = queue.findIndex(q => q.id === id); if (i < 0) return;
+    const act = b.dataset.q;
+    if (act === 'del') { if (queue[i].status === 'reading') { toast('Stop the reading before removing it.'); return; } queue.splice(i, 1); }
+    if (act === 'up' && i > 0) [queue[i - 1], queue[i]] = [queue[i], queue[i - 1]];
+    if (act === 'down' && i < queue.length - 1) [queue[i + 1], queue[i]] = [queue[i], queue[i + 1]];
+    if (act === 'read') { if (busy) { toast('A reading is in progress. Skip or Stop first.'); return; } queue[i].status = 'waiting'; runReading(queue[i]); return; }
+    saveQueue(); renderQueue();
+  });
+  $('#clear-done').addEventListener('click', () => { queue = queue.filter(q => q.status !== 'done'); saveQueue(); renderQueue(); });
+
+  // ---------- entry form ----------
+  let entryType = 'person';
+  const mbtiOptions = () => `<option value="">Personality type (optional)</option>${Object.keys(CN.MBTI).map(t => `<option value="${t}">${t} · ${CN.MBTI[t].name}</option>`).join('')}`;
+  const personFields = (p, legend) => `<fieldset class="sub-person"${legend ? '' : ' style="border:0;padding:0"'}>${legend ? `<legend>${legend}</legend>` : ''}
+      <div class="row2"><label class="field">Name<input type="text" name="${p}name" placeholder="First name"></label><label class="field">Birthdate<input type="text" name="${p}date" placeholder="15.09.1990" inputmode="numeric"></label></div>
+      <div class="row2"><label class="field">Birth time (optional)<input type="time" name="${p}time"></label><label class="field suggest">Birthplace (optional)<input type="text" name="${p}place" placeholder="City" data-place="${p}"><ul hidden></ul></label></div>
+      <label class="field"><select name="${p}mbti" aria-label="Personality type">${mbtiOptions()}</select></label>
+    </fieldset>`;
+  function renderForm() {
+    const f = $('#entry-form');
+    const actions = `<div class="form-actions"><button class="btn" type="submit" name="add">Add to queue</button><button class="btn primary" type="submit" name="now" value="1">Read now</button></div>`;
+    if (entryType === 'person') f.innerHTML = personFields('', '') + `<label class="field">Question (optional)<input type="text" name="question" placeholder="For example: What kind of partner suits me?"></label>` + actions;
+    if (entryType === 'pair') f.innerHTML = personFields('a', 'Person one') + personFields('b', 'Person two') + `<label class="field">Reading type<select name="mode"><option value="love">Love and relationship</option><option value="work">Business and work partners</option></select></label>` + actions;
+    if (entryType === 'question') f.innerHTML = `<label class="field">Question<input type="text" name="question" placeholder="Type the question from chat"></label><div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Birthdate (optional)<input type="text" name="date" placeholder="15.09.1990"></label></div><p class="hint">With a birthdate the answer uses their chart; without one, a card is drawn.</p>` + actions;
+    if (entryType === 'card') f.innerHTML = `<div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Card<select name="card"><option value="">Draw at random</option>${KC.CARDS.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('')}</select></label></div><label class="field">Question (optional)<input type="text" name="question"></label>` + actions;
+    f.querySelectorAll('[data-place]').forEach(attachPlace);
+    $('#form-error').hidden = true;
+  }
+  $('#entry-type').addEventListener('click', e => {
+    const b = e.target.closest('[data-type]'); if (!b) return;
+    entryType = b.dataset.type;
+    $('#entry-type').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    renderForm();
+  });
+  // Offline birthplace search: fills coordinates and time zone.
+  function attachPlace(input) {
+    const list = input.parentElement.querySelector('ul');
+    input.addEventListener('input', () => {
+      delete input.dataset.lat;
+      const res = input.value.trim().length >= 2 ? CITY.searchCities(input.value, 6) : [];
+      list.innerHTML = res.map((c, i) => `<li data-i="${i}">${esc(c.name)}${c.region && c.region !== c.name ? ', ' + esc(c.region) : ''}, ${esc(c.country)}</li>`).join('');
+      list.hidden = !res.length; list._res = res;
+    });
+    list.addEventListener('mousedown', e => {
+      const li = e.target.closest('li'); if (!li) return; e.preventDefault();
+      const c = list._res[+li.dataset.i];
+      input.value = `${c.name}, ${c.country}`; input.dataset.lat = c.lat; input.dataset.lon = c.lon; input.dataset.tz = c.tz; list.hidden = true;
+    });
+    input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
+  }
+  function readPerson(fd, p, required) {
+    const name = (fd.get(p + 'name') || '').trim(), raw = (fd.get(p + 'date') || '').trim();
+    if (!required && !name && !raw) return null;
+    if (!name) throw new Error('Enter a name.');
+    const date = R.parseDate(raw);
+    if (!date) throw new Error(`Enter a valid birthdate for ${name}, for example 15.09.1990 or 1990-09-15.`);
+    const place = $(`#entry-form [name="${p}place"]`);
+    const out = { name, date, time: fd.get(p + 'time') || '', mbti: fd.get(p + 'mbti') || '' };
+    if (place && place.dataset.lat) Object.assign(out, { place: place.value, lat: +place.dataset.lat, lon: +place.dataset.lon, tz: place.dataset.tz });
+    return out;
+  }
+  $('#entry-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const fd = new FormData(e.target), now = e.submitter && e.submitter.name === 'now';
+    let entry;
+    try {
+      if (entryType === 'person') entry = { type: 'person', person: { ...readPerson(fd, '', true), question: (fd.get('question') || '').trim() } };
+      if (entryType === 'pair') entry = { type: 'pair', mode: fd.get('mode'), a: readPerson(fd, 'a', true), b: readPerson(fd, 'b', true) };
+      if (entryType === 'question') {
+        const q = (fd.get('question') || '').trim(); if (!q) throw new Error('Type the question.');
+        const name = (fd.get('name') || '').trim(), raw = (fd.get('date') || '').trim();
+        const date = raw ? R.parseDate(raw) : null; if (raw && !date) throw new Error('That birthdate was not recognised. Try 15.09.1990.');
+        entry = { type: 'question', question: q, name, person: date ? { name: name || 'our guest', date } : null };
+      }
+      if (entryType === 'card') entry = { type: 'card', name: (fd.get('name') || '').trim(), question: (fd.get('question') || '').trim(), card: fd.get('card') === '' ? null : +fd.get('card') };
+    } catch (err) { const el = $('#form-error'); el.textContent = err.message; el.hidden = false; return; }
+    const item = addEntry(entry, now);
+    e.target.reset(); e.target.querySelectorAll('[data-place]').forEach(i => { delete i.dataset.lat; });
+    $('#form-error').hidden = true;
+    if (now) { if (busy) toast('Added to the front of the queue. It will be read next.'); else runReading(item); } else toast('Added to the queue');
+  });
+  $('#bulk-add').addEventListener('click', () => {
+    const lines = $('#bulk').value.split('\n'); let ok = 0; const bad = [];
+    lines.forEach(l => { if (!l.trim()) return; const e = R.parseLine(l); if (e && (e.type !== 'question' || e.question)) { addEntry(e); ok++; } else bad.push(l.trim()); });
+    $('#bulk-note').textContent = `Added ${ok}.${bad.length ? ` Not understood: ${bad.join('; ')}` : ''}`;
+    if (ok) $('#bulk').value = bad.join('\n');
+  });
+
+  // ---------- hosts tab ----------
+  function renderHostSettings() {
+    const voices = V.voices();
+    const opts = sel => voices.length ? voices.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('') : '<option value="">No voices found</option>';
+    $('#host-settings').innerHTML = ['lady', 'guy'].map(k => { const h = S.hosts[k]; return `<div class="host-card" data-host="${k}">
+      <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Lady KI' : 'Guy KI'}</h3>
+      <label class="field">Name<input type="text" data-k="name" value="${esc(h.name)}"></label>
+      <label class="field">Voice<select data-k="voice">${opts(h.voice)}</select></label>
+      <label class="field inline">Rate<input type="range" data-k="rate" min="0.6" max="1.4" step="0.05" value="${h.rate}"><output>${h.rate}</output></label>
+      <label class="field inline">Pitch<input type="range" data-k="pitch" min="0.5" max="1.6" step="0.05" value="${h.pitch}"><output>${h.pitch}</output></label>
+      <label class="field inline">Volume<input type="range" data-k="volume" min="0" max="1" step="0.05" value="${h.volume}"><output>${h.volume}</output></label>
+      <button class="btn small" type="button" data-test="${k}">Test voice</button></div>`; }).join('');
+    const african = voices.filter(v => /Asilia|Chilemba|Ezinne|Abeo|Leah|Luke|Imani|Elimu/i.test(v.name));
+    $('#voice-note').innerHTML = !V.supported ? 'This browser has no speech voices. The show runs in captions-only mode.'
+      : !voices.length ? 'Voices are still loading. If none appear, the show runs in captions-only mode.'
+      : african.length ? `African English voices found: ${african.map(v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online.*$/, ''))).join(', ')}.`
+      : 'Tip: Microsoft Edge offers natural African English voices (Kenya: Asilia, Chilemba; Nigeria: Ezinne, Abeo; South Africa: Leah, Luke).';
+  }
+  $('#host-settings').addEventListener('input', e => {
+    const card = e.target.closest('[data-host]'); if (!card) return;
+    const k = card.dataset.host, key = e.target.dataset.k; if (!key) return;
+    S.hosts[k][key] = e.target.type === 'range' ? +e.target.value : e.target.value;
+    if (e.target.type === 'range') e.target.nextElementSibling.textContent = e.target.value;
+    if (key === 'name') { $('#name-' + k).textContent = e.target.value; }
+    saveSettings();
+  });
+  $('#host-settings').addEventListener('click', async e => {
+    const b = e.target.closest('[data-test]'); if (!b || busy) return;
+    busy = true; stopAll = false; const k = b.dataset.test;
+    await say(k, `Hello chat, I am ${S.hosts[k].name}. Welcome to ${S.title}.`); clearCaption(); busy = false;
+  });
+  $('#speaker-mode').addEventListener('change', e => { S.speaker = e.target.value; saveSettings(); });
+  V.onVoices(() => {
+    let changed = false;
+    if (!S.hosts.lady.voice || !V.voices().some(v => v.voiceURI === S.hosts.lady.voice)) { S.hosts.lady.voice = V.pickDefault('lady'); changed = true; }
+    if (!S.hosts.guy.voice || !V.voices().some(v => v.voiceURI === S.hosts.guy.voice)) { S.hosts.guy.voice = V.pickDefault('guy', S.hosts.lady.voice); changed = true; }
+    if (changed) saveSettings();
+    renderHostSettings();
+  });
+
+  // ---------- show tab ----------
+  function applyShow() {
+    $('#show-title').textContent = S.title; $('#show-tagline').textContent = S.tagline; document.title = S.title;
+    $('#name-lady').textContent = S.hosts.lady.name; $('#name-guy').textContent = S.hosts.guy.name;
+    $('#stage').classList.toggle('no-captions', !S.captions);
+    V.setSilent(S.silent);
+    $('#beat-len-out').textContent = S.beatLen + ' s';
+  }
+  const bindSetting = (id, key, type) => {
+    const el = $(id);
+    if (type === 'check') el.checked = !!S[key]; else el.value = S[key];
+    el.addEventListener(type === 'check' ? 'change' : 'input', () => { S[key] = type === 'check' ? el.checked : type === 'num' ? +el.value : el.value; saveSettings(); applyShow(); if (key === 'title' && !busy) renderIdle(); });
+  };
+  bindSetting('#set-title', 'title'); bindSetting('#set-tagline', 'tagline');
+  ['hold', 'beats', 'react', 'prompts', 'auto', 'reminder', 'captions', 'silent'].forEach(k => bindSetting('#set-' + k, k, 'check'));
+  bindSetting('#set-beat-len', 'beatLen', 'num');
+  $('#speaker-mode').value = S.speaker;
+
+  // ---------- tabs, transport, shortcuts ----------
+  document.querySelector('.tabs').addEventListener('click', e => {
+    const t = e.target.closest('[data-tab]'); if (!t) return;
+    document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t));
+    document.querySelectorAll('.tabpanel').forEach(p => { p.hidden = p.id !== 'tab-' + t.dataset.tab; });
+  });
+  // Notices are hidden in clean view so they never appear on the captured stage.
+  function toggleClean() { document.body.classList.toggle('clean'); }
+  const ACT = { next: readNext, pause: togglePause, skip, stop, hold: () => oneLiner('hold', { name: currentName() }), call: () => oneLiner('next'), open: () => oneLiner('open'), close: () => oneLiner('close'), clean: toggleClean };
+  const currentName = () => (queue.find(q => q.status === 'reading') || queue.find(q => q.status === 'waiting') || { label: 'our next guest' }).label.split(' · ')[0];
+  $('#transport').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](); });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    const map = { n: 'next', p: 'pause', s: 'skip', escape: 'stop', w: 'hold', c: 'call', h: 'clean' };
+    if (map[k]) { e.preventDefault(); ACT[map[k]](); }
+  });
+  $('#copy-script').addEventListener('click', () => {
+    const text = $('#script').innerText;
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Script copied'), () => toast('Select the text to copy it'));
+  });
+  window.addEventListener('beforeunload', () => V.cancel());
+
+  // ---------- start ----------
+  queue.forEach(q => { if (q.status === 'reading') q.status = 'waiting'; });
+  applyShow(); renderForm(); renderQueue(); renderIdle(); renderHostSettings();
+  window.KIShow = { addEntry, readNext, stop, skip, togglePause, get busy() { return busy; }, get queue() { return queue; }, settings: S };
+})();

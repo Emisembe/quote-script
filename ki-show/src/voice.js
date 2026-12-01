@@ -1,0 +1,179 @@
+/*
+ * Speech engine for the KI hosts: browser voices (Web Speech API), voice-safe text,
+ * sentence chunking, instant cancel, word events for lip sync, and a silent captions
+ * mode for browsers or capture setups without voices.
+ */
+(function (root) {
+  'use strict';
+  const synth = root.speechSynthesis || null;
+
+  // Preferred voices, best first. African English voices come first (Edge "Natural" voices),
+  // then natural British and American voices, then common system voices.
+  const PREF = {
+    lady: [/Asilia/i, /Ezinne/i, /Leah/i, /Imani/i, /Emma/i, /Sonia/i, /Libby/i, /Maisie/i, /Ava\b/i, /Jenny/i, /Aria/i, /Natasha/i, /Google UK English Female/i, /Samantha/i, /Serena/i, /Zira/i, /\bfemale\b/i],
+    guy: [/Chilemba/i, /Abeo/i, /Luke/i, /Elimu/i, /Andrew/i, /Ryan/i, /Brian/i, /Thomas/i, /\bGuy\b/i, /Christopher/i, /Davis/i, /William/i, /Google UK English Male/i, /Daniel/i, /David/i, /Mark\b/i, /\bmale\b/i]
+  };
+
+  let voiceList = [];
+  const listeners = [];
+  function loadVoices() {
+    if (!synth) return;
+    voiceList = synth.getVoices().slice().sort((a, b) => (a.lang.startsWith('en') ? 0 : 1) - (b.lang.startsWith('en') ? 0 : 1) || a.name.localeCompare(b.name));
+    listeners.forEach(fn => fn(voiceList));
+  }
+  if (synth) { loadVoices(); synth.addEventListener?.('voiceschanged', loadVoices); }
+
+  function onVoices(fn) { listeners.push(fn); if (voiceList.length) fn(voiceList); }
+  function voices() { return voiceList; }
+  // Best default voice for a host ('lady' or 'guy'), avoiding the other host's voice when possible.
+  function pickDefault(kind, avoid) {
+    const en = voiceList.filter(v => /^en/i.test(v.lang));
+    for (const re of PREF[kind]) {
+      const v = en.find(x => re.test(x.name) && x.voiceURI !== avoid) || voiceList.find(x => re.test(x.name) && x.voiceURI !== avoid);
+      if (v) return v.voiceURI;
+    }
+    const other = en.find(v => v.voiceURI !== avoid) || voiceList[0];
+    return other ? other.voiceURI : '';
+  }
+  const byURI = uri => voiceList.find(v => v.voiceURI === uri) || null;
+
+  // Make text safe and natural for text-to-speech: no emojis, markdown or symbols read aloud.
+  function sanitize(text) {
+    let t = String(text || '');
+    t = t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')                   // markdown links
+      .replace(/https?:\/\/\S+/g, 'the link')
+      .replace(/[*_`#>~|]+/g, ' ')                                    // markdown symbols
+      .replace(/^\s*[-•]\s+/gm, '')                                    // bullets
+      .replace(/([^.!?:;,\s])[ \t]*\n+/g, '$1.\n')                    // a line break is a sentence break
+      .replace(/\s*\n+\s*/g, ' ')
+      .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, '')
+      .replace(/[☀-➿⬀-⯿\u{1F000}-\u{1FAFF}]/gu, '') // astrology glyphs, arrows, dingbats
+      .replace(/(\d+)\s*\/\s*100\b/g, '$1 out of 100')
+      .replace(/(\d+)\s*%/g, '$1 percent')
+      .replace(/(\d+)\s*°\s*(\d+)?\s*′?/g, (m, d, mi) => `${d} degrees${mi ? ' ' + mi + ' minutes' : ''}`)
+      .replace(/\s*&\s*/g, ' and ')
+      .replace(/\s*[→⇒]\s*/g, ', then ')
+      .replace(/\s+[–—]\s+|[–—]/g, ', ')
+      .replace(/\s*·\s*/g, ', ')
+      .replace(/…/g, '...')
+      .replace(/\be\.g\.\s*/gi, 'for example ')
+      .replace(/\bi\.e\.\s*/gi, 'that is ')
+      .replace(/\bvs\.?\s/gi, 'versus ')
+      .replace(/(\w)\/(\w)/g, '$1 or $2')
+      .replace(/\s*\+\s*/g, ' plus ')
+      .replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+      .replace(/[()[\]{}<>]/g, ', ')
+      .replace(/\s+([,.!?;:])/g, '$1')
+      .replace(/([,;:])\s*([,;:])+/g, '$1')
+      .replace(/,\s*\./g, '.')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    if (t && !/[.!?]["']?$/.test(t)) t += '.';
+    return t;
+  }
+
+  // Split into sentences and keep each chunk short: Chrome cuts off long utterances.
+  function chunks(text, max = 210) {
+    const sentences = text.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g) || [text];
+    const out = [];
+    sentences.forEach(s => {
+      s = s.trim(); if (!s) return;
+      while (s.length > max) {
+        const cut = Math.max(s.lastIndexOf(', ', max), s.lastIndexOf('; ', max), s.lastIndexOf(' ', max));
+        const at = cut > 40 ? cut + 1 : max;
+        out.push(s.slice(0, at).trim()); s = s.slice(at).trim();
+      }
+      if (s) out.push(s);
+    });
+    return out;
+  }
+
+  let generation = 0;          // bumps on cancel; running speech checks it
+  let silent = !synth;
+  let silentPace = 1;          // speed multiplier for silent captions (tests use a high value)
+  let paused = false;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  // Speak one chunk with a real voice. Resolves true when finished, false when cancelled.
+  function speakChunk(chunk, opts, gen) {
+    return new Promise(resolve => {
+      if (gen !== generation) return resolve(false);
+      const u = new SpeechSynthesisUtterance(chunk);
+      const v = byURI(opts.voiceURI); if (v) { u.voice = v; u.lang = v.lang; }
+      u.rate = opts.rate ?? 1; u.pitch = opts.pitch ?? 1; u.volume = opts.volume ?? 1;
+      let done = false;
+      const finish = ok => { if (done) return; done = true; clearInterval(guard); resolve(ok && gen === generation); };
+      u.onboundary = e => {
+        if (e.name && e.name !== 'word') return;
+        const word = chunk.slice(e.charIndex, e.charIndex + (e.charLength || (chunk.slice(e.charIndex).match(/^\S+/) || [''])[0].length));
+        opts.onWord && opts.onWord(word, e.charIndex, chunk);
+      };
+      u.onstart = () => opts.onChunk && opts.onChunk(chunk);
+      u.onend = () => finish(true);
+      u.onerror = e => finish(e.error !== 'interrupted' && e.error !== 'canceled');
+      // Some engines never fire onend: give up after a generous estimate.
+      const limit = Date.now() + 4000 + chunk.length * 160 / (opts.rate || 1);
+      let limit2 = limit;
+      const guard = setInterval(() => { if (paused) limit2 += 250; if (gen !== generation) finish(false); else if (Date.now() > limit2 && !synth.speaking) finish(true); }, 250);
+      synth.speak(u);
+    });
+  }
+
+  // Captions-only speech: words appear at a natural reading pace, with mouth movement.
+  async function silentChunk(chunk, opts, gen) {
+    opts.onChunk && opts.onChunk(chunk);
+    const words = chunk.split(/\s+/);
+    let idx = 0;
+    for (const w of words) {
+      while (paused && gen === generation) await wait(100);
+      if (gen !== generation) return false;
+      opts.onWord && opts.onWord(w, chunk.indexOf(w, idx), chunk);
+      idx += w.length + 1;
+      const base = (60000 / 165) / (opts.rate || 1);
+      await wait((base * (0.6 + Math.min(w.length, 10) * 0.06) + (/[.!?]$/.test(w) ? 260 : /[,;:]$/.test(w) ? 140 : 0)) / silentPace);
+    }
+    return gen === generation;
+  }
+
+  // Speak text; resolves 'done' or 'cancelled'.
+  async function speak(text, opts = {}) {
+    const gen = generation;
+    const clean = sanitize(text);
+    if (!clean) return 'done';
+    opts.onStart && opts.onStart(clean);
+    for (const c of chunks(clean)) {
+      // No voices installed (or still none loaded): fall back to captions so the show never stalls.
+      let ok;
+      try { ok = silent || !synth || !voiceList.length ? await silentChunk(c, opts, gen) : await speakChunk(c, opts, gen); }
+      catch (err) { console.warn('Voice failed, showing this sentence as captions:', err); ok = await silentChunk(c, opts, gen); }
+      if (!ok || gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; }
+    }
+    opts.onEnd && opts.onEnd(true);
+    return 'done';
+  }
+
+  // Stop everything immediately.
+  function cancel() {
+    generation++; paused = false;
+    if (synth) synth.cancel();
+  }
+  function setPaused(v) {
+    paused = !!v;
+    if (synth && !silent) { if (paused) synth.pause(); else synth.resume(); }
+  }
+  // Pause that can be cancelled (used for paced beats).
+  async function pause(ms) {
+    const gen = generation;
+    let left = ms;
+    while (left > 0) { if (gen !== generation) return 'cancelled'; await wait(100); if (!paused) left -= 100; }
+    return 'done';
+  }
+
+  root.KIVoice = {
+    supported: !!synth, onVoices, voices, pickDefault, sanitize, chunks, speak, cancel, pause,
+    get generation() { return generation; },
+    get silent() { return silent || !synth || !voiceList.length; }, setSilent(v) { silent = !!v; },
+    get paused() { return paused; }, setPaused,
+    setSilentPace(v) { silentPace = v || 1; }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
