@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bundle the KI Reading Room into one self-contained index.html.
+"""Bundle the Reading Room into one self-contained index.html.
 
 Every local stylesheet and script referenced by src/index.html is inlined, including
 the chart engine and content modules shared with ../birth-chart/src and the

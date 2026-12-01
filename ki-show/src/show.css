@@ -153,6 +153,7 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .form-error { color: #FF9C9C; font-size: 13px; margin: 6px 0 0; }
 .hint { color: var(--ink-3); font-size: 12.5px; margin: 6px 0; }
 .hint code { color: var(--ink-2); }
+.hint .warn { color: #FFC46B; font-weight: 600; }
 .suggest { position: relative; }
 .suggest ul { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin: 2px 0 0; padding: 4px; list-style: none; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 8px; max-height: 220px; overflow: auto; }
 .suggest li { padding: 7px 8px; border-radius: 6px; cursor: pointer; font-size: 13.5px; }

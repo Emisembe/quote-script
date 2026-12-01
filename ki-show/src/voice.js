@@ -25,17 +25,27 @@
 
   function onVoices(fn) { listeners.push(fn); if (voiceList.length) fn(voiceList); }
   function voices() { return voiceList; }
-  // Best default voice for a host ('lady' or 'guy'), avoiding the other host's voice when possible.
+  // Best default voice for a host ('lady' or 'guy'): the most natural voice first, then the
+  // preferred names in order, avoiding the other host's voice when possible.
   function pickDefault(kind, avoid) {
-    const en = voiceList.filter(v => /^en/i.test(v.lang));
-    for (const re of PREF[kind]) {
-      const v = en.find(x => re.test(x.name) && x.voiceURI !== avoid) || voiceList.find(x => re.test(x.name) && x.voiceURI !== avoid);
-      if (v) return v.voiceURI;
+    const en = voiceList.filter(v => /^en/i.test(v.lang) && v.voiceURI !== avoid);
+    for (const tier of ['natural', 'good', 'basic']) {
+      const pool = en.filter(v => quality(v) === tier);
+      for (const re of PREF[kind]) { const v = pool.find(x => re.test(x.name)); if (v) return v.voiceURI; }
     }
-    const other = en.find(v => v.voiceURI !== avoid) || voiceList[0];
+    const other = en.find(v => quality(v) === 'natural') || en[0] || voiceList[0];
     return other ? other.voiceURI : '';
   }
   const byURI = uri => voiceList.find(v => v.voiceURI === uri) || null;
+
+  // Voice quality. Neural "Natural" voices (Edge, Apple Premium and Enhanced) sound close to human;
+  // Google's online voices are decent; local "Desktop" and similar system voices sound robotic.
+  function quality(v) {
+    if (!v) return 'basic';
+    if (/Natural|Neural|Premium|Enhanced|Siri|Online/i.test(v.name)) return 'natural';
+    if (/Google/i.test(v.name) || v.localService === false) return 'good';
+    return 'basic';
+  }
 
   // Make text safe and natural for text-to-speech: no emojis, markdown or symbols read aloud.
   function sanitize(text) {
@@ -147,10 +157,14 @@
       try { ok = silent || !synth || !voiceList.length ? await silentChunk(c, opts, gen) : await speakChunk(c, opts, gen); }
       catch (err) { console.warn('Voice failed, showing this sentence as captions:', err); ok = await silentChunk(c, opts, gen); }
       if (!ok || gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; }
+      // A short, slightly varied breath between sentences makes the delivery less mechanical.
+      if (!captionsOnly() && /[.!?]["']?$/.test(c)) { await wait(140 + Math.random() * 140); if (gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; } }
     }
     opts.onEnd && opts.onEnd(true);
     return 'done';
   }
+
+  const captionsOnly = () => silent || !synth || !voiceList.length;
 
   // Stop everything immediately.
   function cancel() {
@@ -170,9 +184,9 @@
   }
 
   root.KIVoice = {
-    supported: !!synth, onVoices, voices, pickDefault, sanitize, chunks, speak, cancel, pause,
+    supported: !!synth, onVoices, voices, pickDefault, quality, sanitize, chunks, speak, cancel, pause,
     get generation() { return generation; },
-    get silent() { return silent || !synth || !voiceList.length; }, setSilent(v) { silent = !!v; },
+    get silent() { return captionsOnly(); }, setSilent(v) { silent = !!v; },
     get paused() { return paused; }, setPaused,
     setSilentPace(v) { silentPace = v || 1; }
   };

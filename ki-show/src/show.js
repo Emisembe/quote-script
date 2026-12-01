@@ -1,5 +1,5 @@
 /*
- * KI Reading Room: queue ("Wait & Pick"), host voices, speaker modes, the reading flow
+ * Reading Room: queue ("Wait & Pick"), host voices, speaker modes, the reading flow
  * with paced beats and co-host reactions, captions, stage visuals and shortcuts.
  */
 (function () {
@@ -14,12 +14,16 @@
     set(k, v) { try { localStorage.setItem('ki:' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
   };
   const DEFAULTS = {
-    title: 'KI Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
+    title: 'Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
     hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
-    hosts: { lady: { name: 'Amara', voice: '', rate: 0.95, pitch: 1.05, volume: 1 }, guy: { name: 'Kwame', voice: '', rate: 0.92, pitch: 0.95, volume: 1 } }
+    hosts: { lady: { name: 'Amara', voice: '', rate: 0.95, pitch: 1, volume: 1 }, guy: { name: 'Kwame', voice: '', rate: 0.93, pitch: 1, volume: 1 } }
   };
   const saved = store.get('settings', {});
   const S = { ...DEFAULTS, ...saved, hosts: { lady: { ...DEFAULTS.hosts.lady, ...(saved.hosts || {}).lady }, guy: { ...DEFAULTS.hosts.guy, ...(saved.hosts || {}).guy } } };
+  // Earlier versions were called "KI Reading Room" and shifted pitch, which makes natural voices sound artificial.
+  if (S.title === 'KI Reading Room') S.title = 'Reading Room';
+  if (S.hosts.lady.pitch === 1.05) S.hosts.lady.pitch = 1;
+  if (S.hosts.guy.pitch === 0.95) S.hosts.guy.pitch = 1;
   const saveSettings = () => store.set('settings', S);
   let queue = store.get('queue', []);
   const saveQueue = () => store.set('queue', queue);
@@ -334,7 +338,10 @@
   // ---------- hosts tab ----------
   function renderHostSettings() {
     const voices = V.voices();
-    const opts = sel => voices.length ? voices.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('') : '<option value="">No voices found</option>';
+    // Voices grouped by quality, most natural first.
+    const TIERS = [['natural', 'Natural voices (most realistic)'], ['good', 'Good voices'], ['basic', 'Basic voices (robotic)']];
+    const nice = v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online\s+\(Natural\)/, '').replace(/\s+-\s+/, ', '));
+    const opts = sel => voices.length ? TIERS.map(([t, label]) => { const vs = voices.filter(v => V.quality(v) === t); return vs.length ? `<optgroup label="${label}">${vs.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${nice(v)} · ${esc(v.lang)}</option>`).join('')}</optgroup>` : ''; }).join('') : '<option value="">No voices found</option>';
     $('#host-settings').innerHTML = ['lady', 'guy'].map(k => { const h = S.hosts[k]; return `<div class="host-card" data-host="${k}">
       <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Lady KI' : 'Guy KI'}</h3>
       <label class="field">Name<input type="text" data-k="name" value="${esc(h.name)}"></label>
@@ -344,15 +351,22 @@
       <label class="field inline">Volume<input type="range" data-k="volume" min="0" max="1" step="0.05" value="${h.volume}"><output>${h.volume}</output></label>
       <button class="btn small" type="button" data-test="${k}">Test voice</button></div>`; }).join('');
     const african = voices.filter(v => /Asilia|Chilemba|Ezinne|Abeo|Leah|Luke|Imani|Elimu/i.test(v.name));
+    const naturals = voices.filter(v => V.quality(v) === 'natural').length;
+    const chosenBasic = ['lady', 'guy'].filter(k => V.quality(voices.find(v => v.voiceURI === S.hosts[k].voice)) === 'basic');
+    const edgeTip = 'For realistic voices, open this file in <b>Microsoft Edge</b>: it adds free Natural voices, including African English ones (Kenya: Asilia, Chilemba; Nigeria: Ezinne, Abeo; South Africa: Leah, Luke).';
     $('#voice-note').innerHTML = !V.supported ? 'This browser has no speech voices. The show runs in captions-only mode.'
       : !voices.length ? 'Voices are still loading. If none appear, the show runs in captions-only mode.'
-      : african.length ? `African English voices found: ${african.map(v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online.*$/, ''))).join(', ')}.`
-      : 'Tip: Microsoft Edge offers natural African English voices (Kenya: Asilia, Chilemba; Nigeria: Ezinne, Abeo; South Africa: Leah, Luke).';
+      : !naturals && voices.some(v => V.quality(v) === 'good') ? `<span class="warn">No natural voices in this browser.</span> The Google voices are the best here, but still less human. ${edgeTip}`
+      : !naturals ? `<span class="warn">This browser only offers basic voices, which sound robotic.</span> ${edgeTip}`
+      : chosenBasic.length ? `<span class="warn">A basic voice is selected for ${chosenBasic.map(k => esc(S.hosts[k].name)).join(' and ')}.</span> Pick one from "Natural voices" for a more human sound.`
+      : african.length ? `Natural voices ready. African English voices found: ${african.map(v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online.*$/, ''))).join(', ')}.`
+      : `Natural voices ready (${naturals}). ${edgeTip}`;
   }
   $('#host-settings').addEventListener('input', e => {
     const card = e.target.closest('[data-host]'); if (!card) return;
     const k = card.dataset.host, key = e.target.dataset.k; if (!key) return;
     S.hosts[k][key] = e.target.type === 'range' ? +e.target.value : e.target.value;
+    if (key === 'voice') { saveSettings(); renderHostSettings(); return; }
     if (e.target.type === 'range') e.target.nextElementSibling.textContent = e.target.value;
     if (key === 'name') { $('#name-' + k).textContent = e.target.value; }
     saveSettings();

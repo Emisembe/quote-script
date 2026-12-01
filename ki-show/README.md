@@ -1,4 +1,4 @@
-# KI Reading Room
+# Reading Room
 
 A live-stream reading show in one HTML file. Two animated African KI co-hosts, a woman (Amara) and a man (Kwame), read names, birthdates, pairs, questions and cards from the chat in four layers, with browser voices, captions and stream-ready framing.
 

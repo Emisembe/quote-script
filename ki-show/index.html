@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KI Reading Room</title>
+<title>Reading Room</title>
 <meta name="description" content="A live-stream reading show with two animated African KI co-hosts: names, birthdates, pairs, questions and cards, read in four layers.">
 <style>
 :root {
@@ -161,6 +161,7 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .form-error { color: #FF9C9C; font-size: 13px; margin: 6px 0 0; }
 .hint { color: var(--ink-3); font-size: 12.5px; margin: 6px 0; }
 .hint code { color: var(--ink-2); }
+.hint .warn { color: #FFC46B; font-weight: 600; }
 .suggest { position: relative; }
 .suggest ul { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin: 2px 0 0; padding: 4px; list-style: none; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 8px; max-height: 220px; overflow: auto; }
 .suggest li { padding: 7px 8px; border-radius: 6px; cursor: pointer; font-size: 13.5px; }
@@ -209,7 +210,7 @@ body.clean .left { display: grid; place-items: center; min-height: 100vh; }
     <div class="stage" id="stage" aria-label="Show stage">
       <div class="studio" aria-hidden="true"><i class="spot s1"></i><i class="spot s2"></i><i class="spot s3"></i><i class="floor"></i><i class="pattern"></i></div>
       <header class="topbar">
-        <div class="brand"><b id="show-title">KI Reading Room</b><span id="show-tagline">Love · Pairing · Reflection</span></div>
+        <div class="brand"><b id="show-title">Reading Room</b><span id="show-tagline">Love · Pairing · Reflection</span></div>
         <div class="upnext" id="upnext"></div>
         <div class="live"><span class="dot"></span>LIVE<span class="clock" id="clock"></span></div>
       </header>
@@ -3663,17 +3664,27 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
 
   function onVoices(fn) { listeners.push(fn); if (voiceList.length) fn(voiceList); }
   function voices() { return voiceList; }
-  // Best default voice for a host ('lady' or 'guy'), avoiding the other host's voice when possible.
+  // Best default voice for a host ('lady' or 'guy'): the most natural voice first, then the
+  // preferred names in order, avoiding the other host's voice when possible.
   function pickDefault(kind, avoid) {
-    const en = voiceList.filter(v => /^en/i.test(v.lang));
-    for (const re of PREF[kind]) {
-      const v = en.find(x => re.test(x.name) && x.voiceURI !== avoid) || voiceList.find(x => re.test(x.name) && x.voiceURI !== avoid);
-      if (v) return v.voiceURI;
+    const en = voiceList.filter(v => /^en/i.test(v.lang) && v.voiceURI !== avoid);
+    for (const tier of ['natural', 'good', 'basic']) {
+      const pool = en.filter(v => quality(v) === tier);
+      for (const re of PREF[kind]) { const v = pool.find(x => re.test(x.name)); if (v) return v.voiceURI; }
     }
-    const other = en.find(v => v.voiceURI !== avoid) || voiceList[0];
+    const other = en.find(v => quality(v) === 'natural') || en[0] || voiceList[0];
     return other ? other.voiceURI : '';
   }
   const byURI = uri => voiceList.find(v => v.voiceURI === uri) || null;
+
+  // Voice quality. Neural "Natural" voices (Edge, Apple Premium and Enhanced) sound close to human;
+  // Google's online voices are decent; local "Desktop" and similar system voices sound robotic.
+  function quality(v) {
+    if (!v) return 'basic';
+    if (/Natural|Neural|Premium|Enhanced|Siri|Online/i.test(v.name)) return 'natural';
+    if (/Google/i.test(v.name) || v.localService === false) return 'good';
+    return 'basic';
+  }
 
   // Make text safe and natural for text-to-speech: no emojis, markdown or symbols read aloud.
   function sanitize(text) {
@@ -3785,10 +3796,14 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       try { ok = silent || !synth || !voiceList.length ? await silentChunk(c, opts, gen) : await speakChunk(c, opts, gen); }
       catch (err) { console.warn('Voice failed, showing this sentence as captions:', err); ok = await silentChunk(c, opts, gen); }
       if (!ok || gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; }
+      // A short, slightly varied breath between sentences makes the delivery less mechanical.
+      if (!captionsOnly() && /[.!?]["']?$/.test(c)) { await wait(140 + Math.random() * 140); if (gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; } }
     }
     opts.onEnd && opts.onEnd(true);
     return 'done';
   }
+
+  const captionsOnly = () => silent || !synth || !voiceList.length;
 
   // Stop everything immediately.
   function cancel() {
@@ -3808,9 +3823,9 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   }
 
   root.KIVoice = {
-    supported: !!synth, onVoices, voices, pickDefault, sanitize, chunks, speak, cancel, pause,
+    supported: !!synth, onVoices, voices, pickDefault, quality, sanitize, chunks, speak, cancel, pause,
     get generation() { return generation; },
-    get silent() { return silent || !synth || !voiceList.length; }, setSilent(v) { silent = !!v; },
+    get silent() { return captionsOnly(); }, setSilent(v) { silent = !!v; },
     get paused() { return paused; }, setPaused,
     setSilentPace(v) { silentPace = v || 1; }
   };
@@ -4679,7 +4694,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
 <script>
 /* show.js */
 /*
- * KI Reading Room: queue ("Wait & Pick"), host voices, speaker modes, the reading flow
+ * Reading Room: queue ("Wait & Pick"), host voices, speaker modes, the reading flow
  * with paced beats and co-host reactions, captions, stage visuals and shortcuts.
  */
 (function () {
@@ -4694,12 +4709,16 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     set(k, v) { try { localStorage.setItem('ki:' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
   };
   const DEFAULTS = {
-    title: 'KI Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
+    title: 'Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
     hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
-    hosts: { lady: { name: 'Amara', voice: '', rate: 0.95, pitch: 1.05, volume: 1 }, guy: { name: 'Kwame', voice: '', rate: 0.92, pitch: 0.95, volume: 1 } }
+    hosts: { lady: { name: 'Amara', voice: '', rate: 0.95, pitch: 1, volume: 1 }, guy: { name: 'Kwame', voice: '', rate: 0.93, pitch: 1, volume: 1 } }
   };
   const saved = store.get('settings', {});
   const S = { ...DEFAULTS, ...saved, hosts: { lady: { ...DEFAULTS.hosts.lady, ...(saved.hosts || {}).lady }, guy: { ...DEFAULTS.hosts.guy, ...(saved.hosts || {}).guy } } };
+  // Earlier versions were called "KI Reading Room" and shifted pitch, which makes natural voices sound artificial.
+  if (S.title === 'KI Reading Room') S.title = 'Reading Room';
+  if (S.hosts.lady.pitch === 1.05) S.hosts.lady.pitch = 1;
+  if (S.hosts.guy.pitch === 0.95) S.hosts.guy.pitch = 1;
   const saveSettings = () => store.set('settings', S);
   let queue = store.get('queue', []);
   const saveQueue = () => store.set('queue', queue);
@@ -5014,7 +5033,10 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   // ---------- hosts tab ----------
   function renderHostSettings() {
     const voices = V.voices();
-    const opts = sel => voices.length ? voices.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('') : '<option value="">No voices found</option>';
+    // Voices grouped by quality, most natural first.
+    const TIERS = [['natural', 'Natural voices (most realistic)'], ['good', 'Good voices'], ['basic', 'Basic voices (robotic)']];
+    const nice = v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online\s+\(Natural\)/, '').replace(/\s+-\s+/, ', '));
+    const opts = sel => voices.length ? TIERS.map(([t, label]) => { const vs = voices.filter(v => V.quality(v) === t); return vs.length ? `<optgroup label="${label}">${vs.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${nice(v)} · ${esc(v.lang)}</option>`).join('')}</optgroup>` : ''; }).join('') : '<option value="">No voices found</option>';
     $('#host-settings').innerHTML = ['lady', 'guy'].map(k => { const h = S.hosts[k]; return `<div class="host-card" data-host="${k}">
       <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Lady KI' : 'Guy KI'}</h3>
       <label class="field">Name<input type="text" data-k="name" value="${esc(h.name)}"></label>
@@ -5024,15 +5046,22 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       <label class="field inline">Volume<input type="range" data-k="volume" min="0" max="1" step="0.05" value="${h.volume}"><output>${h.volume}</output></label>
       <button class="btn small" type="button" data-test="${k}">Test voice</button></div>`; }).join('');
     const african = voices.filter(v => /Asilia|Chilemba|Ezinne|Abeo|Leah|Luke|Imani|Elimu/i.test(v.name));
+    const naturals = voices.filter(v => V.quality(v) === 'natural').length;
+    const chosenBasic = ['lady', 'guy'].filter(k => V.quality(voices.find(v => v.voiceURI === S.hosts[k].voice)) === 'basic');
+    const edgeTip = 'For realistic voices, open this file in <b>Microsoft Edge</b>: it adds free Natural voices, including African English ones (Kenya: Asilia, Chilemba; Nigeria: Ezinne, Abeo; South Africa: Leah, Luke).';
     $('#voice-note').innerHTML = !V.supported ? 'This browser has no speech voices. The show runs in captions-only mode.'
       : !voices.length ? 'Voices are still loading. If none appear, the show runs in captions-only mode.'
-      : african.length ? `African English voices found: ${african.map(v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online.*$/, ''))).join(', ')}.`
-      : 'Tip: Microsoft Edge offers natural African English voices (Kenya: Asilia, Chilemba; Nigeria: Ezinne, Abeo; South Africa: Leah, Luke).';
+      : !naturals && voices.some(v => V.quality(v) === 'good') ? `<span class="warn">No natural voices in this browser.</span> The Google voices are the best here, but still less human. ${edgeTip}`
+      : !naturals ? `<span class="warn">This browser only offers basic voices, which sound robotic.</span> ${edgeTip}`
+      : chosenBasic.length ? `<span class="warn">A basic voice is selected for ${chosenBasic.map(k => esc(S.hosts[k].name)).join(' and ')}.</span> Pick one from "Natural voices" for a more human sound.`
+      : african.length ? `Natural voices ready. African English voices found: ${african.map(v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online.*$/, ''))).join(', ')}.`
+      : `Natural voices ready (${naturals}). ${edgeTip}`;
   }
   $('#host-settings').addEventListener('input', e => {
     const card = e.target.closest('[data-host]'); if (!card) return;
     const k = card.dataset.host, key = e.target.dataset.k; if (!key) return;
     S.hosts[k][key] = e.target.type === 'range' ? +e.target.value : e.target.value;
+    if (key === 'voice') { saveSettings(); renderHostSettings(); return; }
     if (e.target.type === 'range') e.target.nextElementSibling.textContent = e.target.value;
     if (key === 'name') { $('#name-' + k).textContent = e.target.value; }
     saveSettings();
