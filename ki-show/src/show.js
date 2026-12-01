@@ -15,7 +15,7 @@
   };
   const DEFAULTS = {
     title: 'Reading Room', tagline: 'Love · Pairing · Reflection', speaker: 'cohost',
-    hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
+    stage: 'both', hold: true, beats: true, beatLen: 3, react: true, prompts: true, auto: false, reminder: true, captions: true, silent: false,
     hosts: { lady: { name: 'Amara', voice: '', rate: 0.95, pitch: 1, volume: 1 }, guy: { name: 'Kwame', voice: '', rate: 0.93, pitch: 1, volume: 1 } }
   };
   const saved = store.get('settings', {});
@@ -27,7 +27,7 @@
   const saveSettings = () => store.set('settings', S);
   let queue = store.get('queue', []);
   const saveQueue = () => store.set('queue', queue);
-  let readCount = 0, leadToggle = 0;
+  let readCount = 0, leadToggle = 0, lastTitle = '', lastEnd = 0;
 
   // ---------- hosts ----------
   const hosts = { lady: H.create($('#host-lady'), 'lady'), guy: H.create($('#host-guy'), 'guy') };
@@ -101,6 +101,7 @@
 
   // Which host reads each layer, by speaker mode.
   function castFor(sectionCount) {
+    if (S.stage !== 'both') return { lead: S.stage, partner: S.stage, layers: Array(sectionCount).fill(S.stage) };
     const lead = S.speaker === 'guy' ? 'guy' : S.speaker === 'lady' ? 'lady' : (leadToggle % 2 ? 'guy' : 'lady');
     const partner = S.speaker === 'lady' || S.speaker === 'guy' ? lead : other(lead);
     const layers = Array.from({ length: sectionCount }, (_, i) => S.speaker === 'alternate' ? (i % 2 ? partner : lead) : S.speaker === 'cohost' && i === sectionCount - 1 ? partner : lead);
@@ -169,6 +170,7 @@
     renderVisual(rd); renderLayers(rd, -1);
     status(`Reading: ${rd.title}`);
     const name = rd.kind === 'pair' ? rd.title : rd.title;
+    if (lastTitle && Date.now() - lastEnd < 10 * 60 * 1000) await say(cast.lead, R.line('handoff', { prev: lastTitle, next: rd.title }));
     if (S.hold && rd.kind !== 'card') await say(cast.partner, R.line('hold', { name }));
     await say(cast.lead, rd.intro, 'Intro');
     for (let i = 0; i < rd.sections.length && !stopAll; i++) {
@@ -183,7 +185,7 @@
       if (stopAll) break;
       // After a skip, go straight to the next layer: no reaction, prompt or beat.
       if (i < rd.sections.length - 1 && !skipLayer) {
-        if (S.react && S.speaker === 'cohost' && Math.random() < 0.75) await say(other(who), R.line('react'));
+        if (S.react && S.stage === 'both' && S.speaker === 'cohost' && Math.random() < 0.75) await say(other(who), R.line('react'));
         if (S.prompts && i === 1) await say(cast.lead, R.line('beat'));
         if (S.beats && !stopAll) { status(`Beat · ${rd.title}`); await beat(S.beatLen); status(`Reading: ${rd.title}`); }
       }
@@ -196,6 +198,7 @@
     clearCaption(); setSpeaker(null);
     busy = false;
     const wasStopped = stopAll; stopAll = false;
+    if (!wasStopped) { lastTitle = rd.title; lastEnd = Date.now(); }
     status(wasStopped ? 'Stopped' : `Finished: ${rd.title}`);
     if (!wasStopped && S.auto && queue.some(q => q.status === 'waiting')) { await V.pause(1500); if (!busy) readNext(); }
   }
@@ -212,10 +215,12 @@
     if (busy) { toast('Wait for the reading to finish, or Stop it first.'); return; }
     busy = true; stopAll = false;
     // The lead host opens and closes; in co-hosting mode the partner handles chat requests.
-    const who = S.speaker === 'guy' || (S.speaker === 'cohost' && (key === 'hold' || key === 'next')) ? 'guy' : 'lady';
-    const text = key === 'open' || key === 'close' ? R.line(key, { lady: S.hosts.lady.name, guy: S.hosts.guy.name }) : R.line(key, vars || { name: 'the current guest' });
+    const who = S.stage !== 'both' ? S.stage : S.speaker === 'guy' || (S.speaker === 'cohost' && (key === 'hold' || key === 'next')) ? 'guy' : 'lady';
+    const solo = S.stage !== 'both';
+    const text = key === 'open' && solo ? R.line('openSolo', { host: S.hosts[who].name })
+      : key === 'open' || key === 'close' ? R.line(key, { lady: S.hosts.lady.name, guy: S.hosts.guy.name }) : R.line(key, vars || { name: 'the current guest' });
     await say(who, text);
-    if (key === 'open' && S.speaker === 'cohost' && !stopAll) await say('guy', `And I am ${S.hosts.guy.name}. Let us begin.`);
+    if (key === 'open' && !solo && S.speaker === 'cohost' && !stopAll) await say('guy', `And I am ${S.hosts.guy.name}. Let us begin.`);
     clearCaption(); busy = false; stopAll = false;
   }
 
@@ -369,7 +374,7 @@
     S.hosts[k][key] = e.target.type === 'range' ? +e.target.value : e.target.value;
     if (key === 'voice') { saveSettings(); renderHostSettings(); return; }
     if (e.target.type === 'range') e.target.nextElementSibling.textContent = e.target.value;
-    if (key === 'name') { $('#name-' + k).textContent = e.target.value; }
+    if (key === 'name') { $('#name-' + k).textContent = e.target.value; applyShow(); }
     saveSettings();
   });
   $('#host-settings').addEventListener('click', async e => {
@@ -378,6 +383,10 @@
     await say(k, `Hello chat, I am ${S.hosts[k].name}. Welcome to ${S.title}.`); clearCaption(); busy = false;
   });
   $('#speaker-mode').addEventListener('change', e => { S.speaker = e.target.value; saveSettings(); });
+  $('#on-stage').addEventListener('click', e => {
+    const b = e.target.closest('[data-stage]'); if (!b) return;
+    S.stage = b.dataset.stage; saveSettings(); applyShow();
+  });
   V.onVoices(() => {
     let changed = false;
     if (!S.hosts.lady.voice || !V.voices().some(v => v.voiceURI === S.hosts.lady.voice)) { S.hosts.lady.voice = V.pickDefault('lady'); changed = true; }
@@ -391,6 +400,13 @@
     $('#show-title').textContent = S.title; $('#show-tagline').textContent = S.tagline; document.title = S.title;
     $('#name-lady').textContent = S.hosts.lady.name; $('#name-guy').textContent = S.hosts.guy.name;
     $('#stage').classList.toggle('no-captions', !S.captions);
+    $('#stage').classList.toggle('solo', S.stage !== 'both');
+    $('#stage').dataset.solo = S.stage;
+    document.querySelectorAll('#on-stage button').forEach(b => b.setAttribute('aria-pressed', b.dataset.stage === S.stage));
+    $('#on-stage [data-stage=lady]').textContent = `${S.hosts.lady.name} only`;
+    $('#on-stage [data-stage=guy]').textContent = `${S.hosts.guy.name} only`;
+    $('#speaker-mode').disabled = S.stage !== 'both';
+    $('#speaker-note').hidden = S.stage === 'both';
     V.setSilent(S.silent);
     $('#beat-len-out').textContent = S.beatLen + ' s';
   }

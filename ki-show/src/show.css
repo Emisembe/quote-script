@@ -133,6 +133,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabpanel h2 { font: 700 18px var(--serif); margin: 2px 0 10px; }
 .tabpanel h3 { font-size: 14px; margin: 0; }
 .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
+.seg.seg3 { grid-template-columns: repeat(3, 1fr); margin: 2px 0 6px; }
+select:disabled { opacity: .5; }
 .seg button { min-height: 36px; border-radius: 8px; border: 1px solid var(--line-2); background: transparent; color: var(--ink-2); font-weight: 600; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #1A1204; }
 form { display: grid; gap: 8px; }
@@ -192,3 +194,9 @@ body.clean .panel, body.clean .transport, body.clean .toast { display: none !imp
 body.clean .stage { border-radius: 0; box-shadow: none; width: min(100vw, 177.78vh); margin: 0 auto; }
 body.clean .left { display: grid; place-items: center; min-height: 100vh; }
 @media (prefers-reduced-motion: reduce) { .live .dot, .is-speaking .eq i, .beat span, .card-wrap .card-face, .lower-third { animation: none; } }
+
+/* ---------- one host on stage: a larger frame on the left, the reading visual beside it ---------- */
+.stage.solo[data-solo="lady"] #frame-guy, .stage.solo[data-solo="guy"] #frame-lady { display: none; }
+.stage.solo .host-frame { left: 3cqw; right: auto; width: 32cqw; height: 32.6cqw; }
+.stage.solo .center, .stage.solo .layers { left: 38cqw; right: 3cqw; }
+.stage.solo .mini-areas { width: 36cqw; }

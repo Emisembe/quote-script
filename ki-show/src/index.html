@@ -89,6 +89,13 @@
 
     <section class="tabpanel" id="tab-hosts" hidden>
       <h2>Co-hosts and voices</h2>
+      <div class="field">On stage
+        <div class="seg seg3" id="on-stage" role="group" aria-label="Hosts on stage">
+          <button type="button" data-stage="both" aria-pressed="true">Both</button>
+          <button type="button" data-stage="lady" aria-pressed="false">Amara only</button>
+          <button type="button" data-stage="guy" aria-pressed="false">Kwame only</button>
+        </div>
+      </div>
       <label class="field">Who speaks
         <select id="speaker-mode">
           <option value="cohost">Co-hosting (lead reads, partner reacts and closes)</option>
@@ -97,6 +104,7 @@
           <option value="guy">Guy KI only</option>
         </select>
       </label>
+      <p class="hint" id="speaker-note" hidden>One host is on stage, so they read every layer, welcome the chat and handle requests themselves.</p>
       <div id="host-settings"></div>
       <p class="hint" id="voice-note"></p>
     </section>

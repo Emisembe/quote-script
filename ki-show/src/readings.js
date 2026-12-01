@@ -30,6 +30,15 @@
   const upper1 = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const fill = (tpl, v) => tpl.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
   const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+  // "the 15th of September, 1990": reads naturally aloud.
+  const ordinal = n => n + ([, 'st', 'nd', 'rd'][(n % 100 >> 3 ^ 1) && n % 10] || 'th');
+  function spokenDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1];
+    return `the ${ordinal(d)} of ${month}, ${y}`;
+  }
+  // First short phrase of a description, for weaving into a bridge ("detail-oriented, analytical, quietly caring").
+  const essence = t => lower1(String(t).split(/[.;]/)[0].trim());
   const ACTIVE = { fire: true, air: true, earth: false, water: false };
 
   function chartOf(p) {
@@ -103,6 +112,11 @@
       'Time to pull a card{for}. Let us see what comes forward.',
       'Let us draw from the deck{for}. Whatever comes up is a mirror, not a verdict.'
     ],
+    handoff: [
+      'And with that, {prev}\'s chapter closes. Let us turn the page to the next name in our book: {next}.',
+      'That was {prev}\'s story. Thank you for sharing it with us. Now a new chapter begins, and it belongs to {next}.',
+      'Let us leave {prev} with that thought, and open the next story: {next}.'
+    ],
     react: [
       'Mm, that tracks.', 'I felt that one.', 'That is a big one, take a breath with it.', 'Honestly, that is beautiful.',
       'Chat, tell me if that sounds familiar.', 'That explains a lot, doesn\'t it?', 'Okay, I see you.', 'That part is important, I want to underline it.'
@@ -116,6 +130,7 @@
       'If you would like a reading, type your name and birthdate. Pairs are welcome too, just put both names.',
       'Next up, it could be you. Name and birthdate in the chat, or a question you are carrying.'
     ],
+    openSolo: 'Welcome to the reading room. I am {host}, and tonight I am reading names, birthdates, pairs and questions from the chat. Everything here is for reflection and entertainment, not a prediction and not medical, legal or financial advice. Take what resonates and leave the rest.',
     open: 'Welcome to the reading room. I am {lady}, and with me is {guy}. Tonight we read names, birthdates, pairs and questions from the chat. Everything here is for reflection and entertainment, not a prediction and not medical, legal or financial advice. Take what resonates and leave the rest.',
     close: 'That is our session. Thank you for every name, every question and every bit of trust you brought tonight. Remember, a reading is a mirror, not a map you have to follow. Be kind to yourselves, and we will see you next time.',
     disclaimer: 'Quick reminder: this is for reflection and fun. Take what resonates and leave the rest.'
@@ -129,10 +144,24 @@
     const sun = sign(c, 'sun'), sunI = signIdx(c, 'sun'), moonI = signIdx(c, 'moon'), venI = signIdx(c, 'venus'), marI = signIdx(c, 'mars');
     const m = mix(c), dom = m.topEl[0], domMd = m.topMd[0];
     const name = p.name || 'our guest';
+    const STORY = {
+      intro: [`Let me tell you a story about ${name}. It begins on ${spokenDate(p.date)}, under ${an(sun.name)} Sun.`,
+        `${name}, your story starts on ${spokenDate(p.date)}. The Sun was in ${sun.name} that day, and that is where we begin.`,
+        `Picture the sky on ${spokenDate(p.date)}. That is the morning ${name}'s story begins, with the Sun in ${sun.name}.`],
+      toDeeper: [`So that is the ${name} the world meets first: ${essence(CN.SIGNS[sunI].energy)}. But a story is never only its first page. Underneath, ${an(dom)} current runs through everything ${name} does, so let us follow it.`,
+        `That is the first impression. Now turn the page with me, because the real story of ${name} is what drives you when nobody is watching, and in your chart that is ${dom} energy.`,
+        `People see the ${sun.name} light first. But the deeper chapter of ${name}'s story is written in ${dom}, so let us go there.`],
+      toInsight: [`And that ${dom} current is exactly what shapes how ${name} loves. The plot thickens when someone special walks in, and your Venus in ${E.SIGNS[venI].name} tells us how.`,
+        `Now, every good story needs a second character. So let us talk about the people ${name} lets close, and what happens when love enters the story.`,
+        `Which brings us to the heart of the story, ${name}: the way you connect, attract and pair up with someone.`],
+      toReflect: [`Every story has a lesson, ${name}, and here is the one your chart keeps pointing to.`,
+        `We have walked through the first impression, the hidden current and the heart. So before we close this chapter, ${name}, here is what I want you to take with you.`,
+        `And like any good story, this one ends with a question, ${name}, one only you can answer.`]
+    };
     const moonText = c.moonOptions ? `the Moon in ${E.SIGNS[c.moonOptions[0]].name} or ${E.SIGNS[c.moonOptions[1]].name}, depending on the hour of birth` : `the Moon in ${E.SIGNS[moonI].name}`;
 
     const surface = [
-      `${name}, you were born with the Sun in ${sun.name}, ${an(sun.element)} sign, and ${moonText}.`,
+      `With the Sun in ${sun.name}, ${an(sun.element)} sign, and ${moonText}, ${name} walks into every room with a clear first impression.`,
       `${pick(r, ['The first thing people feel from you is this:', 'Here is the energy you walk into a room with:', 'On the surface, the vibe is this:'])} ${lower1(CN.SIGNS[sunI].energy)}`,
       sentences(ST.sun[sunI], 2),
       c.moonOptions ? `With the Moon on a sign change that day, ${pick(r, ['your inner world may feel like two moods sharing one house', 'you may notice two emotional styles in yourself depending on the day'])}.` : `Put together, your Sun and Moon say this: ${lower1(SM[sunI][moonI])}`
@@ -142,7 +171,8 @@
     const asp = standoutAspect(c);
     const lacking = Object.keys(m.el).filter(k => m.el[k] / m.tot < 0.1);
     const deeper = [
-      `${pick(r, ['Now let us go a layer deeper.', 'Underneath the surface there is a pattern.', 'Let us look at what drives you when nobody is watching.'])} Your chart leans ${dom} and ${domMd}. ${C.ELEMENTS[dom].text} ${C.MODES[domMd].text}`,
+      pick(r, STORY.toDeeper),
+      `Your chart leans ${dom} and ${domMd}. ${C.ELEMENTS[dom].text} ${C.MODES[domMd].text}`,
       lacking.length ? `There is very little ${lacking.join(' or ')} in your chart, so ${lacking.map(k => lower1(C.ELEMENTS[k].text.split('.')[0])).join(', and ')} may be something you borrow from other people or learn on purpose.` : '',
       `Your Venus is in ${E.SIGNS[venI].name}. ${sentences(ST.venus[venI], 2)}`,
       `Your Mars is in ${E.SIGNS[marI].name}. ${sentences(ST.mars[marI], 2)}`,
@@ -153,7 +183,8 @@
     const ll = T.LOVE_LANGUAGE[E.SIGNS[venI].element], lm = T.LOVE_LANGUAGE[E.SIGNS[moonI].element];
     const goodWith = [E.SIGNS[venI].element, COMPLEMENT[E.SIGNS[venI].element]];
     const insight = [
-      `${pick(r, ['Now, love and connection.', 'Let us talk about how you pair up with people.', 'Here is what this means for your relationships.'])} You are drawn to ${lower1(vs.attracted).replace(/\.$/, '')}.`,
+      pick(r, STORY.toInsight),
+      `${name}, you are drawn to ${lower1(vs.attracted).replace(/\.$/, '')}.`,
       `The way into your heart: ${lower1(vs.connect)}`,
       `To feel safe, you need ${lower1(ms.needs).replace(/\.$/, '')}.`,
       `You show love through ${ll.gives}, and you feel loved through ${lm.needs}.`,
@@ -170,12 +201,13 @@
       water: ['Whose feelings have you been carrying that are not yours to carry?', 'What would you ask for if you trusted that you deserve it?']
     };
     const reflect = [
-      `${pick(r, ['To close your reading, a question to sit with.', 'Here is something to take with you.', 'Before we move on, a reflection.'])} ${pick(r, REFLECT[sun.element])}`,
+      pick(r, STORY.toReflect),
+      pick(r, REFLECT[sun.element]),
       `${pick(r, ['Something you may need to hear today:', 'And a sentence that is just for you:'])} ${ms.say[0].replace(/^"|"$/g, '')}`,
       `Chat, if you also have your Sun in ${sun.name}, or a lot of ${dom} in your chart, type ${dom} in the chat. ${line('next', {}, r)}`
     ];
     return { kind: 'person', title: name, subtitle: `Sun ${sun.name} · Moon ${c.moonOptions ? E.SIGNS[c.moonOptions[0]].name + ' or ' + E.SIGNS[c.moonOptions[1]].name : E.SIGNS[moonI].name}${c.noHouses ? '' : ' · Rising ' + sign(c, 'asc').name}`,
-      intro: line('intro', { name }, r), sections: build([surface, deeper, insight, reflect]), visual: { type: 'person', sun: sun.name, element: dom } };
+      intro: pick(r, STORY.intro), sections: build([surface, deeper, insight, reflect]), visual: { type: 'person', sun: sun.name, element: dom } };
   }
 
   // Topic answer for a question attached to a person's reading.
@@ -212,8 +244,20 @@
     const lb = CP.label(res.overall).text.toLowerCase();
     const work = mode === 'work';
 
+    const PSTORY = {
+      intro: [`This is the story of ${nA} and ${nB}: ${an(sa.name)} and ${an(sb.name)}. Two different stars under one sky. Let us see how their paths meet.`,
+        `Every connection is a story with two authors. Tonight they are ${nA} and ${nB}, so let us read it from the first meeting to the last page.`],
+      toDeeper: [`That is how ${nA} and ${nB} look from the outside, ${res.overall} out of 100 and ${lb}. But what really holds them together when nobody is watching? Let us look underneath.`,
+        `So the first chapter feels ${lb}. Now turn the page with me, because the real story is in where these two shine and where they rub.`],
+      toInsight: work ? [`Knowing where they are strong and where they clash, the real question becomes: how do ${nA} and ${nB} actually work side by side?`,
+        `Strengths and friction are only the setting. The plot is how ${nA} and ${nB} handle the work, the pressure and the decisions together.`]
+        : [`Knowing where they shine and where they rub, the real question becomes: how do ${nA} and ${nB} reach each other's hearts?`,
+        `And this is where the story gets tender, because now we talk about what each of them needs from the other.`],
+      toReflect: [`Every good story leaves its characters with a choice. Here is the one for ${nA} and ${nB}.`,
+        `So how does this chapter end? That part is still being written, by ${nA} and ${nB} themselves. Here is where I would start.`]
+    };
     const surface = [
-      `${nA} is ${an(sa.name)} Sun and ${nB} is ${an(sb.name)} Sun. ${elementPair(sa.element, sb.element)}`,
+      `In the elements, that is ${sa.element} meeting ${sb.element}. ${elementPair(sa.element, sb.element)}`,
       `${work ? 'As a working partnership' : 'As a connection'}, the overall score comes out at ${res.overall} out of 100, which reads as ${lb}.`,
       `${pick(r, ['On first meeting', 'At first glance'])}, your charts are ${res.similarity.score} percent alike. ${res.similarity.score >= 55 ? 'You recognise yourselves in each other quickly.' : 'You are different enough to be interesting to each other.'}`
     ];
@@ -221,7 +265,8 @@
     const sup = res.aspects.filter(x => x.weight > 0).sort((x, y) => y.weight - x.weight)[0];
     const str = res.aspects.filter(x => x.weight < 0).sort((x, y) => x.weight - y.weight)[0];
     const deeper = [
-      `${pick(r, ['Now the deeper dynamic.', 'Let us go underneath the first impression.'])} Your strongest area is ${best.name.toLowerCase()}, at ${best.score}. ${best.about}`,
+      pick(r, PSTORY.toDeeper),
+      `Your strongest area is ${best.name.toLowerCase()}, at ${best.score}. ${best.about}`,
       `Next comes ${second.name.toLowerCase()}, at ${second.score}.`,
       sup ? `The contact that holds you together: ${nA}'s ${P(sup.a)} meets ${nB}'s ${P(sup.b)}. ${sentences(AT.readAspect(sup.a, sup.b, sup.aspect.key, tone(sup.aspect.key), [nA + "'s " + P(sup.a), nB + "'s " + P(sup.b)]), 2)}` : '',
       `The area that needs the most care is ${low.name.toLowerCase()}, at ${low.score}. ${low.score < 50 ? 'That does not mean you are incompatible. It means this part needs conscious attention.' : 'Even so, it is in a healthy range.'}`,
@@ -232,12 +277,14 @@
     const fa = sign(ca, 'mars').element, fb = sign(cb, 'mars').element;
     const heart = (c, nTo, nFrom) => { const v = CN.SIGNS[signIdx(c, 'venus')], mo = CN.SIGNS[c.moonOptions ? c.moonOptions[0] : signIdx(c, 'moon')]; return `${nFrom} reaches ${nTo}'s heart like this: ${lower1(v.connect)} And ${nTo} needs ${lower1(mo.needs).replace(/\.$/, '')}.`; };
     const insight = work ? [
-      `${pick(r, ['Now, how you work together.', 'Here is the working dynamic.'])} ${nA} ${ACTIVE[sa.element] ? 'tends to push and start things' : 'tends to steady and finish things'}, while ${nB} ${ACTIVE[sb.element] ? 'tends to push and start things' : 'tends to steady and finish things'}.`,
+      pick(r, PSTORY.toInsight),
+      `${nA} ${ACTIVE[sa.element] ? 'tends to push and start things' : 'tends to steady and finish things'}, while ${nB} ${ACTIVE[sb.element] ? 'tends to push and start things' : 'tends to steady and finish things'}.`,
       `Under pressure, ${nA}: ${lower1(CF.FIGHT[fa])} ${nB}: ${lower1(CF.FIGHT[fb])}`,
       `When you disagree, the fix is this: ${str ? CF.fixFor(str.a, str.b) : 'agree roles and decision rights early, in writing.'}`,
       A.mbti && B.mbti && MB.workPair(A.mbti, B.mbti) ? `Your personality types add this: ${MB.workPair(A.mbti, B.mbti).summary}` : ''
     ].filter(Boolean) : [
-      `${pick(r, ['Now the heart of it, the pairing insight.', 'Let us talk about what each of you needs from the other.'])} ${heart(cb, nB, nA)}`,
+      pick(r, PSTORY.toInsight),
+      heart(cb, nB, nA),
       heart(ca, nA, nB),
       `In energy, ${diff >= 20 ? 'there is strong contrast between you: one tends to lead and the other to flow, which creates real magnetism.' : diff >= 10 ? 'you have a moderate contrast, some natural pull with room to take turns.' : 'you are quite similar, which feels easy and friendly. Create spark by consciously taking turns to lead.'}`,
       `When you argue, ${nA} ${lower1(CF.FIGHT[fa]).replace(/\.$/, '')}, and ${nB} ${lower1(CF.FIGHT[fb]).replace(/\.$/, '')}. ${str ? CF.fixFor(str.a, str.b) : ''}`,
@@ -246,12 +293,13 @@
 
     const imp = CP.IMPROVE[low.key] || [];
     const reflect = [
-      `${pick(r, ['To grow this connection, start here.', 'If you want to make this stronger, here is the first step.'])} ${imp[0] || ''} ${imp[1] || ''}`,
+      pick(r, PSTORY.toReflect),
+      `${imp[0] || ''} ${imp[1] || ''}`,
       `A question for both of you: ${pick(r, work ? ['What does each of you want this partnership to give you in one year?', 'Who decides what, and have you said it out loud?'] : ['What do you each need more of, that you have not asked for yet?', 'When do you feel most like a team?'])}`,
       `Chat, how would you rate this pairing from one to ten? ${line('next', {}, r)}`
     ];
     return { kind: 'pair', title: `${nA} and ${nB}`, subtitle: `${work ? 'Working partnership' : 'Connection'} · ${res.overall} out of 100 · ${CP.label(res.overall).text}`,
-      intro: line('pairIntro', { a: nA, b: nB }, r), sections: build([surface, deeper, insight, reflect], ['Surface and vibe', 'Deeper dynamic', work ? 'Working insight' : 'Pairing insight', 'Reflection and next prompt']),
+      intro: pick(r, PSTORY.intro), sections: build([surface, deeper, insight, reflect], ['Surface and vibe', 'Deeper dynamic', work ? 'Working insight' : 'Pairing insight', 'Reflection and next prompt']),
       visual: { type: 'pair', score: res.overall, label: CP.label(res.overall).text, areas: res.areas.map(a => ({ name: a.name, score: a.score })) } };
   }
 
@@ -267,9 +315,9 @@
     const who = entry.name ? ` for ${entry.name}` : '';
     const sections = [
       [`The card is ${card.name}. Its theme is ${card.key.toLowerCase()}.`, card.surface],
-      [card.deeper, entry.question ? `Held up against the question, ${entry.question.replace(/[?.!]*$/, '')}, it suggests the answer is less about what happens next and more about how you meet it.` : ''],
-      [card.insight, moonPhaseLine()],
-      [`A reflection${who}: ${card.reflection}`, `Chat, which card would you want pulled for you? ${line('next', {}, r)}`]
+      [`That is what ${card.name} shows on its face. But every card has a story underneath, so let us turn it over.`, card.deeper, entry.question ? `Held up against the question, ${entry.question.replace(/[?.!]*$/, '')}, it suggests the answer is less about what happens next and more about how you meet it.` : ''],
+      [`And when this card walks into a relationship, it changes the story like this.`, card.insight, moonPhaseLine()],
+      [`So where does the story of ${card.name} leave you${who}? With a question.`, card.reflection, `Chat, which card would you want pulled for you? ${line('next', {}, r)}`]
     ].map(s => s.filter(Boolean));
     return { kind: 'card', title: card.name, subtitle: card.key, intro: line('cardIntro', { for: who }, r), sections: build(sections), visual: { type: 'card', card } };
   }
@@ -282,9 +330,9 @@
     const from = entry.name ? ` from ${entry.name}` : '';
     const sections = [
       [`The question is: ${entry.question.replace(/[?.!]*$/, '')}?`, topic ? `This is a question about ${topic.name.toLowerCase()}.` : 'This is a personal question, so we will read it with a card.', `To answer it, we drew ${card.name}. ${card.surface}`],
-      [card.deeper],
-      [card.insight, moonPhaseLine()],
-      [card.reflection, entry.name ? `${entry.name}, if you share your birthdate, we can read this again with your own chart.` : 'Share your birthdate with the question next time, and we can read it with your own chart.', line('next', {}, r)]
+      [`That is the first answer the card gives. But questions like this one usually have a story behind them, so let us look underneath.`, card.deeper],
+      [`And when we hold that up against the people in your life, the story continues like this.`, card.insight, moonPhaseLine()],
+      [`Every question leads to another one, and here is the one to carry with you.`, card.reflection, entry.name ? `${entry.name}, if you share your birthdate, we can read this again with your own chart.` : 'Share your birthdate with the question next time, and we can read it with your own chart.', line('next', {}, r)]
     ];
     return { kind: 'question', title: entry.name || 'Question from chat', subtitle: entry.question, intro: line('questionIntro', { from }, r), sections: build(sections), visual: { type: 'card', card } };
   }
