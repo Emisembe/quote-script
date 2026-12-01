@@ -66,7 +66,7 @@
   const clearCaption = () => { $('#caption').innerHTML = ''; };
 
   // ---------- speaking ----------
-  let stopAll = false, skipLayer = false, busy = false;
+  let stopAll = false, skipLayer = false, busy = false, voiceWarned = false;
   function setSpeaker(key) {
     ['lady', 'guy'].forEach(k => {
       $('#frame-' + k).classList.toggle('is-speaking', k === key);
@@ -83,7 +83,8 @@
       voiceURI: h.voice, rate: h.rate, pitch: h.pitch, volume: h.volume,
       onStart: () => setSpeaker(hostKey),
       onChunk: c => captionChunk(hostKey, c),
-      onWord: (w, i) => { hosts[hostKey].word(w); captionWord(i); }
+      onWord: (w, i) => { hosts[hostKey].word(w); captionWord(i); },
+      onVoiceError: () => { if (!voiceWarned) { voiceWarned = true; toast(`${h.name}'s voice is not available (offline?). Showing captions instead.`); status('Voice unavailable: captions only'); } }
     });
     setSpeaker(null);
     return res;

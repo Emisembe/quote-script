@@ -106,7 +106,7 @@
 
   // Speak one chunk with a real voice. Resolves true when finished, false when cancelled.
   function speakChunk(chunk, opts, gen) {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       if (gen !== generation) return resolve(false);
       const u = new SpeechSynthesisUtterance(chunk);
       const v = byURI(opts.voiceURI); if (v) { u.voice = v; u.lang = v.lang; }
@@ -120,7 +120,11 @@
       };
       u.onstart = () => opts.onChunk && opts.onChunk(chunk);
       u.onend = () => finish(true);
-      u.onerror = e => finish(e.error !== 'interrupted' && e.error !== 'canceled');
+      // A real failure (for example an online voice while offline) is reported, so the sentence is shown as captions.
+      u.onerror = e => {
+        if (e.error === 'interrupted' || e.error === 'canceled') return finish(false);
+        if (done) return; done = true; clearInterval(guard); reject(new Error('voice-' + (e.error || 'failed')));
+      };
       // Some engines never fire onend: give up after a generous estimate.
       const limit = Date.now() + 4000 + chunk.length * 160 / (opts.rate || 1);
       let limit2 = limit;
@@ -155,7 +159,7 @@
       // No voices installed (or still none loaded): fall back to captions so the show never stalls.
       let ok;
       try { ok = silent || !synth || !voiceList.length ? await silentChunk(c, opts, gen) : await speakChunk(c, opts, gen); }
-      catch (err) { console.warn('Voice failed, showing this sentence as captions:', err); ok = await silentChunk(c, opts, gen); }
+      catch (err) { console.warn('Voice failed, showing this sentence as captions:', err); opts.onVoiceError && opts.onVoiceError(err); ok = await silentChunk(c, opts, gen); }
       if (!ok || gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; }
       // A short, slightly varied breath between sentences makes the delivery less mechanical.
       if (!captionsOnly() && /[.!?]["']?$/.test(c)) { await wait(140 + Math.random() * 140); if (gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; } }
