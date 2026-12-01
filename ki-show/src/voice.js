@@ -21,7 +21,25 @@
     lady: FEMALE, guy: MALE
   };
 
+  // Browsers do not say whether a voice is a woman's or a man's, so we know them by name.
+  // Covers Microsoft Edge (Natural and desktop), Google, Apple and common Android voices.
+  const WOMEN = 'Aria Jenny Ana Michelle Ava Emma Sonia Libby Maisie Hollie Bella Abbi Olivia Natasha Annette Carly Elsie Freya Joanne Kim Tina Clara Yan Neerja Emily Asilia Ezinne Rosa Luna Imani Leah Molly Jane Nancy Sara Amber Ashley Cora Elizabeth Monica Zira Hazel Susan Catherine Heera Linda Samantha Karen Moira Tessa Veena Fiona Victoria Allison Kate Serena Nicky Zoe Martha Flo Sandy Shelley Grandma Kathy Vicki Princess Agnes Joana Isha Sangeeta Kajal Aditi Raveena Salli Joanna Kendra Kimberly Ivy Amy Nicole Ayanda Aoife Niamh Ruth Danielle Jessa Kylie Sienna Avery Coral Evelyn Lily Mia Sophia Chloe Grace'.split(' ');
+  const MEN = 'Guy Andrew Brian Christopher Eric Roger Steffan Davis Jason Tony Brandon Jacob Ryan Thomas Alfie Elliot Ethan Noah Oliver William Darren Duncan Ken Neil Tim Liam Sam Prabhat Connor Chilemba Abeo James Wayne Elimu Luke Mitchell Kai David Mark George Ravi Richard Sean Rishi Daniel Alex Fred Tom Aaron Arthur Gordon Lee Evan Nathan Reed Rocko Eddy Grandpa Ralph Albert Junior Matthew Joey Justin Kevin Russell Geraint Stephen Gregory Arnav Aarav Kunal Henry Harry Jack Josh Adam Ben Dan Mike'.split(' ');
+  const W = new Set(WOMEN.map(x => x.toLowerCase())), M = new Set(MEN.map(x => x.toLowerCase()));
+  // 'f', 'm' or '' (not known: test it with "Test voice").
+  function gender(v) {
+    if (!v) return '';
+    const n = v.name;
+    if (/\bfemale\b|\bwoman\b/i.test(n)) return 'f';
+    if (/\bmale\b|\bman\b/i.test(n)) return 'm';
+    if (/^Google US English$/i.test(n)) return 'f';
+    const first = n.replace(/^(Microsoft|Google|Apple|Amazon)\s+/i, '').split(/[\s(,-]+/)[0].toLowerCase();
+    return W.has(first) ? 'f' : M.has(first) ? 'm' : '';
+  }
+  const GENDER_OF = { amara: 'f', charlotte: 'f', mei: 'f', lady: 'f', kwame: 'm', james: 'm', arjun: 'm', guy: 'm' };
+
   let voiceList = [];
+
   const listeners = [];
   function loadVoices() {
     if (!synth) return;
@@ -40,7 +58,9 @@
       const pool = en.filter(v => quality(v) === tier);
       for (const re of PREF[kind] || PREF.lady) { const v = pool.find(x => re.test(x.name)); if (v) return v.voiceURI; }
     }
-    const other = en.find(v => quality(v) === 'natural') || en[0] || voiceList[0];
+    // Nothing from the list: any natural voice of the same gender, then any of that gender.
+    const g = GENDER_OF[kind] || 'f';
+    const other = en.find(v => quality(v) === 'natural' && gender(v) === g) || en.find(v => gender(v) === g) || en.find(v => quality(v) === 'natural') || en[0] || voiceList[0];
     return other ? other.voiceURI : '';
   }
   const byURI = uri => voiceList.find(v => v.voiceURI === uri) || null;
@@ -195,7 +215,7 @@
   }
 
   root.KIVoice = {
-    supported: !!synth, onVoices, voices, pickDefault, quality, sanitize, chunks, speak, cancel, pause,
+    supported: !!synth, onVoices, voices, pickDefault, quality, gender, sanitize, chunks, speak, cancel, pause,
     get generation() { return generation; },
     get silent() { return captionsOnly(); }, setSilent(v) { silent = !!v; },
     get paused() { return paused; }, setPaused,

@@ -4019,7 +4019,25 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     lady: FEMALE, guy: MALE
   };
 
+  // Browsers do not say whether a voice is a woman's or a man's, so we know them by name.
+  // Covers Microsoft Edge (Natural and desktop), Google, Apple and common Android voices.
+  const WOMEN = 'Aria Jenny Ana Michelle Ava Emma Sonia Libby Maisie Hollie Bella Abbi Olivia Natasha Annette Carly Elsie Freya Joanne Kim Tina Clara Yan Neerja Emily Asilia Ezinne Rosa Luna Imani Leah Molly Jane Nancy Sara Amber Ashley Cora Elizabeth Monica Zira Hazel Susan Catherine Heera Linda Samantha Karen Moira Tessa Veena Fiona Victoria Allison Kate Serena Nicky Zoe Martha Flo Sandy Shelley Grandma Kathy Vicki Princess Agnes Joana Isha Sangeeta Kajal Aditi Raveena Salli Joanna Kendra Kimberly Ivy Amy Nicole Ayanda Aoife Niamh Ruth Danielle Jessa Kylie Sienna Avery Coral Evelyn Lily Mia Sophia Chloe Grace'.split(' ');
+  const MEN = 'Guy Andrew Brian Christopher Eric Roger Steffan Davis Jason Tony Brandon Jacob Ryan Thomas Alfie Elliot Ethan Noah Oliver William Darren Duncan Ken Neil Tim Liam Sam Prabhat Connor Chilemba Abeo James Wayne Elimu Luke Mitchell Kai David Mark George Ravi Richard Sean Rishi Daniel Alex Fred Tom Aaron Arthur Gordon Lee Evan Nathan Reed Rocko Eddy Grandpa Ralph Albert Junior Matthew Joey Justin Kevin Russell Geraint Stephen Gregory Arnav Aarav Kunal Henry Harry Jack Josh Adam Ben Dan Mike'.split(' ');
+  const W = new Set(WOMEN.map(x => x.toLowerCase())), M = new Set(MEN.map(x => x.toLowerCase()));
+  // 'f', 'm' or '' (not known: test it with "Test voice").
+  function gender(v) {
+    if (!v) return '';
+    const n = v.name;
+    if (/\bfemale\b|\bwoman\b/i.test(n)) return 'f';
+    if (/\bmale\b|\bman\b/i.test(n)) return 'm';
+    if (/^Google US English$/i.test(n)) return 'f';
+    const first = n.replace(/^(Microsoft|Google|Apple|Amazon)\s+/i, '').split(/[\s(,-]+/)[0].toLowerCase();
+    return W.has(first) ? 'f' : M.has(first) ? 'm' : '';
+  }
+  const GENDER_OF = { amara: 'f', charlotte: 'f', mei: 'f', lady: 'f', kwame: 'm', james: 'm', arjun: 'm', guy: 'm' };
+
   let voiceList = [];
+
   const listeners = [];
   function loadVoices() {
     if (!synth) return;
@@ -4038,7 +4056,9 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       const pool = en.filter(v => quality(v) === tier);
       for (const re of PREF[kind] || PREF.lady) { const v = pool.find(x => re.test(x.name)); if (v) return v.voiceURI; }
     }
-    const other = en.find(v => quality(v) === 'natural') || en[0] || voiceList[0];
+    // Nothing from the list: any natural voice of the same gender, then any of that gender.
+    const g = GENDER_OF[kind] || 'f';
+    const other = en.find(v => quality(v) === 'natural' && gender(v) === g) || en.find(v => gender(v) === g) || en.find(v => quality(v) === 'natural') || en[0] || voiceList[0];
     return other ? other.voiceURI : '';
   }
   const byURI = uri => voiceList.find(v => v.voiceURI === uri) || null;
@@ -4193,7 +4213,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   }
 
   root.KIVoice = {
-    supported: !!synth, onVoices, voices, pickDefault, quality, sanitize, chunks, speak, cancel, pause,
+    supported: !!synth, onVoices, voices, pickDefault, quality, gender, sanitize, chunks, speak, cancel, pause,
     get generation() { return generation; },
     get silent() { return captionsOnly(); }, setSilent(v) { silent = !!v; },
     get paused() { return paused; }, setPaused,
@@ -5940,14 +5960,25 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   function renderHostSettings() {
     const voices = V.voices();
     // Voices grouped by quality, most natural first.
-    const TIERS = [['natural', 'Natural voices (most realistic)'], ['good', 'Good voices'], ['basic', 'Basic voices (robotic)']];
+    // Voices grouped by woman / man to match the host, most natural first; each says which it is.
+    const TIER = { natural: 'natural', good: 'good', basic: 'basic, robotic' };
     const nice = v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online\s+\(Natural\)/, '').replace(/\s+-\s+/, ', '));
-    const opts = sel => voices.length ? TIERS.map(([t, label]) => { const vs = voices.filter(v => V.quality(v) === t); return vs.length ? `<optgroup label="${label}">${vs.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${nice(v)} · ${esc(v.lang)}</option>`).join('')}</optgroup>` : ''; }).join('') : '<option value="">No voices found</option>';
+    const GL = { f: 'Woman', m: 'Man', '': 'Not sure' };
+    const opt = (v, sel) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${GL[V.gender(v)]} · ${nice(v)} · ${TIER[V.quality(v)]}</option>`;
+    const rank = v => ['natural', 'good', 'basic'].indexOf(V.quality(v));
+    const opts = (sel, g) => {
+      if (!voices.length) return '<option value="">No voices found</option>';
+      const og = g === 'f' ? 'm' : 'f';
+      const groups = [[g, g === 'f' ? "Women's voices (matches this host)" : "Men's voices (matches this host)"], ['', 'Not sure: press Test voice to hear'], [og, og === 'f' ? "Women's voices" : "Men's voices"]];
+      return groups.map(([gg, label]) => { const vs = voices.filter(v => V.gender(v) === gg).sort((a, b) => rank(a) - rank(b)); return vs.length ? `<optgroup label="${label}">${vs.map(v => opt(v, sel)).join('')}</optgroup>` : ''; }).join('');
+    };
+    const hostGender = k => (H.CAST.find(c => c.id === S.hosts[k].character) || { gender: k === 'lady' ? 'f' : 'm' }).gender;
+    const mismatch = k => { const v = voices.find(x => x.voiceURI === S.hosts[k].voice), vg = V.gender(v), hg = hostGender(k); return v && vg && vg !== hg ? `<p class="hint"><span class="warn">This is a ${vg === 'f' ? "woman's" : "man's"} voice, but ${esc(S.hosts[k].name)} is a ${hg === 'f' ? 'woman' : 'man'}.</span> Pick one from the top group.</p>` : ''; };
     $('#host-settings').innerHTML = ['lady', 'guy'].map(k => { const h = S.hosts[k]; return `<div class="host-card" data-host="${k}">
       <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Left seat' : 'Right seat'}</h3>
       <label class="field">Character<select data-k="character">${H.CAST.map(c => `<option value="${c.id}" ${c.id === h.character ? 'selected' : ''}>${esc(c.name)} · ${esc(c.label)}</option>`).join('')}</select></label>
       <label class="field">Name<input type="text" data-k="name" value="${esc(h.name)}"></label>
-      <label class="field">Voice<select data-k="voice">${opts(h.voice)}</select></label>
+      <label class="field">Voice<select data-k="voice">${opts(h.voice, hostGender(k))}</select></label>${mismatch(k)}
       <label class="field inline">Rate<input type="range" data-k="rate" min="0.6" max="1.4" step="0.05" value="${h.rate}"><output>${h.rate}</output></label>
       <label class="field inline">Pitch<input type="range" data-k="pitch" min="0.5" max="1.6" step="0.05" value="${h.pitch}"><output>${h.pitch}</output></label>
       <label class="field inline">Volume<input type="range" data-k="volume" min="0" max="1" step="0.05" value="${h.volume}"><output>${h.volume}</output></label>

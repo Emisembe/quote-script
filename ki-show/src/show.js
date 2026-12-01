@@ -366,14 +366,25 @@
   function renderHostSettings() {
     const voices = V.voices();
     // Voices grouped by quality, most natural first.
-    const TIERS = [['natural', 'Natural voices (most realistic)'], ['good', 'Good voices'], ['basic', 'Basic voices (robotic)']];
+    // Voices grouped by woman / man to match the host, most natural first; each says which it is.
+    const TIER = { natural: 'natural', good: 'good', basic: 'basic, robotic' };
     const nice = v => esc(v.name.replace(/^Microsoft\s+/, '').replace(/\s+Online\s+\(Natural\)/, '').replace(/\s+-\s+/, ', '));
-    const opts = sel => voices.length ? TIERS.map(([t, label]) => { const vs = voices.filter(v => V.quality(v) === t); return vs.length ? `<optgroup label="${label}">${vs.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${nice(v)} · ${esc(v.lang)}</option>`).join('')}</optgroup>` : ''; }).join('') : '<option value="">No voices found</option>';
+    const GL = { f: 'Woman', m: 'Man', '': 'Not sure' };
+    const opt = (v, sel) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${GL[V.gender(v)]} · ${nice(v)} · ${TIER[V.quality(v)]}</option>`;
+    const rank = v => ['natural', 'good', 'basic'].indexOf(V.quality(v));
+    const opts = (sel, g) => {
+      if (!voices.length) return '<option value="">No voices found</option>';
+      const og = g === 'f' ? 'm' : 'f';
+      const groups = [[g, g === 'f' ? "Women's voices (matches this host)" : "Men's voices (matches this host)"], ['', 'Not sure: press Test voice to hear'], [og, og === 'f' ? "Women's voices" : "Men's voices"]];
+      return groups.map(([gg, label]) => { const vs = voices.filter(v => V.gender(v) === gg).sort((a, b) => rank(a) - rank(b)); return vs.length ? `<optgroup label="${label}">${vs.map(v => opt(v, sel)).join('')}</optgroup>` : ''; }).join('');
+    };
+    const hostGender = k => (H.CAST.find(c => c.id === S.hosts[k].character) || { gender: k === 'lady' ? 'f' : 'm' }).gender;
+    const mismatch = k => { const v = voices.find(x => x.voiceURI === S.hosts[k].voice), vg = V.gender(v), hg = hostGender(k); return v && vg && vg !== hg ? `<p class="hint"><span class="warn">This is a ${vg === 'f' ? "woman's" : "man's"} voice, but ${esc(S.hosts[k].name)} is a ${hg === 'f' ? 'woman' : 'man'}.</span> Pick one from the top group.</p>` : ''; };
     $('#host-settings').innerHTML = ['lady', 'guy'].map(k => { const h = S.hosts[k]; return `<div class="host-card" data-host="${k}">
       <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Left seat' : 'Right seat'}</h3>
       <label class="field">Character<select data-k="character">${H.CAST.map(c => `<option value="${c.id}" ${c.id === h.character ? 'selected' : ''}>${esc(c.name)} · ${esc(c.label)}</option>`).join('')}</select></label>
       <label class="field">Name<input type="text" data-k="name" value="${esc(h.name)}"></label>
-      <label class="field">Voice<select data-k="voice">${opts(h.voice)}</select></label>
+      <label class="field">Voice<select data-k="voice">${opts(h.voice, hostGender(k))}</select></label>${mismatch(k)}
       <label class="field inline">Rate<input type="range" data-k="rate" min="0.6" max="1.4" step="0.05" value="${h.rate}"><output>${h.rate}</output></label>
       <label class="field inline">Pitch<input type="range" data-k="pitch" min="0.5" max="1.6" step="0.05" value="${h.pitch}"><output>${h.pitch}</output></label>
       <label class="field inline">Volume<input type="range" data-k="volume" min="0" max="1" step="0.05" value="${h.volume}"><output>${h.volume}</output></label>
