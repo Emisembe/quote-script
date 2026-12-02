@@ -13,8 +13,15 @@ OUT = pathlib.Path(sys.argv[1])
 SH = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else pathlib.Path('.')
 
 
+def find(name):
+    for f in (SH / (name + '.jpg'), SH / (name + '.png')):   # .jpg = smaller copies for Drive uploads
+        if f.exists():
+            return f
+    return SH / (name + '.png')
+
+
 def shot(name, width, caption):
-    f = SH / (name + '.png')
+    f = find(name)
     if f.exists():
         image(f, width, caption)
     else:
@@ -25,7 +32,7 @@ def phones(names, caption, width=5.2):
     """2-3 phone screenshots side by side in a borderless table."""
     t = doc.add_table(rows=1, cols=len(names))
     for i, n in enumerate(names):
-        f = SH / (n + '.png')
+        f = find(n)
         if f.exists():
             t.rows[0].cells[i].paragraphs[0].add_run().add_picture(str(f), width=Cm(width))
     p = doc.add_paragraph()

@@ -26,7 +26,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 
 def img(name):
-    for f in (SH / (name + '-c.png'), SH / (name + '.png'), SH / 'extra' / (name + '.png')):   # -c = cropped sheet (crop_sheets.py)
+    # -c = cropped sheet (crop_sheets.py); .jpg = the smaller copies for Drive uploads
+    for f in [d / (name + suf + ext) for d in (SH, SH / 'extra') for suf in ('-c', '') for ext in ('.jpg', '.png')]:
         if f.exists():
             return f
     raise SystemExit('missing image ' + name)
