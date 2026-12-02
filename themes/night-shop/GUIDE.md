@@ -889,6 +889,7 @@ Impressum and Widerruf at all.
 | Sheet gets nothing | `google_sheet` link must end in `/exec`; deployment access must be **Anyone**; after code changes deploy a **New version** |
 | Sheet says "Product not found" | Blog feed must be **Full**, and the blog must be public |
 | Settings gone after updating the theme | Paste the copy you saved in step 2 of section 2 |
+| The shop name is cut off on a small phone, or the page scrolls sideways | Fixed in this version: on phones the language menu becomes a short badge (EN ▾, tap it to choose), titles and spacing shrink smoothly with the screen, and big monitors show the page slightly larger. A very long shop name still ends in … on 320 px phones: use a shorter name or a logo image |
 | Phones show a plain Blogger look, or the shop hangs on a phone | Theme → ▾ → Mobile settings → **Desktop** ("Mobile" gives phones Blogger's own simple theme without the shop) |
 | "Could not restore theme" | Use Edit HTML (section 2, step 3) and send Claude a screenshot of the message |
 

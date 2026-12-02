@@ -1100,6 +1100,7 @@ body .shop-reviews .comment-thread ol { list-style: none; margin: 0; padding: 0;
 /* language picker */
 .shop-lang { font: inherit; font-size: .85rem; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); background: transparent; color: inherit; }
 .shop-lang option { color: #222; }
+.shop-lang-code { display: none; } /* short code (EN, DE) a theme can show instead of the full picker on phones */
 
 /* rich product descriptions: classes the owner can use in a post (see samples/) */
 .post-body .product-section { margin: 28px 0; }
@@ -1735,3 +1736,65 @@ body#layout .services, body#layout .steps, body#layout .testimonials, body#layou
 .branches .widget > h2.title::after { content: '.'; color: $(accent.color); }
 @media (max-width: 600px) { .branches .container { padding-top: 40px; padding-bottom: 40px; } .branches .widget > h2.title { font-size: 26px; } }
 body#layout .ticker, body#layout .branches { display: block; }
+
+/* ------------------------------------------------------------------
+   Fluid sizing (any screen, 320 px phones to 4K monitors)
+   Titles, spacing and the header shrink and grow smoothly with the
+   screen instead of jumping at breakpoints. These rules come last so
+   they win over the fixed sizes above.
+   ------------------------------------------------------------------ */
+.container { padding-left: clamp(14px, 4.2vw, 32px); padding-right: clamp(14px, 4.2vw, 32px); }
+
+/* section titles */
+.services .widget > h2.title, .steps .widget > h2.title, .testimonials .widget > h2.title, .faq .widget > h2.title,
+.newsletter .widget > h2.title, .branches .widget > h2.title { font-size: clamp(24px, 1.4vw + 19px, 34px); }
+.promo .widget > h2.title { font-size: clamp(28px, 2.6vw + 19px, 44px); }
+.talk .widget > h2.title { font-size: clamp(22px, 0.8vw + 19px, 28px); }
+.partners .widget > h2.title { font-size: clamp(18px, 0.6vw + 16px, 22px); }
+.shop-campaign-title { font-size: clamp(1.7rem, 2.4vw + 1rem, 2.9rem); }
+.shop-lane-title { font-size: clamp(1.1rem, 0.5vw + 1rem, 1.45rem); }
+.shop-item .post-title { font-size: clamp(26px, 2vw + 19px, 38px); }
+.post-body h2 { font-size: clamp(25px, 1.6vw + 19px, 34px); }
+.post-body h3 { font-size: clamp(21px, 1.1vw + 17px, 28px); }
+.hero-text { font-size: clamp(15px, 0.35vw + 14px, 18px); }
+
+/* section spacing */
+.services .container, .steps .container, .testimonials .container, .faq .container, .newsletter .container,
+.branches .container { padding-top: clamp(36px, 4vw + 22px, 64px); padding-bottom: clamp(36px, 4vw + 22px, 64px); }
+.promo .container { padding-top: clamp(48px, 4vw + 34px, 80px); padding-bottom: clamp(48px, 4vw + 34px, 80px); }
+.rows .container, .guides .container { padding-top: clamp(30px, 2.5vw + 20px, 52px); }
+.campaign .container { padding-top: clamp(32px, 2.5vw + 22px, 54px); }
+.shop .hero-inner { padding-top: clamp(52px, 6vw + 32px, 104px); padding-bottom: clamp(56px, 6vw + 36px, 112px); }
+
+/* header on phones: the shop name keeps as much room as possible */
+@media (max-width: 599px) {
+  .header-inner { gap: clamp(2px, 1.6vw - 2px, 10px); }
+  .shop .brand-name { font-size: clamp(17px, 4.4vw + 3px, 24px); letter-spacing: 0.02em; }
+  .search-toggle, .cart-button { margin-left: 0; }
+  .lang-switch { position: relative; }
+  .lang-switch .shop-lang-code {
+    display: inline-flex; align-items: center; gap: 3px; height: 34px; padding: 0 7px;
+    border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 6px; background: #1c1c1c; color: #fff;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.04em; pointer-events: none;
+  }
+  .lang-switch .shop-lang-code::after { content: ''; width: 6px; height: 6px; margin: -3px 0 0 3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .lang-switch .shop-lang { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; padding: 0; opacity: 0; cursor: pointer; }
+  .lang-switch:focus-within .shop-lang-code { outline: 2px solid $(accent.color); outline-offset: 2px; }
+}
+@media (max-width: 359px) {
+  .nav-toggle, .search-toggle, .cart-button { width: 40px; }
+}
+
+/* bigger tap areas on touch screens, same look */
+@media (max-width: 1023px) { .nav-toggle { margin-right: 0; } }
+.shop-buy .shop-rating { padding: 6px 0; }
+.shop-announce-nav, .shop-announce-close { min-width: 36px; min-height: 36px; }
+.shop-lane-more { display: inline-block; padding: 8px 0; }
+.site-footer li a { display: inline-block; padding: 5px 0; }
+.team-phone { padding: 6px 0; }
+
+/* wide monitors: scale the whole page up a little so it does not look
+   like a narrow strip in the middle of the screen */
+@media (min-width: 1700px) { html { zoom: 1.125; } }
+@media (min-width: 2200px) { html { zoom: 1.333; } }
+@media (min-width: 3000px) { html { zoom: 1.75; } }

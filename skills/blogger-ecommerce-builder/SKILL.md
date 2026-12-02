@@ -182,6 +182,11 @@ controls; it warns on unknown emails/IBANs, vendor licence switches and third-pa
   `overflow-x: clip`: a scrolling body unpins the sticky header, so the drawer opens off-screen and the page looks
   frozen. The drawer is `position: fixed` under the header; `tests/browser-menu.js` checks it with real touch taps
   (Playwright's `tap()` scrolls sticky elements and fakes a jump).
+- **Any screen:** sizes that jump at breakpoints become `clamp()` (titles, section padding, container gutter,
+  phone shop name) in the "Fluid sizing" block at the end of skin.css; fixed values only, no runtime `var()`. On
+  phones the language `<select>` sits invisible on top of a `.shop-lang-code` badge (EN ▾) so the shop name keeps
+  its room; monitors from 1700 px get `html { zoom }` instead of a narrow strip. `tests/browser-responsive.js`
+  checks 5 pages × 14 widths × 2 directions.
 - A failing check can be the test: read the reason before changing shop code.
 - Say plainly what was not tested: the live blog, the real Apps Script deployment, real email delivery,
   real phones.

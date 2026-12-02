@@ -3503,6 +3503,8 @@
       pick.value = LANG;
       pick.addEventListener('change', function () { store('shop-lang', pick.value); location.reload(); });
       spot.appendChild(pick);
+      // A short code next to it (EN ▾) that small headers can show instead; tapping it still opens the picker.
+      spot.appendChild(el('span', { 'class': 'shop-lang-code', 'aria-hidden': 'true', text: LANG.toUpperCase() }));
       spot.hidden = false;
     }
   }

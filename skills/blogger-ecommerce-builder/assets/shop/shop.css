@@ -149,6 +149,7 @@ body .shop-reviews .comment-thread ol { list-style: none; margin: 0; padding: 0;
 /* language picker */
 .shop-lang { font: inherit; font-size: .85rem; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); background: transparent; color: inherit; }
 .shop-lang option { color: #222; }
+.shop-lang-code { display: none; } /* short code (EN, DE) a theme can show instead of the full picker on phones */
 
 /* rich product descriptions: classes the owner can use in a post (see samples/) */
 .post-body .product-section { margin: 28px 0; }
