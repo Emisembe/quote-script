@@ -82,6 +82,8 @@ bullets([('Goods in: ', 'quantity, cost price, best-before date, delivery note n
 if SHOT and SHOT.exists():
     image(SHOT, 16.5, 'The phone app: PIN, product after scanning, goods in, saved, new product.')
 note('Every app action checks the PIN on the server. After 5 wrong PINs the app waits 10 minutes. Change the PIN when a staff member leaves.')
+para('Android phones can also use the AfroKauf Shop app: the same phone app with an AfroKauf icon, full screen and the phone’s own fast scanner. '
+     'It connects by scanning a QR code from the sheet (menu › Connect the Android app). See the guide “AfroKauf Shop app for Android – install and connect”.')
 h2('3.2 Floor space')
 para('On the Zones tab the shop writes how many shelf metres each zone has (Food 6 m, Hair & Beauty 4 m …). Each product has a zone. '
      'The Dashboard then shows sales per shelf metre. Example: if Hair & Beauty earns 120 € per metre and Food 40 €, more shelf for '

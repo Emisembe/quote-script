@@ -57,6 +57,7 @@ var SKU_CATS = { 'Food': 'FD', 'Drinks': 'FD', 'Frozen': 'FD', 'Hair & Beauty': 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('AfroKauf Shop Manager')
     .addItem('Open the phone app (scan, goods in, count)', 'showAppLink')
+    .addItem('Connect the Android app (QR code)', 'showAppQr')
     .addItem('Book the sales import (from the till)', 'bookSalesImport')
     .addItem('Refresh stock lists and dashboard', 'refreshReports')
     .addSeparator()
@@ -562,6 +563,21 @@ function showAppLink() {
     'Then paste the address (ends in /exec) into Settings › "Phone app address".</p>';
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(480).setHeight(200), 'Phone app');
 }
+// QR code for the AfroKauf Android app: the app scans it once and then always opens this shop's phone app
+function showAppQr() {
+  var url = String(settings_()['Phone app address'] || '').trim();
+  if (!/^https:\/\/script\.google\.com\/(a\/[\w.-]+\/)?macros\/s\/[\w-]+\/exec$/.test(url)) { showAppLink(); return; }
+  var html = '<div style="font:14px Arial,sans-serif;line-height:1.5;text-align:center">' +
+    '<p>On the phone: open the <b>AfroKauf Shop</b> app › <b>Scan the QR code</b>.</p>' +
+    '<div id="qr" style="display:inline-block;padding:10px;background:#fff"></div>' +
+    '<p style="font-size:12px;color:#555;word-break:break-all">' + esc_(url) + '</p>' +
+    '<p style="font-size:12px;color:#555">Staff still need the Staff PIN. Do not post this code publicly.</p></div>' +
+    '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>' +
+    '<script>try{var q=qrcode(0,"M");q.addData(' + JSON.stringify(url).replace(/</g, '\\u003c') + ');q.make();' +
+    'document.getElementById("qr").innerHTML=q.createSvgTag({cellSize:5,margin:2});}catch(e){document.getElementById("qr").textContent="Copy the address below into the app.";}</script>';
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(420).setHeight(470), 'Connect the Android app');
+}
+
 // every app call checks the PIN on the server; 5 wrong PINs lock the app for 10 minutes
 function pin_(pin) {
   var cfg = settings_(), want = String(cfg['Staff PIN (phone app)'] || '').trim(), cache = CacheService.getScriptCache();

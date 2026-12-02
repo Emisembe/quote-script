@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AfroKauf" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/ak_green</item>
+        <item name="android:colorPrimaryDark">@color/ak_green</item>
+        <item name="android:colorAccent">@color/ak_gold</item>
+        <item name="android:statusBarColor">@color/ak_green</item>
+        <item name="android:navigationBarColor">@color/ak_cream</item>
+        <item name="android:windowBackground">@color/ak_cream</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

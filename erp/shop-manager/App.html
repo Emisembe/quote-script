@@ -82,6 +82,7 @@ nav { display: flex; gap: 8px; margin-top: 10px; } nav button { flex: 1; }
     <div id="newMsg"></div>
     <button class="ghost" style="width:100%;margin-top:8px" id="nBack">Back</button>
   </section>
+  <p id="appBar" class="hint hidden" style="text-align:center;margin-top:22px">AfroKauf Android app · <a href="#" id="changeShop">Change shop</a></p>
 </main>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -96,6 +97,24 @@ function call(fn, args, done, fail) {
   r[fn].apply(r, args);
 }
 $('camBtn').innerHTML = ICON.cam;
+
+// ---- inside the AfroKauf Android app: the phone's own scanner and "Change shop" (AKBridge is added by the app)
+var APP = { waiting: {}, n: 0, on: !!window.AKBridge };
+if (APP.on) {
+  window.AKBridge.onmessage = function (e) { var m = {}; try { m = JSON.parse(e.data); } catch (x) {} var w = APP.waiting[m.id]; if (w) { delete APP.waiting[m.id]; w(m); } };
+  $('appBar').classList.remove('hidden');
+}
+function app(cmd, data, done) {
+  var id = 'a' + (++APP.n), m = data || {}; m.cmd = cmd; m.id = id; APP.waiting[id] = done || function () {};
+  window.AKBridge.postMessage(JSON.stringify(m));
+}
+$('changeShop').onclick = function (e) {
+  e.preventDefault();
+  if (confirm('Disconnect this phone from ' + (S.info ? S.info.shop : 'this shop') + '? You can connect again with the QR code.')) {
+    try { sessionStorage.removeItem('akpin'); } catch (x) {}
+    app('disconnect');
+  }
+};
 
 // ---- login (the PIN is checked on the server for every action)
 function login(pin) {
@@ -137,6 +156,13 @@ $('q').onkeydown = function (e) { if (e.key === 'Enter') { find(this.value); thi
 // ---- camera: live scanning, or one photo when live video is blocked
 $('camBtn').onclick = function () {
   if (S.scanner) { stopCam(); return; }
+  if (APP.on && !APP.noScanner) {
+    app('scan', {}, function (r) {
+      if (r.ok) { $('q').value = r.text; find(r.text); }
+      else if (r.error !== 'cancel') { APP.noScanner = true; $('camBtn').onclick(); }   // no Google scanner on this phone: use the web camera
+    });
+    return;
+  }
   if (!window.Html5Qrcode) { $('photo').click(); return; }
   $('reader').classList.remove('hidden');
   S.scanner = new Html5Qrcode('reader');
