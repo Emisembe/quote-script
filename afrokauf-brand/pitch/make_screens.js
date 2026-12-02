@@ -260,6 +260,7 @@ const menuItems = file => { const s = fs.readFileSync(file, 'utf8').split('funct
     await p.click('.cart-btn').catch(() => {}); await p.waitForTimeout(400); } });
   await web('web-lang-desktop', 'home.html', 1440, 640, { before: async p => { await p.click('.lang-btn').catch(() => {}); await p.waitForTimeout(250); } });
   await web('web-home-de', 'home.html?lang=de', 1440, 900);
+  await web('web-home-fr', 'home.html?lang=fr', 1440, 900);
   // single sections of the home page (for slides)
   for (const [name, sel] of [['web-sec-owners', '#HTML8'], ['web-sec-howto', '#HTML14'], ['web-sec-deals', '#HTML20'], ['web-sec-cities', '#HTML6']]) {
     const p = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });

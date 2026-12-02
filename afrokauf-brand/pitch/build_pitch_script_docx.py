@@ -18,7 +18,10 @@ T = {'en': ('AfroKauf Pitch v2 – speaker script', 'Every slide with its pictur
             'Speak slowly; about 1–1.5 minutes per slide, 25–30 minutes in total.', 'Slide'),
      'de': ('AfroKauf Pitch v2 – Sprechertext', 'Jede Folie mit Bild und dem, was Sie sagen. Derselbe Text steht in den Sprechernotizen der Präsentation '
             '(Google Präsentationen: Ansicht › Vortragsnotizen anzeigen; beim Vortrag: Referentenansicht). Wörter in [Klammern] füllen Sie selbst aus. '
-            'Langsam sprechen; etwa 1–1,5 Minuten pro Folie, insgesamt 25–30 Minuten.', 'Folie')}[lang]
+            'Langsam sprechen; etwa 1–1,5 Minuten pro Folie, insgesamt 25–30 Minuten.', 'Folie'),
+     'fr': ('AfroKauf Pitch v2 – texte de l’orateur', 'Chaque diapositive avec son image et ce qu’il faut dire. Le même texte se trouve dans les notes de l’orateur '
+            '(Google Slides : Affichage › Afficher les notes de l’orateur ; pendant la présentation : Mode Présentateur). Les mots entre [crochets] sont à compléter. '
+            'Parlez lentement ; environ 1 à 1,5 minute par diapositive, 25 à 30 minutes au total.', 'Diapositive')}[lang]
 
 doc = Document()
 sec = doc.sections[0]
@@ -48,7 +51,7 @@ for n, slide in enumerate(prs.slides, 1):
     for block in slide.notes_slide.notes_text_frame.text.split('\n\n'):
         p = doc.add_paragraph()
         p.paragraph_format.space_after = Pt(8)
-        m = re.match(r'^([A-ZÄÖÜ][A-ZÄÖÜ ]+:)\s*(.*)$', block.strip(), re.S)
+        m = re.match(r'^([A-ZÄÖÜÉÈÀÇÊ][A-ZÄÖÜÉÈÀÇÊ’\' ]+:)\s*(.*)$', block.strip(), re.S)
         if m:
             r = p.add_run(m.group(1) + ' ')
             r.bold = True

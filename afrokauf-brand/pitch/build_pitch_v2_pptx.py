@@ -2,7 +2,7 @@
 """AfroKauf pitch, version 2 (December 2026): every slide with real screenshots, detailed text and a speaker script.
     python3 build_pitch_v2_pptx.py <screenshot folder> <out folder>
 <screenshot folder> comes from make_screens.js; <screenshot folder>/extra holds the emails, Camtasia frames and brand files.
-Writes "AfroKauf Pitch v2 (English).pptx" and "AfroKauf Pitch v2 (Deutsch).pptx" (16:9, upload to Google Slides).
+Writes "AfroKauf Pitch v2 (English|Deutsch|Français).pptx" (16:9, upload to Google Slides). Optional: languages to build (en de fr).
 """
 import importlib.util
 import pathlib
@@ -162,11 +162,11 @@ def layout_wide(slide, s, n):
 def layout_cover(slide, s, n):
     bg(slide, 'green')
     slide.shapes.add_picture(str(img('verbund-reverse')), px(128), px(110), px(520), px(140))
-    textbox(slide, 128, 330, 820, 180, [(s['title'], 88, True, 'cream', 0)])
+    textbox(slide, 128, 330, 820, 180, [(s['title'], 88 if len(s['title']) <= 17 else 72, True, 'cream', 0)])   # long titles (fr) stay on one line
     textbox(slide, 128, 530, 800, 160, [(s['lead'], 34, False, 'ondark', 0)])
     textbox(slide, 128, 740, 800, 40, [(s['presenter'], 28, True, 'gold', 0)])
-    framed(slide, 'web-home-desktop', 'screen', 980, 150, 820, 560)
-    framed(slide, 'web-home-phone', 'phone', 1560, 430, 230, 520)
+    framed(slide, s.get('cover_desktop', 'web-home-desktop'), 'screen', 980, 150, 820, 560)
+    framed(slide, s.get('cover_phone', 'web-home-phone'), 'phone', 1560, 430, 230, 520)
     slide.shapes.add_picture(str(STRIPE), px(0), px(1064), px(1920), px(16))
 
 
@@ -567,6 +567,21 @@ CAPTIONS_DE = {'Search': 'Suche', 'Shop page': 'Shop-Seite', 'Product': 'Produkt
                'Reorder list: no more empty shelves': 'Nachbestell-Liste: keine leeren Regale'}
 
 
+# French: text in pitch_v2_fr.py, merged into the same slides
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import pitch_v2_fr as FRM  # noqa: E402
+for _sp in SLIDES:
+    _sp['fr'] = FRM.FR[_sp['id']]
+    if _sp['id'] in FRM.PICS_FR:
+        _sp['pics_fr'] = FRM.PICS_FR[_sp['id']]
+_extra = {'model': ('table_fr', FRM.TABLE_FR), 'built': ('tiles_fr', FRM.TILES_FR), 'roadmap': ('phases_fr', FRM.PHASES_FR), 'ask': ('cols_fr', FRM.COLS_FR)}
+for _sp in SLIDES:
+    if _sp['id'] in _extra:
+        _sp[_extra[_sp['id']][0]] = _extra[_sp['id']][1]
+CAPTIONS = {'en': {}, 'de': CAPTIONS_DE, 'fr': FRM.CAPTIONS_FR}
+NAMES = {'en': 'English', 'de': 'Deutsch', 'fr': 'Français'}
+
+
 def build(lang):
     prs = Presentation()
     prs.slide_width, prs.slide_height = px(1920), px(1080)
@@ -574,7 +589,7 @@ def build(lang):
     for n, spec in enumerate(SLIDES, 1):
         s = dict(spec[lang])
         if spec.get('pics'):
-            s['pics'] = [(p[0], p[1], (CAPTIONS_DE.get(p[2], p[2]) if lang == 'de' else p[2])) for p in spec['pics']]
+            s['pics'] = [(p[0], p[1], CAPTIONS[lang].get(p[2], p[2])) for p in spec.get('pics_' + lang, spec['pics'])]
         for k in ('dark', 'split', 'size', 'widths', 'tsize'):
             if k in spec:
                 s[k] = spec[k]
@@ -588,13 +603,13 @@ def build(lang):
         if spec['layout'] not in ('cover', 'ask'):
             foot(slide, n, s.get('dark', False))
         notes(slide, s['notes'])
-    prs.core_properties.title = 'AfroKauf Pitch v2 (%s)' % ('English' if lang == 'en' else 'Deutsch')
-    out = OUT / ('AfroKauf Pitch v2 (%s).pptx' % ('English' if lang == 'en' else 'Deutsch'))
+    prs.core_properties.title = 'AfroKauf Pitch v2 (%s)' % NAMES[lang]
+    out = OUT / ('AfroKauf Pitch v2 (%s).pptx' % NAMES[lang])
     prs.save(out)
     return out
 
 
 STRIPE = stripe(OUT / '_stripe.png')
-for lang in ('en', 'de'):
+for lang in sys.argv[3:] or ('en', 'de', 'fr'):
     print(build(lang))
 STRIPE.unlink()
