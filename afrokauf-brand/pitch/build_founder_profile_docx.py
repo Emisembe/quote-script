@@ -14,6 +14,7 @@ from docx.oxml import OxmlElement
 
 OUT = pathlib.Path(sys.argv[1])
 CONTACT = sys.argv[2] if len(sys.argv) > 2 else '[email] · [phone]'
+PHOTO = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None   # portrait photo, kept outside the repository
 GREEN, GOLD, CLAY, SOFT = RGBColor(0x0E, 0x4D, 0x3A), RGBColor(0xE9, 0xA2, 0x3B), RGBColor(0xC4, 0x55, 0x2D), RGBColor(0x4A, 0x4F, 0x49)
 
 T = {
@@ -126,12 +127,21 @@ for lang, t in T.items():
     st = doc.styles['Normal']
     st.font.name = 'Arial'
     st.font.size = Pt(10)
-    p = para(doc, 0)
+    head = doc.add_table(rows=1, cols=2)
+    head.autofit = False
+    for col, wcm in zip(head.columns, (14.4, 3.0)):
+        col.width = Cm(wcm)
+    left, right = head.rows[0].cells
+    for c, wcm in ((left, 14.4), (right, 3.0)):
+        c.width = Cm(wcm)
+    p = left.paragraphs[0]
     run(p, 'Murdock Emisembe', 22, True, GREEN)
-    p = para(doc, 0)
+    p = left.add_paragraph()
     run(p, t['role'], 12, True, GOLD)
-    p = para(doc, 0)
+    p = left.add_paragraph()
     run(p, t['tag'], 9.5, False, SOFT)
+    if PHOTO and PHOTO.exists():
+        right.paragraphs[0].add_run().add_picture(str(PHOTO), width=Cm(2.6))
     bar(doc)
     p = para(doc, 4)
     run(p, t['summary'], 10)

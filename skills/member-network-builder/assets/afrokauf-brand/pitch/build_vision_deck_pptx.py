@@ -289,8 +289,14 @@ def l_ownbrand(slide, s):
 def l_founder(slide, s, initials):
     """photo circle (initials until a photo is added), name, four credentials, his why"""
     y = head(slide, s)
-    c = shape(slide, MSO_SHAPE.OVAL, 128, y, 300, 300, 'green', 'gold')
-    label(c, initials, 96, 'gold')
+    photo = IMG / 'founder-photo.png'   # round PNG, kept outside the repository
+    if photo.exists():
+        slide.shapes.add_picture(str(photo), px(128), px(y), px(300), px(300))
+        ring = shape(slide, MSO_SHAPE.OVAL, 124, y - 4, 308, 308, None, 'gold')
+        ring.line.width = Pt(3)
+    else:
+        c = shape(slide, MSO_SHAPE.OVAL, 128, y, 300, 300, 'green', 'gold')
+        label(c, initials, 96, 'gold')
     textbox(slide, 128, y + 320, 300, 60, [(s['subtitle'], 22, False, 'soft', 0)]).text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
     w = (1790 - 500 - 30) / 2
     for i, (t, txt) in enumerate(s['points']):
@@ -301,8 +307,25 @@ def l_founder(slide, s, initials):
     rich(slide, 540, y + 465, 1210, 930 - y - 490, [([(s['quote'], 28, True, 'cream')], 0)])
 
 
+def l_ladder(slide, s):
+    """five levels of taking part, rising from left to right"""
+    y = head(slide, s)
+    n = len(s['levels'])
+    w = (1664 - 24 * (n - 1)) / n
+    for i, (t, txt) in enumerate(s['levels']):
+        x, top = 128 + i * (w + 24), y + (n - 1 - i) * 55
+        dark = i >= n - 2
+        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, x, top, w, 880 - top, 'green' if dark else ('green2' if i == n - 3 else 'paper'), None if i >= n - 3 else 'sand', 20)
+        circ = shape(slide, MSO_SHAPE.OVAL, x + 24, top + 24, 60, 60, 'gold')
+        label(circ, str(i + 1), 28, 'ink')
+        light = i >= n - 3
+        rich(slide, x + 24, top + 104, w - 48, 880 - top - 120, [([(t, 30, True, 'cream' if light else 'ink')], 0),
+                                                              ([(txt, 22, False, 'ondark' if light else 'soft')], 10)])
+    textbox(slide, 128, 900, 1664, 40, [(s['footer'], 26, True, 'clay', 0)])
+
+
 LAYOUTS = {'cover': l_cover, 'statement': l_statement, 'cards': l_cards, 'path': l_path, 'steps': l_steps,
-           'coop': l_coop, 'flow': l_flow, 'yours': l_yours, 'ask': l_ask, 'ownbrand': l_ownbrand}
+           'coop': l_coop, 'flow': l_flow, 'yours': l_yours, 'ask': l_ask, 'ownbrand': l_ownbrand, 'ladder': l_ladder}
 
 
 def build(lang):
