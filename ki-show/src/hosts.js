@@ -191,6 +191,119 @@
     }
   };
 
+  // ---------- lifelike style ----------
+  // Textures are painted once on a canvas and shared by every host: skin (pores and tone
+  // variation), hair strands, tight coils and woven fabric. They are laid over the drawing with
+  // a soft-light blend, so they add surface detail without changing the character's colours.
+  const HAIR_TEX = { amara: 'weave', kwame: 'coil', charlotte: 'strand', james: 'strand', mei: 'strand', arjun: 'strand' };
+  const TEX = {};
+  function tex(kind) {
+    if (TEX[kind]) return TEX[kind];
+    const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const g = cv.getContext('2d');
+    let seed = { pores: 7, strand: 11, coil: 5, weave: 3 }[kind] || 1;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const wrap = fn => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
+    g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
+    const noise = amt => { const d = g.getImageData(0, 0, N, N), p = d.data; for (let i = 0; i < p.length; i += 4) { const n = (rnd() - 0.5) * amt; p[i] += n; p[i + 1] += n; p[i + 2] += n; } g.putImageData(d, 0, 0); };
+    if (kind === 'pores') {
+      for (let i = 0; i < 46; i++) {
+        const x = rnd() * N, y = rnd() * N, r = 18 + rnd() * 46, c = rnd() < 0.55 ? '150,84,74' : rnd() < 0.5 ? '70,60,58' : '170,150,140';
+        wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${c},.2)`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); });
+      }
+      noise(34);
+      for (let i = 0; i < 650; i++) { const x = rnd() * N, y = rnd() * N, r = 0.5 + rnd() * 0.9; g.fillStyle = `rgba(45,30,28,${0.12 + rnd() * 0.22})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    } else if (kind === 'strand') {
+      noise(18);
+      for (let i = 0; i < 1100; i++) {
+        const x = rnd() * N, y = rnd() * N, len = 26 + rnd() * 70, a = Math.PI / 2 + (rnd() - 0.5) * 0.55, bend = (rnd() - 0.5) * 14;
+        const light = rnd() < 0.42, w = 0.4 + rnd() * 1.1, al = light ? 0.12 + rnd() * 0.22 : 0.15 + rnd() * 0.3;
+        wrap(() => { g.strokeStyle = light ? `rgba(255,240,220,${al})` : `rgba(0,0,0,${al})`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y);
+          g.quadraticCurveTo(x + Math.cos(a) * len / 2 + bend, y + Math.sin(a) * len / 2, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke(); });
+      }
+    } else if (kind === 'coil') {
+      noise(30);
+      for (let i = 0; i < 1500; i++) {
+        const x = rnd() * N, y = rnd() * N, r = 0.9 + rnd() * 2.2, light = rnd() < 0.4;
+        wrap(() => { g.strokeStyle = light ? `rgba(255,235,215,${0.12 + rnd() * 0.18})` : `rgba(0,0,0,${0.2 + rnd() * 0.3})`; g.lineWidth = 0.5 + rnd() * 0.7; g.beginPath(); g.arc(x, y, r, rnd() * 6, rnd() * 6 + 3.5); g.stroke(); });
+      }
+    } else if (kind === 'weave') {
+      for (let y = 0; y < N; y += 3) { g.fillStyle = `rgba(0,0,0,${0.05 + rnd() * 0.08})`; g.fillRect(0, y, N, 1); }
+      for (let x = 0; x < N; x += 3) { g.fillStyle = `rgba(255,255,255,${0.04 + rnd() * 0.07})`; g.fillRect(x, 0, 1, N); }
+      noise(22);
+      for (let i = 0; i < 60; i++) { const x = rnd() * N, y = rnd() * N, len = 40 + rnd() * 90, a = rnd() * Math.PI;
+        wrap(() => { g.strokeStyle = `rgba(0,0,0,${0.04 + rnd() * 0.06})`; g.lineWidth = 4 + rnd() * 8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke(); }); }
+    }
+    return (TEX[kind] = cv.toDataURL('image/png'));
+  }
+  const pat = (id, kind, size) => `<pattern id="${id}-t-${kind}" patternUnits="userSpaceOnUse" width="${size}" height="${size}"><image href="${tex(kind)}" width="${size}" height="${size}"/></pattern>`;
+  const MASK = (id, name, inner) => `<mask id="${id}-${name}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="560"><g class="ki-sil">${inner}</g></mask>`;
+
+  function lifeDefs(id, C, parts) {
+    const hairKind = HAIR_TEX[C.id] || 'strand';
+    return `${pat(id, 'pores', 110)}${pat(id, hairKind, hairKind === 'strand' ? 150 : hairKind === 'coil' ? 70 : 54)}${hairKind === 'weave' ? '' : pat(id, 'weave', 54)}
+      <linearGradient id="${id}-lipU" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.lip[1]}"/><stop offset="1" stop-color="${C.lip[1]}" stop-opacity=".92"/></linearGradient>
+      <radialGradient id="${id}-lipL" cx="50%" cy="35%" r="65%"><stop offset="0" stop-color="${C.lip[0]}"/><stop offset=".75" stop-color="${C.lip[1]}"/><stop offset="1" stop-color="${C.lip[1]}"/></radialGradient>
+      <linearGradient id="${id}-key" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF3E2" stop-opacity=".16"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient>
+      <linearGradient id="${id}-cloth" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+      <filter id="${id}-b8" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter>
+      <filter id="${id}-b3" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>
+      <filter id="${id}-b1" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="0.55"/></filter>
+      ${MASK(id, 'mhb', parts.hair.back)}${MASK(id, 'mhf', parts.hair.front)}${MASK(id, 'mcl', parts.clothes)}`;
+  }
+  const hairTexOf = (id, C) => `url(#${id}-t-${HAIR_TEX[C.id] || 'strand'})`;
+
+  // Light from the front left: contouring, eye sockets, cheekbones, the shadow the hair casts on
+  // the forehead, a warm rim light on the right edge, and skin texture.
+  function lifeFace(id, C, hairFront) {
+    const w = C.noseW, my = C.mouthY, mw = C.mouthW, fem = C.gender === 'f', sh = '#4A1E10';
+    // Light skin shows shading more strongly, so it gets softer contouring.
+    const hx = C.skin[0].replace('#', ''), lum = (0.3 * parseInt(hx.slice(0, 2), 16) + 0.59 * parseInt(hx.slice(2, 4), 16) + 0.11 * parseInt(hx.slice(4, 6), 16)) / 255;
+    const k = lum > 0.62 ? 0.55 : lum > 0.5 ? 0.75 : 1;
+    const rim = fem ? 'M291,244 C292,294 279,334 257,364 C239,389 221,402 200,404' : 'M299,240 C300,296 290,334 270,366 C251,394 227,408 200,410';
+    return `
+      <g filter="url(#${id}-b8)" opacity="${f(0.3 * k)}" transform="translate(2 6)"><g class="ki-sil ki-dark">${hairFront}</g></g>
+      <g filter="url(#${id}-b8)" opacity="${k}">
+        <ellipse cx="200" cy="156" rx="124" ry="30" fill="${sh}" opacity=".32"/>
+        <ellipse cx="162" cy="252" rx="36" ry="21" fill="${sh}" opacity=".15"/><ellipse cx="238" cy="252" rx="36" ry="21" fill="${sh}" opacity=".2"/>
+        <ellipse cx="108" cy="228" rx="20" ry="58" fill="${sh}" opacity=".2"/><ellipse cx="294" cy="228" rx="26" ry="62" fill="${sh}" opacity=".32"/>
+        <ellipse cx="128" cy="320" rx="13" ry="36" transform="rotate(-24 128 320)" fill="${sh}" opacity=".15"/><ellipse cx="272" cy="320" rx="15" ry="38" transform="rotate(24 272 320)" fill="${sh}" opacity=".26"/>
+        <ellipse cx="266" cy="364" rx="24" ry="48" transform="rotate(-32 266 364)" fill="${sh}" opacity=".2"/>
+        <ellipse cx="186" cy="200" rx="46" ry="24" fill="#fff" opacity=".12"/>
+        <ellipse cx="150" cy="286" rx="22" ry="12" fill="#fff" opacity=".13"/><ellipse cx="252" cy="286" rx="18" ry="10" fill="#fff" opacity=".05"/>
+        <ellipse cx="200" cy="${my - 18}" rx="22" ry="6" fill="${sh}" opacity=".14"/>
+      </g>
+      <g filter="url(#${id}-b3)" fill="none" stroke-linecap="round" opacity="${f(0.5 + 0.5 * k)}">
+        <path d="M198,262 L197,306" stroke="#fff" stroke-width="5" opacity=".15"/>
+        <path d="M211,262 Q217,292 ${200 + w + 3},${316}" stroke="${sh}" stroke-width="7" opacity=".14"/>
+        <path d="M${200 - w - 4},${324} Q${200 - w - 15},${my - 8} ${200 - mw - 7},${my + 10}" stroke="${sh}" stroke-width="3" opacity=".1"/>
+        <path d="M${200 + w + 4},${324} Q${200 + w + 15},${my - 8} ${200 + mw + 7},${my + 10}" stroke="${sh}" stroke-width="3.4" opacity=".15"/>
+        <path d="M195,330 L194,${my - 11}" stroke="${sh}" stroke-width="2" opacity=".09"/><path d="M205,330 L206,${my - 11}" stroke="${sh}" stroke-width="2" opacity=".12"/>
+        <path d="M200,331 L200,${my - 12}" stroke="#fff" stroke-width="2" opacity=".07"/>
+        <ellipse cx="200" cy="${my + C.lipB + 13}" rx="17" ry="4" fill="${sh}" stroke="none" opacity=".17"/>
+        <circle cx="${200 - mw - 2}" cy="${my - 2}" r="3.2" fill="${sh}" stroke="none" opacity=".22"/><circle cx="${200 + mw + 2}" cy="${my - 2}" r="3.2" fill="${sh}" stroke="none" opacity=".26"/>
+        <ellipse cx="200" cy="${fem ? 394 : 398}" rx="15" ry="6" fill="#fff" stroke="none" opacity=".11"/>
+        <ellipse cx="162" cy="274" rx="19" ry="3.6" fill="${sh}" stroke="none" opacity=".12"/><ellipse cx="238" cy="274" rx="19" ry="3.6" fill="${sh}" stroke="none" opacity=".15"/>
+        <path d="${rim}" stroke="#FFE0B8" stroke-width="3" opacity=".22"/>
+      </g>
+      <ellipse cx="199" cy="313" rx="5" ry="3.4" fill="#fff" opacity=".2" filter="url(#${id}-b1)"/>
+      <rect x="0" y="0" width="400" height="520" fill="url(#${id}-key)"/>`;
+  }
+  // Brows drawn hair by hair over a faint base, as real brows are.
+  function browHairs(cx, side, C) {
+    const y = C.browY, th = C.browThick, inner = cx - side * 22, outer = cx + side * 26, ctl = cx + side * 6;
+    const q = (t, a, b, c) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * b + t * t * c;
+    const n = 30, hairs = [];
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), j = Math.sin(i * 12.9898 + cx) * 43758.5453 % 1;
+      const bx = q(t, inner, ctl, outer), by = q(t, y + 1 + th * 0.6, y - 9 + th, y + 4) - 0.5;
+      const ang = (75 - 62 * t + j * 8) * Math.PI / 180, len = th * (1.15 - 0.45 * t) + 1.4 + Math.abs(j) * 1.2;
+      const ex = bx + side * Math.cos(ang) * len, ey = by - Math.sin(ang) * len;
+      hairs.push(`<path d="M${f(bx)},${f(by)} Q${f(bx + side * Math.cos(ang) * len * 0.5)},${f(by - Math.sin(ang) * len * 0.7)} ${f(ex)},${f(ey)}" stroke-width="${f(1.1 + Math.abs(j) * 0.7)}" opacity="${f(0.75 + Math.abs(j) * 0.25)}"/>`);
+    }
+    return `<g class="brow" data-side="${side}"><path fill="${C.brow}" opacity=".62" d="M${inner},${y + 1} Q${ctl},${y - 9} ${outer},${y + 4} Q${ctl},${y - 9 + th} ${inner},${y + 1 + th * 0.6} Z"/><g fill="none" stroke="${C.brow}" stroke-linecap="round">${hairs.join('')}</g></g>`;
+  }
+
   // ---------- drawing ----------
   function defs(id, C) {
     return `<defs>
@@ -208,7 +321,7 @@
   }
   const eyeOf = C => ({ top: EYE.top, bottom: EYE.bottom, tilt: 0, crease: 0.35, ...(C.eye || {}) });
 
-  function eye(id, cx, side, C) {
+  function eye(id, cx, side, C, life) {
     const G = eyeOf(C), w = EYE.w, t = G.top, b = G.bottom, y = EYE.y;
     const outer = cx + side * w, inner = cx - side * w, oy = y - 2 - G.tilt;
     const shape = `M${inner},${y} Q${f(cx - side * 10)},${t - 1} ${cx},${t} Q${f(cx + side * 13)},${t - G.tilt * 0.5} ${outer},${oy} Q${f(cx + side * 11)},${b} ${cx},${b} Q${f(cx - side * 11)},${b} ${inner},${y} Z`;
@@ -219,11 +332,16 @@
       <path d="${shape}" fill="url(#${id}-sclera)"/>
       <g clip-path="url(#${id}-eye${side})">
         <g class="iris"><circle cx="${cx}" cy="${y}" r="9.4" fill="url(#${id}-iris)"/><circle cx="${cx}" cy="${y}" r="9.4" fill="none" stroke="#0b0603" stroke-opacity=".6" stroke-width="1.2"/>
+          ${life ? Array.from({ length: 32 }, (_, i) => { const a = i / 32 * Math.PI * 2, r1 = 4.6, r2 = 8.4 + (i % 3) * 0.3; return `<path d="M${f(cx + Math.cos(a) * r1)},${f(y + Math.sin(a) * r1)} L${f(cx + Math.cos(a) * r2)},${f(y + Math.sin(a) * r2)}" stroke="${i % 2 ? '#fff' : '#000'}" stroke-opacity="${i % 2 ? 0.13 : 0.22}" stroke-width=".6"/>`; }).join('') + `<circle cx="${cx}" cy="${y}" r="8.8" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="1.6"/><circle cx="${cx}" cy="${y}" r="5.4" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="1.4"/>` : ''}
           <circle cx="${cx}" cy="${y}" r="4" fill="#060302"/><circle cx="${cx + 3.2}" cy="${y - 3.4}" r="2.2" fill="#fff" opacity=".95"/><circle cx="${cx - 2.6}" cy="${y + 2.8}" r="1" fill="#fff" opacity=".6"/></g>
         <path d="M${inner},${y} Q${cx},${t - 4} ${outer},${oy} L${outer},${t - 6} L${inner},${t - 6} Z" fill="#000" opacity=".2"/>
+        ${life ? `<ellipse cx="${inner + side * 3.4}" cy="${y + 0.6}" rx="3.4" ry="2.6" fill="#C47E76" opacity=".8"/><path d="M${inner},${y} Q${cx},${t + 2} ${outer},${oy}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="4" filter="url(#${id}-b1)"/>
+        <path d="M${inner + side * 4},${y + 3.4} Q${cx},${b + 1.2} ${outer - side * 3},${oy + 2.6}" fill="none" stroke="#E7B3A4" stroke-opacity=".55" stroke-width="1.3"/>` : ''}
       </g>
       <path class="lid" fill="url(#${id}-skin)" d=""/>
       <path class="lash" fill="none" stroke="${C.lash}" stroke-width="${C.gender === 'f' ? 2.8 : 2.2}" stroke-linecap="round" d=""/>
+      ${life ? `<path class="lash2" fill="none" stroke="${C.lash}" stroke-width="${C.gender === 'f' ? 4.2 : 2.8}" stroke-dasharray="0.6 1.9" stroke-linecap="round" transform="translate(${side * 0.8} -1.4)" opacity="${C.gender === 'f' ? 0.7 : 0.5}" d=""/>
+      <path d="M${inner + side * 6},${y + 4.5} Q${cx},${b + 3.4} ${outer - side * 1},${oy + 3.5}" fill="none" stroke="${C.lash}" stroke-opacity="${C.gender === 'f' ? 0.32 : 0.18}" stroke-width="1.4" stroke-dasharray="0.5 3" stroke-linecap="round"/>` : ''}
       ${C.liner ? `<path d="M${outer - side * 2},${oy - 1} q${side * 7},-3 ${side * 10},-8" stroke="${C.lash}" stroke-width="2.2" fill="none" stroke-linecap="round"/>` : ''}
       <path d="M${inner + side * 3},${y + 3} Q${cx},${b + 2.5} ${outer - side * 2},${oy + 3}" fill="none" stroke="${C.eyeLine}" stroke-opacity=".45" stroke-width="1.1"/>
       <path d="M${inner - side * 2},${t - 3} Q${cx},${t - 13} ${outer + side * 2},${oy - 3}" fill="none" stroke="${C.eyeLine}" stroke-opacity="${G.crease}" stroke-width="1.3"/>
@@ -247,14 +365,25 @@
     </g>`;
   }
 
-  function svgFor(id, C) {
+  function svgFor(id, C, life) {
     const hair = C.hair(id);
+    let body = C.body(id);
+    if (life) {
+      const nk = neck(id, C.gender === 'f'), clothes = body.replace(nk, '');
+      const neckPath = 'M160,372 L160,452 C178,468 222,468 240,452 L240,372 Z';
+      body = `${nk}<path d="${neckPath}" fill="url(#${id}-t-pores)" style="mix-blend-mode:soft-light"/><path d="${neckPath}" fill="url(#${id}-key)"/><path d="${neckPath}" fill="${C.skin[2]}" opacity=".35"/>
+        <ellipse cx="200" cy="${C.gender === 'f' ? 384 : 390}" rx="44" ry="20" fill="#000" opacity=".3" filter="url(#${id}-b8)"/>${clothes}
+        <rect x="0" y="380" width="400" height="140" fill="url(#${id}-t-${HAIR_TEX[C.id] === 'weave' ? 'weave' : 'weave'})" mask="url(#${id}-mcl)" style="mix-blend-mode:soft-light" opacity=".8"/>
+        <rect x="0" y="380" width="400" height="140" fill="url(#${id}-cloth)" mask="url(#${id}-mcl)"/>`;
+      hair.parts = { hair: { back: hair.back, front: hair.front }, clothes };
+    }
     return `<svg class="host-svg" viewBox="0 0 400 520" role="img" aria-label="${esc(C.name)}, KI co-host, ${esc(C.label)}">
-      ${defs(id, C)}
+      ${defs(id, C).replace('</defs>', life ? lifeDefs(id, C, hair.parts) + '</defs>' : '</defs>')}
       <ellipse cx="200" cy="250" rx="190" ry="210" fill="url(#${id}-glow)"/>
-      <g class="torso"><g class="body">${C.body(id)}</g></g>
+      <g class="torso"><g class="body">${body}</g></g>
       <g class="head">
         ${hair.back}
+        ${life ? `<rect x="0" y="0" width="400" height="520" fill="${hairTexOf(id, C)}" mask="url(#${id}-mhb)" style="mix-blend-mode:soft-light"/>` : ''}
         <g class="ears">${hair.ears}</g>
         <path d="${C.face}" fill="url(#${id}-skin)"/>
         <g clip-path="url(#${id}-faceclip)">
@@ -264,20 +393,23 @@
           <ellipse cx="146" cy="284" rx="22" ry="10" fill="#fff" opacity=".1" filter="url(#${id}-soft)"/>
           <ellipse cx="254" cy="284" rx="22" ry="10" fill="#fff" opacity=".1" filter="url(#${id}-soft)"/>
           <path d="M108,250 C120,330 160,392 200,404 C240,392 280,330 292,250 L300,420 L100,420 Z" fill="#000" opacity=".14" filter="url(#${id}-soft)"/>
+          ${life ? lifeFace(id, C, hair.front) : ''}
         </g>
-        ${eye(id, EYE.lx, -1, C)}${eye(id, EYE.rx, 1, C)}
-        <g class="brows">${brow(EYE.lx, -1, C)}${brow(EYE.rx, 1, C)}</g>
+        ${life ? `<path d="${C.face}" fill="url(#${id}-t-pores)" style="mix-blend-mode:soft-light"/>` : ''}
+        ${eye(id, EYE.lx, -1, C, life)}${eye(id, EYE.rx, 1, C, life)}
+        <g class="brows">${life ? browHairs(EYE.lx, -1, C) + browHairs(EYE.rx, 1, C) : brow(EYE.lx, -1, C) + brow(EYE.rx, 1, C)}</g>
         ${nose(id, C)}
-        <g class="mouth">
+        <g class="mouth"${life ? ` filter="url(#${id}-b1)"` : ''}>
           <path class="m-inner" fill="#2a0e0b"/>
           <path class="m-teeth" fill="#F4EEE6"/>
           <path class="m-tongue" fill="#9A4040" opacity=".85"/>
-          <path class="m-upper" fill="url(#${id}-lip)"/>
-          <path class="m-lower" fill="url(#${id}-lip)"/>
+          <path class="m-upper" fill="url(#${id}-${life ? 'lipU' : 'lip'})"/>
+          <path class="m-lower" fill="url(#${id}-${life ? 'lipL' : 'lip'})"/>
           <path class="m-shine" fill="#fff" opacity="${C.shine}"/>
         </g>
         ${C.facial ? C.facial(id) : ''}
         ${hair.front}
+        ${life ? `<rect x="0" y="0" width="400" height="520" fill="${hairTexOf(id, C)}" mask="url(#${id}-mhf)" style="mix-blend-mode:soft-light"/>` : ''}
       </g>
     </svg>`;
   }
@@ -307,9 +439,11 @@
   // Draw a character into a container. Replaces any host already drawn there.
   function create(container, charId, opts = {}) {
     const C = CHARACTERS[charId] || CHARACTERS.amara;
-    destroy(container);
+    destroy(container); container.classList.remove("is-speaking");
     const id = `ki${++counter}`;
-    container.innerHTML = svgFor(id, C);
+    const life = opts.style === 'lifelike';
+    container.innerHTML = svgFor(id, { ...C, id: CHARACTERS[charId] ? charId : 'amara' }, life);
+    container.dataset.style = life ? 'lifelike' : 'illustrated';
     const svg = container.querySelector('svg');
     const L = C;
     const kind = C.gender === 'f' ? 'lady' : 'guy';
@@ -317,7 +451,7 @@
     const h = {
       kind, charId: C === CHARACTERS[charId] ? charId : 'amara', container, svg, L, eye: eyeOf(C),
       torso: q('.torso'), head: q('.head'), brows: [...svg.querySelectorAll('.brow')],
-      irises: [...svg.querySelectorAll('.iris')], lids: [...svg.querySelectorAll('.lid')], lashes: [...svg.querySelectorAll('.lash')],
+      irises: [...svg.querySelectorAll('.iris')], lids: [...svg.querySelectorAll('.lid')], lashes: [...svg.querySelectorAll('.lash')], lash2: [...svg.querySelectorAll('.lash2')],
       m: { inner: q('.m-inner'), teeth: q('.m-teeth'), tongue: q('.m-tongue'), upper: q('.m-upper'), lower: q('.m-lower'), shine: q('.m-shine') },
       speaking: false, lastWord: 0, mouth: { o: 0, k: 1, r: 0 }, target: { o: 0, k: 1, r: 0 }, schedule: [],
       blink: { next: performance.now() + 1500 + Math.random() * 3000, phase: 0, start: 0, double: false },
@@ -391,7 +525,7 @@
     }
     const rest = 0.08 + (h.speaking ? 0 : 0.04 * (1 + Math.sin(t * 0.7)));
     const lidClose = Math.max(rest, closed);
-    [-1, 1].forEach((side, i) => { const p = lidPaths(h, side, lidClose); h.lids[i].setAttribute('d', p.lid); h.lashes[i].setAttribute('d', p.lash); });
+    [-1, 1].forEach((side, i) => { const p = lidPaths(h, side, lidClose); h.lids[i].setAttribute('d', p.lid); h.lashes[i].setAttribute('d', p.lash); if (h.lash2[i]) h.lash2[i].setAttribute('d', p.lash); });
 
     // Eye movement: small glances, mostly to camera while speaking.
     const lk = h.look;

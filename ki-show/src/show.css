@@ -215,3 +215,9 @@ body.clean.clean-awake .clean-exit:hover { background: #1B2336; }
 body.clean:not(.clean-awake) { cursor: none; }
 .clean-hint { position: fixed; top: 12px; right: 12px; z-index: 61; pointer-events: none; max-width: 320px; padding: 10px 14px; border-radius: 10px; background: #111725F2; border: 1px solid var(--line-2); font-size: 13.5px; color: var(--ink-2); box-shadow: 0 8px 30px #0008; animation: hintout 3.2s ease forwards; }
 @keyframes hintout { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Lifelike hosts: silhouettes of hair and clothes used as masks for texture, and for the soft
+   shadow the hair casts on the forehead. */
+.ki-sil, .ki-sil * { fill: #fff; stroke: #fff; fill-opacity: 1; stroke-opacity: 1; opacity: 1; filter: none; }
+.ki-sil.ki-dark, .ki-sil.ki-dark * { fill: #000; stroke: #000; }
+.ki-sil [fill="none"] { fill: none; }

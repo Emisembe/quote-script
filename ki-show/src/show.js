@@ -34,7 +34,9 @@
 
   // ---------- hosts ----------
   const castOf = id => H.CAST.find(c => c.id === id) || H.CAST[0];
-  const hosts = { lady: H.create($('#host-lady'), S.hosts.lady.character), guy: H.create($('#host-guy'), S.hosts.guy.character) };
+  if (!S.look) S.look = 'illustrated';
+  const drawHost = seat => H.create($('#host-' + seat), S.hosts[seat].character, { style: S.look });
+  const hosts = { lady: drawHost('lady'), guy: drawHost('guy') };
   H.start();
   const other = k => (k === 'lady' ? 'guy' : 'lady');
 
@@ -421,11 +423,19 @@
     if (busy) { stop(); }
     const c = castOf(id);
     S.hosts[seat] = { ...S.hosts[seat], character: c.id, name: c.name, voice: V.voices().length ? V.pickDefault(c.id, S.hosts[other(seat)].voice) : '' };
-    hosts[seat] = H.create($('#host-' + seat), c.id);
+    hosts[seat] = drawHost(seat);
     saveSettings(); applyShow(); renderHostSettings();
     toast(`${c.name} is now in the ${seat === 'lady' ? 'left' : 'right'} seat`);
   }
   $('#speaker-mode').addEventListener('change', e => { S.speaker = e.target.value; saveSettings(); });
+  // Illustrated or lifelike hosts: redraw both seats; a host speaking right now keeps talking.
+  $('#host-look').addEventListener('click', e => {
+    const b = e.target.closest('[data-look]'); if (!b || b.dataset.look === S.look) return;
+    S.look = b.dataset.look; saveSettings();
+    ['lady', 'guy'].forEach(seat => { const was = hosts[seat].speaking; hosts[seat] = drawHost(seat); if (was) hosts[seat].setSpeaking(true); });
+    document.querySelectorAll('#host-look button').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === S.look));
+  });
+  document.querySelectorAll('#host-look button').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === S.look));
   $('#on-stage').addEventListener('click', e => {
     const b = e.target.closest('[data-stage]'); if (!b) return;
     S.stage = b.dataset.stage; saveSettings(); applyShow();
