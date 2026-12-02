@@ -164,8 +164,8 @@ def l_path(slide, s):
         if i < n - 1:
             shape(slide, MSO_SHAPE.RIGHT_ARROW, x + w + 14, y + 150, 62, 60, 'gold')
     if s.get('note'):
-        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 128, y + 400, 1664, 920 - y - 400, 'sand', None, 18)
-        rich(slide, 168, y + 430, 1584, 920 - y - 460, [([(s['note'], 30, True, 'ink')], 0)])
+        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 128, y + 400, 1664, 140, 'sand', None, 18)
+        rich(slide, 168, y + 440, 1584, 80, [([(s['note'], 34, True, 'ink')], 0)])
 
 
 def l_steps(slide, s):
@@ -238,8 +238,56 @@ def l_ask(slide, s):
     slide.shapes.add_picture(str(STRIPE), px(0), px(1064), px(1920), px(16))
 
 
+def l_market(slide, s, shares):
+    """doughnut chart drawn as a native chart (no logos), the 1995 → 2024 trend, three points, source"""
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
+    y = head(slide, s)
+    cd = CategoryChartData()
+    cd.categories = [l.replace(' %', '\u00a0%') for l in s['labels']]   # keep '32,8 %' together
+    cd.add_series('share', shares)
+    gf = slide.shapes.add_chart(XL_CHART_TYPE.DOUGHNUT, px(100), px(y - 10), px(860), px(940 - y), cd)
+    ch = gf.chart
+    ch.has_title = False
+    ch.has_legend = True
+    ch.legend.position = XL_LEGEND_POSITION.RIGHT
+    ch.legend.include_in_layout = False
+    ch.legend.font.size = Pt(13)
+    ch.legend.font.name = FONT
+    for i, col in enumerate(['green', 'clay', 'green2', 'gold', 'sand']):
+        pt = ch.plots[0].series[0].points[i]
+        pt.format.fill.solid()
+        pt.format.fill.fore_color.rgb = C[col]
+    box = shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 1010, y, 780, 230, 'green', None, 22)
+    big = s['big'].replace(' %', '\u00a0%')
+    rich(slide, 1050, y + 30, 700, 180, [([(big, 44 if len(big) < 30 else 38, True, 'gold')], 0), ([(s['big_sub'], 24, False, 'ondark')], 10)])
+    paras = []
+    for i, (b, t) in enumerate(s['bullets']):
+        paras.append(([('■  ', 20, True, 'clay'), (b + ' ', 27, True, 'ink'), (t, 27, False, 'soft')], 18 if i else 0))
+    rich(slide, 1010, y + 270, 780, 940 - y - 300, paras)
+    textbox(slide, 128, 950, 1500, 30, [(s['source'], 18, False, 'soft', 0)])
+
+
+def l_ownbrand(slide, s):
+    """big figure left, the three-step flow right, our difference, source"""
+    y = head(slide, s)
+    shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 128, y, 640, 600, 'green', None, 24)
+    rich(slide, 170, y + 60, 560, 500, [([(s['big'], 76, True, 'gold')], 0), ([(s['big_sub'], 30, False, 'ondark')], 20)])
+    textbox(slide, 830, y, 960, 40, [(s['flow_lead'], 28, True, 'ink', 0)])
+    for i, t in enumerate(s['flow']):
+        yy = y + 70 + i * 140
+        b = shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 830, yy, 960, 110, 'paper', 'sand', 18)
+        label(b, t, 30, 'ink')
+        if i < 2:
+            shape(slide, MSO_SHAPE.DOWN_ARROW, 1290, yy + 112, 40, 26, 'gold')
+    b, t = s['ours']
+    shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 830, y + 500, 960, 100, 'sand', None, 18)
+    rich(slide, 860, y + 520, 900, 70, [([(b + ' ', 26, True, 'clay'), (t, 26, False, 'ink')], 0)])
+    textbox(slide, 128, 950, 1500, 30, [(s['source'], 18, False, 'soft', 0)])
+
+
 LAYOUTS = {'cover': l_cover, 'statement': l_statement, 'cards': l_cards, 'path': l_path, 'steps': l_steps,
-           'coop': l_coop, 'flow': l_flow, 'yours': l_yours, 'ask': l_ask}
+           'coop': l_coop, 'flow': l_flow, 'yours': l_yours, 'ask': l_ask, 'ownbrand': l_ownbrand}
 
 
 def build(lang):
@@ -252,7 +300,10 @@ def build(lang):
         slide = prs.slides.add_slide(prs.slide_layouts[6])
         if spec['layout'] not in ('cover', 'statement', 'ask'):
             bg(slide, 'cream')
-        LAYOUTS[spec['layout']](slide, s)
+        if spec['layout'] == 'market':
+            l_market(slide, s, spec['shares'])
+        else:
+            LAYOUTS[spec['layout']](slide, s)
         if spec['layout'] not in ('cover', 'ask'):
             foot(slide, n, spec['layout'] == 'statement')
         notes(slide, s['notes'])
