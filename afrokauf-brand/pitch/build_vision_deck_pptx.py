@@ -286,6 +286,21 @@ def l_ownbrand(slide, s):
     textbox(slide, 128, 950, 1500, 30, [(s['source'], 18, False, 'soft', 0)])
 
 
+def l_founder(slide, s, initials):
+    """photo circle (initials until a photo is added), name, four credentials, his why"""
+    y = head(slide, s)
+    c = shape(slide, MSO_SHAPE.OVAL, 128, y, 300, 300, 'green', 'gold')
+    label(c, initials, 96, 'gold')
+    textbox(slide, 128, y + 320, 300, 60, [(s['subtitle'], 22, False, 'soft', 0)]).text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
+    w = (1790 - 500 - 30) / 2
+    for i, (t, txt) in enumerate(s['points']):
+        x, yy = 500 + (i % 2) * (w + 30), y + (i // 2) * 210
+        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, x, yy, w, 190, 'paper', 'sand', 18)
+        rich(slide, x + 26, yy + 20, w - 52, 160, [([(t, 28, True, 'ink')], 0), ([(txt, 22, False, 'soft')], 8)])
+    shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 500, y + 440, 1290, 930 - y - 440, 'green', None, 18)
+    rich(slide, 540, y + 465, 1210, 930 - y - 490, [([(s['quote'], 28, True, 'cream')], 0)])
+
+
 LAYOUTS = {'cover': l_cover, 'statement': l_statement, 'cards': l_cards, 'path': l_path, 'steps': l_steps,
            'coop': l_coop, 'flow': l_flow, 'yours': l_yours, 'ask': l_ask, 'ownbrand': l_ownbrand}
 
@@ -302,6 +317,8 @@ def build(lang):
             bg(slide, 'cream')
         if spec['layout'] == 'market':
             l_market(slide, s, spec['shares'])
+        elif spec['layout'] == 'founder':
+            l_founder(slide, s, spec['initials'])
         else:
             LAYOUTS[spec['layout']](slide, s)
         if spec['layout'] not in ('cover', 'ask'):
