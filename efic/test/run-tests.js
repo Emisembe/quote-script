@@ -6,6 +6,7 @@ var sent = [];
 var logs = [];
 var appended = [];
 var setValuesCalls = [];
+var translateCalls = 0;
 
 function mkSheet(name, values) {
   return {
@@ -17,14 +18,22 @@ function mkSheet(name, values) {
     getRange: function (r, c, nr, nc) {
       return {
         getValues: function () { return values.slice(r - 1, r - 1 + (nr || 1)).map(function (row) { return row.slice(c - 1, c - 1 + (nc || 1)); }); },
-        setValues: function (v) { setValuesCalls.push({ sheet: name, r: r, c: c, rows: v.length }); v.forEach(function (row) { values.push(row); }); return this; },
+        setValues: function (v) {
+          setValuesCalls.push({ sheet: name, r: r, c: c, rows: v.length });
+          v.forEach(function (row, i) {
+            var target = values[r - 1 + i] || (values[r - 1 + i] = []);
+            row.forEach(function (cell, j) { target[c - 1 + j] = cell; });
+          });
+          values.forEach(function (row) { for (var k = 0; k < row.length; k++) { if (row[k] === undefined) { row[k] = ''; } } });
+          return this;
+        },
         setFontWeight: function () { return this; }, setBackground: function () { return this; },
         setFontColor: function () { return this; }, setWrap: function () { return this; },
         setDataValidation: function () { return this; }
       };
     },
     appendRow: function (row) { appended.push(row); values.push(row); },
-    setFrozenRows: function () {}, setColumnWidth: function () {}, autoResizeColumns: function () {},
+    setFrozenRows: function () {}, setFrozenColumns: function () {}, setColumnWidth: function () {}, autoResizeColumns: function () {},
     clear: function () { values.length = 0; }, getFormUrl: function () { return null; }
   };
 }
@@ -82,6 +91,11 @@ var ctx = {
   MailApp: { getRemainingDailyQuota: function () { return 50; } },
   GmailApp: { sendEmail: function (to, subj, body, opts) { sent.push({ to: to, subject: subj, opts: opts }); } },
   MimeType: { PDF: 'application/pdf' },
+  LanguageApp: { translate: function (text, from, to) {
+    translateCalls++;
+    if (to === 'xx') { throw new Error('Invalid argument: target'); }
+    return '[' + to + '] ' + text;
+  } },
   DocumentApp: {
     ParagraphHeading: { TITLE: 'T', HEADING1: 'H1', HEADING2: 'H2' },
     create: function (title) {
@@ -160,12 +174,58 @@ check('Quarterly gate passes on 1 Apr', !logs.some(function (l) { return l.index
 check('money_ negative in parentheses', ctx.money_(-1234.5, '€') === '(€ 1,234.50)', ctx.money_(-1234.5, '€'));
 check('toNumber_ strips symbols', ctx.toNumber_('KSh 1,500.75') === 1500.75);
 check('i18n_ DE', ctx.i18n_('DE').netIncome === 'Jahresüberschuss');
-check('i18n_ unknown -> EN', ctx.i18n_('FR').report === 'Report');
+check('i18n_ FR now built in', ctx.i18n_('FR').report === 'Rapport');
 
 // 7. Every function referenced by the menu / triggers exists.
 ['ensureConfig','setupOrAlignForm','seedDemoLedger','previewAnnualToMe','runDailyReport','runWeeklyReport',
  'runMonthlyReport','runQuarterlyReport','runAnnualReport','installTriggers','openGuide','rebuildGuideNotes','buildEntireSystem']
  .forEach(function (f) { check('menu fn exists: ' + f, typeof ctx[f] === 'function'); });
+
+// 8. Languages.
+function setLang(v) { settings.forEach(function (r) { if (r[0] === 'Default Language') { r[1] = v; } }); }
+function resetLabels() { Object.keys(ctx.LABEL_CACHE_).forEach(function (k) { delete ctx.LABEL_CACHE_[k]; }); }
+check('Translations tab created by ensureConfig', !!sheets.Translations);
+var tHeader = sheets.Translations.getDataRange().getValues()[0];
+check('Translations header = Key,EN,DE,SW,FR', tHeader.join(',') === 'Key,EN,DE,SW,FR', tHeader.join(','));
+
+resetLabels(); setLang('French'); sent.length = 0; docParas.length = 0;
+ctx.processPeriod_('Annual');
+check('FR via name "French": subject is French', sent[0] && sent[0].subject.indexOf('Rapport annuel') !== -1, sent[0] && sent[0].subject);
+check('FR body: "Compte de résultat"', sent[0] && sent[0].opts.htmlBody.indexOf('Compte de résultat') !== -1);
+check('FR body: apostrophe HTML-escaped', sent[0] && sent[0].opts.htmlBody.indexOf('Chiffre d’affaires total') !== -1);
+check('FR PDF title translated', docParas.indexOf('Rapport financier annuel') !== -1, docParas.slice(0, 3).join(' | '));
+check('FR used no machine translation', translateCalls === 0, translateCalls + ' calls');
+
+resetLabels(); setLang('ES'); sent.length = 0;
+ctx.processPeriod_('Monthly');
+var tVals = sheets.Translations.getDataRange().getValues();
+check('ES: new column added to Translations', tVals[0][5] === 'ES', tVals[0].join(','));
+check('ES: column filled by LanguageApp', tVals[1][5] === '[es] Report', tVals[1][5]);
+check('ES: email uses translated labels', sent[0] && sent[0].opts.htmlBody.indexOf('[es] Performance Summary') !== -1);
+check('ES: month name translated in subject', sent[0] && sent[0].subject.indexOf('[es] October 2024') !== -1, sent[0] && sent[0].subject);
+var callsAfterFirst = translateCalls;
+resetLabels(); ctx.processPeriod_('Monthly');
+check('ES: second run reuses saved column (no new translate calls)', translateCalls === callsAfterFirst);
+
+var reportRow = tVals.findIndex(function (r) { return r[0] === 'reportMonthly'; });
+tVals[reportRow][5] = 'Informe';
+resetLabels(); sent.length = 0; ctx.processPeriod_('Monthly');
+check('Edited cell in Translations tab overrides wording', sent[0] && sent[0].subject.indexOf('Informe') !== -1, sent[0] && sent[0].subject);
+
+resetLabels(); setLang('xx'); sent.length = 0;
+ctx.processPeriod_('Monthly');
+check('Unknown language falls back to English', sent[0] && sent[0].subject.indexOf('Monthly Report') !== -1, sent[0] && sent[0].subject);
+check('Unknown language logs a helpful message', logs.some(function (l) { return l.indexOf('could not be translated') !== -1; }));
+check('Unknown language does not add a column', sheets.Translations.getDataRange().getValues()[0].length === 6);
+
+resetLabels(); setLang('DE'); sent.length = 0;
+ctx.processPeriod_('Monthly');
+check('DE month name: Oktober', sent[0] && sent[0].subject.indexOf('Oktober 2024') !== -1, sent[0] && sent[0].subject);
+check('langCode_ maps zh-cn', ctx.langCode_('zh-cn') === 'ZH-CN' && ctx.translateCode_('ZH-CN') === 'zh-CN');
+
+var builtIn = ctx.builtInLabels_();
+var enKeys = Object.keys(builtIn.EN).sort().join(',');
+['DE','SW','FR'].forEach(function (c) { check(c + ' has every EN label key', Object.keys(builtIn[c]).sort().join(',') === enKeys); });
 
 console.log(fails ? ('\n' + fails + ' FAILED') : '\nALL PASSED');
 process.exit(fails ? 1 : 0);

@@ -124,3 +124,27 @@ The script now batches every Sheet operation, so the only remaining variable is 
 4. Cache repeated reads → `getConfig_()` is called once per run and passed down; every tab is read once.
 5. Timing in logs → added.
 6. Re-run and confirm → mock harness passes; see §5.
+
+---
+
+## 8. Changing the report language (v3.1)
+
+Set **Default Language** in Settings to any language. Both codes and names work:
+
+| You type | You get |
+|---|---|
+| `EN` / `English` | English (hand-written) |
+| `DE` / `German` / `Deutsch` | German (hand-written) |
+| `SW` / `Swahili` / `Kiswahili` | Swahili (hand-written) |
+| `FR` / `French` / `Français` | French (hand-written) |
+| `ES`, `PT`, `IT`, `AR`, `ZH-CN`, `Spanish`… | Machine-translated by Google on first use |
+
+**Translations tab.** Every label in the email, subject line and PDF is one row; every language is one column. Change any cell to change the wording, no code needed. The next report uses your text.
+
+**A new language.** The first report in, say, `ES` takes a few extra seconds while Google Translate fills a new `ES` column. Every later report reads the saved column instantly. Read that column once and correct anything that sounds off. Machine translation is good, but it isn't accountant-grade.
+
+**Redo a language.** Delete its column in the Translations tab. It is re-translated on the next report.
+
+**Unrecognised code.** If Google doesn't know the code (a typo like `FRR`), the report goes out in English and the Executions log says why. Nothing breaks.
+
+**What stays as typed:** your account names, statutory item names and organisation name. Those are your data, not labels. Number formatting (`1,234.56`) is the same in every language.

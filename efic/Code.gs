@@ -12,6 +12,11 @@
  *   6. Annual report: PDF attachment generated from a temporary Google Doc and sent inline.
  *   7. dispatchEmail_(): accepts optional extras object for attachments + BCC.
  *
+ * LANGUAGES (v3.1)
+ *   - "Default Language" accepts any code or name: EN, DE, SW, FR are hand-written; anything else
+ *     (ES, PT, "Spanish"…) is machine-translated once into the "Translations" tab and reused.
+ *   - All wording — email, subject, PDF, month names — is editable in the Translations tab.
+ *
  * DESIGN PHILOSOPHY
  *   - Everything changeable lives in the vertical "Settings" tab (Setting | Value | Description).
  *   - The Google-Form simplicity is preserved. An OPTIONAL "Chart_of_Accounts" tab can be filled
@@ -40,6 +45,7 @@ var TABS = {
   LEDGER:     'Submissions',
   COA:        'Chart_of_Accounts',
   STATUTORY:  'Statutory',
+  TRANSLATIONS: 'Translations',
   GUIDE:      'Guide'
 };
 
@@ -163,13 +169,13 @@ function ensureGuideTab_(ss, force) {
     ['Quarterly trigger', 'Fires on the 1st of each month but only sends when that day is the first day of a fiscal quarter. No duplicate sends mid-quarter.'],
     ['Annual trigger', 'Fires on the 1st of each month but only sends when that day is the first day of the financial year. One send per year.'],
     ['PDF attachment', 'Set "Attach PDF to Annual Report" = Yes in Settings. A formatted PDF is generated and attached to the annual email automatically.'],
-    ['Languages', 'Set "Default Language" in Settings to EN, DE or SW. Emails translate; your account names stay as entered.'],
+    ['Languages', 'Set "Default Language" in Settings to any language: a code (EN, DE, SW, FR, ES, PT…) or a name (French, Spanish…). EN, DE, SW and FR are hand-written; any other language is machine-translated once and saved to the Translations tab. Your account names stay as entered.'],
     ['LIMITS', ''],
     ['Email quota', 'Free Gmail sends to at most 100 recipients per day; Google Workspace 1,500. The script sends one BCC email to all recipients — quota cost is 1 regardless of recipient count.'],
     ['Execution', 'All Sheet I/O is batched. Reports complete in seconds for typical ledger sizes. The script stops safely at 5 minutes to stay under the 6-minute Apps Script limit.'],
     ['HELP', ''],
     ['Logs', 'In the Apps Script editor, open Executions to see exactly what each run did (recipients, rows, timing, any skips).'],
-    ['Change wording / add a language', 'All report labels live in one place in the script (the i18n_ dictionary). Editing or adding a language is a small change there.']
+    ['Translations', 'Every report label, one row per label, one column per language. Edit any cell to change the wording — no code needed. Delete a language column to have it re-translated on the next report.']
   ];
 
   g.getRange(1, 1, rows.length, 2).setValues(rows);
@@ -284,6 +290,7 @@ function ensureConfig() {
 
     ensureChartOfAccountsTemplate_(ss);
     ensureStatutoryTemplate_(ss);
+    ensureTranslationsTab_(ss);
     ensureGuideTab_(ss);
 
     SpreadsheetApp.getActive().toast('Config ensured. Settings + Recipients are ready.', 'ensureConfig', 6);
@@ -440,6 +447,7 @@ function buildEntireSystem() {
 
     ensureChartOfAccountsTemplate_(ss2);
     ensureStatutoryTemplate_(ss2);
+    ensureTranslationsTab_(ss2);
     ensureGuideTab_(ss2);
 
     Logger.log('buildEntireSystem complete. Form URL: ' + form.getPublishedUrl());
@@ -461,7 +469,7 @@ function buildSettingsTab_(ss) {
     [KEYS.PRIMARY,     FALLBACK_PRIMARY,     'Main brand colour (hex) — email header background'],
     [KEYS.ACCENT,      FALLBACK_ACCENT,      'Accent colour (hex) — headings / highlights'],
     [KEYS.LOGO_URL,    '',                   'Optional logo URL. Leave blank to use a text wordmark.'],
-    [KEYS.LANG,        'EN',                 'Default language: EN | DE | SW'],
+    [KEYS.LANG,        'EN',                 'Report language: EN | DE | SW | FR, or any other code/name (e.g. ES, Spanish) — auto-translated'],
     [KEYS.DAILY_TIME,  '7:00',               'Time to send daily report — 24h e.g. 07:00'],
     [KEYS.WEEKLY_DAY,  'Monday',             'Day to send weekly report: Monday–Sunday'],
     [KEYS.WEEKLY_TIME, '8:00',               'Time to send weekly report — 24h'],
@@ -870,9 +878,10 @@ function filterRowsByPeriod_(rows, map, cadence, cfg) {
   });
 
   var tz = tzOf_(cfg);
-  if (cadence === 'Daily')        { label = Utilities.formatDate(refNow, tz, 'EEE, d MMM yyyy'); }
-  else if (cadence === 'Weekly')  { label = '7 days to ' + Utilities.formatDate(refNow, tz, 'd MMM yyyy'); }
-  else if (cadence === 'Monthly') { label = Utilities.formatDate(refNow, tz, 'MMMM yyyy'); }
+  var L = getLabels_(cfg.get(KEYS.LANG, 'EN'));
+  if (cadence === 'Daily')        { label = fmtDate_(refNow, tz, L); }
+  else if (cadence === 'Weekly')  { label = L.weekTo + ' ' + fmtDate_(refNow, tz, L); }
+  else if (cadence === 'Monthly') { label = L['month' + (refNow.getMonth() + 1)] + ' ' + refNow.getFullYear(); }
   else if (cadence === 'Quarterly') { label = 'Q' + refFQ.q + ' FY' + refFQ.fyStartYear; }
   else if (cadence === 'Annual')  { label = 'FY' + refFQ.fyStartYear; }
 
@@ -1030,92 +1039,89 @@ function buildPdfReport_(cfg, period, m) {
   var cur  = curOf_(cfg);
   var org  = String(cfg.get(KEYS.ORG_NAME, 'Organisation'));
   var tz   = tzOf_(cfg);
-  var title = org + ' — Annual Report ' + period.label;
+  var L    = getLabels_(cfg.get(KEYS.LANG, 'EN'));
+  var title = org + ' — ' + L.annualReportTitle + ' ' + period.label;
 
   var doc  = DocumentApp.create(title);
   var body = doc.getBody();
 
   // Cover / title.
   body.appendParagraph(org).setHeading(DocumentApp.ParagraphHeading.TITLE);
-  body.appendParagraph('Annual Financial Report').setHeading(DocumentApp.ParagraphHeading.HEADING1);
-  body.appendParagraph('Period: ' + period.label);
-  body.appendParagraph('Generated: ' + Utilities.formatDate(new Date(), tz, 'dd MMMM yyyy HH:mm') + ' (' + tz + ')');
-  body.appendParagraph('Records in period: ' + m.rowCount);
+  body.appendParagraph(L.annualReportTitle).setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  body.appendParagraph(L.period + ': ' + period.label);
+  body.appendParagraph(L.generated + ': ' + fmtDateTime_(new Date(), tz, L) + ' (' + tz + ')');
+  body.appendParagraph(L.recordsInPeriod + ': ' + m.rowCount);
   body.appendHorizontalRule();
 
   // Performance summary.
-  body.appendParagraph('Performance Summary').setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph(L.performanceSummary).setHeading(DocumentApp.ParagraphHeading.HEADING2);
   appendDocTable_(body, [
-    ['Metric', 'Amount'],
-    ['Total Revenue',          money_(m.revenues, cur)],
-    ['Cost of Sales (COGS)',   money_(m.cogs, cur)],
-    ['Gross Profit',           money_(m.grossProfit, cur)],
-    ['Operating Expenses',     money_(m.opex, cur)],
-    [(m.netProfit >= 0 ? 'Net Profit' : 'Net Loss'), money_(m.netProfit, cur)],
-    ['Gross Margin',           m.grossMargin.toFixed(1) + '%'],
-    ['Net Profit Margin',      m.netMargin.toFixed(1) + '%']
+    [L.metric,            L.amount],
+    [L.totalRevenue,      money_(m.revenues, cur)],
+    [L.costOfSales,       money_(m.cogs, cur)],
+    [L.grossProfit,       money_(m.grossProfit, cur)],
+    [L.operatingExpenses, money_(m.opex, cur)],
+    [(m.netProfit >= 0 ? L.netProfit : L.netLoss), money_(m.netProfit, cur)],
+    [L.grossMargin,       m.grossMargin.toFixed(1) + '%'],
+    [L.netProfitMargin,   m.netMargin.toFixed(1) + '%']
   ]);
 
   // Income statement.
-  body.appendParagraph('Income Statement').setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph(L.incomeStatement).setHeading(DocumentApp.ParagraphHeading.HEADING2);
   appendDocTable_(body, [
-    ['Line', 'Amount'],
-    ['Revenue',                      money_(m.revenues, cur)],
-    ['Less: Cost of Sales',          money_(m.cogs, cur)],
-    ['Gross Profit',                 money_(m.grossProfit, cur)],
-    ['Less: Operating Expenses',     money_(m.opex, cur)],
-    ['Net Income',                   money_(m.netProfit, cur)]
+    [L.line,                  L.amount],
+    [L.revenue,               money_(m.revenues, cur)],
+    [L.lessCostOfSales,       money_(m.cogs, cur)],
+    [L.grossProfit,           money_(m.grossProfit, cur)],
+    [L.lessOperatingExpenses, money_(m.opex, cur)],
+    [L.netIncome,             money_(m.netProfit, cur)]
   ]);
 
   // Statutory & tax (if applicable).
   if (m.statutory && m.statutory.items && m.statutory.items.length) {
-    body.appendParagraph('Statutory & Tax').setHeading(DocumentApp.ParagraphHeading.HEADING2);
-    var sRows = [['Item', 'Rate', 'Base', 'Amount']];
+    body.appendParagraph(L.statutoryTitle).setHeading(DocumentApp.ParagraphHeading.HEADING2);
+    var sRows = [[L.item, L.rate, L.base, L.amount]];
     m.statutory.items.forEach(function (it) {
       sRows.push([it.name, Number(it.rate).toFixed(0) + '%', String(it.base || ''), money_(it.amount, cur)]);
     });
-    sRows.push(['Net Profit After Statutory', '', '', money_(m.statutory.netAfter, cur)]);
+    sRows.push([L.profitAfterStatutory, '', '', money_(m.statutory.netAfter, cur)]);
     appendDocTable_(body, sRows);
   }
 
   // Balance sheet.
-  body.appendParagraph('Balance Sheet (Summary)').setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph(L.balanceSheet).setHeading(DocumentApp.ParagraphHeading.HEADING2);
   appendDocTable_(body, [
-    ['Item', 'Amount'],
-    ['Total Assets',                 money_(m.assets, cur)],
-    ['Total Liabilities',            money_(m.liabilities, cur)],
-    ['Equity (Assets − Liabilities)', money_(m.equity, cur)]
+    [L.item,             L.amount],
+    [L.totalAssets,      money_(m.assets, cur)],
+    [L.totalLiabilities, money_(m.liabilities, cur)],
+    [L.equityAL,         money_(m.equity, cur)]
   ]);
 
   // Financial ratios.
-  body.appendParagraph('Financial Ratios').setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  body.appendParagraph(L.financialRatios).setHeading(DocumentApp.ParagraphHeading.HEADING2);
   var ratioRows = [
-    ['Ratio', 'Value'],
-    ['Gross Margin',           m.grossMargin.toFixed(1) + '%'],
-    ['Operating Margin',       m.operatingMargin.toFixed(1) + '%'],
-    ['Net Profit Margin',      m.netMargin.toFixed(1) + '%'],
-    ['Return on Assets (ROA)', m.roa.toFixed(1) + '%'],
-    ['Return on Equity (ROE)', m.roe.toFixed(1) + '%'],
-    ['Debt Ratio',             m.debtRatio.toFixed(2)],
-    ['Equity Ratio',           m.equityRatio.toFixed(2)],
-    ['Debt-to-Equity',         m.debtToEquity.toFixed(2)]
+    [L.ratio,           L.value],
+    [L.grossMargin,     m.grossMargin.toFixed(1) + '%'],
+    [L.operatingMargin, m.operatingMargin.toFixed(1) + '%'],
+    [L.netProfitMargin, m.netMargin.toFixed(1) + '%'],
+    [L.roa,             m.roa.toFixed(1) + '%'],
+    [L.roe,             m.roe.toFixed(1) + '%'],
+    [L.debtRatio,       m.debtRatio.toFixed(2)],
+    [L.equityRatio,     m.equityRatio.toFixed(2)],
+    [L.debtToEquity,    m.debtToEquity.toFixed(2)]
   ];
   if (m.advanced && m.advanced.hasData) {
     ratioRows.push(
-      ['Current Ratio',      m.advanced.currentRatio.toFixed(2)],
-      ['Quick Ratio',        m.advanced.quickRatio.toFixed(2)],
-      ['Cash Ratio',         m.advanced.cashRatio.toFixed(2)],
-      ['Asset Turnover',     m.advanced.assetTurnover.toFixed(2)],
-      ['Inventory Turnover', m.advanced.inventoryTurnover.toFixed(2)]
+      [L.currentRatio,      m.advanced.currentRatio.toFixed(2)],
+      [L.quickRatio,        m.advanced.quickRatio.toFixed(2)],
+      [L.cashRatio,         m.advanced.cashRatio.toFixed(2)],
+      [L.assetTurnover,     m.advanced.assetTurnover.toFixed(2)],
+      [L.inventoryTurnover, m.advanced.inventoryTurnover.toFixed(2)]
     );
   }
   appendDocTable_(body, ratioRows);
 
-  // Footer note.
-  body.appendParagraph('')
-      .appendText('This report was generated automatically by the EFIC Financial Reporting System. ' +
-                  'All figures are based on data recorded in the linked Google Spreadsheet.')
-      .setItalic(true);
+  body.appendParagraph('').appendText(L.pdfFooter).setItalic(true);
 
   doc.saveAndClose();
 
@@ -1123,7 +1129,7 @@ function buildPdfReport_(cfg, period, m) {
   var fileId  = doc.getId();
   var pdfBlob = DriveApp.getFileById(fileId).getAs(MimeType.PDF);
   pdfBlob.setName(title + '.pdf');
-  DriveApp.getFileById(fileId).setTrashed(true);  // remove temp file from Drive
+  DriveApp.getFileById(fileId).setTrashed(true);
 
   return pdfBlob;
 }
@@ -1143,13 +1149,45 @@ function appendDocTable_(body, data) {
 /*================================================================================================
  *  PHASE 5 — EMAIL
  *==============================================================================================*/
-function i18n_(lang) {
-  var code = String(lang || 'EN').trim().toUpperCase();
-  code = (code.indexOf('DE') === 0) ? 'DE' : (code.indexOf('SW') === 0) ? 'SW' : 'EN';
-  var dict = {
+/*================================================================================================
+ *  LANGUAGES
+ *
+ *  Report wording lives in the "Translations" tab (Key | EN | DE | SW | FR | ...), so it can be
+ *  edited without touching code. EN, DE, SW and FR ship hand-written below and seed the tab.
+ *  Any other language set in Settings (e.g. ES, PT, IT, AR, "Spanish") gets a new column filled
+ *  once by Google Translate and saved to the tab, where it can be corrected like any other cell.
+ *  Lookup order per label: Translations tab -> built-in dictionary -> English.
+ *==============================================================================================*/
+var BUILTIN_LANGS = ['EN', 'DE', 'SW', 'FR'];
+
+var LANGUAGE_NAMES = {
+  english:'EN', englisch:'EN', german:'DE', deutsch:'DE', swahili:'SW', kiswahili:'SW',
+  french:'FR', 'français':'FR', francais:'FR', spanish:'ES', 'español':'ES', espanol:'ES',
+  portuguese:'PT', 'português':'PT', italian:'IT', italiano:'IT', dutch:'NL', arabic:'AR',
+  chinese:'ZH-CN', japanese:'JA', russian:'RU', turkish:'TR', polish:'PL', amharic:'AM',
+  somali:'SO', yoruba:'YO', hausa:'HA', igbo:'IG', zulu:'ZU', kinyarwanda:'RW', luganda:'LG'
+};
+
+/** Normalises the Settings value ("fr", "French", "Français", "zh-cn") to a column code ("FR", "ZH-CN"). */
+function langCode_(lang) {
+  var raw = String(lang || 'EN').trim();
+  if (!raw) { return 'EN'; }
+  var byName = LANGUAGE_NAMES[raw.toLowerCase()];
+  return byName || raw.toUpperCase();
+}
+
+/** Column code -> the code LanguageApp expects ("FR" -> "fr", "ZH-CN" -> "zh-CN"). */
+function translateCode_(code) {
+  var parts = code.split('-');
+  return parts[0].toLowerCase() + (parts.length > 1 ? '-' + parts.slice(1).join('-').toUpperCase() : '');
+}
+
+function builtInLabels_() {
+  return {
     EN: {
       report:'Report', net:'NET', profit:'PROFIT', loss:'LOSS',
-      cadence:{Daily:'Daily',Weekly:'Weekly',Monthly:'Monthly',Quarterly:'Quarterly',Annual:'Annual'},
+      cadenceDaily:'Daily', cadenceWeekly:'Weekly', cadenceMonthly:'Monthly', cadenceQuarterly:'Quarterly', cadenceAnnual:'Annual',
+      reportDaily:'Daily Report', reportWeekly:'Weekly Report', reportMonthly:'Monthly Report', reportQuarterly:'Quarterly Report', reportAnnual:'Annual Report',
       performanceSummary:'Performance Summary', totalRevenue:'Total Revenue', costOfSales:'Cost of Sales (COGS)',
       grossProfit:'Gross Profit', operatingExpenses:'Operating Expenses', netProfit:'Net Profit', netLoss:'Net Loss',
       netProfitMargin:'Net Profit Margin',
@@ -1157,7 +1195,7 @@ function i18n_(lang) {
       incomeStatement:'Income Statement', revenue:'Revenue', lessCostOfSales:'Less: Cost of Sales',
       lessOperatingExpenses:'Less: Operating Expenses', netIncome:'Net Income',
       balanceSheet:'Balance Sheet (summary)', totalAssets:'Total Assets', totalLiabilities:'Total Liabilities',
-      equityAL:'Equity (Assets − Liabilities)', ofWhichBookedEquity:'&nbsp;&nbsp;of which booked equity',
+      equityAL:'Equity (Assets − Liabilities)', ofWhichBookedEquity:'of which booked equity',
       retainedEarnings:'Retained Earnings (period net income)',
       eqNote:'Based on the accounting equation: Assets = Liabilities + Equity.',
       financialRatios:'Financial Ratios', grossMargin:'Gross Margin', operatingMargin:'Operating Margin',
@@ -1169,11 +1207,17 @@ function i18n_(lang) {
       statutoryTitle:'Statutory & Tax', profitAfterStatutory:'Net Profit After Statutory',
       reportingPeriod:'Reporting period', generated:'generated', recordsInPeriod:'Records in this period',
       automatedNote:'Automated report — please do not reply.',
-      pdfNote:'A PDF copy of this report is attached.'
+      pdfNote:'A PDF copy of this report is attached.',
+      annualReportTitle:'Annual Financial Report', period:'Period', metric:'Metric', amount:'Amount', line:'Line',
+      item:'Item', rate:'Rate', base:'Base', ratio:'Ratio', value:'Value', weekTo:'7 days to',
+      pdfFooter:'This report was generated automatically. All figures are based on data recorded in the linked Google Spreadsheet.',
+      month1:'January', month2:'February', month3:'March', month4:'April', month5:'May', month6:'June',
+      month7:'July', month8:'August', month9:'September', month10:'October', month11:'November', month12:'December'
     },
     DE: {
       report:'Bericht', net:'NETTO', profit:'GEWINN', loss:'VERLUST',
-      cadence:{Daily:'Täglich',Weekly:'Wöchentlich',Monthly:'Monatlich',Quarterly:'Quartalsweise',Annual:'Jährlich'},
+      cadenceDaily:'Täglich', cadenceWeekly:'Wöchentlich', cadenceMonthly:'Monatlich', cadenceQuarterly:'Quartalsweise', cadenceAnnual:'Jährlich',
+      reportDaily:'Tagesbericht', reportWeekly:'Wochenbericht', reportMonthly:'Monatsbericht', reportQuarterly:'Quartalsbericht', reportAnnual:'Jahresbericht',
       performanceSummary:'Leistungsübersicht', totalRevenue:'Gesamtumsatz', costOfSales:'Wareneinsatz (COGS)',
       grossProfit:'Rohertrag', operatingExpenses:'Betriebskosten', netProfit:'Nettogewinn', netLoss:'Nettoverlust',
       netProfitMargin:'Nettogewinnmarge',
@@ -1181,7 +1225,7 @@ function i18n_(lang) {
       incomeStatement:'Gewinn- und Verlustrechnung', revenue:'Umsatz', lessCostOfSales:'Abzüglich Wareneinsatz',
       lessOperatingExpenses:'Abzüglich Betriebskosten', netIncome:'Jahresüberschuss',
       balanceSheet:'Bilanz (Übersicht)', totalAssets:'Summe Aktiva', totalLiabilities:'Summe Verbindlichkeiten',
-      equityAL:'Eigenkapital (Aktiva − Verbindlichkeiten)', ofWhichBookedEquity:'&nbsp;&nbsp;davon gebuchtes Eigenkapital',
+      equityAL:'Eigenkapital (Aktiva − Verbindlichkeiten)', ofWhichBookedEquity:'davon gebuchtes Eigenkapital',
       retainedEarnings:'Gewinnvortrag (Periodenergebnis)',
       eqNote:'Nach der Bilanzgleichung: Aktiva = Verbindlichkeiten + Eigenkapital.',
       financialRatios:'Finanzkennzahlen', grossMargin:'Bruttomarge', operatingMargin:'Operative Marge',
@@ -1193,11 +1237,17 @@ function i18n_(lang) {
       statutoryTitle:'Steuern & gesetzliche Abgaben', profitAfterStatutory:'Nettogewinn nach Abgaben',
       reportingPeriod:'Berichtszeitraum', generated:'erstellt', recordsInPeriod:'Datensätze im Zeitraum',
       automatedNote:'Automatischer Bericht — bitte nicht antworten.',
-      pdfNote:'Eine PDF-Kopie dieses Berichts ist beigefügt.'
+      pdfNote:'Eine PDF-Kopie dieses Berichts ist beigefügt.',
+      annualReportTitle:'Jahresfinanzbericht', period:'Zeitraum', metric:'Kennzahl', amount:'Betrag', line:'Position',
+      item:'Posten', rate:'Satz', base:'Basis', ratio:'Kennzahl', value:'Wert', weekTo:'7 Tage bis',
+      pdfFooter:'Dieser Bericht wurde automatisch erstellt. Alle Zahlen beruhen auf den Daten in der verknüpften Google-Tabelle.',
+      month1:'Januar', month2:'Februar', month3:'März', month4:'April', month5:'Mai', month6:'Juni',
+      month7:'Juli', month8:'August', month9:'September', month10:'Oktober', month11:'November', month12:'Dezember'
     },
     SW: {
       report:'Ripoti', net:'HALISI', profit:'FAIDA', loss:'HASARA',
-      cadence:{Daily:'Kila siku',Weekly:'Kila wiki',Monthly:'Kila mwezi',Quarterly:'Kila robo',Annual:'Kila mwaka'},
+      cadenceDaily:'Kila siku', cadenceWeekly:'Kila wiki', cadenceMonthly:'Kila mwezi', cadenceQuarterly:'Kila robo', cadenceAnnual:'Kila mwaka',
+      reportDaily:'Ripoti ya Kila Siku', reportWeekly:'Ripoti ya Kila Wiki', reportMonthly:'Ripoti ya Kila Mwezi', reportQuarterly:'Ripoti ya Kila Robo', reportAnnual:'Ripoti ya Mwaka',
       performanceSummary:'Muhtasari wa Utendaji', totalRevenue:'Mapato Jumla', costOfSales:'Gharama ya Mauzo (COGS)',
       grossProfit:'Faida Ghafi', operatingExpenses:'Gharama za Uendeshaji', netProfit:'Faida Halisi', netLoss:'Hasara Halisi',
       netProfitMargin:'Kiwango cha Faida Halisi',
@@ -1205,7 +1255,7 @@ function i18n_(lang) {
       incomeStatement:'Taarifa ya Mapato', revenue:'Mapato', lessCostOfSales:'Toa: Gharama ya Mauzo',
       lessOperatingExpenses:'Toa: Gharama za Uendeshaji', netIncome:'Mapato Halisi',
       balanceSheet:'Mizania (muhtasari)', totalAssets:'Jumla ya Mali', totalLiabilities:'Jumla ya Madeni',
-      equityAL:'Mtaji (Mali − Madeni)', ofWhichBookedEquity:'&nbsp;&nbsp;ambao mtaji ulioandikwa',
+      equityAL:'Mtaji (Mali − Madeni)', ofWhichBookedEquity:'ambao mtaji ulioandikwa',
       retainedEarnings:'Faida Iliyobaki',
       eqNote:'Kwa mlinganyo wa uhasibu: Mali = Madeni + Mtaji.',
       financialRatios:'Uwiano wa Kifedha', grossMargin:'Kiwango cha Faida Ghafi', operatingMargin:'Kiwango cha Uendeshaji',
@@ -1217,17 +1267,172 @@ function i18n_(lang) {
       statutoryTitle:'Kodi & Tozo za Kisheria', profitAfterStatutory:'Faida Halisi Baada ya Tozo',
       reportingPeriod:'Kipindi cha ripoti', generated:'imetengenezwa', recordsInPeriod:'Rekodi katika kipindi',
       automatedNote:'Ripoti ya kiotomatiki — tafadhali usijibu.',
-      pdfNote:'Nakala ya PDF ya ripoti hii imeambatishwa.'
+      pdfNote:'Nakala ya PDF ya ripoti hii imeambatishwa.',
+      annualReportTitle:'Ripoti ya Fedha ya Mwaka', period:'Kipindi', metric:'Kipimo', amount:'Kiasi', line:'Mstari',
+      item:'Kipengele', rate:'Kiwango', base:'Msingi', ratio:'Uwiano', value:'Thamani', weekTo:'Siku 7 hadi',
+      pdfFooter:'Ripoti hii imetengenezwa kiotomatiki. Takwimu zote zinatokana na data iliyorekodiwa kwenye Google Spreadsheet iliyounganishwa.',
+      month1:'Januari', month2:'Februari', month3:'Machi', month4:'Aprili', month5:'Mei', month6:'Juni',
+      month7:'Julai', month8:'Agosti', month9:'Septemba', month10:'Oktoba', month11:'Novemba', month12:'Desemba'
+    },
+    FR: {
+      report:'Rapport', net:'NET', profit:'BÉNÉFICE', loss:'PERTE',
+      cadenceDaily:'Quotidien', cadenceWeekly:'Hebdomadaire', cadenceMonthly:'Mensuel', cadenceQuarterly:'Trimestriel', cadenceAnnual:'Annuel',
+      reportDaily:'Rapport quotidien', reportWeekly:'Rapport hebdomadaire', reportMonthly:'Rapport mensuel', reportQuarterly:'Rapport trimestriel', reportAnnual:'Rapport annuel',
+      performanceSummary:'Synthèse des performances', totalRevenue:'Chiffre d’affaires total', costOfSales:'Coût des ventes (COGS)',
+      grossProfit:'Marge brute', operatingExpenses:'Charges d’exploitation', netProfit:'Bénéfice net', netLoss:'Perte nette',
+      netProfitMargin:'Taux de marge nette',
+      accountBreakdown:'Détail par compte', account:'Compte', type:'Type', subtotal:'Sous-total', noActivity:'Aucun mouvement de compte.',
+      incomeStatement:'Compte de résultat', revenue:'Chiffre d’affaires', lessCostOfSales:'Moins : coût des ventes',
+      lessOperatingExpenses:'Moins : charges d’exploitation', netIncome:'Résultat net',
+      balanceSheet:'Bilan (synthèse)', totalAssets:'Total de l’actif', totalLiabilities:'Total des dettes',
+      equityAL:'Capitaux propres (Actif − Dettes)', ofWhichBookedEquity:'dont capitaux propres comptabilisés',
+      retainedEarnings:'Résultat de la période',
+      eqNote:'Selon l’équation comptable : Actif = Dettes + Capitaux propres.',
+      financialRatios:'Ratios financiers', grossMargin:'Taux de marge brute', operatingMargin:'Marge d’exploitation',
+      roa:'Rentabilité de l’actif (ROA)', roe:'Rentabilité des capitaux propres (ROE)', debtRatio:'Ratio d’endettement',
+      equityRatio:'Ratio d’autonomie financière', debtToEquity:'Dettes / capitaux propres',
+      liquidityTitle:'Liquidité et efficacité (plan comptable)', currentRatio:'Liquidité générale',
+      quickRatio:'Liquidité réduite', cashRatio:'Liquidité immédiate', assetTurnover:'Rotation de l’actif', inventoryTurnover:'Rotation des stocks',
+      coaTip:'Astuce : remplissez l’onglet facultatif Chart_of_Accounts pour obtenir les ratios de liquidité et de rotation.',
+      statutoryTitle:'Impôts et prélèvements obligatoires', profitAfterStatutory:'Bénéfice net après prélèvements',
+      reportingPeriod:'Période', generated:'généré le', recordsInPeriod:'Écritures sur la période',
+      automatedNote:'Rapport automatique — merci de ne pas répondre.',
+      pdfNote:'Une copie PDF de ce rapport est jointe.',
+      annualReportTitle:'Rapport financier annuel', period:'Période', metric:'Indicateur', amount:'Montant', line:'Ligne',
+      item:'Poste', rate:'Taux', base:'Base', ratio:'Ratio', value:'Valeur', weekTo:'7 jours jusqu’au',
+      pdfFooter:'Ce rapport a été généré automatiquement. Tous les chiffres proviennent des données saisies dans la feuille Google associée.',
+      month1:'janvier', month2:'février', month3:'mars', month4:'avril', month5:'mai', month6:'juin',
+      month7:'juillet', month8:'août', month9:'septembre', month10:'octobre', month11:'novembre', month12:'décembre'
     }
   };
-  return dict[code];
 }
+
+var LABEL_CACHE_ = {};
+
+/**
+ * Returns the plain-text label set for a language (Settings value as typed).
+ * Reads the Translations tab once per run; creates/extends it when needed.
+ */
+function getLabels_(lang) {
+  var code = langCode_(lang);
+  if (LABEL_CACHE_[code]) { return LABEL_CACHE_[code]; }
+
+  var builtIn = builtInLabels_();
+  var keys    = Object.keys(builtIn.EN);
+  var ss      = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet   = ensureTranslationsTab_(ss);
+  var values  = sheet.getDataRange().getValues();           // one bulk read
+  var header  = values[0].map(function (h) { return String(h).trim().toUpperCase(); });
+  var col     = header.indexOf(code);
+
+  if (col === -1 && BUILTIN_LANGS.indexOf(code) === -1) {
+    col = addTranslatedColumn_(sheet, values, code);         // auto-translate once, saved to the tab
+    if (col !== -1) { values = sheet.getDataRange().getValues(); }
+  }
+
+  var fromSheet = {};
+  if (col !== -1) {
+    for (var r = 1; r < values.length; r++) {
+      var k = String(values[r][0] || '').trim();
+      var v = values[r][col];
+      if (k && v !== '' && v !== null && v !== undefined) { fromSheet[k] = String(v); }
+    }
+  }
+
+  var own = builtIn[code] || {};
+  var L = {};
+  keys.forEach(function (k) { L[k] = fromSheet[k] || own[k] || builtIn.EN[k]; });
+  L.code = code;
+  LABEL_CACHE_[code] = L;
+  return L;
+}
+
+/** Same labels, HTML-escaped, for use inside the email body. */
+function htmlLabels_(L) {
+  var out = {};
+  Object.keys(L).forEach(function (k) { out[k] = escapeHtml_(L[k]); });
+  return out;
+}
+
+/** Creates the Translations tab, or appends any label keys a newer script version introduced. */
+function ensureTranslationsTab_(ss) {
+  var builtIn = builtInLabels_();
+  var keys    = Object.keys(builtIn.EN);
+  var sheet   = ss.getSheetByName(TABS.TRANSLATIONS);
+
+  if (!sheet) {
+    sheet = ss.insertSheet(TABS.TRANSLATIONS);
+    var rows = [['Key'].concat(BUILTIN_LANGS)];
+    keys.forEach(function (k) {
+      rows.push([k].concat(BUILTIN_LANGS.map(function (c) { return builtIn[c][k] || ''; })));
+    });
+    sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);   // one write
+    sheet.getRange(1, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#14213D').setFontColor('#ffffff');
+    sheet.setFrozenRows(1);
+    sheet.setFrozenColumns(1);
+    return sheet;
+  }
+
+  var values  = sheet.getDataRange().getValues();
+  var header  = values[0].map(function (h) { return String(h).trim().toUpperCase(); });
+  var present = values.slice(1).map(function (r) { return String(r[0]).trim(); });
+  var missing = keys.filter(function (k) { return present.indexOf(k) === -1; });
+  if (missing.length) {
+    var add = missing.map(function (k) {
+      return header.map(function (h, i) { return i === 0 ? k : ((builtIn[h] && builtIn[h][k]) || ''); });
+    });
+    sheet.getRange(values.length + 1, 1, add.length, header.length).setValues(add);  // one write
+  }
+  return sheet;
+}
+
+/**
+ * Machine-translates the English column into a new language column and writes it in one call.
+ * Returns the new 0-based column index, or -1 if LanguageApp does not recognise the code.
+ */
+function addTranslatedColumn_(sheet, values, code) {
+  var header = values[0].map(function (h) { return String(h).trim().toUpperCase(); });
+  var enCol  = header.indexOf('EN');
+  var target = translateCode_(code);
+  var builtInEN = builtInLabels_().EN;
+  var out = [[code]];
+  try {
+    for (var r = 1; r < values.length; r++) {
+      var key = String(values[r][0] || '').trim();
+      var src = (enCol !== -1 && values[r][enCol]) ? String(values[r][enCol]) : (builtInEN[key] || '');
+      out.push([src ? LanguageApp.translate(src, 'en', target) : '']);
+    }
+  } catch (e) {
+    Logger.log('Language "' + code + '" could not be translated (' + e.message + '). Using English. ' +
+               'Check "Default Language" in Settings — use a code like FR, ES, PT or a name like Spanish.');
+    return -1;
+  }
+  var newCol = header.length + 1;
+  sheet.getRange(1, newCol, out.length, 1).setValues(out);
+  sheet.getRange(1, newCol).setFontWeight('bold').setBackground('#14213D').setFontColor('#ffffff');
+  Logger.log('Added machine-translated "' + code + '" column to ' + TABS.TRANSLATIONS + '. Review the wording there.');
+  return newCol - 1;
+}
+
+/** "5 March 2025" in the report language. */
+function fmtDate_(d, tz, L) {
+  var parts = Utilities.formatDate(d, tz, 'd|M|yyyy').split('|');
+  return parts[0] + ' ' + L['month' + parts[1]] + ' ' + parts[2];
+}
+
+/** "5 March 2025, 14:30" in the report language. */
+function fmtDateTime_(d, tz, L) {
+  return fmtDate_(d, tz, L) + ', ' + Utilities.formatDate(d, tz, 'HH:mm');
+}
+
+/** Kept for compatibility with any custom code that called the old dictionary directly. */
+function i18n_(lang) { return getLabels_(lang); }
 
 function buildSubject_(cfg, cadence, period, metrics) {
   var org = String(cfg.get(KEYS.ORG_NAME, 'Financial Report'));
-  var L   = i18n_(cfg.get(KEYS.LANG, 'EN'));
-  var cadLabel = (L.cadence && L.cadence[cadence]) ? L.cadence[cadence] : cadence;
-  return org + ' — ' + cadLabel + ' ' + L.report + ' (' + period.label + ')';
+  var L   = getLabels_(cfg.get(KEYS.LANG, 'EN'));
+  var title = L['report' + cadence] || ((L['cadence' + cadence] || cadence) + ' ' + L.report);
+  return org + ' — ' + title + ' (' + period.label + ')';
 }
 
 function buildHtmlEmail(cfg, cadence, period, m) {
@@ -1237,13 +1442,13 @@ function buildHtmlEmail(cfg, cadence, period, m) {
   var tagline  = escapeHtml_(String(cfg.get(KEYS.TAGLINE, '')));
   var cur      = curOf_(cfg);
   var tz       = tzOf_(cfg);
-  var L        = i18n_(cfg.get(KEYS.LANG, 'EN'));
+  var L        = htmlLabels_(getLabels_(cfg.get(KEYS.LANG, 'EN')));
   var fontFam  = String(cfg.get(KEYS.FONT_FAMILY, '')).trim();
   var fontUrl  = String(cfg.get(KEYS.FONT_URL, '')).trim();
   var pdfOn    = attachPdf_(cfg);
   var perfColor = m.netProfit >= 0 ? COLOR_POSITIVE : COLOR_NEGATIVE;
   var perfWord  = m.netProfit >= 0 ? L.profit : L.loss;
-  var cadLabel  = (L.cadence && L.cadence[cadence]) ? L.cadence[cadence] : cadence;
+  var cadLabel  = L['cadence' + cadence] || cadence;
   var fontImport = fontUrl ? "@import url('" + fontUrl + "');" : '';
   var fontStack  = (fontFam ? "'" + fontFam + "'," : '') +
                    "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -1296,7 +1501,7 @@ function buildHtmlEmail(cfg, cadence, period, m) {
   '<div style="background:#fff;border:1px solid #e1e4e8;border-top:none;border-radius:0 0 12px 12px;padding:26px 30px 30px;">' +
     '<p style="font-size:13px;color:#6a737d;margin:0 0 20px;">' + L.reportingPeriod + ': <strong style="color:#24292e;">' +
         escapeHtml_(period.label) + '</strong> &nbsp;·&nbsp; ' + L.generated + ' ' +
-        Utilities.formatDate(new Date(), tz, 'd MMM yyyy, HH:mm') + '</p>' +
+        fmtDateTime_(new Date(), tz, L) + '</p>' +
     body +
     '<div style="margin-top:26px;padding-top:16px;border-top:1px solid #eaecef;font-size:12px;color:#6a737d;line-height:1.6;">' +
       (website ? 'Web: ' + escapeHtml_(website) + '<br>' : '') +
@@ -1377,7 +1582,7 @@ function balanceSheetHtml_(m, cur, primary, L) {
     [L.totalLiabilities, money_(m.liabilities, cur)],
     [L.equityAL,         money_(m.equity, cur), true]
   ];
-  if (m.equityContributed) { rows.push([L.ofWhichBookedEquity, money_(m.equityContributed, cur)]); }
+  if (m.equityContributed) { rows.push(['&nbsp;&nbsp;' + L.ofWhichBookedEquity, money_(m.equityContributed, cur)]); }
   rows.push([L.retainedEarnings, money_(m.netProfit, cur)]);
   return sectionTitle_(L.balanceSheet, primary) + statTable_(rows, primary) +
     '<p style="font-size:11px;color:#9aa0a6;margin:6px 0 0;">' + L.eqNote + '</p>';
