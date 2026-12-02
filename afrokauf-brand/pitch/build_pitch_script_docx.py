@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Speaker script for the AfroKauf pitch v2: one block per slide with the slide picture and its full script.
-    python3 build_pitch_script_docx.py <deck.pptx> <folder with slide pictures <prefix>-NN.jpg> <prefix> <out.docx> <en|de>
+    python3 build_pitch_script_docx.py <deck.pptx> <folder with slide pictures <prefix>-NN.jpg> <prefix> <out.docx> <en|de|fr> [title]
 The script is read from the deck's speaker notes, so it always matches the deck."""
 import pathlib
 import re
@@ -31,7 +31,7 @@ sec.top_margin = sec.bottom_margin = Cm(1.8)
 st = doc.styles['Normal']
 st.font.name = 'Arial'
 st.font.size = Pt(11)
-h = doc.add_heading(T[0], level=0)
+h = doc.add_heading(sys.argv[6] if len(sys.argv) > 6 else T[0], level=0)   # optional title, e.g. for the vision deck
 for r in h.runs:
     r.font.color.rgb = GREEN
 doc.add_paragraph(T[1])

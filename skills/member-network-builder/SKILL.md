@@ -30,7 +30,7 @@ Commands: `node erp/tests/run_tests.js`, `node afrokauf-brand/pitch/make_screens
 Two decks, two moments: a **vision deck** for the first talk (why, direction, cooperative, governance, no
 screenshots, no internals - so nobody can copy the system from it) and the **system deck** for members who
 are already interested (how it works, with screenshots). Build the vision deck with the same builder:
-fewer slides, brand pictures and simple diagrams instead of screenshots.
+fewer slides, brand pictures and simple diagrams instead of screenshots. Reference: `afrokauf-brand/pitch/build_vision_deck_pptx.py` + `vision_deck_text.py` (14 slides, EN/DE/FR, network diagram, three-step staircase, cooperative circle, warehouse flow, governance cards, no prices).
 
 ## Step 1 - map the sector (write this table with the user before coding)
 
