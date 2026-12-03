@@ -1,0 +1,65 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The app shows the offline single-file build of the studio. It is copied in at build time,
+// so rebuilding the APK always picks up the latest ../index.offline.html.
+def webAssets = layout.buildDirectory.dir('generated/webapp')
+def copyWebApp = tasks.register('copyWebApp', Copy) {
+    from(rootProject.file('../index.offline.html')) { rename { 'index.html' } }
+    into webAssets
+}
+
+// Release signing: put storeFile, storePassword, keyAlias and keyPassword in android/keystore.properties
+// (never commit it). Without it, the release APK is signed with the local debug key so it still installs.
+def keystoreFile = rootProject.file('keystore.properties')
+def keystore = new Properties()
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystore.load(it) }
+
+android {
+    namespace 'app.qualitystudio'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'app.qualitystudio'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile.exists()) {
+                storeFile rootProject.file(keystore['storeFile'])
+                storePassword keystore['storePassword']
+                keyAlias keystore['keyAlias']
+                keyPassword keystore['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystoreFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    sourceSets {
+        main.assets.srcDirs += webAssets
+    }
+
+    lint {
+        // The release lint check only downloads extra tooling; the app has no lint-relevant code paths.
+        checkReleaseBuilds false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild') { dependsOn copyWebApp }

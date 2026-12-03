@@ -12,6 +12,8 @@ JSON save/restore and printable reports.
 | `index.html` | The application. Loads Tailwind CSS and Chart.js from CDNs, so it needs internet on first open. |
 | `index.offline.html` | Identical app with Tailwind (compiled) and Chart.js embedded. Runs with no network connection. |
 | `build-offline.sh` | Regenerates `index.offline.html` from `index.html` after edits (needs Node.js and npm). |
+| `QualityStudio.apk` | Android app (Android 8.0 or newer). Install it on a phone or tablet; it works fully offline. |
+| `android/` | Source of the Android app. It shows `index.offline.html` and adds saving, opening and printing files. |
 
 Open either HTML file directly in Chrome, Edge, Firefox or Safari. No server is needed.
 
@@ -76,3 +78,33 @@ Everything is editable; the presets are only starting points.
 - **Matrix diagram**: change the Strong / Moderate / Weak scores (for example 5 / 3 / 1).
 - **Save as scenario** stores the current workspace under your own name in the scenario list
   (in this browser). Use **Export JSON** to move it to another computer or share it.
+
+## Android app
+
+`QualityStudio.apk` is the same studio as an installable Android app. It needs no internet and no
+permissions.
+
+**Install:** copy the APK to the phone (or download it there), open it, and allow installing from this
+source when Android asks. Updates install over the old version and keep your saved work, as long as
+they are signed with the same key.
+
+**What the app adds to the web version:**
+- **Saving files:** PNG images and JSON exports open the Android "Save to" screen, so you can pick
+  Downloads, Google Drive or another folder.
+- **Opening files:** Import JSON opens the Android file picker.
+- **Printing:** Print and "Print tool" open the Android print screen. Choose "Save as PDF" to make a PDF.
+- **Saving your work:** it saves automatically on the device, also when you switch apps. Your work is
+  included in Android's device backup.
+- **Back button:** it closes the print preview first, then leaves the app.
+
+On a phone, drag and drop of notes in the affinity diagram is replaced by the "Move to" menu on each
+note. Charts and tables scroll sideways where they are wider than the screen.
+
+**Rebuilding the APK** after changing `index.html`:
+1. Run `./build-offline.sh` to refresh `index.offline.html`.
+2. In `android/`, run `./gradlew assembleRelease` with the Android SDK installed (Android Studio
+   includes it). The build copies `index.offline.html` into the app automatically.
+3. To sign with your release key, create `android/keystore.properties` with `storeFile`,
+   `storePassword`, `keyAlias` and `keyPassword`. Never commit this file or the key. Without it, the APK
+   is signed with the computer's debug key: that installs, but cannot update a version signed with the
+   release key.

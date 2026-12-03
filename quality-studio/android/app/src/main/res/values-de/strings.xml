@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved">Datei gespeichert.</string>
+    <string name="save_failed">Die Datei konnte nicht gespeichert werden.</string>
+    <string name="no_app">Keine App auf diesem Gerät kann das öffnen.</string>
+</resources>

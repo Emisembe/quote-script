@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved">Archivo guardado.</string>
+    <string name="save_failed">No se pudo guardar el archivo.</string>
+    <string name="no_app">Ninguna aplicación de este dispositivo puede abrir esto.</string>
+</resources>

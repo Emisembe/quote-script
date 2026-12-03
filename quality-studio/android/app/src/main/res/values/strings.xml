@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quality Studio</string>
+    <string name="saved">File saved.</string>
+    <string name="save_failed">The file could not be saved.</string>
+    <string name="no_app">No app on this device can handle this.</string>
+</resources>
