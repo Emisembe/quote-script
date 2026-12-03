@@ -83,6 +83,24 @@ the price ("SKU" / "Art.-Nr."), sent to Google as `sku`, and travels with every 
 `SKUs`, emails). Menu "Give SKUs to products that have none" fills older rows. Never change a live SKU; a new size is a new SKU.
 The part without the number is the group code for the same product across shops (joint buying later).
 
+## "Termin buchen" page (book a time with AfroKauf)
+
+`signup/termin-buchen.html` is a Blogger page where shop owners book a free talk: getting to know AfroKauf,
+setting up their shop page, an interview on the live show, or a branding day. The calendar is a free
+**Google Calendar appointment schedule** (one booking page per free Google account).
+
+1. In Google Calendar (on a computer): **Create → Appointment schedule**, 30 minutes, your free times,
+   Google Meet as location (buffer time and a daily limit too, if your plan shows them). Save, then **Share → Website embed → Inline → Copy**.
+2. Paste that code between the quotes of `BOOKING.all` in the file, and fill in `WHATSAPP` and `EMAIL`.
+3. Blogger: **Pages → New page**, title `Termin buchen`, HTML view, paste everything, Publish → `/p/termin-buchen.html`.
+4. Add a paragraph about Google appointment schedules to the Datenschutz page.
+
+The page speaks German, English and French and follows the site's language button. The Google calendar loads
+only after the visitor clicks "Show free times" (data protection). A link straight to a topic:
+`/p/termin-buchen.html?topic=setup` (`intro`, `setup`, `live`, `branding`). With a paid Google plan you can make
+one booking page per topic and paste each into `BOOKING.intro` etc. The theme links to the page from the
+footer ("For shop owners") and the FAQ.
+
 ## Favicon (the small icon in the browser tab)
 
 Layout → **Favicon** (at the top of the Layout page) → Edit → upload `favicon.ico`

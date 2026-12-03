@@ -2269,6 +2269,8 @@ html.cart-locked { overflow: hidden; }
 <dd>Every shop is independent. AfroKauf checks each shop before its page goes live and shows it in one place.</dd>
 <dt>I own a shop. How do I get listed?</dt>
 <dd>Fill in the form on <a href="/p/list-your-shop.html">List your shop</a>. The basic listing is free and usually live within 2 working days.</dd>
+<dt>Can I talk to someone from AfroKauf?</dt>
+<dd><a href="/p/termin-buchen.html">Book a time</a> for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop.</dd>
 <dt>Something on a shop page is wrong. What can I do?</dt>
 <dd>Tap "Report wrong information" on the shop page, or <a href="/p/contact.html">write to us</a>. We fix it quickly.</dd>
 </dl>]]></b:widget-setting>
@@ -2589,7 +2591,10 @@ Thu = Do
 Fri = Fr
 Sat = Sa
 Sun = So
-SKU = Art.-Nr.]]></b:widget-setting>
+SKU = Art.-Nr.
+Book a time = Termin buchen
+Can I talk to someone from AfroKauf? = Kann ich mit jemandem von AfroKauf sprechen?
+for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = – für ein kostenloses Gespräch: AfroKauf kennenlernen, Ihre Shop-Seite einrichten, ein Interview in unserer Live-Show oder ein Branding-Tag in Ihrem Laden.]]></b:widget-setting>
       </b:widget-settings>
       <b:includable id='main'>
         <div class='dir-lang'><data:content/></div>
@@ -2851,7 +2856,10 @@ Thu = jeu
 Fri = ven
 Sat = sam
 Sun = dim
-SKU = Réf.]]></b:widget-setting>
+SKU = Réf.
+Book a time = Prendre rendez-vous
+Can I talk to someone from AfroKauf? = Puis-je parler à quelqu’un d’AfroKauf ?
+for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = pour un échange gratuit : découvrir AfroKauf, créer votre page boutique, une interview dans notre émission en direct ou une journée image dans votre boutique.]]></b:widget-setting>
       </b:widget-settings>
       <b:includable id='main'>
         <div class='dir-lang'><data:content/></div>
@@ -3113,7 +3121,10 @@ Thu = Alhamisi
 Fri = Ijumaa
 Sat = Jumamosi
 Sun = Jumapili
-SKU = SKU]]></b:widget-setting>
+SKU = SKU
+Book a time = Weka miadi
+Can I talk to someone from AfroKauf? = Je, naweza kuzungumza na mtu wa AfroKauf?
+for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = kwa mazungumzo ya bure: kuifahamu AfroKauf, kuandaa ukurasa wa duka lako, mahojiano kwenye kipindi chetu cha moja kwa moja au siku ya chapa dukani kwako.]]></b:widget-setting>
       </b:widget-settings>
       <b:includable id='main'>
         <div class='dir-lang'><data:content/></div>
@@ -3375,7 +3386,10 @@ Thu = ሐሙስ
 Fri = ዓርብ
 Sat = ቅዳሜ
 Sun = እሑድ
-SKU = SKU]]></b:widget-setting>
+SKU = SKU
+Book a time = ቀጠሮ ይያዙ
+Can I talk to someone from AfroKauf? = ከAfroKauf ሰው ጋር መነጋገር እችላለሁ?
+for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = ለነፃ ውይይት፡ AfroKaufን ለማወቅ፣ የሱቅዎን ገጽ ለማዘጋጀት፣ በቀጥታ ስርጭታችን ላይ ቃለ መጠይቅ ወይም በሱቅዎ የብራንዲንግ ቀን።]]></b:widget-setting>
       </b:widget-settings>
       <b:includable id='main'>
         <div class='dir-lang'><data:content/></div>
@@ -3637,7 +3651,10 @@ Thu = ሓሙስ
 Fri = ዓርቢ
 Sat = ቀዳም
 Sun = ሰንበት
-SKU = SKU]]></b:widget-setting>
+SKU = SKU
+Book a time = ቆጸራ ሓዙ
+Can I talk to someone from AfroKauf? = ምስ ሓደ ካብ AfroKauf ክዛረብ ይኽእል’ዶ?
+for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = ንናጻ ዝርርብ፡ AfroKauf ንምፍላጥ፣ ገጽ ድኳንኩም ንምድላው፣ ኣብ ቀጥታ መደብና ቃለ መሕትት ወይ ኣብ ድኳንኩም መዓልቲ ብራንዲንግ።]]></b:widget-setting>
       </b:widget-settings>
       <b:includable id='main'>
         <div class='dir-lang'><data:content/></div>
@@ -3697,6 +3714,7 @@ SKU = SKU]]></b:widget-setting>
           <b:widget-settings>
             <b:widget-setting name='content'><![CDATA[<ul>
 <li><a href="/p/list-your-shop.html">List your shop</a></li>
+<li><a href="/p/termin-buchen.html">Book a time</a></li>
 <li><a href="/search/label/Events">Seminars</a></li>
 <li><a href="/p/contact.html">Contact</a></li>
 </ul>]]></b:widget-setting>

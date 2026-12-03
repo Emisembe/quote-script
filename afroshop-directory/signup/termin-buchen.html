@@ -1,0 +1,249 @@
+<!--
+  AfroKauf: "Termin buchen / Book a time" page (German, English, French; follows the language button of the site).
+  Paste ALL of this into Blogger: Pages > New page > title "Termin buchen" > switch to HTML view (the < > icon) > paste > Publish.
+  The page address is then /p/termin-buchen.html.
+  Before that, fill in the SETTINGS in the <script> part below (see the guide "AfroKauf – Termin buchen page"):
+    BOOKING.all  = your Google Calendar booking page (the embed code from Google, or its link)
+    WHATSAPP     = your AfroKauf WhatsApp number, EMAIL = your AfroKauf email (for people who find no good time)
+-->
+<div class="akb" id="akb">
+  <noscript><p>Please switch on JavaScript to see the booking calendar, or write to us on the <a href="/p/contact.html">contact page</a>.</p></noscript>
+</div>
+
+<style>
+.akb { --g: #0E4D3A; --g2: #17644D; --gold: #E9A23B; --clay: #C4552D; --cream: #FBF6EE; --sand: #F3E3C3; --line: #E5DCCB; --muted: #646A63;
+  max-width: 860px; margin: 0 auto; font-size: 16px; line-height: 1.55; }
+.akb h2 { font-size: 21px; margin: 28px 0 12px; color: var(--g); display: flex; align-items: center; gap: 10px; }
+.akb h2 .n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--gold); color: #1F2420; font-size: 16px;
+  display: inline-flex; align-items: center; justify-content: center; }
+.akb .akb-lead { font-size: 17px; margin: 0 0 6px; }
+.akb .akb-types { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 640px) { .akb .akb-types { grid-template-columns: 1fr 1fr; } }
+.akb .akb-type { position: relative; text-align: left; font: inherit; color: inherit; background: #fff; border: 2px solid var(--line);
+  border-radius: 14px; padding: 16px 16px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+.akb .akb-type:hover { border-color: var(--gold); }
+.akb .akb-type:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.akb .akb-type[aria-checked="true"] { border-color: var(--g); background: #F1F7F4; box-shadow: 0 0 0 1px var(--g) inset; }
+.akb .akb-type[aria-checked="true"]::after { content: ""; position: absolute; top: 14px; right: 14px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--g) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23E9A23B' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat; }
+.akb .akb-type b { font-size: 17px; color: var(--g); padding-right: 30px; }
+.akb .akb-meta { display: inline-block; align-self: flex-start; font-size: 13px; font-weight: 700; color: var(--g); background: var(--sand);
+  border-radius: 999px; padding: 2px 10px; }
+.akb .akb-type span.d { color: #2B302C; font-size: 15px; }
+.akb .akb-type span.p { color: var(--muted); font-size: 14px; }
+.akb .akb-chosen { margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid var(--gold); background: var(--cream); border-radius: 0 9px 9px 0; }
+.akb .akb-consent { padding: 18px; border: 1px dashed #CFC3AE; border-radius: 14px; background: var(--cream); }
+.akb .akb-consent p { margin: 0 0 12px; font-size: 14px; color: #3A3F3A; }
+.akb .akb-btn { display: inline-block; padding: 13px 22px; border: 0; border-radius: 999px; background: var(--gold); color: #1F2420;
+  font: inherit; font-weight: 800; cursor: pointer; text-decoration: none; }
+.akb .akb-btn.alt { background: var(--g); color: #fff; }
+.akb .akb-btn.wa { background: #1E8A5A; color: #fff; }
+.akb .akb-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.akb .akb-small { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 12px 0 0; }
+.akb .akb-frame { width: 100%; height: 680px; border: 0; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(31,36,32,.06), 0 6px 18px rgba(31,36,32,.06); }
+.akb .akb-note { font-size: 14px; color: var(--muted); }
+.akb .akb-warn { padding: 12px 14px; border-radius: 9px; background: #F7D9CC; color: #7A2615; font-weight: 600; }
+.akb .akb-help { margin-top: 18px; padding: 16px; border-radius: 14px; background: #fff; border: 1px solid var(--line); }
+.akb ol.akb-next { margin: 0; padding-left: 22px; }
+.akb ol.akb-next li { margin: 0 0 6px; }
+.akb [hidden] { display: none !important; }
+</style>
+
+<script>
+(function () {
+  // ---- SETTINGS: fill these in ----
+  var BOOKING = {
+    all: 'PASTE_YOUR_GOOGLE_BOOKING_PAGE_HERE',  // one booking page for every topic: Google's embed code or its link
+    // Optional, only with a paid Google plan (several booking pages): one booking page per topic. Empty = use "all".
+    intro: '', setup: '', live: '', branding: ''
+  };
+  var WHATSAPP = '';   // your AfroKauf WhatsApp number, e.g. '4915112345678' (no + or spaces)
+  var EMAIL = '';      // your AfroKauf email, e.g. 'termine@afrokauf.de'
+  var PRIVACY_PAGE = '/p/datenschutz.html';
+  // ----------------------------------
+
+  var box = document.getElementById('akb');
+  if (!box) return;
+
+  var TYPES = ['intro', 'setup', 'live', 'branding'];
+  var TX = {
+    en: {
+      lead: 'Talk to AfroKauf in person, free of charge. Choose what the talk is about, then pick a free time in the calendar.',
+      step1: 'What would you like to talk about?', step2: 'Pick a free time', step3: 'What happens next',
+      types: {
+        intro: ['Get to know AfroKauf', '20 min · phone or video', 'For shop owners: what AfroKauf is, what it brings your shop and how to join.', 'Bring: your questions.'],
+        setup: ['Set up my shop page', '30 min · phone, video or in your shop', 'We fill in your free shop page together: opening hours, products, photos and WhatsApp button.', 'Bring: shop photos, opening hours, your 10 best-selling products.'],
+        live: ['Interview on the Friday live show', '20 min planning call', 'Present your shop on our live show. First we plan the questions together.', 'Bring: a product to show and your story in three sentences.'],
+        branding: ['Branding day in my shop', '20 min planning call · the day itself on site', 'We come to your shop and take photos and short videos for your shop page and social media.', 'Bring: an idea of what makes your shop special.']
+      },
+      chosen: 'You chose: ', mention: 'Please mention this topic and your shop name when you book.',
+      pick: 'First choose a topic above.',
+      consent: 'The calendar comes from Google. When you open it, data such as your IP address is sent to Google. More in our ',
+      privacy: 'privacy policy', show: 'Show free times', remember: 'Remember my choice on this device',
+      newtab: 'Open the calendar in a new tab', notset: 'The booking calendar is not switched on yet. Please write to us on WhatsApp or by email.',
+      nofit: 'No time that suits you?', wa: 'Write on WhatsApp', mail: 'Send an email',
+      waText: 'Hello AfroKauf, I would like an appointment about: ',
+      next: ['Pick a free time and enter your name and email.', 'You get a confirmation email with the appointment. For a video call, the Google Meet link is in it.', 'We get ready for your topic, so the time is well used.', 'Can’t come after all? Tell us on WhatsApp or by email, so someone else can take the time.']
+    },
+    de: {
+      lead: 'Sprechen Sie persönlich mit AfroKauf, kostenlos. Wählen Sie das Thema und dann einen freien Termin im Kalender.',
+      step1: 'Worüber möchten Sie sprechen?', step2: 'Freien Termin wählen', step3: 'So geht es weiter',
+      types: {
+        intro: ['AfroKauf kennenlernen', '20 Min. · Telefon oder Video', 'Für Shop-Inhaber: was AfroKauf ist, was es Ihrem Laden bringt und wie Sie mitmachen.', 'Mitbringen: Ihre Fragen.'],
+        setup: ['Meine Shop-Seite einrichten', '30 Min. · Telefon, Video oder im Laden', 'Wir füllen Ihre kostenlose Shop-Seite gemeinsam aus: Öffnungszeiten, Produkte, Fotos und WhatsApp-Button.', 'Mitbringen: Fotos vom Laden, Öffnungszeiten, Ihre 10 meistverkauften Produkte.'],
+        live: ['Interview in der Freitags-Live-Show', '20 Min. Vorgespräch', 'Stellen Sie Ihren Laden in unserer Live-Show vor. Vorher planen wir die Fragen gemeinsam.', 'Mitbringen: ein Produkt zum Zeigen und Ihre Geschichte in drei Sätzen.'],
+        branding: ['Branding-Tag in meinem Laden', '20 Min. Vorgespräch · der Tag selbst vor Ort', 'Wir kommen in Ihren Laden und machen Fotos und kurze Videos für Ihre Shop-Seite und Social Media.', 'Mitbringen: eine Idee, was Ihren Laden besonders macht.']
+      },
+      chosen: 'Ihr Thema: ', mention: 'Bitte nennen Sie das Thema und den Namen Ihres Ladens bei der Buchung.',
+      pick: 'Bitte wählen Sie zuerst oben ein Thema.',
+      consent: 'Der Kalender kommt von Google. Wenn Sie ihn öffnen, werden Daten wie Ihre IP-Adresse an Google übertragen. Mehr in unserer ',
+      privacy: 'Datenschutzerklärung', show: 'Freie Termine anzeigen', remember: 'Meine Wahl auf diesem Gerät merken',
+      newtab: 'Kalender in neuem Tab öffnen', notset: 'Der Buchungskalender ist noch nicht eingeschaltet. Bitte schreiben Sie uns per WhatsApp oder E-Mail.',
+      nofit: 'Kein passender Termin dabei?', wa: 'Per WhatsApp schreiben', mail: 'E-Mail senden',
+      waText: 'Hallo AfroKauf, ich möchte einen Termin zum Thema: ',
+      next: ['Wählen Sie einen freien Termin und geben Sie Name und E-Mail ein.', 'Sie bekommen eine Bestätigung per E-Mail. Bei einem Videotermin steht der Google-Meet-Link darin.', 'Wir bereiten uns auf Ihr Thema vor, damit die Zeit gut genutzt ist.', 'Sie können doch nicht? Sagen Sie uns per WhatsApp oder E-Mail Bescheid, damit jemand anderes den Termin nehmen kann.']
+    },
+    fr: {
+      lead: 'Parlez à AfroKauf en personne, gratuitement. Choisissez le sujet, puis un créneau libre dans le calendrier.',
+      step1: 'De quoi voulez-vous parler ?', step2: 'Choisissez un créneau libre', step3: 'Et ensuite ?',
+      types: {
+        intro: ['Découvrir AfroKauf', '20 min · téléphone ou vidéo', 'Pour les propriétaires de boutique : ce qu’est AfroKauf, ce qu’il apporte à votre boutique et comment nous rejoindre.', 'À prévoir : vos questions.'],
+        setup: ['Créer ma page boutique', '30 min · téléphone, vidéo ou en boutique', 'Nous remplissons ensemble votre page gratuite : horaires, produits, photos et bouton WhatsApp.', 'À prévoir : photos de la boutique, horaires, vos 10 produits les plus vendus.'],
+        live: ['Interview dans l’émission du vendredi', '20 min de préparation', 'Présentez votre boutique dans notre émission en direct. Nous préparons d’abord les questions ensemble.', 'À prévoir : un produit à montrer et votre histoire en trois phrases.'],
+        branding: ['Journée image dans ma boutique', '20 min de préparation · la journée sur place', 'Nous venons dans votre boutique pour des photos et de courtes vidéos pour votre page et les réseaux sociaux.', 'À prévoir : une idée de ce qui rend votre boutique unique.']
+      },
+      chosen: 'Votre sujet : ', mention: 'Merci d’indiquer ce sujet et le nom de votre boutique lors de la réservation.',
+      pick: 'Choisissez d’abord un sujet ci-dessus.',
+      consent: 'Le calendrier est fourni par Google. En l’ouvrant, des données comme votre adresse IP sont transmises à Google. Plus d’infos dans notre ',
+      privacy: 'politique de confidentialité', show: 'Afficher les créneaux libres', remember: 'Mémoriser mon choix sur cet appareil',
+      newtab: 'Ouvrir le calendrier dans un nouvel onglet', notset: 'Le calendrier de réservation n’est pas encore activé. Écrivez-nous sur WhatsApp ou par e-mail.',
+      nofit: 'Aucun créneau ne vous convient ?', wa: 'Écrire sur WhatsApp', mail: 'Envoyer un e-mail',
+      waText: 'Bonjour AfroKauf, je voudrais un rendez-vous pour : ',
+      next: ['Choisissez un créneau libre et indiquez votre nom et votre e-mail.', 'Vous recevez un e-mail de confirmation. Pour un appel vidéo, le lien Google Meet s’y trouve.', 'Nous préparons votre sujet pour bien utiliser ce temps.', 'Vous ne pouvez plus venir ? Prévenez-nous sur WhatsApp ou par e-mail, pour que quelqu’un d’autre puisse prendre le créneau.']
+    }
+  };
+
+  // language: same order as the site's language button (?lang=, saved choice, page language, browser)
+  function pickLang() {
+    var c = [], m = /[?&]lang=([a-z]{2})/i.exec(location.search);
+    if (m) c.push(m[1]);
+    try { c.push(localStorage.getItem('ak-lang') || ''); } catch (e) {}
+    c.push(document.documentElement.lang || '', navigator.language || '');
+    for (var i = 0; i < c.length; i++) { var k = String(c[i]).slice(0, 2).toLowerCase(); if (TX[k]) return k; }
+    return 'de';
+  }
+  var L = pickLang(), t = TX[L];
+  var CONSENT_KEY = 'ak-book-google';
+  var chosen = '';
+  try { var h = /[?&#]topic=([a-z]+)/.exec(location.search + location.hash); if (h && TYPES.indexOf(h[1]) > -1) chosen = h[1]; } catch (e) {}
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function heading(n, text) { var h = el('h2'); h.appendChild(el('span', 'n', String(n))); h.appendChild(document.createTextNode(text)); return h; }
+
+  // the booking page: Google's embed code, or its link
+  function bookingUrl(topic) {
+    var raw = String((topic && BOOKING[topic]) || BOOKING.all || '').trim();
+    if (!raw || /^PASTE_/.test(raw)) return null;
+    var m = /src\s*=\s*["']([^"']+)["']/i.exec(raw);
+    var url = (m ? m[1] : raw).replace(/&amp;/g, '&');
+    if (!/^https:\/\//i.test(url)) return null;
+    // only the long calendar.google.com address can be shown inside the page; short links open in a new tab
+    var embed = /^https:\/\/calendar\.google\.com\/calendar\/appointments\//i.test(url);
+    if (embed && !/[?&]gv=true/.test(url)) url += (url.indexOf('?') > -1 ? '&' : '?') + 'gv=true';
+    return { url: url, embed: embed };
+  }
+
+  box.appendChild(el('p', 'akb-lead', t.lead));
+
+  // 1. topic
+  box.appendChild(heading(1, t.step1));
+  var types = el('div', 'akb-types'); types.setAttribute('role', 'radiogroup'); types.setAttribute('aria-label', t.step1);
+  TYPES.forEach(function (k) {
+    var d = t.types[k], b = el('button', 'akb-type');
+    b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('data-topic', k);
+    b.appendChild(el('b', '', d[0])); b.appendChild(el('span', 'akb-meta', d[1]));
+    b.appendChild(el('span', 'd', d[2])); b.appendChild(el('span', 'p', d[3]));
+    b.addEventListener('click', function () { choose(k, true); });
+    types.appendChild(b);
+  });
+  box.appendChild(types);
+
+  // 2. calendar
+  var h2 = heading(2, t.step2); h2.id = 'akb-cal'; box.appendChild(h2);
+  var chosenBox = el('p', 'akb-chosen'); box.appendChild(chosenBox);
+  var calBox = el('div'); box.appendChild(calBox);
+
+  // help: no time fits
+  var help = el('div', 'akb-help');
+  help.appendChild(el('p', '', t.nofit)).style.margin = '0 0 10px';
+  help.firstChild.style.fontWeight = '700';
+  var row = el('div', 'akb-row'); help.appendChild(row);
+  var waBtn = el('a', 'akb-btn wa', t.wa), mailBtn = el('a', 'akb-btn alt', t.mail);
+  waBtn.target = '_blank'; waBtn.rel = 'noopener';
+  if (WHATSAPP) row.appendChild(waBtn);
+  if (EMAIL) row.appendChild(mailBtn);
+  if (!WHATSAPP && !EMAIL) { var c = el('a', 'akb-btn alt', t.mail); c.href = '/p/contact.html'; row.appendChild(c); }
+  box.appendChild(help);
+
+  // 3. next
+  box.appendChild(heading(3, t.step3));
+  var ol = el('ol', 'akb-next');
+  t.next.forEach(function (s) { ol.appendChild(el('li', '', s)); });
+  box.appendChild(ol);
+
+  function consentGiven() { try { return localStorage.getItem(CONSENT_KEY) === 'yes'; } catch (e) { return false; } }
+
+  function renderCalendar(open) {
+    calBox.innerHTML = '';
+    if (!chosen) { calBox.appendChild(el('p', 'akb-note', t.pick)); return; }
+    var b = bookingUrl(chosen);
+    if (!b) { calBox.appendChild(el('p', 'akb-warn', t.notset)); return; }
+    if (open && b.embed) {
+      var f = document.createElement('iframe');
+      f.className = 'akb-frame'; f.src = b.url; f.title = t.step2; f.loading = 'lazy';
+      calBox.appendChild(f);
+      var a = el('a', '', t.newtab); a.href = b.url.replace(/[?&]gv=true/, ''); a.target = '_blank'; a.rel = 'noopener';
+      var p = el('p', 'akb-note'); p.appendChild(a); calBox.appendChild(p);
+      return;
+    }
+    var cbox = el('div', 'akb-consent');
+    var p2 = el('p', '', t.consent);
+    var pl = el('a', '', t.privacy); pl.href = PRIVACY_PAGE; p2.appendChild(pl); p2.appendChild(document.createTextNode('.'));
+    cbox.appendChild(p2);
+    var r = el('div', 'akb-row'); cbox.appendChild(r);
+    if (b.embed) {
+      var show = el('button', 'akb-btn', t.show); show.type = 'button'; r.appendChild(show);
+      var lab = el('label', 'akb-small'), cb = document.createElement('input'); cb.type = 'checkbox';
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(t.remember)); cbox.appendChild(lab);
+      show.addEventListener('click', function () {
+        if (cb.checked) { try { localStorage.setItem(CONSENT_KEY, 'yes'); } catch (e) {} }
+        renderCalendar(true);
+      });
+    } else {
+      var go = el('a', 'akb-btn', t.newtab); go.href = b.url; go.target = '_blank'; go.rel = 'noopener'; r.appendChild(go);
+    }
+    calBox.appendChild(cbox);
+  }
+
+  function choose(k, scroll) {
+    chosen = k;
+    [].forEach.call(types.children, function (b) { b.setAttribute('aria-checked', b.getAttribute('data-topic') === k ? 'true' : 'false'); });
+    var name = t.types[k][0];
+    chosenBox.hidden = false;
+    chosenBox.textContent = '';
+    chosenBox.appendChild(el('b', '', t.chosen + name));
+    // with one booking page for all topics, the topic has to be named when booking
+    if (!BOOKING[k]) chosenBox.appendChild(document.createTextNode(' ' + t.mention));
+    waBtn.href = 'https://wa.me/' + WHATSAPP.replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent(t.waText + name);
+    mailBtn.href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent('AfroKauf – ' + name);
+    renderCalendar(consentGiven());
+    if (scroll && h2.scrollIntoView) h2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  [].forEach.call(types.children, function (b) { b.setAttribute('aria-checked', 'false'); });
+  chosenBox.hidden = true;
+  waBtn.href = 'https://wa.me/' + WHATSAPP.replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent(t.waText);
+  mailBtn.href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent('AfroKauf');
+  if (chosen) choose(chosen, false); else renderCalendar(false);
+})();
+</script>

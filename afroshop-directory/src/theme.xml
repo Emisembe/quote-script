@@ -622,6 +622,8 @@ Page not found - <data:blog.title/>
 <dd>Every shop is independent. AfroKauf checks each shop before its page goes live and shows it in one place.</dd>
 <dt>I own a shop. How do I get listed?</dt>
 <dd>Fill in the form on <a href="/p/list-your-shop.html">List your shop</a>. The basic listing is free and usually live within 2 working days.</dd>
+<dt>Can I talk to someone from AfroKauf?</dt>
+<dd><a href="/p/termin-buchen.html">Book a time</a> for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop.</dd>
 <dt>Something on a shop page is wrong. What can I do?</dt>
 <dd>Tap "Report wrong information" on the shop page, or <a href="/p/contact.html">write to us</a>. We fix it quickly.</dd>
 </dl>]]></b:widget-setting>
@@ -755,6 +757,7 @@ price_note: Prices incl. VAT. Pay and pick up in the shop.]]></b:widget-setting>
           <b:widget-settings>
             <b:widget-setting name='content'><![CDATA[<ul>
 <li><a href="/p/list-your-shop.html">List your shop</a></li>
+<li><a href="/p/termin-buchen.html">Book a time</a></li>
 <li><a href="/search/label/Events">Seminars</a></li>
 <li><a href="/p/contact.html">Contact</a></li>
 </ul>]]></b:widget-setting>
