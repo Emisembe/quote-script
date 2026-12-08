@@ -1,0 +1,22 @@
+<!doctype html><html lang="{{LANG}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{OFFLINE_TITLE}}</title><style>*{box-sizing:border-box}html,body{margin:0;background:{{BACKGROUND}};color:#1d2b25;font:16px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:{{PRIMARY}};color:#fff;padding:22px 18px 18px;border-bottom:6px solid {{ACCENT}};display:flex;align-items:center;gap:12px}header b{font-size:20px;flex:1}header svg,header img{width:54px;height:54px;flex:none}
+main{padding:20px 18px;max-width:520px;margin:0 auto}h1{font-size:21px;color:{{PRIMARY}};margin:4px 0 10px}p{margin:0 0 14px}
+button{width:100%;border:0;border-radius:12px;padding:15px;font:600 16px inherit;font-family:inherit;cursor:pointer;margin:6px 0}
+.primary{background:{{ACCENT}};color:#1d2b25}.ghost{background:#fff;color:{{PRIMARY}};border:2px solid {{PRIMARY}}}
+input{width:100%;padding:13px;border:1px solid #cfc6b5;border-radius:10px;font:15px inherit;font-family:inherit;background:#fff}
+.msg{padding:12px;border-radius:10px;margin:12px 0}.err{background:#fbe3dc;color:#8a2f17}.ok{background:#dff0e6;color:#0E4D3A}
+small{color:#5b6a63;display:block;margin-top:18px}.or{text-align:center;color:#5b6a63;margin:14px 0 8px}</style></head><body>
+<header><b>{{APP_NAME}}</b>{{LOGO}}</header>
+<main>
+  <h1>{{OFFLINE_TITLE}}</h1>
+  <p>{{OFFLINE_TEXT}}</p>
+  <button class="primary" id="retry">{{RETRY_BUTTON}}</button>
+  <button class="ghost" id="change">{{CHANGE_BUTTON}}</button>
+</main>
+<script src="bridge.js"></script>
+<script>
+document.getElementById('retry').onclick = function () { bridge('retry'); };
+bridge('info').then(function (r) { if (r.fixed) document.getElementById('change').style.display = 'none'; });
+document.getElementById('change').onclick = function () { if (confirm('{{CHANGE_CONFIRM}}')) bridge('disconnect'); };
+</script></body></html>
