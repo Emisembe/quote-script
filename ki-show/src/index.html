@@ -37,6 +37,7 @@
       </div>
       <div class="caption" id="caption" aria-live="polite"></div>
       <div class="beat" id="beat" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="beat-ring" cx="50" cy="50" r="44"/></svg><span>Breathe</span></div>
+      <div class="brb" id="brb" hidden><b>Be right back</b><span>Drop your name and birthdate in the chat while we are away</span></div>
       <div class="disclaimer">For reflection and entertainment only · not advice</div>
     </div>
 
@@ -53,6 +54,22 @@
       <span class="sep"></span>
       <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture. To come back: move the mouse and click Exit, or press Esc.">Clean view</button>
       <span class="status" id="status" role="status">Ready</span>
+    </div>
+
+    <!-- Host talk: works between readings and during them. During a reading the host finishes
+         the sentence, the other host says it, then the reading carries on where it stopped. -->
+    <div class="transport talk" id="talk">
+      <span class="talk-label" title="During a reading, the host finishes the sentence, handles this, then goes back to where they were">Host talk</span>
+      <button class="btn ghost" type="button" data-talk="join" title="Explain the four ways to get a reading: person, pair, question, card (J)">How to join</button>
+      <button class="btn ghost" type="button" data-talk="pair" title="Invite pairs: partners, friends, family, work, conflict">Pair invite</button>
+      <button class="btn ghost" type="button" data-talk="engage" title="Ask the chat a fun question">Engage chat</button>
+      <button class="btn ghost" type="button" data-talk="thanks" title="Thank the chat">Thank chat</button>
+      <button class="btn ghost" type="button" data-talk="brb" title="Say you'll be right back and pause; press Resume to come back (B)">Short break</button>
+      <form class="say-box" id="say-form" autocomplete="off">
+        <input id="say-text" type="text" maxlength="600" placeholder="Type anything for a host to say…" aria-label="Words for a host to say">
+        <select id="say-who" aria-label="Who says it"><option value="auto">Auto</option><option value="lady">Amara</option><option value="guy">Kwame</option></select>
+        <button class="btn primary" type="submit">Say it</button>
+      </form>
     </div>
   </main>
 
@@ -102,6 +119,12 @@
           <button type="button" data-look="lifelike" aria-pressed="false">Lifelike</button>
         </div>
       </div>
+      <div class="field">Size on stage
+        <div class="seg" id="host-size" role="group" aria-label="Host size">
+          <button type="button" data-size="normal" aria-pressed="true">Normal</button>
+          <button type="button" data-size="large" aria-pressed="false">Large</button>
+        </div>
+      </div>
       <label class="field">Who speaks
         <select id="speaker-mode">
           <option value="cohost">Co-hosting (lead reads, partner reacts and closes)</option>
@@ -129,7 +152,7 @@
       <label class="check"><input type="checkbox" id="set-reminder"> Spoken reflection reminder every 5 readings</label>
       <label class="check"><input type="checkbox" id="set-captions"> Show captions on stage</label>
       <label class="check"><input type="checkbox" id="set-silent"> Captions only (no voice)</label>
-      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p><p>To leave clean view: move the mouse and click "Exit clean view" (it shows for a few seconds, then hides so viewers never see it), or press <kbd>Esc</kbd> or <kbd>H</kbd>, or double-click the stage.</p></div>
+      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view · <kbd>J</kbd> how to join · <kbd>B</kbd> short break</p><p>During a reading, the Host talk buttons and "Ask chat to wait" do not cut anyone off: the host finishes the sentence, the other host handles it, then the reading carries on from where it stopped.</p><p>To leave clean view: move the mouse and click "Exit clean view" (it shows for a few seconds, then hides so viewers never see it), or press <kbd>Esc</kbd> or <kbd>H</kbd>, or double-click the stage.</p></div>
     </section>
 
     <section class="tabpanel" id="tab-script" hidden>

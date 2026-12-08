@@ -221,3 +221,33 @@ body.clean:not(.clean-awake) { cursor: none; }
 .ki-sil, .ki-sil * { fill: #fff; stroke: #fff; fill-opacity: 1; stroke-opacity: 1; opacity: 1; filter: none; }
 .ki-sil.ki-dark, .ki-sil.ki-dark * { fill: #000; stroke: #000; }
 .ki-sil [fill="none"] { fill: none; }
+
+/* Host talk row: chat-facing moments and the free-text Say box. */
+.transport.talk { margin-top: 8px; }
+.talk-label { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-right: 2px; cursor: help; }
+.say-box { display: flex; gap: 8px; flex: 1 1 340px; min-width: 0; }
+.say-box input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: #0B0F18; color: var(--ink); font: 15px var(--sans); }
+.say-box select { padding: 8px; border-radius: 10px; border: 1px solid var(--line-2); background: #0B0F18; color: var(--ink); font: 14px var(--sans); }
+@media (max-width: 700px) { .say-box { flex-basis: 100%; } }
+
+/* Short break: a calm card over the stage. */
+.brb { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; gap: 1cqw; text-align: center; background: radial-gradient(60% 60% at 50% 45%, #1B2338EE, #070A11F5); }
+.brb[hidden] { display: none; }
+.brb b { font: 700 5cqw/1 var(--serif); color: var(--gold); letter-spacing: .02em; }
+.brb span { font-size: 1.6cqw; color: var(--ink-2); }
+
+/* Large hosts: bigger frames, the centre and lower third move to make room. */
+.stage[data-size="large"] .host-frame { top: 6.4cqw; width: 34cqw; height: 38cqw; }
+.stage[data-size="large"] .center { left: 37cqw; right: 37cqw; top: 6.4cqw; height: 32.6cqw; }
+.stage[data-size="large"] .layers { left: 36cqw; right: 36cqw; top: 40.4cqw; gap: 1cqw; }
+.stage[data-size="large"] .lower-third { top: 45.3cqw; padding: .6cqw 1.4cqw; }
+.stage[data-size="large"] .lower-third b { font-size: 1.8cqw; }
+.stage[data-size="large"] .caption { top: 49.6cqw; bottom: 1.2cqw; font-size: 1.7cqw; line-height: 1.32; }
+.stage[data-size="large"] .disclaimer { bottom: auto; top: 4.6cqw; }
+.stage[data-size="large"] .beat { top: 23cqw; }
+.stage[data-size="large"].solo .host-frame { left: 2.4cqw; width: 37cqw; height: 38cqw; }
+.stage[data-size="large"].solo .center, .stage[data-size="large"].solo .layers { left: 42cqw; right: 2.4cqw; }
+#say-form input { flex: 1 1 220px; width: auto; min-width: 120px; }
+#say-form select { flex: 0 0 auto; width: auto; max-width: 140px; }
+#say-form button { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 700px) { #say-form { flex-wrap: wrap; } #say-form input { flex-basis: 100%; } #say-form select { flex: 1 1 auto; max-width: none; } }

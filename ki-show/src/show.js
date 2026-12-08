@@ -80,28 +80,32 @@
       hosts[k].setSpeaking(k === key);
     });
   }
-  async function say(hostKey, text, logLabel) {
+  async function say(hostKey, text, logLabel, ctl) {
     if (stopAll || !text) return 'cancelled';
     const h = S.hosts[hostKey];
     hosts[hostKey].setRate(h.rate);
-    logLine(hostKey, text, logLabel);
-    const res = await V.speak(text, {
+    if (!(ctl && ctl.noLog)) logLine(hostKey, text, logLabel);
+    const opts = {
+      shouldYield: ctl && ctl.yieldable ? () => interrupts.length > 0 && !stopAll : undefined,
       voiceURI: h.voice, rate: h.rate, pitch: h.pitch, volume: h.volume,
       onStart: () => setSpeaker(hostKey),
       onChunk: c => captionChunk(hostKey, c),
       onWord: (w, i) => { hosts[hostKey].word(w); captionWord(i); },
       onVoiceError: () => { if (!voiceWarned) { voiceWarned = true; toast(`${h.name}'s voice is not available (offline?). Showing captions instead.`); status('Voice unavailable: captions only'); } }
-    });
+    };
+    const res = await V.speak(text, opts);
+    if (ctl) ctl.rest = opts.rest;
     setSpeaker(null);
     return res;
   }
+  let inBeat = false;
   async function beat(seconds) {
     const el = $('#beat'), ring = el.querySelector('.beat-ring');
-    el.hidden = false;
+    el.hidden = false; inBeat = true;
     ring.style.transition = 'none'; ring.style.strokeDashoffset = '0';
     requestAnimationFrame(() => { ring.style.transition = `stroke-dashoffset ${seconds}s linear`; ring.style.strokeDashoffset = '276.5'; });
     const r = await V.pause(seconds * 1000);
-    el.hidden = true;
+    el.hidden = true; inBeat = false;
     return r;
   }
 
@@ -154,13 +158,84 @@
     const el = $('#script'); el.innerHTML = scriptHTML.join(''); el.scrollTop = el.scrollHeight;
   }
 
+  // ---------- interruptions and host talk ----------
+  // A button pressed during a reading waits for the end of the current sentence. The other host
+  // (or the same one, if alone on stage) handles it, then the reader explains the way back and
+  // carries on from exactly where they stopped. Pressed between readings, it is said straight away.
+  const interrupts = [];
+  let ctx = null, breakOn = false, talkToggle = 0;
+  const TALK_LABEL = { hold: 'Ask chat to wait', next: 'Call for next', join: 'How to join', pair: 'Pair invite', engage: 'Engage chat', thanks: 'Thank chat', brb: 'Short break', say: 'Your message' };
+  const spokenName = rd => rd.kind === 'question' && !/\w/.test(rd.title.replace(/question from chat/i, '')) ? 'the question from the chat' : rd.title.split(' · ')[0];
+  function interrupt(it) {
+    if (!busy) { runTalk(it); return; }
+    if (!ctx) { toast('One moment, the hosts are speaking. Try again when they finish.'); return; }
+    interrupts.push(it);
+    status(`Next: ${TALK_LABEL[it.key]}, after this sentence`);
+    toast(`${TALK_LABEL[it.key]}: after this sentence`);
+    if (inBeat) V.cancel();
+  }
+  // Who speaks for a host-talk moment: a named seat, else the helper (mid-reading) or alternating hosts.
+  function talkHost(choice, helper) {
+    if (S.stage !== 'both') return S.stage;
+    if (choice === 'lady' || choice === 'guy') return choice;
+    if (helper) return helper;
+    if (S.speaker === 'lady' || S.speaker === 'guy') return S.speaker;
+    return talkToggle++ % 2 ? 'guy' : 'lady';
+  }
+  async function shortBreak() {
+    breakOn = true; $('#brb').hidden = false;
+    $('#btn-pause').textContent = 'Resume'; $('#btn-pause').classList.add('on');
+    status('Short break · press Resume (P) to come back');
+    while (breakOn && !stopAll) await new Promise(r => setTimeout(r, 200));
+    breakOn = false; $('#brb').hidden = true;
+    $('#btn-pause').textContent = 'Pause'; $('#btn-pause').classList.remove('on');
+  }
+  async function performTalk(it, helper, guest) {
+    const who = talkHost(it.host, helper);
+    if (it.key === 'say') return say(who, it.text, 'Host message');
+    if (it.key === 'brb') { await say(who, R.line('brb')); if (!stopAll) await shortBreak(); if (!stopAll) await say(who, R.line('welcomeBack')); return; }
+    const key = it.key === 'hold' ? (guest ? 'holdMid' : 'hold') : it.key === 'next' ? (guest ? 'nextMid' : 'next') : it.key === 'pair' ? 'pairInvite' : it.key;
+    return say(who, R.line(key, { name: guest || 'our next guest' }), TALK_LABEL[it.key]);
+  }
+  // Between readings: say it now.
+  async function runTalk(it) {
+    busy = true; stopAll = false;
+    try { await performTalk(it, null, null); } finally { clearCaption(); setSpeaker(null); busy = false; stopAll = false; status('Ready'); }
+  }
+  // During a reading: handle everything waiting, then lead back into the reading.
+  async function handleInterrupts() {
+    if (!ctx || !interrupts.length || ctx.handling) return;
+    ctx.handling = true;
+    const { rd } = ctx, reader = ctx.who, helper = S.stage === 'both' ? other(reader) : reader, name = spokenName(rd);
+    while (interrupts.length && !stopAll) await performTalk(interrupts.shift(), helper, name);
+    if (!stopAll && !ctx.done) {
+      const sec = ctx.layer >= 0 ? rd.sections[ctx.layer] : null;
+      await say(reader, sec ? R.line('resume', { name, layer: sec.label.toLowerCase() + ' layer' }) : R.line('resumeStart', { name }));
+    }
+    ctx.handling = false;
+    if (!stopAll) status(`Reading: ${rd.title}`);
+  }
+  // Read one line of the reading; if interrupted, handle it and continue from the next sentence.
+  async function sayLine(who, text, label) {
+    let rest = text, lab = label, first = true;
+    if (ctx) ctx.who = who;
+    while (rest) {
+      const ctl = { yieldable: true, noLog: !first };
+      const r = await say(who, rest, lab, ctl); lab = null; first = false;
+      if (r === 'yield') { await handleInterrupts(); rest = ctl.rest; continue; }
+      if (r === 'done' && interrupts.length) await handleInterrupts();
+      return r;
+    }
+    return 'done';
+  }
+
   // ---------- the reading flow ----------
   async function runReading(item) {
     if (busy) return;
     try { await performReading(item); }
     catch (err) {
       // Never leave the show stuck mid-reading.
-      console.error(err); V.cancel(); setSpeaker(null); clearCaption(); $('#beat').hidden = true;
+      console.error(err); V.cancel(); setSpeaker(null); clearCaption(); $('#beat').hidden = true; ctx = null; interrupts.length = 0;
       item.status = 'waiting'; saveQueue(); renderQueue(); busy = false; stopAll = false;
       status('Something went wrong with that reading. It is back in the queue.');
     }
@@ -175,37 +250,42 @@
     leadToggle++;
     renderVisual(rd); renderLayers(rd, -1);
     status(`Reading: ${rd.title}`);
-    const name = rd.kind === 'pair' ? rd.title : rd.title;
-    if (lastTitle && Date.now() - lastEnd < 10 * 60 * 1000) await say(cast.lead, R.line('handoff', { prev: lastTitle, next: rd.title }));
-    if (S.hold && rd.kind !== 'card') await say(cast.partner, R.line('hold', { name }));
-    await say(cast.lead, rd.intro, 'Intro');
+    const name = spokenName(rd);
+    ctx = { rd, cast, layer: -1, who: cast.lead, handling: false, done: false };
+    if (lastTitle && Date.now() - lastEnd < 10 * 60 * 1000) await sayLine(cast.lead, R.line('handoff', { prev: lastTitle, next: name }));
+    if (S.hold && rd.kind !== 'card') await sayLine(cast.partner, R.line('hold', { name }));
+    await sayLine(cast.lead, rd.intro, 'Intro');
     for (let i = 0; i < rd.sections.length && !stopAll; i++) {
       skipLayer = false;
       renderLayers(rd, i);
       const sec = rd.sections[i], who = cast.layers[i];
+      ctx.layer = i; ctx.who = who;
       let first = true;
       for (const ln of sec.lines) {
-        const r = await say(who, ln, first ? sec.label : null); first = false;
+        const r = await sayLine(who, ln, first ? sec.label : null); first = false;
         if (stopAll || skipLayer || r === 'cancelled') break;
       }
       if (stopAll) break;
       // After a skip, go straight to the next layer: no reaction, prompt or beat.
       if (i < rd.sections.length - 1 && !skipLayer) {
-        if (S.react && S.stage === 'both' && S.speaker === 'cohost' && Math.random() < 0.75) await say(other(who), R.line('react'));
-        if (S.prompts && i === 1) await say(cast.lead, R.line('beat'));
-        if (S.beats && !stopAll) { status(`Beat · ${rd.title}`); await beat(S.beatLen); status(`Reading: ${rd.title}`); }
+        if (S.react && S.stage === 'both' && S.speaker === 'cohost' && Math.random() < 0.75) { await sayLine(other(who), R.line('react')); ctx.who = who; }
+        if (S.prompts && i === 1) { await sayLine(cast.lead, R.line('beat')); ctx.who = who; }
+        if (S.beats && !stopAll) { status(`Beat · ${rd.title}`); await beat(S.beatLen); status(`Reading: ${rd.title}`); if (interrupts.length) await handleInterrupts(); }
       }
     }
-    if (!stopAll && item.entry.report) await say(cast.partner, R.line('report', { name: rd.title }));
+    ctx.done = true;
+    if (!stopAll && item.entry.report) await sayLine(cast.partner, R.line('report', { name }));
     readCount++;
-    if (!stopAll && S.reminder && readCount % 5 === 0) await say(cast.partner, R.LINES.disclaimer);
+    if (!stopAll && S.reminder && readCount % 5 === 0) await sayLine(cast.partner, R.LINES.disclaimer);
+    if (!stopAll && interrupts.length) await handleInterrupts();
+    ctx = null; interrupts.length = 0;
     item.status = stopAll ? 'waiting' : 'done';
     saveQueue(); renderQueue();
     renderLayers(rd, stopAll ? -1 : rd.sections.length);
     clearCaption(); setSpeaker(null);
     busy = false;
     const wasStopped = stopAll; stopAll = false;
-    if (!wasStopped) { lastTitle = rd.title; lastEnd = Date.now(); }
+    if (!wasStopped) { lastTitle = name; lastEnd = Date.now(); }
     status(wasStopped ? 'Stopped' : `Finished: ${rd.title}`);
     if (!wasStopped && S.auto && queue.some(q => q.status === 'waiting')) { await V.pause(1500); if (!busy) readNext(); }
   }
@@ -215,10 +295,11 @@
     if (!item) { toast('The queue is empty. Add a name, pair, question or card.'); return; }
     runReading(item);
   }
-  function stop() { stopAll = true; V.cancel(); setSpeaker(null); $('#beat').hidden = true; clearCaption(); $('#btn-pause').textContent = 'Pause'; status('Stopped'); }
+  function stop() { stopAll = true; interrupts.length = 0; breakOn = false; $('#brb').hidden = true; V.cancel(); setSpeaker(null); $('#beat').hidden = true; clearCaption(); $('#btn-pause').textContent = 'Pause'; status('Stopped'); }
   function skip() { if (!busy) return; skipLayer = true; V.cancel(); $('#beat').hidden = true; }
-  function togglePause() { V.setPaused(!V.paused); $('#btn-pause').textContent = V.paused ? 'Resume' : 'Pause'; $('#btn-pause').classList.toggle('on', V.paused); status(V.paused ? 'Paused' : 'Resumed'); }
+  function togglePause() { if (breakOn) { breakOn = false; status('Back from the break'); return; } V.setPaused(!V.paused); $('#btn-pause').textContent = V.paused ? 'Resume' : 'Pause'; $('#btn-pause').classList.toggle('on', V.paused); status(V.paused ? 'Paused' : 'Resumed'); }
   async function oneLiner(key, vars) {
+    if (busy && ctx && (key === 'hold' || key === 'next')) { interrupt({ key }); return; }
     if (busy) { toast('Wait for the reading to finish, or Stop it first.'); return; }
     busy = true; stopAll = false;
     // The lead host opens and closes; in co-hosting mode the partner handles chat requests.
@@ -298,7 +379,7 @@
     if (entryType === 'person') f.innerHTML = personFields('', '') + `<label class="field">Question (optional)<input type="text" name="question" placeholder="For example: What kind of partner suits me?"></label>` + actions;
     if (entryType === 'pair') f.innerHTML = personFields('a', 'Person one') + personFields('b', 'Person two') + `<label class="field">Reading type<select name="mode">${Object.entries(R.PAIR_MODES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>` + actions;
     if (entryType === 'question') f.innerHTML = `<label class="field">Question<input type="text" name="question" placeholder="Type the question from chat"></label><div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Birthdate (optional)<input type="text" name="date" placeholder="15.09.1990"></label></div><p class="hint">With a birthdate the answer uses their chart; without one, a card is drawn.</p>` + actions;
-    if (entryType === 'card') f.innerHTML = `<div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Card<select name="card"><option value="">Draw at random</option>${KC.CARDS.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('')}</select></label></div><label class="field">Question (optional)<input type="text" name="question"></label>` + actions;
+    if (entryType === 'card') f.innerHTML = `<div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Card<select name="card"><option value="">Draw at random</option>${KC.CARDS.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('')}</select></label></div><label class="field">Birthdate (optional)<input type="text" name="date" placeholder="15.09.1990"></label><label class="field">Question (optional)<input type="text" name="question"></label><p class="hint">With a name and birthdate, the card is read for them personally (their Sun and Moon).</p>` + actions;
     f.querySelectorAll('[data-place]').forEach(attachPlace);
     $('#form-error').hidden = true;
   }
@@ -348,7 +429,12 @@
         const date = raw ? R.parseDate(raw) : null; if (raw && !date) throw new Error('That birthdate was not recognised. Try 15.09.1990.');
         entry = { type: 'question', question: q, name, person: date ? { name: name || 'our guest', date } : null };
       }
-      if (entryType === 'card') entry = { type: 'card', name: (fd.get('name') || '').trim(), question: (fd.get('question') || '').trim(), card: fd.get('card') === '' ? null : +fd.get('card') };
+      if (entryType === 'card') {
+        const name = (fd.get('name') || '').trim(), raw = (fd.get('date') || '').trim();
+        const date = raw ? R.parseDate(raw) : null; if (raw && !date) throw new Error('That birthdate was not recognised. Try 15.09.1990.');
+        entry = { type: 'card', name, question: (fd.get('question') || '').trim(), card: fd.get('card') === '' ? null : +fd.get('card') };
+        if (date) entry.person = { name: name || 'our guest', date };
+      }
     } catch (err) { const el = $('#form-error'); el.textContent = err.message; el.hidden = false; return; }
     if (fd.get('depth')) entry.depth = fd.get('depth');
     if (fd.get('report')) entry.report = true;
@@ -436,6 +522,10 @@
     document.querySelectorAll('#host-look button').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === S.look));
   });
   document.querySelectorAll('#host-look button').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === S.look));
+  $('#host-size').addEventListener('click', e => {
+    const b = e.target.closest('[data-size]'); if (!b) return;
+    S.hostSize = b.dataset.size; saveSettings(); applyShow();
+  });
   $('#on-stage').addEventListener('click', e => {
     const b = e.target.closest('[data-stage]'); if (!b) return;
     S.stage = b.dataset.stage; saveSettings(); applyShow();
@@ -458,6 +548,9 @@
     document.querySelectorAll('#on-stage button').forEach(b => b.setAttribute('aria-pressed', b.dataset.stage === S.stage));
     $('#on-stage [data-stage=lady]').textContent = `${S.hosts.lady.name} only`;
     $('#on-stage [data-stage=guy]').textContent = `${S.hosts.guy.name} only`;
+    $('#say-who [value=lady]').textContent = S.hosts.lady.name; $('#say-who [value=guy]').textContent = S.hosts.guy.name;
+    $('#stage').dataset.size = S.hostSize || 'normal';
+    document.querySelectorAll('#host-size button').forEach(b => b.setAttribute('aria-pressed', b.dataset.size === (S.hostSize || 'normal')));
     $('#speaker-mode').disabled = S.stage !== 'both';
     $('#speaker-mode option[value=lady]').textContent = `${S.hosts.lady.name} only (left seat)`;
     $('#speaker-mode option[value=guy]').textContent = `${S.hosts.guy.name} only (right seat)`;
@@ -508,9 +601,17 @@
   const ACT = { next: readNext, pause: togglePause, skip, stop, hold: () => oneLiner('hold', { name: currentName() }), call: () => oneLiner('next'), open: () => oneLiner('open'), close: () => oneLiner('close'), clean: toggleClean };
   const currentName = () => (queue.find(q => q.status === 'reading') || queue.find(q => q.status === 'waiting') || { label: 'our next guest' }).label.split(' · ')[0];
   $('#transport').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](); });
+  $('#talk').addEventListener('click', e => { const b = e.target.closest('[data-talk]'); if (b) interrupt({ key: b.dataset.talk }); });
+  $('#say-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('#say-text').value.trim(); if (!text) { $('#say-text').focus(); return; }
+    interrupt({ key: 'say', text, host: $('#say-who').value });
+    $('#say-text').value = '';
+  });
   document.addEventListener('keydown', e => {
     if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (k === 'j' || k === 'b') { e.preventDefault(); interrupt({ key: k === 'j' ? 'join' : 'brb' }); return; }
     const map = { n: 'next', p: 'pause', s: 'skip', escape: 'stop', w: 'hold', c: 'call', h: 'clean' };
     if (k === 'escape' && isClean()) { e.preventDefault(); toggleClean(); return; }
     if (map[k]) { e.preventDefault(); ACT[map[k]](); }

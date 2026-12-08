@@ -230,6 +230,36 @@ body.clean:not(.clean-awake) { cursor: none; }
 .ki-sil.ki-dark, .ki-sil.ki-dark * { fill: #000; stroke: #000; }
 .ki-sil [fill="none"] { fill: none; }
 
+/* Host talk row: chat-facing moments and the free-text Say box. */
+.transport.talk { margin-top: 8px; }
+.talk-label { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-right: 2px; cursor: help; }
+.say-box { display: flex; gap: 8px; flex: 1 1 340px; min-width: 0; }
+.say-box input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: #0B0F18; color: var(--ink); font: 15px var(--sans); }
+.say-box select { padding: 8px; border-radius: 10px; border: 1px solid var(--line-2); background: #0B0F18; color: var(--ink); font: 14px var(--sans); }
+@media (max-width: 700px) { .say-box { flex-basis: 100%; } }
+
+/* Short break: a calm card over the stage. */
+.brb { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; gap: 1cqw; text-align: center; background: radial-gradient(60% 60% at 50% 45%, #1B2338EE, #070A11F5); }
+.brb[hidden] { display: none; }
+.brb b { font: 700 5cqw/1 var(--serif); color: var(--gold); letter-spacing: .02em; }
+.brb span { font-size: 1.6cqw; color: var(--ink-2); }
+
+/* Large hosts: bigger frames, the centre and lower third move to make room. */
+.stage[data-size="large"] .host-frame { top: 6.4cqw; width: 34cqw; height: 38cqw; }
+.stage[data-size="large"] .center { left: 37cqw; right: 37cqw; top: 6.4cqw; height: 32.6cqw; }
+.stage[data-size="large"] .layers { left: 36cqw; right: 36cqw; top: 40.4cqw; gap: 1cqw; }
+.stage[data-size="large"] .lower-third { top: 45.3cqw; padding: .6cqw 1.4cqw; }
+.stage[data-size="large"] .lower-third b { font-size: 1.8cqw; }
+.stage[data-size="large"] .caption { top: 49.6cqw; bottom: 1.2cqw; font-size: 1.7cqw; line-height: 1.32; }
+.stage[data-size="large"] .disclaimer { bottom: auto; top: 4.6cqw; }
+.stage[data-size="large"] .beat { top: 23cqw; }
+.stage[data-size="large"].solo .host-frame { left: 2.4cqw; width: 37cqw; height: 38cqw; }
+.stage[data-size="large"].solo .center, .stage[data-size="large"].solo .layers { left: 42cqw; right: 2.4cqw; }
+#say-form input { flex: 1 1 220px; width: auto; min-width: 120px; }
+#say-form select { flex: 0 0 auto; width: auto; max-width: 140px; }
+#say-form button { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 700px) { #say-form { flex-wrap: wrap; } #say-form input { flex-basis: 100%; } #say-form select { flex: 1 1 auto; max-width: none; } }
+
 </style>
 </head>
 <body>
@@ -262,6 +292,7 @@ body.clean:not(.clean-awake) { cursor: none; }
       </div>
       <div class="caption" id="caption" aria-live="polite"></div>
       <div class="beat" id="beat" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="beat-ring" cx="50" cy="50" r="44"/></svg><span>Breathe</span></div>
+      <div class="brb" id="brb" hidden><b>Be right back</b><span>Drop your name and birthdate in the chat while we are away</span></div>
       <div class="disclaimer">For reflection and entertainment only · not advice</div>
     </div>
 
@@ -278,6 +309,22 @@ body.clean:not(.clean-awake) { cursor: none; }
       <span class="sep"></span>
       <button class="btn ghost" type="button" data-act="clean" title="Stage only, for capture. To come back: move the mouse and click Exit, or press Esc.">Clean view</button>
       <span class="status" id="status" role="status">Ready</span>
+    </div>
+
+    <!-- Host talk: works between readings and during them. During a reading the host finishes
+         the sentence, the other host says it, then the reading carries on where it stopped. -->
+    <div class="transport talk" id="talk">
+      <span class="talk-label" title="During a reading, the host finishes the sentence, handles this, then goes back to where they were">Host talk</span>
+      <button class="btn ghost" type="button" data-talk="join" title="Explain the four ways to get a reading: person, pair, question, card (J)">How to join</button>
+      <button class="btn ghost" type="button" data-talk="pair" title="Invite pairs: partners, friends, family, work, conflict">Pair invite</button>
+      <button class="btn ghost" type="button" data-talk="engage" title="Ask the chat a fun question">Engage chat</button>
+      <button class="btn ghost" type="button" data-talk="thanks" title="Thank the chat">Thank chat</button>
+      <button class="btn ghost" type="button" data-talk="brb" title="Say you'll be right back and pause; press Resume to come back (B)">Short break</button>
+      <form class="say-box" id="say-form" autocomplete="off">
+        <input id="say-text" type="text" maxlength="600" placeholder="Type anything for a host to say…" aria-label="Words for a host to say">
+        <select id="say-who" aria-label="Who says it"><option value="auto">Auto</option><option value="lady">Amara</option><option value="guy">Kwame</option></select>
+        <button class="btn primary" type="submit">Say it</button>
+      </form>
     </div>
   </main>
 
@@ -327,6 +374,12 @@ body.clean:not(.clean-awake) { cursor: none; }
           <button type="button" data-look="lifelike" aria-pressed="false">Lifelike</button>
         </div>
       </div>
+      <div class="field">Size on stage
+        <div class="seg" id="host-size" role="group" aria-label="Host size">
+          <button type="button" data-size="normal" aria-pressed="true">Normal</button>
+          <button type="button" data-size="large" aria-pressed="false">Large</button>
+        </div>
+      </div>
       <label class="field">Who speaks
         <select id="speaker-mode">
           <option value="cohost">Co-hosting (lead reads, partner reacts and closes)</option>
@@ -354,7 +407,7 @@ body.clean:not(.clean-awake) { cursor: none; }
       <label class="check"><input type="checkbox" id="set-reminder"> Spoken reflection reminder every 5 readings</label>
       <label class="check"><input type="checkbox" id="set-captions"> Show captions on stage</label>
       <label class="check"><input type="checkbox" id="set-silent"> Captions only (no voice)</label>
-      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view</p><p>To leave clean view: move the mouse and click "Exit clean view" (it shows for a few seconds, then hides so viewers never see it), or press <kbd>Esc</kbd> or <kbd>H</kbd>, or double-click the stage.</p></div>
+      <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view · <kbd>J</kbd> how to join · <kbd>B</kbd> short break</p><p>During a reading, the Host talk buttons and "Ask chat to wait" do not cut anyone off: the host finishes the sentence, the other host handles it, then the reading carries on from where it stopped.</p><p>To leave clean view: move the mouse and click "Exit clean view" (it shows for a few seconds, then hides so viewers never see it), or press <kbd>Esc</kbd> or <kbd>H</kbd>, or double-click the stage.</p></div>
     </section>
 
     <section class="tabpanel" id="tab-script" hidden>
@@ -4192,7 +4245,9 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     const clean = sanitize(text);
     if (!clean) return 'done';
     opts.onStart && opts.onStart(clean);
-    for (const c of chunks(clean)) {
+    const list = chunks(clean);
+    for (let ci = 0; ci < list.length; ci++) {
+      const c = list[ci];
       // No voices installed (or still none loaded): fall back to captions so the show never stalls.
       let ok;
       try { ok = silent || !synth || !voiceList.length ? await silentChunk(c, opts, gen) : await speakChunk(c, opts, gen); }
@@ -4200,6 +4255,9 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       if (!ok || gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; }
       // A short, slightly varied breath between sentences makes the delivery less mechanical.
       if (!captionsOnly() && /[.!?]["']?$/.test(c)) { await wait(140 + Math.random() * 140); if (gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; } }
+      // Something wants the floor (a button pressed mid-reading): stop at the end of this
+      // sentence and hand back the rest, so the reading can carry on from here afterwards.
+      if (ci < list.length - 1 && opts.shouldYield && opts.shouldYield()) { opts.rest = list.slice(ci + 1).join(' '); opts.onEnd && opts.onEnd(false); return 'yield'; }
     }
     opts.onEnd && opts.onEnd(true);
     return 'done';
@@ -4437,13 +4495,14 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   const TEX = {};
   function tex(kind) {
     if (TEX[kind]) return TEX[kind];
-    const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
-    const g = cv.getContext('2d');
+    // Painted at double resolution so the texture stays crisp on large frames and 1080p captures.
+    const N = 256, P = 512, cv = document.createElement('canvas'); cv.width = cv.height = P;
+    const g = cv.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0);
     let seed = { pores: 7, strand: 11, coil: 5, weave: 3 }[kind] || 1;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const wrap = fn => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
     g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
-    const noise = amt => { const d = g.getImageData(0, 0, N, N), p = d.data; for (let i = 0; i < p.length; i += 4) { const n = (rnd() - 0.5) * amt; p[i] += n; p[i + 1] += n; p[i + 2] += n; } g.putImageData(d, 0, 0); };
+    const noise = amt => { const d = g.getImageData(0, 0, P, P), p = d.data; for (let i = 0; i < p.length; i += 4) { const n = (rnd() - 0.5) * amt; p[i] += n; p[i + 1] += n; p[i + 2] += n; } g.putImageData(d, 0, 0); };
     if (kind === 'pores') {
       for (let i = 0; i < 46; i++) {
         const x = rnd() * N, y = rnd() * N, r = 18 + rnd() * 46, c = rnd() < 0.55 ? '150,84,74' : rnd() < 0.5 ? '70,60,58' : '170,150,140';
@@ -5119,7 +5178,50 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     openSolo: 'Welcome to the reading room. I am {host}, and tonight I am reading names, birthdates, pairs and questions from the chat. Everything here is for reflection and entertainment, not a prediction and not medical, legal or financial advice. Take what resonates and leave the rest.',
     open: 'Welcome to the reading room. I am {lady}, and with me is {guy}. Tonight we read names, birthdates, pairs and questions from the chat. Everything here is for reflection and entertainment, not a prediction and not medical, legal or financial advice. Take what resonates and leave the rest.',
     close: 'That is our session. Thank you for every name, every question and every bit of trust you brought tonight. Remember, a reading is a mirror, not a map you have to follow. Be kind to yourselves, and we will see you next time.',
-    disclaimer: 'Quick reminder: this is for reflection and fun. Take what resonates and leave the rest.'
+    disclaimer: 'Quick reminder: this is for reflection and fun. Take what resonates and leave the rest.',
+    // Interruptions during a reading, and the way back into it.
+    holdMid: [
+      'Chat, one moment. We see all your names coming in, and every one of you is in the queue. Right now we are with {name}, so give us a little space, and you will be next soon.',
+      'Quick word to the chat: we have your entries, you are in line, nobody is forgotten. Let us finish {name}\'s reading first.'
+    ],
+    nextMid: [
+      'While we are here, chat: if you want to be next, drop your first name and your birthdate. We will get to you right after {name}.',
+      'Chat, the queue is open. Name and birthdate in the chat, and you are in line after {name}.'
+    ],
+    resume: [
+      'Thank you, chat. Now, back to {name}. We were in the {layer}, so let us pick up right where we left off.',
+      'Right, where were we? {name}, and the {layer}. Let me carry on.',
+      'Back to {name} now. We had reached the {layer}, and there is more to say.'
+    ],
+    resumeStart: [
+      'Thank you, chat. And now, as promised, {name}.',
+      'Okay, back to the reading. {name}, this one is for you.'
+    ],
+    join: [
+      'Here is how to get a reading, chat. There are four ways. One: just you. Type your first name and your birthdate. Two: you and someone else, a partner, a best friend, family or a business partner. Type both names and both birthdates. Three: a question. Type your name, your birthdate and your question. And four: a card. Type your name, your birthdate and the word card. We read them in order, so get in the queue.'
+    ],
+    pairInvite: [
+      'Chat, I can read you on your own, but I can also read you as a pair. You and your partner, your crush, your best friend, your mum, or the person you run a business with. Drop both first names and both birthdates, and tell us if it is love, friends, family, work, or a little conflict you want to sort out.',
+      'Who is the person in your life you always wonder about? Put your name and birthdate, their name and birthdate, and we will read the two of you together. Love, friendship, family, work, or even the fights. We do it all.'
+    ],
+    engage: [
+      'Chat, quick question for you: what is your element? Fire, earth, air or water? Type it in the chat. If you do not know, drop your birthdate and we will tell you.',
+      'Let us hear from you, chat. What is the one thing people always get wrong about you? Type it below.',
+      'Chat, honesty time. Are you the one who texts first, or the one who waits? Tell us in the chat.',
+      'Hands up in the chat if you have ever said: that is so my sign. Drop your Sun sign below.'
+    ],
+    thanks: [
+      'Chat, thank you. For every name, every question, every heart and every share. This room only works because you are in it.',
+      'Can we take a second to thank everyone in the chat? You make this show what it is. If you are new here, welcome, you are in the right room.'
+    ],
+    brb: [
+      'Chat, we are taking a very short break. Do not go anywhere. Keep your names and birthdates coming, and we will be right back.',
+      'Short break, everyone. Stretch, drink some water, and drop your entries in the chat while we are away. Back in a moment.'
+    ],
+    welcomeBack: [
+      'And we are back. Thank you for waiting, chat.',
+      'Welcome back, everyone. Thank you for staying with us.'
+    ]
   };
   const line = (key, vars, r = Math.random) => fill(Array.isArray(LINES[key]) ? pick(r, LINES[key]) : LINES[key], vars || {});
 
@@ -5508,17 +5610,35 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     try { const ph = RH.phaseOf(E.moonNow(new Date()).angle); return `The Moon right now is in its ${ph.name} phase. ${ph.use}`; } catch (e) { return ''; }
   }
 
+  // How each element tends to use what a card brings up.
+  const CARD_BY_ELEMENT = {
+    fire: 'As a fire sign, you will want to act on this straight away. Do, but act on one thing, not ten.',
+    earth: 'As an earth sign, you will trust this card most once it becomes something real, so turn it into one practical step this week.',
+    air: 'As an air sign, you understand a message best by talking it through. Say this card out loud to someone you trust.',
+    water: 'As a water sign, you will feel this card before you can explain it. Trust that feeling; it is information.'
+  };
   function cardReading(entry) {
     const r = rng((entry.name || '') + (entry.question || '') + Date.now());
     const card = drawCard(r, entry.card);
-    const who = entry.name ? ` for ${entry.name}` : '';
+    const p = entry.person && entry.person.date ? entry.person : entry.date ? { name: entry.name, date: entry.date } : null;
+    const name = (p && p.name) || entry.name;
+    const who = name ? ` for ${name}` : '';
+    let me = null;
+    if (p) { try { const c = chartOf(p), su = sign(c, 'sun'), mo = sign(c, 'moon'); me = { sun: su, moon: c.moonOptions ? null : mo }; } catch (e) { me = null; } }
     const sections = [
       [`The card is ${card.name}. Its theme is ${card.key.toLowerCase()}.`, card.surface],
       [`That is what ${card.name} shows on its face. But every card has a story underneath, so let us turn it over.`, card.deeper, entry.question ? `Held up against the question, ${entry.question.replace(/[?.!]*$/, '')}, it suggests the answer is less about what happens next and more about how you meet it.` : ''],
       [`And when this card walks into a relationship, it changes the story like this.`, card.insight, moonPhaseLine()],
-      [`So where does the story of ${card.name} leave you${who}? With a question.`, card.reflection, `Chat, which card would you want pulled for you? ${line('next', {}, r)}`]
+      [`So where does the story of ${card.name} leave you${name ? ', ' + name : ''}? With a question.`, card.reflection, `Chat, which card would you want pulled for you? ${line('next', {}, r)}`]
     ].map(s => s.filter(Boolean));
-    return { kind: 'card', title: card.name, subtitle: card.key, intro: line('cardIntro', { for: who }, r), sections: build(sections), visual: { type: 'card', card } };
+    if (me) {
+      // A personal card: tie it to the person's Sun and Moon.
+      sections[0][0] = `${name}, you were born ${spokenDate(p.date).replace(/^the /, 'on the ')}, under a ${me.sun.name} Sun, and you drew ${card.name}. Its theme is ${card.key.toLowerCase()}.`;
+      const FEEL = { fire: 'where your pride and your passion are involved', earth: 'where your security and your daily comfort are involved', air: 'in your conversations, and in the things you overthink at night', water: 'in your moods, and in your closest bonds' };
+      sections[1].push(me.moon ? `With your Moon in ${me.moon.name}, you will feel this card most ${FEEL[me.moon.element]}.` : `Your Sun in ${me.sun.name} tells me you will recognise this underneath part quickly, even if you do not say it out loud.`);
+      sections[3].splice(1, 0, CARD_BY_ELEMENT[me.sun.element]);
+    }
+    return { kind: 'card', title: name ? `${name} · ${card.name}` : card.name, subtitle: card.key, intro: line('cardIntro', { for: who }, r), sections: build(sections), visual: { type: 'card', card } };
   }
 
   function questionReading(entry) {
@@ -5579,16 +5699,20 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     const parts = s.split(/\s*[,;|]\s*/);
     const names = parts[0].split(/\s+(?:&|and|und|\+|x)\s+/i);
     // A date like "September 15, 1990" contains a comma, so also try joining neighbouring pieces.
-    const dates = [], rest = parts.slice(1);
+    const dates = [], rest = parts.slice(1), used = new Set();
     for (let i = 0; i < rest.length; i++) {
       const one = parseDate(rest[i]), two = i + 1 < rest.length ? parseDate(rest[i] + ', ' + rest[i + 1]) : null;
-      if (two && !one) { dates.push(two); i++; } else if (one) dates.push(one);
+      if (two && !one) { dates.push(two); used.add(i); used.add(i + 1); i++; } else if (one) { dates.push(one); used.add(i); }
     }
     const time = rest.find(x => /^\d{1,2}:\d{2}$/.test(x));
     if (names.length === 2 && dates.length >= 2) {
       const mode = /\b(work|business|biz)\b/i.test(s) ? 'work' : /\b(friend|friends|friendship)\b/i.test(s) ? 'friendship' : /\b(family|mother|father|mum|mom|dad|sister|brother|sibling|parent)\b/i.test(s) ? 'family' : /\b(conflict|fight|argue|argument|fighting)\b/i.test(s) ? 'conflict' : 'love';
       return { type: 'pair', mode, a: { name: names[0], date: dates[0] }, b: { name: names[1], date: dates[1] } };
     }
+    // Words left after the name, dates and time: "card", or a question.
+    const words = rest.filter((x, i) => !used.has(i) && !/^\d{1,2}:\d{2}$/.test(x) && !/\b(work|business|biz|friends?|friendship|family|conflict|love)\b/i.test(x) || (!used.has(i) && /\?\s*$/.test(x))).join(', ').trim();
+    if (dates.length && names.length === 1 && /^(a\s+)?(card|card reading|pull a card|draw a card)\.?$/i.test(words)) return { type: 'card', name: names[0], person: { name: names[0], date: dates[0], time: time || '' } };
+    if (dates.length && names.length === 1 && /[a-z]{3,}/i.test(words) && (/\?\s*$/.test(words) || words.split(/\s+/).length >= 3)) return { type: 'question', name: names[0], question: words, person: { name: names[0], date: dates[0], time: time || '' } };
     if (dates.length) return { type: 'person', person: { name: names[0], date: dates[0], time: time || '' } };
     // No date: "Name, question" or a line ending in a question mark is a question; anything else is not understood.
     if (rest.length && /[a-z]{3,}/i.test(rest.join(' '))) return { type: 'question', name: names[0], question: rest.join(', ') };
@@ -5820,28 +5944,32 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
       hosts[k].setSpeaking(k === key);
     });
   }
-  async function say(hostKey, text, logLabel) {
+  async function say(hostKey, text, logLabel, ctl) {
     if (stopAll || !text) return 'cancelled';
     const h = S.hosts[hostKey];
     hosts[hostKey].setRate(h.rate);
-    logLine(hostKey, text, logLabel);
-    const res = await V.speak(text, {
+    if (!(ctl && ctl.noLog)) logLine(hostKey, text, logLabel);
+    const opts = {
+      shouldYield: ctl && ctl.yieldable ? () => interrupts.length > 0 && !stopAll : undefined,
       voiceURI: h.voice, rate: h.rate, pitch: h.pitch, volume: h.volume,
       onStart: () => setSpeaker(hostKey),
       onChunk: c => captionChunk(hostKey, c),
       onWord: (w, i) => { hosts[hostKey].word(w); captionWord(i); },
       onVoiceError: () => { if (!voiceWarned) { voiceWarned = true; toast(`${h.name}'s voice is not available (offline?). Showing captions instead.`); status('Voice unavailable: captions only'); } }
-    });
+    };
+    const res = await V.speak(text, opts);
+    if (ctl) ctl.rest = opts.rest;
     setSpeaker(null);
     return res;
   }
+  let inBeat = false;
   async function beat(seconds) {
     const el = $('#beat'), ring = el.querySelector('.beat-ring');
-    el.hidden = false;
+    el.hidden = false; inBeat = true;
     ring.style.transition = 'none'; ring.style.strokeDashoffset = '0';
     requestAnimationFrame(() => { ring.style.transition = `stroke-dashoffset ${seconds}s linear`; ring.style.strokeDashoffset = '276.5'; });
     const r = await V.pause(seconds * 1000);
-    el.hidden = true;
+    el.hidden = true; inBeat = false;
     return r;
   }
 
@@ -5894,13 +6022,84 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     const el = $('#script'); el.innerHTML = scriptHTML.join(''); el.scrollTop = el.scrollHeight;
   }
 
+  // ---------- interruptions and host talk ----------
+  // A button pressed during a reading waits for the end of the current sentence. The other host
+  // (or the same one, if alone on stage) handles it, then the reader explains the way back and
+  // carries on from exactly where they stopped. Pressed between readings, it is said straight away.
+  const interrupts = [];
+  let ctx = null, breakOn = false, talkToggle = 0;
+  const TALK_LABEL = { hold: 'Ask chat to wait', next: 'Call for next', join: 'How to join', pair: 'Pair invite', engage: 'Engage chat', thanks: 'Thank chat', brb: 'Short break', say: 'Your message' };
+  const spokenName = rd => rd.kind === 'question' && !/\w/.test(rd.title.replace(/question from chat/i, '')) ? 'the question from the chat' : rd.title.split(' · ')[0];
+  function interrupt(it) {
+    if (!busy) { runTalk(it); return; }
+    if (!ctx) { toast('One moment, the hosts are speaking. Try again when they finish.'); return; }
+    interrupts.push(it);
+    status(`Next: ${TALK_LABEL[it.key]}, after this sentence`);
+    toast(`${TALK_LABEL[it.key]}: after this sentence`);
+    if (inBeat) V.cancel();
+  }
+  // Who speaks for a host-talk moment: a named seat, else the helper (mid-reading) or alternating hosts.
+  function talkHost(choice, helper) {
+    if (S.stage !== 'both') return S.stage;
+    if (choice === 'lady' || choice === 'guy') return choice;
+    if (helper) return helper;
+    if (S.speaker === 'lady' || S.speaker === 'guy') return S.speaker;
+    return talkToggle++ % 2 ? 'guy' : 'lady';
+  }
+  async function shortBreak() {
+    breakOn = true; $('#brb').hidden = false;
+    $('#btn-pause').textContent = 'Resume'; $('#btn-pause').classList.add('on');
+    status('Short break · press Resume (P) to come back');
+    while (breakOn && !stopAll) await new Promise(r => setTimeout(r, 200));
+    breakOn = false; $('#brb').hidden = true;
+    $('#btn-pause').textContent = 'Pause'; $('#btn-pause').classList.remove('on');
+  }
+  async function performTalk(it, helper, guest) {
+    const who = talkHost(it.host, helper);
+    if (it.key === 'say') return say(who, it.text, 'Host message');
+    if (it.key === 'brb') { await say(who, R.line('brb')); if (!stopAll) await shortBreak(); if (!stopAll) await say(who, R.line('welcomeBack')); return; }
+    const key = it.key === 'hold' ? (guest ? 'holdMid' : 'hold') : it.key === 'next' ? (guest ? 'nextMid' : 'next') : it.key === 'pair' ? 'pairInvite' : it.key;
+    return say(who, R.line(key, { name: guest || 'our next guest' }), TALK_LABEL[it.key]);
+  }
+  // Between readings: say it now.
+  async function runTalk(it) {
+    busy = true; stopAll = false;
+    try { await performTalk(it, null, null); } finally { clearCaption(); setSpeaker(null); busy = false; stopAll = false; status('Ready'); }
+  }
+  // During a reading: handle everything waiting, then lead back into the reading.
+  async function handleInterrupts() {
+    if (!ctx || !interrupts.length || ctx.handling) return;
+    ctx.handling = true;
+    const { rd } = ctx, reader = ctx.who, helper = S.stage === 'both' ? other(reader) : reader, name = spokenName(rd);
+    while (interrupts.length && !stopAll) await performTalk(interrupts.shift(), helper, name);
+    if (!stopAll && !ctx.done) {
+      const sec = ctx.layer >= 0 ? rd.sections[ctx.layer] : null;
+      await say(reader, sec ? R.line('resume', { name, layer: sec.label.toLowerCase() + ' layer' }) : R.line('resumeStart', { name }));
+    }
+    ctx.handling = false;
+    if (!stopAll) status(`Reading: ${rd.title}`);
+  }
+  // Read one line of the reading; if interrupted, handle it and continue from the next sentence.
+  async function sayLine(who, text, label) {
+    let rest = text, lab = label, first = true;
+    if (ctx) ctx.who = who;
+    while (rest) {
+      const ctl = { yieldable: true, noLog: !first };
+      const r = await say(who, rest, lab, ctl); lab = null; first = false;
+      if (r === 'yield') { await handleInterrupts(); rest = ctl.rest; continue; }
+      if (r === 'done' && interrupts.length) await handleInterrupts();
+      return r;
+    }
+    return 'done';
+  }
+
   // ---------- the reading flow ----------
   async function runReading(item) {
     if (busy) return;
     try { await performReading(item); }
     catch (err) {
       // Never leave the show stuck mid-reading.
-      console.error(err); V.cancel(); setSpeaker(null); clearCaption(); $('#beat').hidden = true;
+      console.error(err); V.cancel(); setSpeaker(null); clearCaption(); $('#beat').hidden = true; ctx = null; interrupts.length = 0;
       item.status = 'waiting'; saveQueue(); renderQueue(); busy = false; stopAll = false;
       status('Something went wrong with that reading. It is back in the queue.');
     }
@@ -5915,37 +6114,42 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     leadToggle++;
     renderVisual(rd); renderLayers(rd, -1);
     status(`Reading: ${rd.title}`);
-    const name = rd.kind === 'pair' ? rd.title : rd.title;
-    if (lastTitle && Date.now() - lastEnd < 10 * 60 * 1000) await say(cast.lead, R.line('handoff', { prev: lastTitle, next: rd.title }));
-    if (S.hold && rd.kind !== 'card') await say(cast.partner, R.line('hold', { name }));
-    await say(cast.lead, rd.intro, 'Intro');
+    const name = spokenName(rd);
+    ctx = { rd, cast, layer: -1, who: cast.lead, handling: false, done: false };
+    if (lastTitle && Date.now() - lastEnd < 10 * 60 * 1000) await sayLine(cast.lead, R.line('handoff', { prev: lastTitle, next: name }));
+    if (S.hold && rd.kind !== 'card') await sayLine(cast.partner, R.line('hold', { name }));
+    await sayLine(cast.lead, rd.intro, 'Intro');
     for (let i = 0; i < rd.sections.length && !stopAll; i++) {
       skipLayer = false;
       renderLayers(rd, i);
       const sec = rd.sections[i], who = cast.layers[i];
+      ctx.layer = i; ctx.who = who;
       let first = true;
       for (const ln of sec.lines) {
-        const r = await say(who, ln, first ? sec.label : null); first = false;
+        const r = await sayLine(who, ln, first ? sec.label : null); first = false;
         if (stopAll || skipLayer || r === 'cancelled') break;
       }
       if (stopAll) break;
       // After a skip, go straight to the next layer: no reaction, prompt or beat.
       if (i < rd.sections.length - 1 && !skipLayer) {
-        if (S.react && S.stage === 'both' && S.speaker === 'cohost' && Math.random() < 0.75) await say(other(who), R.line('react'));
-        if (S.prompts && i === 1) await say(cast.lead, R.line('beat'));
-        if (S.beats && !stopAll) { status(`Beat · ${rd.title}`); await beat(S.beatLen); status(`Reading: ${rd.title}`); }
+        if (S.react && S.stage === 'both' && S.speaker === 'cohost' && Math.random() < 0.75) { await sayLine(other(who), R.line('react')); ctx.who = who; }
+        if (S.prompts && i === 1) { await sayLine(cast.lead, R.line('beat')); ctx.who = who; }
+        if (S.beats && !stopAll) { status(`Beat · ${rd.title}`); await beat(S.beatLen); status(`Reading: ${rd.title}`); if (interrupts.length) await handleInterrupts(); }
       }
     }
-    if (!stopAll && item.entry.report) await say(cast.partner, R.line('report', { name: rd.title }));
+    ctx.done = true;
+    if (!stopAll && item.entry.report) await sayLine(cast.partner, R.line('report', { name }));
     readCount++;
-    if (!stopAll && S.reminder && readCount % 5 === 0) await say(cast.partner, R.LINES.disclaimer);
+    if (!stopAll && S.reminder && readCount % 5 === 0) await sayLine(cast.partner, R.LINES.disclaimer);
+    if (!stopAll && interrupts.length) await handleInterrupts();
+    ctx = null; interrupts.length = 0;
     item.status = stopAll ? 'waiting' : 'done';
     saveQueue(); renderQueue();
     renderLayers(rd, stopAll ? -1 : rd.sections.length);
     clearCaption(); setSpeaker(null);
     busy = false;
     const wasStopped = stopAll; stopAll = false;
-    if (!wasStopped) { lastTitle = rd.title; lastEnd = Date.now(); }
+    if (!wasStopped) { lastTitle = name; lastEnd = Date.now(); }
     status(wasStopped ? 'Stopped' : `Finished: ${rd.title}`);
     if (!wasStopped && S.auto && queue.some(q => q.status === 'waiting')) { await V.pause(1500); if (!busy) readNext(); }
   }
@@ -5955,10 +6159,11 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     if (!item) { toast('The queue is empty. Add a name, pair, question or card.'); return; }
     runReading(item);
   }
-  function stop() { stopAll = true; V.cancel(); setSpeaker(null); $('#beat').hidden = true; clearCaption(); $('#btn-pause').textContent = 'Pause'; status('Stopped'); }
+  function stop() { stopAll = true; interrupts.length = 0; breakOn = false; $('#brb').hidden = true; V.cancel(); setSpeaker(null); $('#beat').hidden = true; clearCaption(); $('#btn-pause').textContent = 'Pause'; status('Stopped'); }
   function skip() { if (!busy) return; skipLayer = true; V.cancel(); $('#beat').hidden = true; }
-  function togglePause() { V.setPaused(!V.paused); $('#btn-pause').textContent = V.paused ? 'Resume' : 'Pause'; $('#btn-pause').classList.toggle('on', V.paused); status(V.paused ? 'Paused' : 'Resumed'); }
+  function togglePause() { if (breakOn) { breakOn = false; status('Back from the break'); return; } V.setPaused(!V.paused); $('#btn-pause').textContent = V.paused ? 'Resume' : 'Pause'; $('#btn-pause').classList.toggle('on', V.paused); status(V.paused ? 'Paused' : 'Resumed'); }
   async function oneLiner(key, vars) {
+    if (busy && ctx && (key === 'hold' || key === 'next')) { interrupt({ key }); return; }
     if (busy) { toast('Wait for the reading to finish, or Stop it first.'); return; }
     busy = true; stopAll = false;
     // The lead host opens and closes; in co-hosting mode the partner handles chat requests.
@@ -6038,7 +6243,7 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     if (entryType === 'person') f.innerHTML = personFields('', '') + `<label class="field">Question (optional)<input type="text" name="question" placeholder="For example: What kind of partner suits me?"></label>` + actions;
     if (entryType === 'pair') f.innerHTML = personFields('a', 'Person one') + personFields('b', 'Person two') + `<label class="field">Reading type<select name="mode">${Object.entries(R.PAIR_MODES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>` + actions;
     if (entryType === 'question') f.innerHTML = `<label class="field">Question<input type="text" name="question" placeholder="Type the question from chat"></label><div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Birthdate (optional)<input type="text" name="date" placeholder="15.09.1990"></label></div><p class="hint">With a birthdate the answer uses their chart; without one, a card is drawn.</p>` + actions;
-    if (entryType === 'card') f.innerHTML = `<div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Card<select name="card"><option value="">Draw at random</option>${KC.CARDS.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('')}</select></label></div><label class="field">Question (optional)<input type="text" name="question"></label>` + actions;
+    if (entryType === 'card') f.innerHTML = `<div class="row2"><label class="field">Name (optional)<input type="text" name="name"></label><label class="field">Card<select name="card"><option value="">Draw at random</option>${KC.CARDS.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('')}</select></label></div><label class="field">Birthdate (optional)<input type="text" name="date" placeholder="15.09.1990"></label><label class="field">Question (optional)<input type="text" name="question"></label><p class="hint">With a name and birthdate, the card is read for them personally (their Sun and Moon).</p>` + actions;
     f.querySelectorAll('[data-place]').forEach(attachPlace);
     $('#form-error').hidden = true;
   }
@@ -6088,7 +6293,12 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
         const date = raw ? R.parseDate(raw) : null; if (raw && !date) throw new Error('That birthdate was not recognised. Try 15.09.1990.');
         entry = { type: 'question', question: q, name, person: date ? { name: name || 'our guest', date } : null };
       }
-      if (entryType === 'card') entry = { type: 'card', name: (fd.get('name') || '').trim(), question: (fd.get('question') || '').trim(), card: fd.get('card') === '' ? null : +fd.get('card') };
+      if (entryType === 'card') {
+        const name = (fd.get('name') || '').trim(), raw = (fd.get('date') || '').trim();
+        const date = raw ? R.parseDate(raw) : null; if (raw && !date) throw new Error('That birthdate was not recognised. Try 15.09.1990.');
+        entry = { type: 'card', name, question: (fd.get('question') || '').trim(), card: fd.get('card') === '' ? null : +fd.get('card') };
+        if (date) entry.person = { name: name || 'our guest', date };
+      }
     } catch (err) { const el = $('#form-error'); el.textContent = err.message; el.hidden = false; return; }
     if (fd.get('depth')) entry.depth = fd.get('depth');
     if (fd.get('report')) entry.report = true;
@@ -6176,6 +6386,10 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     document.querySelectorAll('#host-look button').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === S.look));
   });
   document.querySelectorAll('#host-look button').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === S.look));
+  $('#host-size').addEventListener('click', e => {
+    const b = e.target.closest('[data-size]'); if (!b) return;
+    S.hostSize = b.dataset.size; saveSettings(); applyShow();
+  });
   $('#on-stage').addEventListener('click', e => {
     const b = e.target.closest('[data-stage]'); if (!b) return;
     S.stage = b.dataset.stage; saveSettings(); applyShow();
@@ -6198,6 +6412,9 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
     document.querySelectorAll('#on-stage button').forEach(b => b.setAttribute('aria-pressed', b.dataset.stage === S.stage));
     $('#on-stage [data-stage=lady]').textContent = `${S.hosts.lady.name} only`;
     $('#on-stage [data-stage=guy]').textContent = `${S.hosts.guy.name} only`;
+    $('#say-who [value=lady]').textContent = S.hosts.lady.name; $('#say-who [value=guy]').textContent = S.hosts.guy.name;
+    $('#stage').dataset.size = S.hostSize || 'normal';
+    document.querySelectorAll('#host-size button').forEach(b => b.setAttribute('aria-pressed', b.dataset.size === (S.hostSize || 'normal')));
     $('#speaker-mode').disabled = S.stage !== 'both';
     $('#speaker-mode option[value=lady]').textContent = `${S.hosts.lady.name} only (left seat)`;
     $('#speaker-mode option[value=guy]').textContent = `${S.hosts.guy.name} only (right seat)`;
@@ -6248,9 +6465,17 @@ Auckland|New Zealand|-36.8485|174.7633|Pacific/Auckland`;
   const ACT = { next: readNext, pause: togglePause, skip, stop, hold: () => oneLiner('hold', { name: currentName() }), call: () => oneLiner('next'), open: () => oneLiner('open'), close: () => oneLiner('close'), clean: toggleClean };
   const currentName = () => (queue.find(q => q.status === 'reading') || queue.find(q => q.status === 'waiting') || { label: 'our next guest' }).label.split(' · ')[0];
   $('#transport').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](); });
+  $('#talk').addEventListener('click', e => { const b = e.target.closest('[data-talk]'); if (b) interrupt({ key: b.dataset.talk }); });
+  $('#say-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('#say-text').value.trim(); if (!text) { $('#say-text').focus(); return; }
+    interrupt({ key: 'say', text, host: $('#say-who').value });
+    $('#say-text').value = '';
+  });
   document.addEventListener('keydown', e => {
     if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (k === 'j' || k === 'b') { e.preventDefault(); interrupt({ key: k === 'j' ? 'join' : 'brb' }); return; }
     const map = { n: 'next', p: 'pause', s: 'skip', escape: 'stop', w: 'hold', c: 'call', h: 'clean' };
     if (k === 'escape' && isClean()) { e.preventDefault(); toggleClean(); return; }
     if (map[k]) { e.preventDefault(); ACT[map[k]](); }

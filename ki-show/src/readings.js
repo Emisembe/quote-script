@@ -138,7 +138,50 @@
     openSolo: 'Welcome to the reading room. I am {host}, and tonight I am reading names, birthdates, pairs and questions from the chat. Everything here is for reflection and entertainment, not a prediction and not medical, legal or financial advice. Take what resonates and leave the rest.',
     open: 'Welcome to the reading room. I am {lady}, and with me is {guy}. Tonight we read names, birthdates, pairs and questions from the chat. Everything here is for reflection and entertainment, not a prediction and not medical, legal or financial advice. Take what resonates and leave the rest.',
     close: 'That is our session. Thank you for every name, every question and every bit of trust you brought tonight. Remember, a reading is a mirror, not a map you have to follow. Be kind to yourselves, and we will see you next time.',
-    disclaimer: 'Quick reminder: this is for reflection and fun. Take what resonates and leave the rest.'
+    disclaimer: 'Quick reminder: this is for reflection and fun. Take what resonates and leave the rest.',
+    // Interruptions during a reading, and the way back into it.
+    holdMid: [
+      'Chat, one moment. We see all your names coming in, and every one of you is in the queue. Right now we are with {name}, so give us a little space, and you will be next soon.',
+      'Quick word to the chat: we have your entries, you are in line, nobody is forgotten. Let us finish {name}\'s reading first.'
+    ],
+    nextMid: [
+      'While we are here, chat: if you want to be next, drop your first name and your birthdate. We will get to you right after {name}.',
+      'Chat, the queue is open. Name and birthdate in the chat, and you are in line after {name}.'
+    ],
+    resume: [
+      'Thank you, chat. Now, back to {name}. We were in the {layer}, so let us pick up right where we left off.',
+      'Right, where were we? {name}, and the {layer}. Let me carry on.',
+      'Back to {name} now. We had reached the {layer}, and there is more to say.'
+    ],
+    resumeStart: [
+      'Thank you, chat. And now, as promised, {name}.',
+      'Okay, back to the reading. {name}, this one is for you.'
+    ],
+    join: [
+      'Here is how to get a reading, chat. There are four ways. One: just you. Type your first name and your birthdate. Two: you and someone else, a partner, a best friend, family or a business partner. Type both names and both birthdates. Three: a question. Type your name, your birthdate and your question. And four: a card. Type your name, your birthdate and the word card. We read them in order, so get in the queue.'
+    ],
+    pairInvite: [
+      'Chat, I can read you on your own, but I can also read you as a pair. You and your partner, your crush, your best friend, your mum, or the person you run a business with. Drop both first names and both birthdates, and tell us if it is love, friends, family, work, or a little conflict you want to sort out.',
+      'Who is the person in your life you always wonder about? Put your name and birthdate, their name and birthdate, and we will read the two of you together. Love, friendship, family, work, or even the fights. We do it all.'
+    ],
+    engage: [
+      'Chat, quick question for you: what is your element? Fire, earth, air or water? Type it in the chat. If you do not know, drop your birthdate and we will tell you.',
+      'Let us hear from you, chat. What is the one thing people always get wrong about you? Type it below.',
+      'Chat, honesty time. Are you the one who texts first, or the one who waits? Tell us in the chat.',
+      'Hands up in the chat if you have ever said: that is so my sign. Drop your Sun sign below.'
+    ],
+    thanks: [
+      'Chat, thank you. For every name, every question, every heart and every share. This room only works because you are in it.',
+      'Can we take a second to thank everyone in the chat? You make this show what it is. If you are new here, welcome, you are in the right room.'
+    ],
+    brb: [
+      'Chat, we are taking a very short break. Do not go anywhere. Keep your names and birthdates coming, and we will be right back.',
+      'Short break, everyone. Stretch, drink some water, and drop your entries in the chat while we are away. Back in a moment.'
+    ],
+    welcomeBack: [
+      'And we are back. Thank you for waiting, chat.',
+      'Welcome back, everyone. Thank you for staying with us.'
+    ]
   };
   const line = (key, vars, r = Math.random) => fill(Array.isArray(LINES[key]) ? pick(r, LINES[key]) : LINES[key], vars || {});
 
@@ -527,17 +570,35 @@
     try { const ph = RH.phaseOf(E.moonNow(new Date()).angle); return `The Moon right now is in its ${ph.name} phase. ${ph.use}`; } catch (e) { return ''; }
   }
 
+  // How each element tends to use what a card brings up.
+  const CARD_BY_ELEMENT = {
+    fire: 'As a fire sign, you will want to act on this straight away. Do, but act on one thing, not ten.',
+    earth: 'As an earth sign, you will trust this card most once it becomes something real, so turn it into one practical step this week.',
+    air: 'As an air sign, you understand a message best by talking it through. Say this card out loud to someone you trust.',
+    water: 'As a water sign, you will feel this card before you can explain it. Trust that feeling; it is information.'
+  };
   function cardReading(entry) {
     const r = rng((entry.name || '') + (entry.question || '') + Date.now());
     const card = drawCard(r, entry.card);
-    const who = entry.name ? ` for ${entry.name}` : '';
+    const p = entry.person && entry.person.date ? entry.person : entry.date ? { name: entry.name, date: entry.date } : null;
+    const name = (p && p.name) || entry.name;
+    const who = name ? ` for ${name}` : '';
+    let me = null;
+    if (p) { try { const c = chartOf(p), su = sign(c, 'sun'), mo = sign(c, 'moon'); me = { sun: su, moon: c.moonOptions ? null : mo }; } catch (e) { me = null; } }
     const sections = [
       [`The card is ${card.name}. Its theme is ${card.key.toLowerCase()}.`, card.surface],
       [`That is what ${card.name} shows on its face. But every card has a story underneath, so let us turn it over.`, card.deeper, entry.question ? `Held up against the question, ${entry.question.replace(/[?.!]*$/, '')}, it suggests the answer is less about what happens next and more about how you meet it.` : ''],
       [`And when this card walks into a relationship, it changes the story like this.`, card.insight, moonPhaseLine()],
-      [`So where does the story of ${card.name} leave you${who}? With a question.`, card.reflection, `Chat, which card would you want pulled for you? ${line('next', {}, r)}`]
+      [`So where does the story of ${card.name} leave you${name ? ', ' + name : ''}? With a question.`, card.reflection, `Chat, which card would you want pulled for you? ${line('next', {}, r)}`]
     ].map(s => s.filter(Boolean));
-    return { kind: 'card', title: card.name, subtitle: card.key, intro: line('cardIntro', { for: who }, r), sections: build(sections), visual: { type: 'card', card } };
+    if (me) {
+      // A personal card: tie it to the person's Sun and Moon.
+      sections[0][0] = `${name}, you were born ${spokenDate(p.date).replace(/^the /, 'on the ')}, under a ${me.sun.name} Sun, and you drew ${card.name}. Its theme is ${card.key.toLowerCase()}.`;
+      const FEEL = { fire: 'where your pride and your passion are involved', earth: 'where your security and your daily comfort are involved', air: 'in your conversations, and in the things you overthink at night', water: 'in your moods, and in your closest bonds' };
+      sections[1].push(me.moon ? `With your Moon in ${me.moon.name}, you will feel this card most ${FEEL[me.moon.element]}.` : `Your Sun in ${me.sun.name} tells me you will recognise this underneath part quickly, even if you do not say it out loud.`);
+      sections[3].splice(1, 0, CARD_BY_ELEMENT[me.sun.element]);
+    }
+    return { kind: 'card', title: name ? `${name} · ${card.name}` : card.name, subtitle: card.key, intro: line('cardIntro', { for: who }, r), sections: build(sections), visual: { type: 'card', card } };
   }
 
   function questionReading(entry) {
@@ -598,16 +659,20 @@
     const parts = s.split(/\s*[,;|]\s*/);
     const names = parts[0].split(/\s+(?:&|and|und|\+|x)\s+/i);
     // A date like "September 15, 1990" contains a comma, so also try joining neighbouring pieces.
-    const dates = [], rest = parts.slice(1);
+    const dates = [], rest = parts.slice(1), used = new Set();
     for (let i = 0; i < rest.length; i++) {
       const one = parseDate(rest[i]), two = i + 1 < rest.length ? parseDate(rest[i] + ', ' + rest[i + 1]) : null;
-      if (two && !one) { dates.push(two); i++; } else if (one) dates.push(one);
+      if (two && !one) { dates.push(two); used.add(i); used.add(i + 1); i++; } else if (one) { dates.push(one); used.add(i); }
     }
     const time = rest.find(x => /^\d{1,2}:\d{2}$/.test(x));
     if (names.length === 2 && dates.length >= 2) {
       const mode = /\b(work|business|biz)\b/i.test(s) ? 'work' : /\b(friend|friends|friendship)\b/i.test(s) ? 'friendship' : /\b(family|mother|father|mum|mom|dad|sister|brother|sibling|parent)\b/i.test(s) ? 'family' : /\b(conflict|fight|argue|argument|fighting)\b/i.test(s) ? 'conflict' : 'love';
       return { type: 'pair', mode, a: { name: names[0], date: dates[0] }, b: { name: names[1], date: dates[1] } };
     }
+    // Words left after the name, dates and time: "card", or a question.
+    const words = rest.filter((x, i) => !used.has(i) && !/^\d{1,2}:\d{2}$/.test(x) && !/\b(work|business|biz|friends?|friendship|family|conflict|love)\b/i.test(x) || (!used.has(i) && /\?\s*$/.test(x))).join(', ').trim();
+    if (dates.length && names.length === 1 && /^(a\s+)?(card|card reading|pull a card|draw a card)\.?$/i.test(words)) return { type: 'card', name: names[0], person: { name: names[0], date: dates[0], time: time || '' } };
+    if (dates.length && names.length === 1 && /[a-z]{3,}/i.test(words) && (/\?\s*$/.test(words) || words.split(/\s+/).length >= 3)) return { type: 'question', name: names[0], question: words, person: { name: names[0], date: dates[0], time: time || '' } };
     if (dates.length) return { type: 'person', person: { name: names[0], date: dates[0], time: time || '' } };
     // No date: "Name, question" or a line ending in a question mark is a question; anything else is not understood.
     if (rest.length && /[a-z]{3,}/i.test(rest.join(' '))) return { type: 'question', name: names[0], question: rest.join(', ') };

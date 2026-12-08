@@ -199,13 +199,14 @@
   const TEX = {};
   function tex(kind) {
     if (TEX[kind]) return TEX[kind];
-    const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
-    const g = cv.getContext('2d');
+    // Painted at double resolution so the texture stays crisp on large frames and 1080p captures.
+    const N = 256, P = 512, cv = document.createElement('canvas'); cv.width = cv.height = P;
+    const g = cv.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0);
     let seed = { pores: 7, strand: 11, coil: 5, weave: 3 }[kind] || 1;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const wrap = fn => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
     g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
-    const noise = amt => { const d = g.getImageData(0, 0, N, N), p = d.data; for (let i = 0; i < p.length; i += 4) { const n = (rnd() - 0.5) * amt; p[i] += n; p[i + 1] += n; p[i + 2] += n; } g.putImageData(d, 0, 0); };
+    const noise = amt => { const d = g.getImageData(0, 0, P, P), p = d.data; for (let i = 0; i < p.length; i += 4) { const n = (rnd() - 0.5) * amt; p[i] += n; p[i + 1] += n; p[i + 2] += n; } g.putImageData(d, 0, 0); };
     if (kind === 'pores') {
       for (let i = 0; i < 46; i++) {
         const x = rnd() * N, y = rnd() * N, r = 18 + rnd() * 46, c = rnd() < 0.55 ? '150,84,74' : rnd() < 0.5 ? '70,60,58' : '170,150,140';

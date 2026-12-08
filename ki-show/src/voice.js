@@ -182,7 +182,9 @@
     const clean = sanitize(text);
     if (!clean) return 'done';
     opts.onStart && opts.onStart(clean);
-    for (const c of chunks(clean)) {
+    const list = chunks(clean);
+    for (let ci = 0; ci < list.length; ci++) {
+      const c = list[ci];
       // No voices installed (or still none loaded): fall back to captions so the show never stalls.
       let ok;
       try { ok = silent || !synth || !voiceList.length ? await silentChunk(c, opts, gen) : await speakChunk(c, opts, gen); }
@@ -190,6 +192,9 @@
       if (!ok || gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; }
       // A short, slightly varied breath between sentences makes the delivery less mechanical.
       if (!captionsOnly() && /[.!?]["']?$/.test(c)) { await wait(140 + Math.random() * 140); if (gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; } }
+      // Something wants the floor (a button pressed mid-reading): stop at the end of this
+      // sentence and hand back the rest, so the reading can carry on from here afterwards.
+      if (ci < list.length - 1 && opts.shouldYield && opts.shouldYield()) { opts.rest = list.slice(ci + 1).join(' '); opts.onEnd && opts.onEnd(false); return 'yield'; }
     }
     opts.onEnd && opts.onEnd(true);
     return 'done';
