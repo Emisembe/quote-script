@@ -1,0 +1,11 @@
+{
+  "name": "cooperative-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cooperative farm management: Google Sheets + Apps Script back end, offline phone app (PWA) front end.",
+  "scripts": {
+    "test": "TZ=UTC node --test tests/*.test.js",
+    "dev": "node tests/dev-server.js",
+    "e2e": "node tests/e2e.js"
+  }
+}
