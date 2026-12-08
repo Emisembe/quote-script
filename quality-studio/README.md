@@ -46,6 +46,17 @@ Open either HTML file directly in Chrome, Edge, Firefox or Safari. No server is 
 what to do next, key terms), every chart has a one-line reading tip, and every result is explained in a
 "What this means" box. The printed report repeats the reading tip under each tool.
 
+**Practical examples**: below each guide, a second box shows how the tool is used in real life:
+- the question the tool answers,
+- eight short uses in different kinds of work (farm, shop, restaurant, school, office, hospital,
+  factory, software, household and more),
+- a worked example on a small chicken farm (the same farm in every tool),
+- a worked example in a larger organization (for example a car parts factory, a hospital or a bank),
+- numbered rules for interpreting your own results.
+
+The Overview page starts with "Pick the question you want answered": each question opens the tool
+that answers it. When you print a single tool, the interpretation rules are printed with it.
+
 **Languages**: English, German (Deutsch), French (Francais) and Spanish (Espanol), chosen in the header.
 The whole interface, the guides, results, charts and reports switch language; numbers and dates follow
 the language too. Your own text and the example data stay as typed. To add a language, add it to
