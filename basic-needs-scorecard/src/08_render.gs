@@ -175,7 +175,7 @@ function renderProfile_(R) {
     var hh = C.line(['Indicator (unit)', 'Value', 'Year', 'Africa median', 'Rank', 'Score', 'Reading', 'Why it matters']);
     C.style('head', hh, 1, 1, L.WIDTH); C.merge(hh, 8, 1, L.WIDTH - 7);
     INDICATORS.forEach(function (ind) {
-      if (ind.pillar !== p.id) return;
+      if (ind.pillar !== p.id || ind.src === 'FAO' || /^GROW_/.test(ind.id)) return; // food tonnes are in section F
       var cell = cellOf_(R, iso, ind.id);
       var r = C.line([ind.name + ' (' + ind.unit + ')', isNum_(cell.v) ? cell.v : 'no data', (cell.y || '-') + (cell.old ? ' old' : ''),
         isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', rankText_(R, iso, ind.id), isNum_(cell.score) ? cell.score : '-', readingText_(ind, cell), ind.why]);
@@ -186,16 +186,20 @@ function renderProfile_(R) {
     });
   });
 
-  // ---- F. Country facts and contacts ----
+  // ---- F. Where the food comes from, who sells to the country, room to grow ----
   C.blank();
-  C.text('F. COUNTRY FACTS AND WHO TO CONTACT (edit on the Country_Reference tab)', 'h2');
+  renderFoodSources_(C, R, c);
+
+  // ---- G. Country facts and contacts ----
+  C.blank();
+  C.text('G. COUNTRY FACTS AND WHO TO CONTACT (edit on the Country_Reference tab)', 'h2');
   [['Sub-region', c.region + ' Africa'], ['Landlocked', c.landlocked ? 'Yes - goods pass through neighbouring ports' : 'No - has a sea coast'],
     ['Regional trade groups', c.blocs], ['Currency', c.currency], ['Investment promotion agency', c.ipa], ['Food and standards regulator', c.regulator]]
     .forEach(function (x) { var r = C.line([x[0], x[1]]); C.merge(r, 2, 1, L.WIDTH - 1); C.style('bold', r, 1); });
 
   // ---- G. Next steps ----
   C.blank();
-  C.text('G. NEXT STEPS ON THE GROUND FOR ' + c.name.toUpperCase(), 'h2');
+  C.text('H. NEXT STEPS ON THE GROUND FOR ' + c.name.toUpperCase(), 'h2');
   nextSteps_(R, c, bizRows).forEach(function (t, i) { C.text((i + 1) + '. ' + t); });
   C.flush();
 
@@ -262,6 +266,79 @@ function profileFlags_(R, c) {
   });
   return f;
 }
+
+/** Section F of the Country_Profile: made locally or imported, room to grow, and supplier countries. */
+function renderFoodSources_(C, R, c) {
+  var iso = c.iso;
+  var bench = JSON.parse(props_().getProperty('GROW_BENCH_VALUES') || '{}');
+  var popCell = cellOf_(R, iso, 'POP'), pg = cellOf_(R, iso, 'POPG');
+  C.text('F. WHERE THE FOOD COMES FROM, AND HOW MUCH MORE PEOPLE COULD EAT (FAO food balance sheets)', 'h2');
+  C.text('"Made in country" = produced / (produced + imported - exported). "Top quarter" = the amount eaten per person in the top ' + (100 - R.settings.GROW_BENCH) +
+    '% of African countries. "Room to grow" = extra tonnes per year if people here ate that much. "In 5 years" = today\'s eating habits with ' +
+    (isNum_(pg.v) ? 'population growth of ' + pg.v.toFixed(1) + '% a year' : 'today\'s population') + ' (no income growth assumed).', 'note', 120);
+  var h = C.line(['Food', 'Eaten per person (kg/year)', 'Top quarter of Africa (kg)', 'Made in country %', 'Produced (tonnes)', 'Imported (tonnes)', 'Exported (tonnes)',
+    'Eaten now (tonnes/year)', 'Room to grow (tonnes/year)', 'In 5 years (tonnes/year)', 'Year', 'What it means']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 12, 1, 3); C.height(h, 48);
+  var any = false;
+  FOOD_ITEMS.forEach(function (f) {
+    var kg = cellOf_(R, iso, 'KGP_' + f.k), ssr = cellOf_(R, iso, 'SSR_' + f.k), pr = cellOf_(R, iso, 'PRD_' + f.k),
+      im = cellOf_(R, iso, 'IMQ_' + f.k), ex = cellOf_(R, iso, 'EXQ_' + f.k), gr = cellOf_(R, iso, 'GROW_' + f.k);
+    var now = isNum_(kg.v) && isNum_(popCell.v) ? Math.round(kg.v * popCell.v / 1000) : null;
+    var in5 = isNum_(now) ? Math.round(now * Math.pow(1 + (isNum_(pg.v) ? pg.v : 0) / 100, 5)) : null;
+    if (isNum_(kg.v) || isNum_(pr.v)) any = true;
+    var r = C.line([f.name, num_(kg.v), num_(bench[f.k]), num_(ssr.v), num_(pr.v), num_(im.v), num_(ex.v), num_(now), num_(gr.v), num_(in5),
+      kg.y || pr.y || '-', foodReading_(f, ssr.v, gr.v, kg.v, bench[f.k])]);
+    C.merge(r, 12, 1, 3); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 62);
+    C.fmt('dec1', r, 2, 1, 2); C.fmt('pct', r, 4); C.fmt('int', r, 5, 1, 6);
+    if (isNum_(ssr.v)) C.style(ssr.v < 50 ? 'green' : (ssr.v < 90 ? 'amber' : 'grey'), r, 4);
+    if (isNum_(gr.v) && gr.v > 0) C.style('green', r, 9);
+  });
+  if (!any) C.text('FAO publishes no food balance figures for ' + c.name + ' (FAO covers 47 of the 54 countries). Use neighbouring countries and local market studies instead.', 'redtext');
+  C.text('Green "Made in country %" = mostly imported (under 50%): room to replace imports. Amber = partly imported. Grey = almost all made locally: you compete with local producers, not imports.', 'note');
+
+  // who sells to this country
+  C.blank();
+  var sup = readSuppliers_().filter(function (x) { return x[0] === iso; });
+  C.text('WHO SELLS TO ' + c.name.toUpperCase() + ' TODAY (UN Comtrade imports by supplier country; share of the import bill)', 'h2');
+  if (!sup.length) {
+    C.text(dataMode_() === 'SAMPLE' ? 'Supplier countries appear after menu > 2. Download real data.' :
+      c.name + ' has not reported its imports by supplier country to UN Comtrade in recent years (or the download failed: see Health_Check).', 'note');
+    return;
+  }
+  h = C.line(['Business', 'Year', 'Total imports (US$)', 'Top supplier countries (share of imports, US$)']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 4, 1, L.WIDTH - 3);
+  BUSINESSES.forEach(function (b) {
+    var rows = sup.filter(function (x) { return x[2] === b.id; }).sort(function (x, y) { return x[5] - y[5]; });
+    if (!rows.length) return;
+    var tot = rows[0][5] === 0 ? rows[0] : null;
+    var list = rows.filter(function (x) { return x[5] > 0; }).map(function (x) { return x[6] + ' ' + (x[9] < 1 ? 'under 1' : Math.round(x[9])) + '% (' + money_(x[8]) + ')'; });
+    var r = C.line([b.name, String(rows[0][4]), tot ? tot[8] : '', list.join('; ') || 'no partner detail']);
+    C.merge(r, 4, 1, L.WIDTH - 3); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34); C.fmt('usd', r, 3); C.fmt('text', r, 2);
+  });
+  C.text('One supplier with a big share = a market you can win by matching its price and quality, or a risk if that supplier is a neighbour inside a trade bloc with no import duty. Check import duties for each supplier.', 'note');
+}
+
+function num_(v) { return isNum_(v) ? v : '-'; }
+function money_(v) {
+  v = Number(v) || 0;
+  if (v >= 1e9) return '$' + (v / 1e9).toFixed(1) + 'bn';
+  if (v >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'm';
+  if (v >= 1e3) return '$' + Math.round(v / 1e3) + 'k';
+  return '$' + Math.round(v);
+}
+
+function foodReading_(f, ssr, grow, kg, bench) {
+  var t;
+  if (!isNum_(ssr)) t = 'No production and trade figures. ';
+  else if (ssr < 50) t = 'Mostly imported (' + Math.round(ssr) + '% made here): a local producer could replace imports; first find out why local output is low. ';
+  else if (ssr < 90) t = 'Partly imported (' + Math.round(100 - ssr) + '% bought abroad): room to replace part of the imports. ';
+  else if (ssr <= 110) t = 'Almost all made in the country: you would compete with local producers, not imports. ';
+  else t = 'The country exports ' + f.short + ': its producers are competitive; think of supplying them or exporting. ';
+  if (isNum_(grow) && grow > 0) t += 'People eat less than in the top quarter of Africa: room for about ' + fmtTonnes_(grow) + ' more a year if incomes allow.';
+  else if (isNum_(kg) && isNum_(bench)) t += 'Already eaten at a high level for Africa: growth comes from population and taking share.';
+  return t;
+}
+function fmtTonnes_(t) { return t >= 1e6 ? (t / 1e6).toFixed(1) + ' million tonnes' : (t >= 1e3 ? Math.round(t / 1e3).toLocaleString('en-US') + ' thousand tonnes' : Math.round(t) + ' tonnes'); }
 
 function nextSteps_(R, c, bizRows) {
   var top = bizRows[0].b, top3 = bizRows.slice(0, 3).map(function (z) { return z.b.short; }).join(', ');

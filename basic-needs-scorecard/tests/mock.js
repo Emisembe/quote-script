@@ -173,6 +173,28 @@ class Spreadsheet {
   checkCells() { const n = this.sheets.reduce((a, s) => a + s.maxRows * s.maxCols, 0); if (n > this.cellsLimit) throw new Error('This action would increase the number of cells in the workbook above the limit of 10000000 cells.'); }
 }
 
+function makeBlob(buf, name) {
+  const b = { contentType: null, getBytes: () => buf, getName: () => name, setContentType(t) { b.contentType = t; return b; },
+    getDataAsString: (cs) => buf.toString(/utf-?8/i.test(cs || 'UTF-8') ? 'utf8' : 'latin1') };
+  return b;
+}
+/** Minimal zip reader (stored or deflated entries, sizes in the central directory) like Utilities.unzip. */
+function readZip(buf) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= 0; i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('Could not unzip: not a zip file');
+  const n = buf.readUInt16LE(eocd + 10); let p = buf.readUInt32LE(eocd + 16); const out = [];
+  for (let k = 0; k < n; k++) {
+    const method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), nlen = buf.readUInt16LE(p + 28), xlen = buf.readUInt16LE(p + 30), clen = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42);
+    const name = buf.slice(p + 46, p + 46 + nlen).toString('utf8');
+    const lnlen = buf.readUInt16LE(off + 26), lxlen = buf.readUInt16LE(off + 28);
+    const data = buf.slice(off + 30 + lnlen + lxlen, off + 30 + lnlen + lxlen + csize);
+    out.push(makeBlob(method === 8 ? zlib.inflateRawSync(data) : data, name));
+    p += 46 + nlen + xlen + clen;
+  }
+  return out;
+}
+
 function makeEnv(opts) {
   opts = opts || {};
   const ss = new Spreadsheet();
@@ -180,7 +202,10 @@ function makeEnv(opts) {
   const props = {}; const triggers = []; const calls = []; const alerts = [];
   const env = { ss, props, triggers, calls, alerts, fixtures, failUrl: null, bomUrl: null, flakyUrl: null, flakySeen: {}, uiAnswer: 'YES' };
 
-  function response(code, text) { return { getResponseCode: () => code, getContentText: () => text }; }
+  function response(code, text, bytes) {
+    return { getResponseCode: () => code, getContentText: () => (bytes ? bytes.toString('latin1') : text),
+      getBlob: () => makeBlob(bytes || Buffer.from(text || '', 'utf8'), 'download') };
+  }
   function serve(url) {
     calls.push(url);
     if (env.failUrl && env.failUrl.test(url)) return response(500, 'Internal error');
@@ -188,8 +213,20 @@ function makeEnv(opts) {
     let key = null, m;
     if ((m = /api\.worldbank\.org\/v2\/country\/[^/]+\/indicator\/([^?]+)/.exec(url))) key = 'WB|' + m[1];
     else if ((m = /ourworldindata\.org\/grapher\/([^.]+)\.csv/.exec(url))) key = 'OWID|' + m[1];
+    else if (/bulks-faostat\.fao\.org/.test(url)) {
+      if (!fixtures['FAO|zip']) return response(404, 'not found');
+      return response(200, null, Buffer.from(fixtures['FAO|zip'], 'base64'));
+    }
+    else if (/comtradeapi\.un\.org/.test(url) && !/[?&]partnerCode=0(&|$)/.test(url) && (m = /reporterCode=(\d+)&period=(\d+)&.*cmdCode=([^&]+)/.exec(url))) key = 'CTP|' + m[1] + '|' + m[2] + '|' + m[3];
     else if ((m = /comtradeapi\.un\.org\/.*reporterCode=(\d+)[^&]*&period=(\d+)/.exec(url))) key = 'CT|' + m[2] + '|' + m[1];
-    const text = key && fixtures[key];
+    let text = key && fixtures[key];
+    if (!text && key && /^CTP\|/.test(key)) {
+      // the fixture holds only the split answers: a request for a larger product list was cut at 500 rows by the real service
+      const pre = key.split('|').slice(0, 3).join('|') + '|';
+      const codes = key.split('|')[3].split(',');
+      const parts = Object.keys(fixtures).filter(k => k.indexOf(pre) === 0 && k.split('|')[3].split(',').every(c => codes.indexOf(c) >= 0));
+      if (parts.length > 1) text = JSON.stringify({ count: 500, data: Array.from({ length: 500 }, () => ({ cmdCode: codes[0], partnerCode: 4, primaryValue: 1, flowCode: 'M' })) });
+    }
     if (!text) {
       if (/comtrade/.test(url)) return response(200, JSON.stringify({ elapsedTime: '0', count: 0, data: [] }));
       return response(404, 'not found');
@@ -227,6 +264,10 @@ function makeEnv(opts) {
     Utilities: {
       formatDate: (d, tz, f) => d.toISOString().slice(0, 16).replace('T', ' '),
       sleep: () => {},
+      unzip: (blob) => {
+        if (blob.contentType !== 'application/zip') throw new Error('unzip: blob content type must be application/zip');
+        return readZip(blob.getBytes());
+      },
       parseCsv: (text) => {
         const rows = []; let row = [], cur = '', q = false;
         for (let i = 0; i < text.length; i++) {
@@ -249,4 +290,4 @@ function makeEnv(opts) {
   return env;
 }
 
-module.exports = { makeEnv, Range, Sheet, Spreadsheet };
+module.exports = { makeEnv, Range, Sheet, Spreadsheet, readZip };

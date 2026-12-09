@@ -64,6 +64,7 @@ function buildTabs_(fresh) {
   buildReference_(existing[T.REF], fresh);
   buildLog_(existing[T.LOG], fresh);
   ensureDataLayout_();
+  if (fresh || existing[T.SUPPLIERS].getLastRow() <= L.CONTENT) writeTable_(existing[T.SUPPLIERS], SUPPLIER_COLS, []);
   writeWeightsTab_(fresh);
   [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS].forEach(function (n) { buildPickers_(existing[n], fresh); });
   buildCharts_();

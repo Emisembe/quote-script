@@ -13,13 +13,19 @@ cement and building materials, essential medicines and oral rehydration salts, f
 | Pillar | Question | Examples of data |
 |---|---|---|
 | Need | Is there a real problem? | % without basic water, deaths from unsafe water, child stunting, milk / meat / fish supply per person, clean cooking, handwashing |
-| Gap | Is the need unmet? | Imports of the product (total and per person, UN Comtrade), food share of imports |
+| Gap | Is the need unmet? | Imports of the product (total and per person, UN Comtrade), share of each food made in the country (FAO), food share of imports |
 | Market and pay | How many customers, and can they pay? | Population, urban share, income (GDP per person, PPP), household spending, poverty, HDI, births |
 | Stability | Will you keep your profit? | Political stability, rule of law, corruption, inflation, currency loss, HDI change over 10 years |
 | Ease of operating | Can you run it? | Electricity, grid losses, logistics index, lending rate, fresh water, feed (cereal yield), mobile phones |
 
 Warning flags take points off: **HIGH RISK** (Stability under 25), **CONFLICT** (political stability -1.5 or worse),
 **SMALL MARKET** (under 5 million people). All limits and weights can be changed in the sheet.
+
+**Where the food comes from, and room to grow** (Country_Profile section F): for milk, chicken, eggs, beef,
+goat and sheep meat, fish, rice, wheat, vegetable oil and maize, the tonnes produced, imported and exported
+(FAO food balance sheets, 2010 onwards), the share made in the country, kg eaten per person, the extra tonnes people
+would eat at the level of the top quarter of African countries, and the market in 5 years at today's habits.
+Below it, the top 5 supplier countries for each of the 16 businesses (UN Comtrade imports by partner, Suppliers tab).
 
 ## Set it up (5 minutes)
 
@@ -28,14 +34,14 @@ Warning flags take points off: **HIGH RISK** (Stability under 25), **CONFLICT** 
 3. Go back to the sheet and **reload the page**. A menu **Basic Needs Scorecard** appears.
 4. Menu **Basic Needs Scorecard > 1. Build workbook (sample data)**. Google asks for permission the first time: allow it.
    Wait for the message **"Done"** (1-2 minutes). Everything works now with invented SAMPLE numbers (red banner).
-5. Menu **2. Download real data**. It runs in the background for 3-6 minutes, in steps. Wait for **"Done"**.
+5. Menu **2. Download real data**. It runs in the background for 10-20 minutes, in steps (the supplier countries take the longest). Wait for **"Done"**.
    The banner turns green (REAL DATA).
 6. Menu **Run full audit** and look at the **Health_Check** tab.
 
 ## Tabs
 
 Start_Here (guide) · Country_Profile · Business_Ranking · Opportunity_Map · Compare · Trends · Investor_Checklist ·
-Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Scores · Scores_Detail · Log
+Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Suppliers · Scores · Scores_Detail · Log
 
 ## Keeping it up to date
 
@@ -45,15 +51,17 @@ Weights · Indicators · Country_Reference · Settings · Health_Check · Data �
 
 ## Data sources
 
-World Bank Open Data (including the Worldwide Governance Indicators), UNDP Human Development Index and FAO food balance
-sheets (both via Our World in Data), UN Comtrade (free preview service; an optional key can be entered on Settings).
+World Bank Open Data (including the Worldwide Governance Indicators), UNDP Human Development Index and FAO food supply
+per person (both via Our World in Data), the FAO food balance sheets for Africa (bulk file from bulks-faostat.fao.org,
+address on Settings: FAO_FILE), UN Comtrade totals and imports by supplier country (free preview service, 500 rows per
+call, so large countries are fetched in several parts; an optional key can be entered on Settings).
 
 ## For developers
 
 * `src/` holds the parts; `./make.sh` joins them into `Code.gs`.
 * `tests/run_all.sh` runs the tests against a strict mock of Google Apps Script, using real API answers saved in
-  `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`).
+  `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp`).
   * `workflows.js`: every menu action, every dropdown value, failed and partial downloads, 6-minute continuation,
-    update path. 440 checks.
-  * `verify.js`: recalculates all 864 scores with a separate implementation and compares. 36 checks.
+    update path, FAO and supplier downloads. 535 checks.
+  * `verify.js`: recalculates all 864 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow and top suppliers from the raw files. 39 checks.
 * The tests cannot be a real Google Sheet: check the first build in a real sheet.

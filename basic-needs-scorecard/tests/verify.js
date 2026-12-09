@@ -71,6 +71,82 @@ check(R.val[basw[0].iso].BASW.score === 100, 'least basic water (' + basw[0].nam
 const inf = R.countries.filter(c => R.val[c.iso].INFL3.v !== null).sort((a, b) => R.val[b.iso].INFL3.v - R.val[a.iso].INFL3.v);
 check(R.val[inf[0].iso].INFL3.score === 0, 'highest inflation (' + inf[0].name + ', ' + R.val[inf[0].iso].INFL3.v.toFixed(1) + '%) has stability score 0');
 
+// ---- FAO: made-in-country share and room to grow, recalculated straight from the FAO file ----
+{
+  const { readZip } = require('./mock');
+  const files = readZip(Buffer.from(env.fixtures['FAO|zip'], 'base64'));
+  const csv = files.find(f => /NOFLAG/.test(f.getName())).getDataAsString('UTF-8').split('\n');
+  const H = csv[0].replace(/\r$/, '').split(',').map(x => x.replace(/"/g, ''));
+  const years = H.map((h, i) => [i, /^Y(\d{4})$/.exec(h)]).filter(x => x[1]).map(x => [x[0], Number(x[1][1])]);
+  const isoByM49 = {}; ctx.COUNTRIES.forEach(c => { isoByM49[c[2]] = c[0]; });
+  const fao = {}; // fao[iso][item][element] = {year: value}
+  csv.slice(1).forEach(l => {
+    if (!l) return;
+    const r = env.globals.Utilities.parseCsv(l.replace(/\r$/, ''))[0]; // a real CSV split: FAO leaves empty values unquoted
+    const iso = isoByM49[Number(r[1].replace(/\D/g, ''))]; if (!iso) return;
+    const mult = /^1000 t/.test(r[8]) ? 1000 : 1;
+    const s = ((fao[iso] = fao[iso] || {})[r[3]] = fao[iso][r[3]] || {})[r[6]] = {};
+    years.forEach(([i, y]) => { if (r[i] !== '' && r[i] !== undefined) s[y] = Number(r[i]) * mult; });
+  });
+  const S = ctx.readSettings_(), yr = ctx.thisYear_();
+  let ssrN = 0, ssrBad = [], growN = 0, growBad = [];
+  ctx.FOOD_ITEMS.forEach(f => {
+    // share made in the country, newest year with production
+    Object.keys(fao).forEach(iso => {
+      const e = fao[iso][f.fao] || {}, pr = e['5511'] || {}, im = e['5611'] || {}, ex = e['5911'] || {};
+      const ys = Object.keys(pr).map(Number).filter(y => y >= yr - S.MAX_DATA_AGE && (im[y] !== undefined || ex[y] !== undefined) && pr[y] + (im[y] || 0) - (ex[y] || 0) > 0).sort((a, b) => b - a);
+      if (!ys.length) return;
+      const y = ys[0], want = 100 * pr[y] / (pr[y] + (im[y] || 0) - (ex[y] || 0));
+      const got = R.val[iso]['SSR_' + f.k];
+      ssrN++;
+      if (!got || got.y !== y || Math.abs(got.v - want) > 0.06) ssrBad.push(iso + ' ' + f.k + ' want ' + want.toFixed(1) + ' (' + y + ') got ' + (got && got.v) + ' (' + (got && got.y) + ')');
+    });
+    // room to grow: percentile of the newest kg per person, times population
+    const kg = {};
+    Object.keys(fao).forEach(iso => { const s = (fao[iso][f.fao] || {})['645'] || {}; const ys = Object.keys(s).map(Number).filter(y => y >= yr - S.MAX_DATA_AGE).sort((a, b) => b - a); if (ys.length) kg[iso] = { y: ys[0], v: s[ys[0]] }; });
+    const vals = Object.values(kg).map(x => x.v).sort((a, b) => a - b);
+    const pos = (vals.length - 1) * S.GROW_BENCH / 100, bench = vals[Math.floor(pos)] + (vals[Math.ceil(pos)] - vals[Math.floor(pos)]) * (pos - Math.floor(pos));
+    Object.keys(kg).forEach(iso => {
+      const pop = ctx.series_(ctx.readData_(), 'POP', iso)[kg[iso].y];
+      if (typeof pop !== 'number') return;
+      const want = Math.round(Math.max(0, bench - kg[iso].v) * pop / 1000), got = R.val[iso]['GROW_' + f.k];
+      growN++;
+      if (!got || Math.abs(got.v - want) > 1) growBad.push(iso + ' ' + f.k + ' want ' + want + ' got ' + (got && got.v));
+    });
+  });
+  check(ssrN > 300 && !ssrBad.length, ssrN + ' "share made in the country" values match the FAO file' + (ssrBad.length ? ': ' + ssrBad.slice(0, 5).join('; ') : ''));
+  check(growN > 300 && !growBad.length, growN + ' "room to grow" values match a recalculation from the FAO file' + (growBad.length ? ': ' + growBad.slice(0, 5).join('; ') : ''));
+  const k = R.val.KEN;
+  console.log('  Kenya: chicken made locally ' + k.SSR_POUL.v + '% (' + k.SSR_POUL.y + '), wheat ' + k.SSR_WHEAT.v + '%, rice ' + k.SSR_RICE.v + '%, milk ' + k.SSR_MILK.v + '%; chicken room to grow ' + k.GROW_POUL.v + ' t');
+}
+
+// ---- Suppliers: the top supplier on the Suppliers tab is the biggest partner in the raw answers ----
+{
+  const sup = ctx.readSuppliers_();
+  let n = 0, bad = [];
+  ctx.COUNTRIES.forEach(c => {
+    const keys = Object.keys(env.fixtures).filter(k => k.indexOf('CTP|' + c[2] + '|') === 0);
+    if (!keys.length) return;
+    ctx.BUSINESSES.forEach(b => {
+      const tot = {};
+      keys.forEach(k => JSON.parse(env.fixtures[k]).data.forEach(r => {
+        if (ctx.CT_CODES[r.cmdCode] !== b.imp || Number(r.partnerCode) === 0 || !(r.primaryValue > 0)) return;
+        tot[r.partnerDesc] = (tot[r.partnerDesc] || 0) + r.primaryValue;
+      }));
+      const best = Object.keys(tot).sort((x, y) => tot[y] - tot[x])[0];
+      if (!best) return;
+      const row = sup.find(r => r[0] === c[0] && r[2] === b.id && r[5] === 1);
+      n++;
+      if (!row || row[6] !== best || Math.abs(row[8] - Math.round(tot[best])) > 1) bad.push(c[0] + ' ' + b.id + ' want ' + best + ' got ' + (row && row[6]));
+      const shares = sup.filter(r => r[0] === c[0] && r[2] === b.id && r[5] > 0).reduce((a, r) => a + r[9], 0);
+      if (shares > 100.5) bad.push(c[0] + ' ' + b.id + ' shares add to ' + shares);
+    });
+  });
+  check(n > 300 && !bad.length, n + ' country-business top suppliers match the raw UN Comtrade answers' + (bad.length ? ': ' + bad.slice(0, 5).join('; ') : ''));
+  const ken = sup.filter(r => r[0] === 'KEN' && r[5] > 0 && r[5] <= 3 && ['POU', 'DAI', 'RIC', 'OIL'].indexOf(r[2]) >= 0);
+  console.log('  Kenya suppliers: ' + ken.map(r => r[2] + ' ' + r[6] + ' ' + r[9] + '%').join(', '));
+}
+
 // change weights and settings, verify again
 const wsh = env.sheet(T.WEIGHTS);
 for (let r = L.CONTENT; r <= wsh.getLastRow(); r++) if (wsh.getRange(r, 1).getValue() === 'DAI') wsh.getRange(r, 3).setValue(70);

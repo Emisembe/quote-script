@@ -30,8 +30,9 @@ function computeAll_() {
       if (isNum_(inf[y]) && i3.length >= 2) calc.INFL3[y] = round_(mean_(i3), 2);
       if (isNum_(fx[y]) && isNum_(fx[y - 5]) && fx[y] > 0) {
         var dep = (1 - fx[y - 5] / fx[y]) * 100;
-        // a currency that "gains" more than 40% in 5 years is almost always a new currency (redenomination), not real
-        if (dep >= -40) calc.FXDEP5[y] = round_(dep, 2); else fxSkipped[c.name] = true;
+        // a currency that "gains" more than 60% in 5 years is a new currency (redenomination: Ghana 2007, Zambia 2013,
+        // Mauritania 2018, Sierra Leone 2022, Zimbabwe), not real. Euro-pegged currencies gained up to 45% in 2002-2008, which is real.
+        if (dep >= -60) calc.FXDEP5[y] = round_(dep, 2); else if (y >= yr - 6) fxSkipped[c.name] = true;
       }
       var g5 = [gg[y], gg[y - 1], gg[y - 2], gg[y - 3], gg[y - 4]].filter(isNum_);
       if (isNum_(gg[y]) && g5.length >= 3) calc.GDPG5[y] = round_(mean_(g5), 2);
@@ -43,11 +44,45 @@ function computeAll_() {
       });
     });
     calc.SEA[yr] = c.landlocked ? 0 : 1;
+    // share of each food made in the country: production / (production + imports - exports)
+    FOOD_ITEMS.forEach(function (f) {
+      var pr = series_(D, 'PRD_' + f.k, c.iso), im = series_(D, 'IMQ_' + f.k, c.iso), ex = series_(D, 'EXQ_' + f.k, c.iso), out = {};
+      D.years.forEach(function (y) {
+        if (!isNum_(pr[y]) || (!isNum_(im[y]) && !isNum_(ex[y]))) return;
+        var use = pr[y] + (im[y] || 0) - (ex[y] || 0);
+        if (use > 0) out[y] = round_(100 * pr[y] / use, 1);
+      });
+      calc['SSR_' + f.k] = out;
+    });
     Object.keys(calc).forEach(function (id) { setRowSeries_(D, id, c.iso, calc[id]); });
     BUSINESSES.forEach(function (b) { setRowSeries_(D, 'IMP_' + b.id, c.iso, imp[b.id].out); });
   });
 
   props_().setProperty('FX_SKIPPED', Object.keys(fxSkipped).join(', '));
+
+  // ---- 1b. Room to grow: (level eaten in the top part of Africa - level eaten here) x people ----
+  var bench = {};
+  FOOD_ITEMS.forEach(function (f) {
+    var latest = {};
+    C.forEach(function (c) {
+      var s = series_(D, 'KGP_' + f.k, c.iso);
+      for (var y = yr; y >= yr - S.MAX_DATA_AGE; y--) if (isNum_(s[y])) { latest[c.iso] = { y: y, v: s[y] }; break; }
+    });
+    var vals = Object.keys(latest).map(function (k) { return latest[k].v; });
+    if (vals.length < 5) return;
+    var b = percentile_(vals, Math.max(0, Math.min(100, S.GROW_BENCH)));
+    bench[f.k] = round_(b, 1);
+    C.forEach(function (c) {
+      var out = {}, l = latest[c.iso];
+      if (l) {
+        var pop = series_(D, 'POP', c.iso), p = null;
+        for (var k = 0; k <= 3 && p === null; k++) p = isNum_(pop[l.y + k]) ? pop[l.y + k] : (isNum_(pop[l.y - k]) ? pop[l.y - k] : null);
+        if (isNum_(p)) out[l.y] = Math.round(Math.max(0, b - l.v) * p / 1000);
+      }
+      setRowSeries_(D, 'GROW_' + f.k, c.iso, out);
+    });
+  });
+  props_().setProperty('GROW_BENCH_VALUES', JSON.stringify(bench));
 
   // ---- 2. Latest value per row ----
   var minYear = yr - S.MAX_DATA_AGE;

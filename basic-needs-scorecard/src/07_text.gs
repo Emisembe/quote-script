@@ -10,7 +10,7 @@ function BOXES_() {
     say: '"For each African country we score ' + BUSINESSES.length + ' basic-needs businesses on need, unmet gap, ability to pay, stability and ease of operating, using public data from the World Bank, the UN and FAO."',
     watch: 'This is a screening tool. It tells you where to look closer, not where to invest. Always finish with on-the-ground research (Investor_Checklist).' };
   b[T.PROFILE] = { title: 'Country profile - everything about one country',
-    what: 'For the country you choose: key facts, a score for each of the ' + BUSINESSES.length + ' businesses, a plain-language verdict, red and green flags, every indicator with its Africa rank, a 20-year trend, and the local contacts to research next.',
+    what: 'For the country you choose: key facts, a score for each of the ' + BUSINESSES.length + ' businesses, a plain-language verdict, red and green flags, every indicator with its Africa rank, where the food comes from (made locally or imported, and from which countries), how much more people could eat (room to grow), a 20-year trend, and the local contacts to research next.',
     how: 'Scores run 0-100. 50 = typical for Africa, 67+ = strong (green), under 34 = weak (red). Rank 1 = most favourable of the 54 countries. Confidence shows how much of the data exists. Charts are to the right of the page.',
     say: '"In this country, the strongest case is the business at the top of section B. The suggested model column tells us whether to go premium or mass market, and section D lists the risks we must check."',
     watch: 'National averages hide big differences between the capital and rural areas. Old data (marked "old") and low Confidence mean you must verify locally. HIGH RISK means stability is very poor (war, inflation, currency).' };
@@ -69,6 +69,11 @@ function BOXES_() {
     how: 'Use a filter on "Indicator ID" to see one indicator. "Latest value" is the newest number within the allowed age (Settings).',
     say: '"All numbers are stored here exactly as downloaded."',
     watch: 'Do not type here: the next download overwrites it. Use the Weights and Settings tabs instead.' };
+  b[T.SUPPLIERS] = { title: 'Suppliers - which countries sell each product to each African country (do not edit)',
+    what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports and tonnes, for the newest year that country reported to UN Comtrade.',
+    how: 'Rank 0 is the total from all countries. Filter on "Country" or "Business ID". Country_Profile section F shows the same list for the chosen country.',
+    say: '"Kenya buys most of its imported milk powder from Uganda and the Netherlands: those are the suppliers we would compete with, or replace."',
+    watch: 'Filled by menu > 2. Download real data. Countries that do not report to UN Comtrade have no rows. Values are what the importing country reported.' };
   b[T.SCORES] = { title: 'Scores - every country and business (calculated, do not edit)',
     what: 'Total, rank, five pillar scores, confidence, risk and suggested model for each of the 54 countries x ' + BUSINESSES.length + ' businesses.',
     how: 'Filter or sort freely to explore; the pages read from this tab.', say: '"These are the raw results behind every page."',
@@ -92,10 +97,10 @@ function renderStart_() {
   C.blank();
   C.text('HOW TO USE IT IN 5 STEPS', 'h2');
   [
-    '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (3-6 minutes, no key needed). Wait for the message "Done".',
+    '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (10-20 minutes, no key needed). Wait for the message "Done".',
     '2. Opportunity_Map: see all countries and businesses at once. Note the green cells without HIGH RISK.',
     '3. Business_Ranking: choose your business and see the 54 countries in order, with the reasons (pillar scores) and the import bill you could replace.',
-    '4. Country_Profile: choose a country for the full story: verdict, flags, every number, trend, and who to contact. Use Compare to put 2-3 finalists side by side, and Trends to see direction over time.',
+    '4. Country_Profile: choose a country for the full story: verdict, flags, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, and Trends to see direction over time.',
     '5. Investor_Checklist: before any decision, answer the questions the data cannot (costs, currency, competition, rules, partners). Change Weights if your priorities differ, then menu > 3. Recalculate.'
   ].forEach(function (t) { C.text(t); });
   C.blank();
@@ -127,7 +132,8 @@ function renderStart_() {
   [
     ['World Bank Open Data (api.worldbank.org)', 'Population, income, poverty, water and sanitation (WHO/UNICEF Joint Monitoring Programme), child nutrition, inflation, exchange rates, electricity, logistics, fisheries, farming. Governance scores come from the Worldwide Governance Indicators.'],
     ['Our World in Data (ourworldindata.org)', 'Human Development Index from the UN Development Programme (UNDP), and food supply per person (milk, meat, chicken, beef, eggs, fish, protein) from the FAO food balance sheets.'],
-    ['UN Comtrade (comtradeplus.un.org)', 'Imports of water, infant food, dairy, poultry, red meat and fish, as reported by each country. Some countries report late or not at all.'],
+    ['FAO food balance sheets (bulks-faostat.fao.org)', 'For 10 foods (milk, chicken, eggs, beef, goat and sheep meat, fish, rice, wheat, vegetable oil, maize): tonnes produced, imported and exported, and kg eaten per person, from 2010. From these the workbook calculates the share made in the country and the room to grow. FAO has no figures for some small or war-torn countries.'],
+    ['UN Comtrade (comtradeplus.un.org)', 'Imports of each product, as reported by each country, in total and by supplier country (Suppliers tab). Some countries report late or not at all.'],
     ['Country_Reference tab', 'Landlocked status, trade groups, currencies and agencies, typed into this workbook. Check them before relying on them.']
   ].forEach(function (x) { var r = C.line([x[0], x[1]], 'wrap'); C.merge(r, 2, 1, L.WIDTH - 1); C.style('bold', r, 1); C.height(r, 42); });
   C.blank();
@@ -175,6 +181,7 @@ var CHECKLIST = [
     ['How fast does the currency fall?', 'See "Currency loss (5 years)" in this workbook. Price in local money but cost in dollars squeezes margins.', 'IMF country reports; central bank data.']]],
   ['3. Competition and customers', [
     ['Who already sells this, and at what price?', 'Large local brands, cheap imports and the informal sector (unpackaged milk, street water, backyard chickens) set the price you must beat.', 'Visit 20-30 shops, markets and supermarkets; photograph shelves and prices.'],
+    ['Which countries supply the imports, and at what landed price?', 'Country_Profile section F lists the top supplier countries and how much of each food is made locally. Imports from a neighbour in the same trade bloc pay little or no duty, which makes them hard to beat.', 'Customs tariff for each supplier country; ask 2-3 importers or clearing agents for landed prices; FAO and UN Comtrade numbers can be 1-3 years old.'],
     ['How do products reach customers?', 'Most food is sold through small kiosks and open markets that need credit and frequent delivery.', 'Talk to wholesalers and distributors; check mobile money use.'],
     ['Who are the big buyers?', 'Hospitals, schools, hotels, mines, aid agencies and the army buy in bulk and pay more reliably.', 'Government tenders; aid agency procurement (UNICEF, World Food Programme).']]],
   ['4. Rules, licences and protection', [

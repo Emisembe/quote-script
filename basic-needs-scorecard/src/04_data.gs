@@ -170,7 +170,7 @@ function writeSampleData_() {
             var latest = lo + (hi - lo) * h;
             var spread = Math.abs(hi - lo) || Math.abs(lo) || 1;
             s._base = latest + (rnd() * 2 - 1) * nz * spread;
-            if (ind.src === 'CT') s._base = Math.max(0.01, lo + (hi - lo) * h) * (1 + (rnd() * 2 - 1) * Math.min(0.9, nz)) * pop;
+            if (ind.src === 'CT' || ind.perPop) s._base = Math.max(0.01, lo + (hi - lo) * h) * (1 + (rnd() * 2 - 1) * Math.min(0.9, nz)) * pop;
           }
           v = s._base * (1 + tr * dy) + (ind.unit.indexOf('-2.5') >= 0 ? (rnd() - 0.5) * 0.15 : s._base * (rnd() - 0.5) * 0.03);
         } else continue;
@@ -202,17 +202,34 @@ function downloadSteps_() {
   var slugs = {};
   INDICATORS.forEach(function (i) { if (i.src === 'OWID') slugs[i.code] = true; });
   Object.keys(slugs).forEach(function (sl) { steps.push({ fn: 'stepOwid', arg: { slug: sl } }); });
+  steps.push({ fn: 'stepFao' });
   steps.push({ fn: 'stepComtradeReset' });
   // the free preview returns at most 500 rows per call: 36 product codes x 9 countries fits
   var groups = s.COMTRADE_KEY ? 1 : 6;
   for (var y = thisYear_() - 1; y >= thisYear_() - s.COMTRADE_YEARS; y--) {
     for (var g = 0; g < groups; g++) steps.push({ fn: 'stepComtrade', arg: { year: y, group: g, groups: groups } });
   }
+  // supplier countries: one country at a time (the free service returns at most 500 rows per call)
+  for (var k2 = 0; k2 < COUNTRIES.length; k2 += SUPPLIER_BATCH) steps.push({ fn: 'stepSuppliers', arg: { isos: COUNTRIES.slice(k2, k2 + SUPPLIER_BATCH).map(function (c) { return c[0]; }) } });
   steps.push({ fn: 'stepFinishDownload' });
   steps.push({ fn: 'stepCompute' });
   steps.push({ fn: 'stepRenderAll' });
   steps.push({ fn: 'stepAudit' });
   return steps;
+}
+
+/** Fetch a file (zip) with retries. Returns a Blob. */
+function fetchBlob_(url) {
+  var lastErr = '';
+  for (var attempt = 0; attempt < 3; attempt++) {
+    try {
+      var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      if (resp.getResponseCode() === 200) return resp.getBlob();
+      lastErr = 'HTTP ' + resp.getResponseCode();
+    } catch (e) { lastErr = e.message; }
+    Utilities.sleep(1500 * (attempt + 1));
+  }
+  throw new Error('Download failed after 3 tries: ' + lastErr);
 }
 
 /** Fetch with retries. Returns the text, or throws after 3 tries. Strips the invisible BOM some APIs add. */
@@ -419,4 +436,205 @@ function finishDownload_(job) {
   });
   writeSetting_('LAST_DOWNLOAD', nowText_());
   props_().setProperty('LAST_DOWNLOAD_TEXT', nowText_());
+}
+
+// =====================================================================================
+// FAO FOOD BALANCE SHEETS: production, imports, exports and food per person for each food
+// One zip file for all of Africa (about 5 MB). Only the few lines needed are read.
+// =====================================================================================
+function faoIndicators_() { return INDICATORS.filter(function (i) { return i.src === 'FAO'; }); }
+
+function downloadFao_(job) {
+  var D = readData_();
+  var inds = faoIndicators_();
+  var parsed = null, err = '';
+  try {
+    var blob = fetchBlob_(readSettings_().FAO_FILE);
+    parsed = parseFao_(faoCsvFromZip_(blob));
+  } catch (e) { err = e.message; }
+  inds.forEach(function (ind) {
+    var byIso = parsed && parsed.byId[ind.id];
+    if (!byIso || !Object.keys(byIso).length) { failIndicator_(D, ind, err || 'No values found in the FAO file; its layout may have changed', job); return; }
+    var n = 0;
+    Object.keys(byIso).forEach(function (iso) { n += Object.keys(byIso[iso]).length; });
+    writeIndicatorInto_(D, ind.id, byIso);
+    flushIndicator_(D, ind.id);
+    markStatus_(ind.id, 'REAL', n + ' values from FAO food balance sheets (' + parsed.firstYear + '-' + parsed.lastYear + ')');
+  });
+  if (parsed) log_(job ? job.name : 'download', 'FAO food balance sheets: ' + parsed.lines + ' lines used, years ' + parsed.firstYear + '-' + parsed.lastYear + ', ' + parsed.countries + ' countries.');
+}
+
+/** Takes the data CSV out of the zip (prefers the version without flag columns). */
+function faoCsvFromZip_(blob) {
+  blob.setContentType('application/zip');
+  var files = Utilities.unzip(blob);
+  var pick = null;
+  files.forEach(function (f) {
+    var n = f.getName();
+    if (!/\.csv$/i.test(n) || /AreaCodes|Elements|Flags|ItemCodes/i.test(n)) return;
+    if (!pick || /NOFLAG/i.test(n)) pick = f;
+  });
+  if (!pick) throw new Error('No data file found inside the FAO zip');
+  return pick.getDataAsString('UTF-8');
+}
+
+/** Reads only the lines for our foods and elements. Returns {byId: {indicatorId: {iso: {year: value}}}}. */
+function parseFao_(text) {
+  var nl = text.indexOf('\n');
+  var header = Utilities.parseCsv(text.slice(0, nl).replace(/\r$/, ''))[0];
+  var col = {}, yearCols = [];
+  header.forEach(function (h, i) { h = String(h).trim(); col[h] = i; var m = /^Y(\d{4})$/.exec(h); if (m) yearCols.push([i, Number(m[1])]); });
+  ['Area Code (M49)', 'Item Code', 'Element Code'].forEach(function (h) { if (!(h in col)) throw new Error('FAO file layout changed: column "' + h + '" missing'); });
+  if (!yearCols.length) throw new Error('FAO file layout changed: no year columns');
+  var isoByM49 = {}, isoByName = {};
+  COUNTRIES.forEach(function (c) { isoByM49[Number(c[2])] = c[0]; isoByName[c[1].toLowerCase()] = c[0]; });
+  var itemByCode = {};
+  FOOD_ITEMS.forEach(function (f) { itemByCode[f.fao] = f; });
+  var out = { byId: {}, lines: 0, firstYear: yearCols[0][1], lastYear: yearCols[yearCols.length - 1][1], countries: 0 };
+  var seen = {};
+  // quick test on the raw line before splitting it: item and element codes are quoted numbers
+  var want = new RegExp('","(' + Object.keys(itemByCode).join('|') + ')",.*","(' + Object.keys(FAO_ELEMENTS).join('|') + ')","');
+  var pos = nl + 1;
+  while (pos < text.length) {
+    var end = text.indexOf('\n', pos);
+    if (end < 0) end = text.length;
+    var line = text.slice(pos, end).replace(/\r$/, ''); // the FAO file uses Windows line endings
+    pos = end + 1;
+    if (!want.test(line)) continue;
+    var r = Utilities.parseCsv(line)[0];
+    var f = itemByCode[Number(r[col['Item Code']])], pre = FAO_ELEMENTS[Number(r[col['Element Code']])];
+    if (!f || !pre) continue;
+    var iso = isoByM49[Number(String(r[col['Area Code (M49)']]).replace(/\D/g, ''))] || isoByName[String(r[col.Area] || '').toLowerCase()];
+    if (!iso) continue;
+    var unit = String(r[col.Unit] || '');
+    var mult = /^1000 t/.test(unit) ? 1000 : 1;
+    var id = pre + f.k;
+    var s = ((out.byId[id] = out.byId[id] || {})[iso] = out.byId[id][iso] || {});
+    yearCols.forEach(function (yc) { var v = toNum_(r[yc[0]]); if (v !== null) s[yc[1]] = round_(v * mult, 2); });
+    out.lines++;
+    seen[iso] = true;
+  }
+  out.countries = Object.keys(seen).length;
+  if (!out.lines) throw new Error('No lines for the chosen foods found in the FAO file');
+  return out;
+}
+
+// =====================================================================================
+// SUPPLIER COUNTRIES (UN Comtrade imports by partner): who sells each product to each country
+// Stored on the Suppliers tab: top 5 suppliers per country and business for the newest year.
+// =====================================================================================
+var SUPPLIER_BATCH = 2;     // countries per background step
+var SUPPLIER_TOP = 5;       // suppliers kept per country and business
+var SUPPLIER_COLS = ['ISO3', 'Country', 'Business ID', 'Business', 'Year', 'Rank', 'Supplier country', 'Supplier code', 'Imports (US$)', 'Share of imports %', 'Tonnes', 'Downloaded'];
+
+function supplierUrl_(cCode, year, codes, key) {
+  var base = key ? 'https://comtradeapi.un.org/data/v1/get/C/A/HS' : 'https://comtradeapi.un.org/public/v1/preview/C/A/HS';
+  return base + '?reporterCode=' + cCode + '&period=' + year + '&partner2Code=0&cmdCode=' + codes.join(',') +
+    '&flowCode=M&customsCode=C00&motCode=0&includeDesc=true';
+}
+
+/** Newest year with any UN Comtrade import value for this country on the Data tab. */
+function latestImportYear_(D, iso) {
+  var best = null;
+  CT_IDS.forEach(function (id) {
+    var s = series_(D, id, iso);
+    Object.keys(s).forEach(function (y) { if (s[y] > 0 && (best === null || Number(y) > best)) best = Number(y); });
+  });
+  return best;
+}
+
+/** All import rows by partner for one country and year. Splits the product list when the 500-row limit is hit. */
+function fetchSupplierRows_(c, year, S) {
+  var limit = S.COMTRADE_KEY ? 100000 : 500;
+  var headers = S.COMTRADE_KEY ? { 'Ocp-Apim-Subscription-Key': S.COMTRADE_KEY } : {};
+  var queue = [Object.keys(CT_CODES)], rows = [], cut = false, calls = 0;
+  while (queue.length) {
+    var codes = queue.shift();
+    var j = JSON.parse(fetchText_(supplierUrl_(c[2], year, codes, S.COMTRADE_KEY), headers));
+    calls++;
+    Utilities.sleep(1200); // the free preview service allows about one call per second
+    if (!j || !Array.isArray(j.data)) throw new Error('UN Comtrade answer not understood: ' + String(j && (j.error || j.message) || '').slice(0, 150));
+    if (j.data.length >= limit && codes.length > 1) {
+      var h = Math.ceil(codes.length / 2);
+      queue.unshift(codes.slice(h)); queue.unshift(codes.slice(0, h));
+      continue;
+    }
+    if (j.data.length >= limit) cut = true;
+    rows = rows.concat(j.data);
+  }
+  return { rows: rows, cut: cut, calls: calls };
+}
+
+/** Turns partner rows into the top suppliers per business. */
+function topSuppliers_(c, year, rows) {
+  var by = {};
+  rows.forEach(function (r) {
+    if (r.flowCode && r.flowCode !== 'M') return;
+    if (r.partner2Code !== undefined && Number(r.partner2Code) !== 0) return;
+    var id = CT_CODES[String(r.cmdCode)];
+    if (!id) return;
+    var b = by[id] = by[id] || { world: 0, partners: {} };
+    var v = Number(r.primaryValue || 0), t = Number(r.netWgt || 0) / 1000;
+    if (Number(r.partnerCode) === 0) { b.world += v; return; }
+    var key = r.partnerDesc || ('code ' + r.partnerCode);
+    var p = b.partners[key] = b.partners[key] || { name: key, iso: r.partnerISO || '', v: 0, t: 0 };
+    p.v += v; p.t += t;
+  });
+  var out = [], when = nowText_();
+  BUSINESSES.forEach(function (biz) {
+    var b = by[biz.imp];
+    if (!b) return;
+    var list = Object.keys(b.partners).map(function (k) { return b.partners[k]; }).filter(function (p) { return p.v > 0; });
+    var sum = list.reduce(function (a, p) { return a + p.v; }, 0);
+    var world = b.world > 0 ? b.world : sum;
+    if (world <= 0) return;
+    list.sort(function (x, y) { return y.v - x.v; });
+    out.push([c[0], c[1], biz.id, biz.short, year, 0, 'All countries', 'WORLD', round_(world, 0), 100, '', when]);
+    list.slice(0, SUPPLIER_TOP).forEach(function (p, i) {
+      out.push([c[0], c[1], biz.id, biz.short, year, i + 1, p.name, p.iso, round_(p.v, 0), round_(100 * p.v / world, 1), p.t > 0 ? round_(p.t, 1) : '', when]);
+    });
+  });
+  return out;
+}
+
+function downloadSuppliers_(arg, job) {
+  var S = readSettings_(), D = readData_();
+  var done = {}, add = [];
+  arg.isos.forEach(function (iso) {
+    var c = null;
+    COUNTRIES.forEach(function (x) { if (x[0] === iso) c = x; });
+    if (!c) return;
+    var year = latestImportYear_(D, iso);
+    if (!year) { done[iso] = true; return; } // no import data at all: nothing to ask for
+    try {
+      var got = fetchSupplierRows_(c, year, S);
+      add = add.concat(topSuppliers_(c, year, got.rows));
+      done[iso] = true;
+      if (got.cut) log_(job ? job.name : 'download', c[1] + ': supplier list may be incomplete (500-row limit of the free service). A free Comtrade key on Settings removes the limit.');
+    } catch (e) {
+      // keep the suppliers downloaded last time
+      jobError_(job, 'Supplier countries for ' + c[1] + ': ' + e.message);
+      log_(job ? job.name : 'download', 'Supplier countries for ' + c[1] + ': ' + e.message);
+    }
+  });
+  writeSuppliers_(done, add);
+}
+
+/** Replaces the rows of the countries in `done` with `add`; other countries are kept. */
+function writeSuppliers_(done, add) {
+  var sh = sh_(T.SUPPLIERS);
+  var keep = readSuppliers_().filter(function (r) { return !done[r[0]]; });
+  var all = keep.concat(add);
+  var order = {};
+  COUNTRIES.forEach(function (c, i) { order[c[0]] = i; });
+  var border = {};
+  BUSINESSES.forEach(function (b, i) { border[b.id] = i; });
+  all.sort(function (x, y) { return (order[x[0]] - order[y[0]]) || (border[x[2]] - border[y[2]]) || (x[5] - y[5]); });
+  writeTable_(sh, SUPPLIER_COLS, all);
+}
+
+function readSuppliers_() {
+  var sh = sh_(T.SUPPLIERS);
+  if (!sh || sh.getLastRow() <= L.CONTENT) return [];
+  return sh.getRange(L.CONTENT + 1, 1, sh.getLastRow() - L.CONTENT, SUPPLIER_COLS.length).getValues().filter(function (r) { return r[0] !== ''; });
 }

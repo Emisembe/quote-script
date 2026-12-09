@@ -73,7 +73,7 @@ nowOk(env, T.PROFILE, 'profile last country');
   check(now.indexOf('NOW SHOWING: ' + n) === 0, 'profile NOW line names ' + n);
   const sh = env.sheet(T.PROFILE);
   const txt = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, 1).getValues().map(r => String(r[0])).join('\n');
-  ['A. KEY FACTS', 'B. OPPORTUNITY SCORES', 'C. VERDICT', 'D. RED, AMBER', 'E. EVERY INDICATOR', 'F. COUNTRY FACTS', 'G. NEXT STEPS'].forEach(s => check(txt.indexOf(s) >= 0, n + ' profile has section ' + s));
+  ['A. KEY FACTS', 'B. OPPORTUNITY SCORES', 'C. VERDICT', 'D. RED, AMBER', 'E. EVERY INDICATOR', 'F. WHERE THE FOOD COMES FROM', 'G. COUNTRY FACTS', 'H. NEXT STEPS'].forEach(s => check(txt.indexOf(s) >= 0, n + ' profile has section ' + s));
   check(/Best fits in /.test(txt), n + ' profile has a verdict sentence');
   check(/Why /.test(txt), n + ' profile explains why');
 });
@@ -171,7 +171,10 @@ const fxK = ser('FX', 'NGA');
 check(Math.abs(ser('FXDEP5', 'NGA')[2024] - (1 - fxK[2019] / fxK[2024]) * 100) < 0.01, 'Nigeria currency loss over 5 years calculated (' + ser('FXDEP5', 'NGA')[2024] + '%)');
 check(ser('SEA', 'UGA')[2026] === 0 && ser('SEA', 'KEN')[2026] === 1, 'sea coast flag from Country_Reference');
 let calls = env.calls.length;
-check(env.calls.filter(u => /comtrade/.test(u)).length === 24, 'UN Comtrade called 24 times (4 years x 6 groups)');
+check(env.calls.filter(u => /comtrade/.test(u) && /[?&]partnerCode=0&/.test(u)).length === 24, 'UN Comtrade totals called 24 times (4 years x 6 groups)');
+const supCalls = env.calls.filter(u => /comtrade/.test(u) && !/[?&]partnerCode=0&/.test(u));
+check(supCalls.length >= 50, 'UN Comtrade supplier countries: ' + supCalls.length + ' calls');
+check(supCalls.filter(u => /reporterCode=818&/.test(u)).length >= 2, 'Egypt (many suppliers) was split into several calls to stay under the 500-row limit');
 a = auditCounts(env);
 check(a && a.fail === 0, 'audit after download has no FAIL: ' + env.props.LAST_AUDIT);
 auditRows(env).filter(r => r[1] !== 'PASS').forEach(r => console.log('     audit ' + r[1] + ': ' + r[0] + ' - ' + String(r[2]).slice(0, 200)));
@@ -187,6 +190,30 @@ env.edit(T.PROFILE, L.PICK, 2, 'Kenya');
 const ktxt = lsh.getRange(L.CONTENT, 1, lsh.getLastRow() - L.CONTENT + 1, 1).getValues().map(r => String(r[0])).join('\n');
 console.log('     Kenya verdict: ' + (ktxt.split('\n').find(l => /^Best fits/.test(l)) || '').slice(0, 260));
 
+// FAO food balance and supplier countries
+const fst = ctx.getStatus_();
+const faoInds = ctx.INDICATORS.filter(i => i.src === 'FAO');
+check(faoInds.length === 40 && faoInds.every(i => fst[i.id].s === 'REAL' && /FAO food balance/.test(fst[i.id].msg)), '40 FAO food balance indicators loaded from the zip');
+check(Object.keys(ser('PRD_POUL', 'KEN')).length >= 10 && ser('PRD_POUL', 'KEN')[2022] === 93000, 'Kenya chicken production 2022 = 93,000 tonnes (FAO gives 1000 t)');
+check(Object.keys(ser('PRD_POUL', 'SOM')).length === 0, 'Somalia: no FAO food balance (not covered by FAO)');
+const ssrK = ser('SSR_WHEAT', 'KEN');
+check(ssrK[2022] === ctx.round_(100 * 369 / (369 + 1813 - 48), 1), 'Kenya wheat made in the country 2022 = 369 / (369 + 1813 - 48) = ' + ssrK[2022] + '%');
+const fsec = (txt) => txt.slice(txt.indexOf('F. WHERE THE FOOD'), txt.indexOf('G. COUNTRY FACTS'));
+const kF = fsec(ktxt);
+check(/Chicken \(poultry meat\)/.test(kF) && /Wheat/.test(kF) && /WHO SELLS TO KENYA/.test(kF), 'Kenya profile section F lists the foods and the supplier countries');
+const prow = (() => { for (let r = L.CONTENT; r <= lsh.getLastRow(); r++) if (lsh.getRange(r, 1).getValue() === 'Wheat (flour, bread)') return r; return null; })();
+check(prow && typeof lsh.getRange(prow, 4).getValue() === 'number' && lsh.getRange(prow, 4).getValue() < 50, 'Kenya wheat row: under 50% made in the country (' + (prow && lsh.getRange(prow, 4).getValue()) + '%)');
+check(prow && /Mostly imported/.test(lsh.getRange(prow, 12).getValue()), 'Kenya wheat reading says "Mostly imported"');
+const supK = ctx.readSuppliers_().filter(r => r[0] === 'KEN');
+check(supK.length > 30 && supK.some(r => r[2] === 'DAI' && r[5] === 0) && supK.some(r => r[2] === 'DAI' && r[5] === 1), 'Suppliers tab has Kenya: total and top suppliers per business');
+const kDai = supK.filter(r => r[2] === 'DAI' && r[5] > 0);
+check(kDai.length <= 5 && kDai.every((r, i) => i === 0 || r[8] <= kDai[i - 1][8]), 'Kenya dairy suppliers: at most 5, biggest first (' + kDai.map(r => r[6] + ' ' + r[9] + '%').join(', ') + ')');
+console.log('     Kenya section F: ' + kF.split('\n').filter(l => /^(Chicken|Wheat|Rice)/.test(l)).join(' | ').slice(0, 300));
+env.edit(T.PROFILE, L.PICK, 2, 'Somalia');
+const stxt = lsh.getRange(L.CONTENT, 1, lsh.getLastRow() - L.CONTENT + 1, 1).getValues().map(r => String(r[0])).join('\n');
+check(/FAO publishes no food balance figures for Somalia/.test(stxt), 'Somalia profile explains that FAO has no figures');
+env.edit(T.PROFILE, L.PICK, 2, 'Kenya');
+
 // ======================================================================
 console.log('5. Refresh where a source fails: older real data is kept');
 env.failUrl = /SP\.URB\.TOTL\.IN\.ZS/;
@@ -197,6 +224,14 @@ const D2 = ctx.readData_();
 check(ctx.series_(D2, 'URB', 'KEN')[2025] === urbBefore, 'urban population kept from the last download');
 check(ctx.getStatus_().URB.s === 'REAL', 'its status stays REAL with a note');
 check(/older real data kept/.test(ctx.getStatus_().URB.msg), 'note says older data was kept');
+// FAO file unreachable and Kenya's supplier download failing: old numbers and rows stay
+const prdBefore = ctx.series_(D2, 'PRD_POUL', 'KEN')[2020];
+const supBefore = ctx.readSuppliers_().filter(r => r[0] === 'KEN').length;
+env.failUrl = /bulks-faostat|reporterCode=404&period/;
+ctx.menuDownload();
+check(ctx.series_(ctx.readData_(), 'PRD_POUL', 'KEN')[2020] === prdBefore && /older real data kept/.test(ctx.getStatus_().PRD_POUL.msg), 'FAO unreachable: food balance numbers kept');
+check(ctx.readSuppliers_().filter(r => r[0] === 'KEN').length === supBefore && supBefore > 0, 'Kenya supplier download failed: its old supplier rows kept');
+check(ctx.readSuppliers_().filter(r => r[0] === 'NGA').length > 0, 'other countries\' suppliers refreshed');
 env.failUrl = null;
 
 // ======================================================================

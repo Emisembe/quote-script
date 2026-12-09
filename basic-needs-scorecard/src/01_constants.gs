@@ -24,7 +24,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.0.1'
+  version: '1.1.0'
 };
 
 // ---------- Tab names ----------
@@ -42,18 +42,19 @@ var T = {
   SETTINGS: 'Settings',
   HEALTH: 'Health_Check',
   DATA: 'Data',
+  SUPPLIERS: 'Suppliers',
   SCORES: 'Scores',
   DETAIL: 'Scores_Detail',
   LOG: 'Log'
 };
 var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
-  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.SCORES, T.DETAIL, T.LOG];
+  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};
 TAB_COLORS[T.START] = '#1a73e8'; TAB_COLORS[T.PROFILE] = '#0b8043'; TAB_COLORS[T.RANK] = '#0b8043';
 TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.TRENDS] = '#0b8043';
 TAB_COLORS[T.CHECKLIST] = '#0b8043'; TAB_COLORS[T.WEIGHTS] = '#f6b26b'; TAB_COLORS[T.IND] = '#f6b26b';
 TAB_COLORS[T.REF] = '#f6b26b'; TAB_COLORS[T.SETTINGS] = '#f6b26b'; TAB_COLORS[T.HEALTH] = '#cc0000';
-TAB_COLORS[T.DATA] = '#999999'; TAB_COLORS[T.SCORES] = '#999999'; TAB_COLORS[T.DETAIL] = '#999999';
+TAB_COLORS[T.DATA] = '#999999'; TAB_COLORS[T.SUPPLIERS] = '#999999'; TAB_COLORS[T.SCORES] = '#999999'; TAB_COLORS[T.DETAIL] = '#999999';
 TAB_COLORS[T.LOG] = '#999999';
 
 // ---------- Page layout (same on every result page) ----------
@@ -483,9 +484,49 @@ BUSINESSES.forEach(function (b) {
     why: 'Money already spent abroad on this product proves demand; a local producer saves transport and import costs.' });
 });
 
+// ---------- Generated: FAO food balance per food (where the food comes from, and room to grow) ----------
+// fao = FAO item code in the Food Balance Sheets; biz = businesses this food matters for (default weight of "share made locally").
+// s = sample recipe in tonnes PER PERSON (production, imports, exports) and kg per person (eaten), poorest -> richest.
+var FOOD_ITEMS = [
+  { k: 'MILK', fao: 2848, name: 'Milk and dairy', short: 'milk', biz: { DAI: 2, FOR: 1 }, s: [[0.02, 0.12], [0.001, 0.02], [0, 0.002], [15, 90]] },
+  { k: 'POUL', fao: 2734, name: 'Chicken (poultry meat)', short: 'chicken', biz: { POU: 2, FED: 1 }, s: [[0.001, 0.02], [0.0005, 0.01], [0, 0.0005], [1.5, 20]] },
+  { k: 'EGG', fao: 2744, name: 'Eggs', short: 'eggs', biz: { POU: 1 }, s: [[0.0005, 0.008], [0, 0.0005], [0, 0.0002], [0.5, 7]] },
+  { k: 'BEEF', fao: 2731, name: 'Beef', short: 'beef', biz: { MEA: 2 }, s: [[0.003, 0.012], [0, 0.002], [0, 0.001], [3, 12]] },
+  { k: 'GOAT', fao: 2732, name: 'Goat and sheep meat', short: 'goat and sheep meat', biz: { MEA: 1 }, s: [[0.001, 0.006], [0, 0.001], [0, 0.001], [1, 6]] },
+  { k: 'FISH', fao: 2960, name: 'Fish and seafood', short: 'fish', biz: { FSH: 2 }, s: [[0.003, 0.015], [0.001, 0.01], [0, 0.003], [4, 12]] },
+  { k: 'RICE', fao: 2807, name: 'Rice', short: 'rice', biz: { RIC: 2 }, s: [[0.005, 0.05], [0.005, 0.04], [0, 0.002], [5, 40]] },
+  { k: 'WHEAT', fao: 2511, name: 'Wheat (flour, bread)', short: 'wheat', biz: { FLO: 2 }, s: [[0.002, 0.1], [0.01, 0.15], [0, 0.005], [10, 120]] },
+  { k: 'VOIL', fao: 2914, name: 'Vegetable oils', short: 'cooking oil', biz: { OIL: 2 }, s: [[0.002, 0.01], [0.003, 0.015], [0, 0.002], [5, 18]] },
+  { k: 'MAIZE', fao: 2514, name: 'Maize (food and animal feed)', short: 'maize', biz: { FED: 2 }, s: [[0.03, 0.1], [0.002, 0.05], [0, 0.005], [20, 90]] }
+];
+// FAO element code -> indicator prefix (FAO gives 1000 tonnes; they are stored in tonnes)
+var FAO_ELEMENTS = { 5511: 'PRD_', 5611: 'IMQ_', 5911: 'EXQ_', 645: 'KGP_' };
+FOOD_ITEMS.forEach(function (f) {
+  var src = 'FAO food balance sheets, item ' + f.fao;
+  INDICATORS.push({ id: 'PRD_' + f.k, name: f.name + ': produced in the country', unit: 'tonnes per year', src: 'FAO', code: f.fao + ' / Production', pillar: 'CONTEXT', dir: 0, fmt: 'int', perPop: true,
+    s: [f.s[0][0], f.s[0][1], 0.5, 0.01], meaning: 'Tonnes of ' + f.short + ' produced in the country in one year (' + src + ').',
+    why: 'Local production you would compete with, or buy from as raw material.' });
+  INDICATORS.push({ id: 'IMQ_' + f.k, name: f.name + ': imported', unit: 'tonnes per year', src: 'FAO', code: f.fao + ' / Import quantity', pillar: 'CONTEXT', dir: 0, fmt: 'int', perPop: true,
+    s: [f.s[1][0], f.s[1][1], 0.6, 0.01], meaning: 'Tonnes of ' + f.short + ' brought in from other countries in one year (' + src + ').',
+    why: 'Imports a local producer could replace, or an importer could grow.' });
+  INDICATORS.push({ id: 'EXQ_' + f.k, name: f.name + ': exported', unit: 'tonnes per year', src: 'FAO', code: f.fao + ' / Export quantity', pillar: 'CONTEXT', dir: 0, fmt: 'int', perPop: true,
+    s: [f.s[2][0], f.s[2][1], 0.8, 0.01], meaning: 'Tonnes of ' + f.short + ' sold to other countries in one year (' + src + ').',
+    why: 'A country that exports already has competitive producers.' });
+  INDICATORS.push({ id: 'KGP_' + f.k, name: f.name + ': eaten per person', unit: 'kg per person per year', src: 'FAO', code: f.fao + ' / Food supply quantity (kg/capita/yr)', pillar: 'CONTEXT', dir: 0, fmt: 'dec1',
+    s: [f.s[3][0], f.s[3][1], 0.4, 0.005], meaning: 'Kilograms of ' + f.short + ' available for people to eat, per person per year (' + src + '). Slightly above what is really eaten, because some food is wasted at home.',
+    why: 'Used to measure the market today and the room to grow.' });
+  INDICATORS.push({ id: 'SSR_' + f.k, name: f.name + ': share made in the country', unit: '% of supply', src: 'CALC', code: 'produced / (produced + imported - exported) x 100', pillar: 'GAP', dir: -1, fmt: 'dec1', bw: f.biz,
+    meaning: 'How much of the ' + f.short + ' used in the country is produced there (100% = self-sufficient; above 100% = the country exports more than it imports).',
+    why: 'A low share means the country depends on imports: room for a local producer to replace them, or for an importer. Then ask why local production is low (feed cost, climate, disease, policy).' });
+  INDICATORS.push({ id: 'GROW_' + f.k, name: f.name + ': room to grow', unit: 'tonnes per year', src: 'CALC', code: '(Africa top-quarter kg per person - kg per person here) x population', pillar: 'CONTEXT', dir: 0, fmt: 'int',
+    meaning: 'Extra tonnes per year that would be eaten if people here ate as much ' + f.short + ' as the top quarter of African countries (setting GROW_BENCH). 0 = already at that level.',
+    why: 'A rough size of the market that is not served yet. It is not a forecast: people only eat more when incomes rise and prices fall.' });
+});
+
 /** Default weight (0-5) of an indicator for a business. */
 function defaultWeight_(ind, b, bi) {
   if (ind.dir === 0) return 0;
+  if (ind.bw) return ind.bw[b.id] || 0;
   if (ind.gen) return ind.biz === b.id ? ind.genW : ((b.impAlso || {})[ind.biz] || 0);
   if (b.w) {
     if (ind.pillar === 'STABLE' && !(ind.id in b.w)) return STANDARD_STABILITY_WEIGHTS[ind.id] || 0;
@@ -570,6 +611,8 @@ var SETTINGS_DEFAULTS = [
   ['CONFLICT_PENALTY', 10, 'Points taken off the total score of CONFLICT countries. Set 0 to switch off.'],
   ['SMALL_MARKET_M', 5, 'Countries with fewer people than this (millions) are marked SMALL MARKET: a factory there must also export to neighbours.'],
   ['SMALL_PENALTY', 10, 'Points taken off the total score of SMALL MARKET countries. Set 0 to switch off.'],
+  ['GROW_BENCH', 75, 'Room to grow: the level of food eaten per person that counts as reachable, as a percentile of African countries (75 = the top quarter).'],
+  ['FAO_FILE', 'https://bulks-faostat.fao.org/production/FoodBalanceSheets_E_Africa.zip', 'Address of the FAO food balance file for Africa (made locally / imported). Change it only if FAO moves the file.'],
   ['NEED_PAY_LINE', 55, 'Score that counts as "high" when choosing the suggested business model (Need and Pay scores).'],
   ['AUTO_UPDATE', 'OFF', 'ON = download fresh data automatically on the 1st of every month. Change it with the menu, not here.']
 ];

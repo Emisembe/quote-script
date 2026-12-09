@@ -43,15 +43,22 @@ function runAudit_() {
   add('Data tab layout', lay.length ? 'FAIL' : 'PASS', lay.length ? 'Indicators without 54 rows: ' + lay.join(', ') + '. Use menu > Update workbook.' :
     INDICATORS.length + ' indicators x ' + COUNTRIES.length + ' countries, years ' + D.years[0] + '-' + D.years[D.years.length - 1] + '.');
   var mode = dataMode_();
+  var supIso = {};
+  readSuppliers_().forEach(function (r) { supIso[r[0]] = true; });
+  var nSup = Object.keys(supIso).length;
   add('Data mode', mode === 'SAMPLE' ? 'WARN' : 'PASS', mode === 'SAMPLE' ? 'SAMPLE (invented) data. Use menu > 2. Download real data before any decision.' :
     'REAL data. Last download: ' + (props_().getProperty('LAST_DOWNLOAD_TEXT') || 'unknown') + '.');
-  var st = getStatus_(), failed = [], real = 0;
+  var st = getStatus_(), failed = [], real = 0, faoFailed = 0, faoMsg = '';
   INDICATORS.forEach(function (i) {
     if (i.src === 'CALC' || i.src === 'REF') return;
     var s = st[i.id] ? st[i.id].s : 'SAMPLE';
-    if (s === 'FAILED') failed.push(i.name + ' (' + (st[i.id].msg || '').slice(0, 80) + ')');
+    if (s === 'FAILED' && i.src === 'FAO') { faoFailed++; faoMsg = (st[i.id].msg || '').slice(0, 120); }
+    else if (s === 'FAILED') failed.push(i.name + ' (' + (st[i.id].msg || '').slice(0, 80) + ')');
     if (s === 'REAL') real++;
   });
+  if (faoFailed) failed.push('FAO food balance sheets, ' + faoFailed + ' indicators (' + faoMsg + '; if FAO moved the file, put the new address in FAO_FILE on Settings)');
+  if (mode === 'REAL') add('Supplier countries', nSup >= 30 ? 'PASS' : 'WARN', nSup + ' of ' + COUNTRIES.length + ' countries have supplier-country data on the Suppliers tab' +
+    (nSup >= 30 ? '.' : '. Countries that do not report to UN Comtrade have none; if most are missing, run menu > 2 again later.'));
   if (mode === 'REAL') add('Downloads', failed.length ? 'WARN' : 'PASS', real + ' indicators loaded' + (failed.length ? '; failed (left out of scores): ' + failed.join('; ') + '. Try menu > 2 again later.' : '.'));
 
   // 4. Coverage

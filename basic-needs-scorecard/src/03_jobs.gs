@@ -35,7 +35,7 @@ function menuBuild() {
 
 function menuDownload() {
   if (!sh_(T.DATA)) { alert_('Please run "1. Build workbook" first.'); return; }
-  if (!confirm_('Download real data now? It takes about 3-6 minutes and runs in the background in steps.\n\n' +
+  if (!confirm_('Download real data now? It takes about 10-20 minutes and runs in the background in steps.\n\n' +
       'You can keep working. A message says "Done" at the end, and Health_Check lists anything that failed.')) return;
   startJob_('download', downloadSteps_(), 'Downloading real data in the background. Use the menu "Show progress" to follow it.');
 }
@@ -231,6 +231,8 @@ function describeStep_(step) {
     case 'stepPrepareDownload': return 'checking year columns';
     case 'stepWorldBank': return 'World Bank: ' + (a.ids || []).join(', ');
     case 'stepOwid': return 'Our World in Data: ' + a.slug;
+    case 'stepFao': return 'FAO food balance sheets (made locally / imported)';
+    case 'stepSuppliers': return 'UN Comtrade supplier countries: ' + (a.isos || []).join(', ');
     case 'stepComtradeReset': return 'UN Comtrade: preparing';
     case 'stepComtrade': return 'UN Comtrade imports ' + a.year + ' (group ' + (a.group + 1) + ')';
     case 'stepFinishDownload': return 'checking downloaded data';
@@ -247,6 +249,8 @@ var STEP_FUNCTIONS = {
   stepPrepareDownload: function () { prepareDownload_(); },
   stepWorldBank: function (arg, job) { downloadWorldBank_(arg.ids, job); },
   stepOwid: function (arg, job) { downloadOwid_(arg.slug, job); },
+  stepFao: function (arg, job) { downloadFao_(job); },
+  stepSuppliers: function (arg, job) { downloadSuppliers_(arg, job); },
   stepComtradeReset: function () { resetComtrade_(); },
   stepComtrade: function (arg, job) { downloadComtrade_(arg, job); },
   stepFinishDownload: function (arg, job) { finishDownload_(job); }

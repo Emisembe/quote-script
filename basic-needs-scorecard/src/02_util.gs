@@ -113,6 +113,13 @@ function median_(arr) {
   var m = Math.floor(a.length / 2);
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 }
+/** p-th percentile (0-100) with straight-line interpolation, like PERCENTILE.INC in Sheets. */
+function percentile_(arr, p) {
+  var a = arr.filter(isNum_).slice().sort(function (x, y) { return x - y; });
+  if (!a.length) return null;
+  var pos = (a.length - 1) * p / 100, lo = Math.floor(pos), hi = Math.ceil(pos);
+  return a[lo] + (a[hi] - a[lo]) * (pos - lo);
+}
 function mean_(arr) { var a = arr.filter(isNum_); if (!a.length) return null; return a.reduce(function (s, x) { return s + x; }, 0) / a.length; }
 
 var NUMBER_FORMATS = { text: '@', int: '#,##0', dec1: '#,##0.0', dec2: '#,##0.00', dec3: '0.000', pct: '0.0"%"', usd: '$#,##0', usd2: '$#,##0.00', score: '0' };
