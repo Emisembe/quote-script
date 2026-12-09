@@ -77,7 +77,7 @@ function setupSheets_() {
     textFormat_(tab, sh, 2, Math.max(1, sh.getMaxRows() - 1));
   });
   // Starter data only into empty tabs.
-  seedIfEmpty_(TABS.SETTINGS, DEFAULT_SETTINGS, notes);
+  addMissingSettings_(notes);
   seedIfEmpty_(TABS.PRODUCTS, DEFAULT_PRODUCTS, notes);
   seedIfEmpty_(TABS.FIELDS, DEFAULT_FIELDS, notes);
   seedIfEmpty_(TABS.INPUTS, DEFAULT_INPUTS, notes);
@@ -86,9 +86,21 @@ function setupSheets_() {
   pin.setNote('Made automatically. Keep this Sheet private: never share it with members.');
   try { sheet_(TABS.DEVICES).hideSheet(); } catch (e) { /* already hidden */ }
   buildDashboard_();
+  var sheetTz = ss.getSpreadsheetTimeZone(), scriptTz = Session.getScriptTimeZone();
+  if (sheetTz !== scriptTz) notes.push('WARNING: the Sheet time zone (' + sheetTz + ') differs from the script time zone (' + scriptTz +
+    '). Dates can shift by a day. Set both to your country: File > Settings in the Sheet, and Project Settings in Apps Script.');
   var sheet1 = ss.getSheetByName('Sheet1');
   if (sheet1 && sheet1.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sheet1);
   return 'Setup finished.\n\n' + (notes.length ? notes.join('\n') : 'All tabs were already in place.');
+}
+
+/** New setting keys from an updated version are added; existing values are never changed. */
+function addMissingSettings_(notes) {
+  var have = {};
+  readTable_(TABS.SETTINGS).forEach(function (r) { have[String(r.Key).trim()] = true; });
+  var add = DEFAULT_SETTINGS.filter(function (r) { return !have[r[0]]; });
+  if (add.length) { appendRows_(TABS.SETTINGS, add); notes.push('Added settings: ' + add.map(function (r) { return r[0]; }).join(', ')); }
+  SETTINGS_CACHE_ = null;
 }
 
 function seedIfEmpty_(tab, rows, notes) {
@@ -145,9 +157,16 @@ function menuRevokeDevices() {
 }
 
 // ---- input requests -----------------------------------------------------------------
-function menuApproveRequests() { run_(function () { alert_(setRequestStatus_(selectedRows_(TABS.REQUESTS), 'Approved')); }); }
-function menuRejectRequests() { run_(function () { alert_(setRequestStatus_(selectedRows_(TABS.REQUESTS), 'Rejected')); }); }
-function menuDeliverRequests() { run_(function () { alert_(setRequestStatus_(selectedRows_(TABS.REQUESTS), 'Delivered')); }); }
+function menuApproveRequests() { run_(function () { alert_(withLock_(function () { return setRequestStatus_(selectedRows_(TABS.REQUESTS), 'Approved'); })); }); }
+function menuRejectRequests() { run_(function () { alert_(withLock_(function () { return setRequestStatus_(selectedRows_(TABS.REQUESTS), 'Rejected'); })); }); }
+function menuDeliverRequests() { run_(function () { alert_(withLock_(function () { return setRequestStatus_(selectedRows_(TABS.REQUESTS), 'Delivered'); })); }); }
+
+/** Office actions that write money or shared rows run one at a time (two staff, or a phone syncing). */
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('Another change is in progress. Please try again in a moment.');
+  try { return fn(); } finally { lock.releaseLock(); }
+}
 
 /** Delivered requests are charged to the member's account (negative ledger entry). */
 function setRequestStatus_(rows, status) {
@@ -340,10 +359,18 @@ function deliverOrder_(orderId) {
     var o = findOrder_(orderId);
     if (o['Status'] === 'Delivered' || o['Status'] === 'Paid') throw new Error('Order ' + orderId + ' is already ' + o['Status'] + '.');
     var pct = num_(getSetting_('Commission %', 0)), now = new Date(), ledger = [], harvests = [], qty = 0, value = 0;
-    var batches = readTable_(TABS.BATCHES), shares = 0;
+    var batches = readTable_(TABS.BATCHES), shares = 0, price = num_(o['Price per Unit']);
+    var prod = catalog_().products.filter(function (p) { return p.code === String(o['Product']).toUpperCase(); })[0] || { targetWeight: 0 };
     readTable_(TABS.ALLOCATIONS).forEach(function (a) {
       if (String(a['Order ID']) !== String(orderId) || !openAllocation_(a)) return;
-      a['Value'] = round_(num_(a['Qty']) * num_(a['Price per Unit']), 2);
+      var bb = batches.filter(function (x) { return x['Batch ID'] === a['Batch ID']; })[0];
+      // The office may have corrected the Qty or the order price since the order was shared.
+      if (String(a['Sale Unit']) === 'kg') {
+        var w = Math.max(bb ? num_(bb['Latest Avg Weight (kg)']) : 0, prod.targetWeight || 0) || 1;
+        a['Est. Heads'] = Math.ceil(num_(a['Qty']) / w);
+      } else a['Est. Heads'] = num_(a['Qty']);
+      a['Price per Unit'] = price;
+      a['Value'] = round_(num_(a['Qty']) * price, 2);
       a['Status'] = 'Delivered';
       writeRow_(TABS.ALLOCATIONS, a);
       shares++; qty += num_(a['Qty']); value += a['Value'];
@@ -460,7 +487,7 @@ function menuPayout() {
     if (r.getSelectedButton() !== ui_().Button.OK) return;
     var amt = num_(r.getResponseText());
     if (amt <= 0) throw new Error('Enter an amount above zero.');
-    recordPayout_(m['ID'], amt, 'Paid by office');
+    withLock_(function () { recordPayout_(m['ID'], amt, 'Paid by office'); });
     alert_('Payout of ' + money_(amt) + ' recorded. New balance: ' + money_(memberBalance_(m['ID'])));
   });
 }

@@ -46,7 +46,10 @@
     return (+p[2]) + ' ' + m[+p[1] - 1] + ' ' + p[0];
   }
   function fmt(n, d) { n = Number(n) || 0; return n.toLocaleString(undefined, { maximumFractionDigits: d === undefined ? 1 : d }); }
-  function money(n) { var c = (S.server && S.server.coop.currency) || ''; return c + ' ' + (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function money(n) {
+    var coop = (S.server && S.server.coop) || {}, d = coop.decimals === undefined ? 2 : coop.decimals;
+    return ((coop.currency || '') + ' ' + (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })).trim();
+  }
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'op-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -341,7 +344,8 @@
       '<label for="date">Date</label><input id="date" name="date" type="date" value="' + today() + '" max="' + today() + '" required>' +
       '<label for="qty">How many animals? <span class="req">*</span></label><input id="qty" name="qty" type="number" inputmode="numeric" min="0" step="1" required>' +
       '<label for="weight">Total weight (optional)</label><div class="unit"><input id="weight" name="weight" type="number" inputmode="decimal" min="0" step="any"><span>kg</span></div>' +
-      '<label for="grade">Quality grade (optional)</label><select id="grade" name="grade"><option value="">-</option><option>A</option><option>B</option><option>C</option></select>' +
+      '<label for="grade">Quality grade (optional)</label><select id="grade" name="grade"><option value="">-</option>' +
+        (d.coop.grades || ['A', 'B', 'C']).map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('') + '</select>' +
       '<label class="check"><input type="checkbox" id="final" name="final"> This closes the batch (no animals left)</label>' +
       '<label for="notes">Notes (optional)</label><textarea id="notes" name="notes"></textarea>' +
       '<button class="btn">Save harvest</button><div id="err"></div></form></main>';

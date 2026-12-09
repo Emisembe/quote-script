@@ -22,6 +22,8 @@ function makeSpreadsheet() {
       if (idx === undefined || idx > sheets.length) sheets.push(sh); else sheets.splice(idx, 0, sh);
       return sh;
     },
+    tz: 'UTC',
+    getSpreadsheetTimeZone: () => ss.tz,
     deleteSheet(sh) { sheets.splice(sheets.indexOf(sh), 1); },
     setActiveSheet(sh) { ss.active = sh; return sh; }
   };

@@ -63,12 +63,14 @@ var SPECIAL_FIELDS = { DEATHS: 'deaths', FEED: 'feed_kg', WEIGHT: 'avg_weight_kg
 
 var DEFAULT_SETTINGS = [
   ['Cooperative Name', 'Green Valley Farmers Cooperative', 'Shown in the app and on documents'],
-  ['Currency', 'USD', 'Currency code or symbol printed on documents'],
+  ['Currency', 'USD', 'Any currency code or symbol, e.g. KES, UGX, NGN, GHS, ZAR, EUR, GBP, USD, \u20ac'],
+  ['Currency Decimals', '2', '2 for currencies with cents, 0 for currencies without (e.g. UGX, RWF)'],
   ['Commission %', '5', 'Share of each sale the cooperative keeps for running costs'],
   ['App URL', '', 'Address of the member app (your GitHub Pages link). Used in PIN emails.'],
   ['Login Days', '180', 'How many days a phone stays logged in before the PIN is needed again'],
   ['Ready Window Days', '7', 'A batch ready up to this many days after an order\'s delivery date can still get a share of it'],
   ['Contact Phone', '', 'Phone number members can call (shown in the app)'],
+  ['Harvest Grades', 'A|B|C', 'Quality grades farmers can pick when harvesting, separated by |'],
   ['Documents Folder ID', '', 'Filled in automatically the first time a PDF is made']
 ];
 

@@ -168,7 +168,7 @@ def table(head, rows, widths=None):
 # =====================================================================================
 doc.add_heading('Cooperative Manager: Setup and User Guide', level=0)
 p('A farm cooperative system built on Google Sheets, Google Apps Script and an Android phone app that works offline.', italic=True)
-p('Version 1.0 · December 2026', size=9)
+p('Version 1.1 · December 2026', size=9)
 
 h1('1. What this system does')
 p('Many small farmers can supply together what one farm cannot. This system lets a cooperative run that '
@@ -218,7 +218,8 @@ steps([
     [('Click the ', ''), ('+', 'b'), (' next to "Files" > Script, name it ', ''), ('Util', 'c'), (' and paste ', ''), ('apps-script/Util.gs', 'c'), ('. Do the same for ', ''),
      ('Auth', 'c'), (', ', ''), ('Api', 'c'), (' and ', ''), ('Admin', 'c'), ('. You now have 5 files.', '')],
     [('Click the gear icon (', ''), ('Project Settings', 'b'), (') on the left. Tick ', ''), ('Show "appsscript.json" manifest file in editor', 'b'),
-     ('. Set the ', ''), ('Time zone', 'b'), (' to your country (for example Africa/Nairobi or Europe/Berlin).', '')],
+     ('. Set the ', ''), ('Time zone', 'b'), (' to your country (for example Africa/Nairobi or Europe/Berlin). Use the same time zone in the Sheet: ', ''),
+     ('File > Settings > Time zone', 'b'), ('. Setup warns you if they differ, because dates could shift by a day.', '')],
     [('Back in the Editor, open ', ''), ('appsscript.json', 'c'), (' and replace its content with ', ''), ('apps-script/appsscript.json', 'c'),
      ('. Then change the line ', ''), ('"timeZone": "Etc/UTC"', 'c'), (' to your zone as well.', '')],
     'Click the disk icon (Save project).',
@@ -252,12 +253,14 @@ table(['Tab', 'What it holds', 'Who fills it'], [
 h2('Step 3.4: Fill in the Settings tab')
 table(['Key', 'What to write'], [
     ['Cooperative Name', 'Your name, e.g. "Hill Farmers Organic Cooperative"'],
-    ['Currency', 'e.g. KES, UGX, NGN, EUR, USD'],
+    ['Currency', 'Any code or symbol, e.g. KES, UGX, NGN, GHS, ZAR, EUR, GBP, USD, \u20ac'],
+    ['Currency Decimals', '2 for currencies with cents; 0 for currencies without (e.g. UGX, RWF)'],
     ['Commission %', 'Share of each sale kept by the cooperative, e.g. 5'],
     ['App URL', 'Fill in after step 5 (the address of the phone app)'],
     ['Login Days', 'How long a phone stays logged in (default 180)'],
     ['Ready Window Days', 'A batch ready up to this many days after an order’s delivery date can still get a share (default 7)'],
     ['Contact Phone', 'Office number shown in the app'],
+    ['Harvest Grades', 'Quality grades farmers can pick, separated by | (default A|B|C)'],
 ], widths=[1.8, 4.8])
 box('Practise first:', 'Cooperative > Demo data > Load demo data adds 3 demo farmers (IDs DEMO-1, DEMO-2, DEMO-3 with PINs 111111, 222222, 333333), 4 batches and an open order. '
     'Use them to try everything in this guide, then remove them with Cooperative > Demo data > Remove demo data before you start for real.', 'E8F5E9')
@@ -417,6 +420,21 @@ box('Three field keys are special:', 'deaths, feed_kg and avg_weight_kg are adde
 p('Phones pick up changes at their next sync. Example for egg production: add product LAYERS (Sale Unit head or a new unit), add a field "eggs_collected" (number, Unit: eggs). The eggs are then in Daily Records for reports.')
 
 # -------------------------------------------------------------------------------------
+h2('What you can change, and where')
+table(['You want to change ...', 'Where', 'Code?'], [
+    ['Currency, decimals, commission %, cooperative name, office phone', 'Settings tab', 'No'],
+    ['Products (chicken, pigs, fish, eggs, crops ...), cycle length, target weight, sale unit (head / kg)', 'Product Types tab', 'No'],
+    ['The daily questions farmers answer, their order, required or not, choices', 'Record Fields tab', 'No'],
+    ['Inputs farmers can request and their prices', 'Input Catalog tab', 'No'],
+    ['Which member may record which products; capacity', 'Members tab (Products column)', 'No'],
+    ['Harvest quality grades; how long phones stay logged in; ready window for orders', 'Settings tab', 'No'],
+    ['Prices of a buyer\u2019s order, or a farmer\u2019s delivered quantity, before delivery', 'Orders / Allocations tabs (used at delivery)', 'No'],
+    ['Your own extra columns for notes or reports', 'Any tab, at the far right', 'No'],
+    ['App texts and language, colours, app name and icon', 'docs/app.js, docs/styles.css, docs/manifest.webmanifest, docs/icons', 'Small edit'],
+    ['Menu wording, invoice and statement layout, email wording', 'apps-script/Admin.gs and Auth.gs', 'Small edit'],
+    ['New kinds of records (e.g. a vet visit form with its own tab)', 'apps-script/Api.gs + docs/app.js', 'Developer'],
+], widths=[3.2, 2.4, 1.0])
+
 h1('11. Rules that keep it healthy')
 bullets([
     'Never move, rename or delete columns. You may add your own columns at the far right of a tab.',
@@ -468,7 +486,7 @@ table(['Path', 'What it is'], [
     ['apps-script/Admin.gs', 'The Cooperative menu: setup, requests, orders, money, dashboard, demo'],
     ['apps-script/appsscript.json', 'Manifest (time zone, web app settings)'],
     ['docs/', 'The phone app (upload to GitHub Pages); docs/config.js holds the server URL'],
-    ['tests/', 'Automatic tests: npm test (server, 11 tests) and npm run e2e (phone app in a browser)'],
+    ['tests/', 'Automatic tests: npm test (server, 15 tests) and npm run e2e (phone app in a browser)'],
 ], widths=[2.2, 4.4])
 p('For developers: "npm run dev" starts the app on http://localhost:8787 with the demo data and the real server code on a simulated Sheet.', size=9)
 

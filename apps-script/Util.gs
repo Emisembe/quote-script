@@ -126,8 +126,14 @@ function sha256Hex_(s) {
   return d.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
 }
 
+function decimals_() {
+  var d = parseInt(getSetting_('Currency Decimals', '2'), 10);
+  return isFinite(d) && d >= 0 && d <= 4 ? d : 2;
+}
 function money_(n) {
-  return getSetting_('Currency', '') + ' ' + num_(n).toFixed(2);
+  var d = decimals_(), parts = round_(num_(n), d).toFixed(d).split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');      // 1,234,567
+  return (getSetting_('Currency', '') + ' ' + parts.join('.')).trim();
 }
 
 function escHtml_(s) {

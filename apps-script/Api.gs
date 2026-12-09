@@ -111,7 +111,9 @@ function memberData_(person) {
   return {
     member: { id: person.id, name: person.name, location: person.location, products: codes },
     coop: { name: getSetting_('Cooperative Name', 'Cooperative'), currency: getSetting_('Currency', ''),
-            phone: String(getSetting_('Contact Phone', '')), commission: num_(getSetting_('Commission %', 0)) },
+            phone: String(getSetting_('Contact Phone', '')), commission: num_(getSetting_('Commission %', 0)),
+            decimals: decimals_(),
+            grades: String(getSetting_('Harvest Grades', 'A|B|C')).split('|').map(function (g) { return g.trim(); }).filter(String) },
     products: allowed,
     inputs: cat.inputs.filter(function (i) { return !i.products.length || i.products.some(function (c) { return codes.indexOf(c) !== -1; }); }),
     batches: batches, requests: requests, allocations: allocations,

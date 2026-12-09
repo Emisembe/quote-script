@@ -24,7 +24,7 @@ test('setup is safe to run twice and seeds starter data once', () => {
   const again = g.setupSheets_();
   assert.match(again, /already in place/);
   assert.equal(rows(g, 'PRODUCTS').length, 4);
-  assert.equal(rows(g, 'SETTINGS').length, 8);
+  assert.equal(rows(g, 'SETTINGS').length, 10);
   assert.equal(tab(g, 'Devices').hidden, true);
 });
 
@@ -245,4 +245,56 @@ test('API answers bad input politely', () => {
   assert.equal(g.__post({ action: 'nope' }).message, 'Unknown action.');
   assert.equal(g.__post({ action: 'sync', token: 'x' }).code, 'AUTH');
   assert.equal(g.__post({ action: 'ping' }).ok, true);
+});
+
+test('any currency: symbol or code, with or without cents', () => {
+  const g = fresh();
+  assert.equal(g.money_(1234567.5), 'USD 1,234,567.50');
+  const s = rows(g, 'SETTINGS');
+  const set = (k, v) => g.setCell_(g.TABS.SETTINGS, s.find((r) => r.Key === k)._row, 'Value', v);
+  set('Currency', 'UGX'); set('Currency Decimals', '0'); g.__clearSettingsCache();
+  assert.equal(g.money_(1234567.5), 'UGX 1,234,568');
+  set('Currency', '\u20ac'); set('Currency Decimals', '2'); g.__clearSettingsCache();
+  assert.equal(g.money_(-26.6), '\u20ac -26.60');
+  set('Harvest Grades', 'Premium | Standard'); g.__clearSettingsCache();
+  const d = login(g).data;
+  assert.equal(d.coop.currency, '\u20ac');
+  assert.equal(d.coop.decimals, 2);
+  assert.equal(JSON.stringify(d.coop.grades), '["Premium","Standard"]');
+});
+
+test('upgrade: setup adds new setting keys without touching existing values', () => {
+  const g = fresh();
+  const sh = tab(g, 'Settings');
+  const r = rows(g, 'SETTINGS').find((x) => x.Key === 'Harvest Grades');
+  sh.deleteRow(r._row);                                    // an older Sheet without this key
+  g.setCell_(g.TABS.SETTINGS, rows(g, 'SETTINGS').find((x) => x.Key === 'Currency')._row, 'Value', 'KES');
+  const msg = g.setupSheets_();
+  assert.match(msg, /Added settings: Harvest Grades/);
+  g.__clearSettingsCache();
+  assert.equal(g.getSetting_('Currency'), 'KES');
+  assert.equal(g.getSetting_('Harvest Grades'), 'A|B|C');
+});
+
+test('setup warns when Sheet and script time zones differ', () => {
+  const g = fresh();
+  g.__ss.tz = 'Africa/Nairobi';
+  assert.match(g.setupSheets_(), /time zone/);
+});
+
+test('delivery uses the corrected quantity and the current order price', () => {
+  const g = fresh();
+  const order = rows(g, 'ORDERS')[0];
+  g.allocateOrder_(order['Order ID']);
+  const a = rows(g, 'ALLOCATIONS').find((x) => x['Batch ID'] === 'DEMO-B1');
+  g.setCell_(g.TABS.ALLOCATIONS, a._row, 'Qty', 220);        // farmer delivered only 220 kg
+  g.setCell_(g.TABS.ORDERS, order._row, 'Price per Unit', 7); // price renegotiated
+  g.deliverOrder_(order['Order ID']);
+  const after = rows(g, 'ALLOCATIONS').find((x) => x['Batch ID'] === 'DEMO-B1');
+  assert.equal(after['Value'], 1540);
+  assert.equal(after['Est. Heads'], 100);                     // 220 kg / 2.2 kg target weight
+  const b1 = rows(g, 'BATCHES').find((b) => b['Batch ID'] === 'DEMO-B1');
+  assert.equal(b1['Current Qty'], 200);
+  const sale = rows(g, 'LEDGER').find((l) => l['Member ID'] === 'DEMO-1' && l['Type'] === 'Sale');
+  assert.equal(sale['Amount'], 1540);
 });

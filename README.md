@@ -24,7 +24,7 @@ The full step-by-step guide with pictures is in `guide/`.
 
 ## Development
 ```bash
-npm test        # 11 server tests (no install needed, Node 18+)
+npm test        # 15 server tests (no install needed, Node 18+)
 npm run e2e     # phone app in a headless browser against the real server code (needs Playwright)
 npm run dev     # app on http://localhost:8787 with demo data (DEMO-1 / 111111)
 python3 guide/build_guide.py   # rebuild the guide .docx from guide/screens
