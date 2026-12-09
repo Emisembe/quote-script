@@ -3,7 +3,7 @@
 // =====================================================================================
 
 // Pages drawn after every calculation, each in its own background step (see recalcSteps_).
-var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS, T.IND, T.START];
+var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS, T.IND, T.START];
 function renderOne_(page) {
   if (page === 'banners') { writeAllBanners_(); return; }
   if (page === T.TRENDS) { renderTrends_(); return; }
@@ -13,6 +13,7 @@ function renderOne_(page) {
   else if (page === T.RANK) renderRanking_(R);
   else if (page === T.MAP) renderMap_(R);
   else if (page === T.COMPARE) renderCompare_(R);
+  else if (page === T.GAPS) renderGaps_(R);
   else if (page === T.IND) renderIndicators_(R);
 }
 /** All pages at once (kept for jobs saved by older versions; new jobs draw one page per step). */
@@ -25,6 +26,7 @@ function renderPage_(name) {
   map[T.RANK] = function () { renderRanking_(readResults_()); };
   map[T.MAP] = function () { renderMap_(readResults_()); };
   map[T.COMPARE] = function () { renderCompare_(readResults_()); };
+  map[T.GAPS] = function () { renderGaps_(readResults_()); };
   map[T.TRENDS] = function () { renderTrends_(); };
   map[T.IND] = function () { renderIndicators_(readResults_()); };
   if (!map[name]) return false;
@@ -108,14 +110,15 @@ function renderProfile_(R) {
 
   // ---- A. Key facts ----
   C.text('A. KEY FACTS - ' + c.name.toUpperCase() + ' (' + c.region + ' Africa, ' + (c.landlocked ? 'landlocked' : 'has a sea coast') + ', currency ' + c.currency + ')', 'h2');
-  var h = C.line(['Fact', 'Value', 'Year', 'Africa median', 'Rank in Africa', 'What it means for a business']);
-  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 6, 1, L.WIDTH - 5);
+  var reg = R.target || BENCH_REGIONS[0];
+  var h = C.line(['Fact', 'Value', 'Year', 'Africa median', reg.name + ' median (target)', 'Rank in Africa', 'What it means for a business']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 7, 1, L.WIDTH - 6); C.height(h, 34);
   PROFILE_FACTS.forEach(function (id) {
-    var ind = indById_(id), cell = cellOf_(R, iso, id);
+    var ind = indById_(id), cell = cellOf_(R, iso, id), tv = targetValue_(R, id, reg.id);
     var r = C.line([ind.name + ' (' + ind.unit + ')', isNum_(cell.v) ? cell.v : 'no data', cell.y || '-', isNum_(R.med[id]) ? R.med[id] : '-',
-      rankText_(R, iso, id), ind.why]);
-    C.merge(r, 6, 1, L.WIDTH - 5); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34);
-    C.fmt(ind.fmt, r, 2); C.fmt(ind.fmt, r, 4);
+      isNum_(tv) ? tv : '-', rankText_(R, iso, id), ind.why]);
+    C.merge(r, 7, 1, L.WIDTH - 6); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34);
+    C.fmt(ind.fmt, r, 2); C.fmt(ind.fmt, r, 4, 1, 2);
     if (isNum_(cell.score)) C.style(scoreBand_(cell.score), r, 2);
   });
 
@@ -171,21 +174,26 @@ function renderProfile_(R) {
   if (!flags.length) C.text('No special flags.');
   flags.forEach(function (f) { var r = C.text(f[1], null, 140); C.style(f[0], r, 1, 1, L.WIDTH); });
 
+  // ---- D2. Gaps to the target region ----
+  C.blank();
+  renderProfileGaps_(C, R, c);
+
   // ---- E. Every indicator ----
   C.blank();
-  C.text('E. EVERY INDICATOR (score 100 = most favourable for business in Africa; "old" = more than 6 years old)', 'h2');
+  C.text('E. EVERY INDICATOR (score 100 = most favourable for business in Africa; "old" = more than 6 years old; target = ' + reg.name + ' median, "-" = no target)', 'h2');
   PILLARS.concat([{ id: 'CONTEXT', name: 'Background (not scored)' }]).forEach(function (p) {
     var r0 = C.line([p.name.toUpperCase() + (p.q ? ' - ' + p.q : '')], 'bold'); C.merge(r0, 1, 1, L.WIDTH); C.style('grey', r0, 1, 1, L.WIDTH);
-    var hh = C.line(['Indicator (unit)', 'Value', 'Year', 'Africa median', 'Rank', 'Score', 'Reading', 'Why it matters']);
-    C.style('head', hh, 1, 1, L.WIDTH); C.merge(hh, 8, 1, L.WIDTH - 7);
+    var hh = C.line(['Indicator (unit)', 'Value', 'Year', 'Africa median', reg.name + ' median (target)', 'Rank', 'Score', 'Reading', 'Why it matters']);
+    C.style('head', hh, 1, 1, L.WIDTH); C.merge(hh, 9, 1, L.WIDTH - 8); C.height(hh, 34);
     INDICATORS.forEach(function (ind) {
       if (ind.pillar !== p.id || ind.src === 'FAO' || /^GROW_/.test(ind.id)) return; // food tonnes are in section F
       var cell = cellOf_(R, iso, ind.id);
+      var tv = playbook_(ind.id) ? targetValue_(R, ind.id, reg.id) : null;
       var r = C.line([ind.name + ' (' + ind.unit + ')', isNum_(cell.v) ? cell.v : 'no data', (cell.y || '-') + (cell.old ? ' old' : ''),
-        isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', rankText_(R, iso, ind.id), isNum_(cell.score) ? cell.score : '-', readingText_(ind, cell), ind.why]);
-      C.merge(r, 8, 1, L.WIDTH - 7); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 42);
-      C.fmt(ind.fmt, r, 2); C.fmt(ind.fmt, r, 4); C.fmt('score', r, 6);
-      if (isNum_(cell.score)) C.style(scoreBand_(cell.score), r, 6);
+        isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', isNum_(tv) ? tv : '-', rankText_(R, iso, ind.id), isNum_(cell.score) ? cell.score : '-', readingText_(ind, cell), ind.why]);
+      C.merge(r, 9, 1, L.WIDTH - 8); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 42);
+      C.fmt(ind.fmt, r, 2); C.fmt(ind.fmt, r, 4, 1, 2); C.fmt('score', r, 7);
+      if (isNum_(cell.score)) C.style(scoreBand_(cell.score), r, 7);
       if (cell.old) C.style('amber', r, 3);
     });
   });
@@ -493,8 +501,8 @@ function renderCompare_(R) {
     var r0 = C.line([p.name.toUpperCase()], 'bold'); C.style('grey', r0, 1, 1, L.WIDTH);
     var hh = ['Indicator (unit)'];
     cs.forEach(function (c) { hh.push(c.name, 'Score'); });
-    hh.push('Africa median', 'Year(s)');
-    C.line(hh, 'head');
+    hh.push('Africa median', (R.target || BENCH_REGIONS[0]).name + ' median (target)', 'Year(s)');
+    var hr = C.line(hh, 'head'); C.style('wrap', hr, 1, 1, L.WIDTH); C.height(hr, 34);
     INDICATORS.forEach(function (ind) {
       if (ind.pillar !== p.id) return;
       var row = [ind.name + ' (' + ind.unit + ')'], years = [];
@@ -503,7 +511,8 @@ function renderCompare_(R) {
         row.push(isNum_(cell.v) ? fmtVal_(cell.v, ind) : '-', isNum_(cell.score) ? Math.round(cell.score) : '-');
         years.push(cell.y || '-');
       });
-      row.push(isNum_(R.med[ind.id]) ? fmtVal_(R.med[ind.id], ind) : '-', years.join(' / '));
+      var tv = playbook_(ind.id) ? targetValue_(R, ind.id, (R.target || BENCH_REGIONS[0]).id) : null;
+      row.push(isNum_(R.med[ind.id]) ? fmtVal_(R.med[ind.id], ind) : '-', isNum_(tv) ? fmtVal_(tv, ind) : '-', years.join(' / '));
       var r = C.line(row);
       C.style('wrap', r, 1);
       cs.forEach(function (c, k) { var cell = cellOf_(R, c.iso, ind.id); if (isNum_(cell.score)) C.style(scoreBand_(cell.score), r, 3 + 2 * k); });
@@ -526,18 +535,20 @@ function renderTrends_() {
   var list = countries_();
   var cs = pv.slice(1).map(function (n) { return n === NONE ? null : countryByName_(list, n); });
   var blk = readSeriesBlock_(ind.id);
+  var S = readSettings_(), reg = benchByName_(S.TARGET_REGION) || BENCH_REGIONS[0];
+  var tv = playbook_(ind.id) ? targetValue_({ targets: readTargets_() }, ind.id, reg.id) : null;
   C.text(ind.name + ' (' + ind.unit + '). ' + ind.meaning, 'bold', 110);
   C.text('Source: ' + ind.src + ' ' + ind.code + '. Why it matters: ' + ind.why, 'note', 110);
-  C.line(['Year'].concat(cs.map(function (c, k) { return c ? c.name : (k === 0 ? '-' : ' '); })).concat(['Africa median']), 'head');
+  C.line(['Year'].concat(cs.map(function (c, k) { return c ? c.name : (k === 0 ? '-' : ' '); })).concat(['Africa median', reg.name + ' (target)']), 'head');
   var found = 0;
   blk.years.forEach(function (y) {
     var row = [String(y)];
     cs.forEach(function (c) { var v = c && blk.byIso[c.iso] ? blk.byIso[c.iso][y] : null; if (isNum_(v)) found++; row.push(isNum_(v) ? v : ''); });
     var m = median_(Object.keys(blk.byIso).map(function (k) { return blk.byIso[k][y]; }));
-    row.push(isNum_(m) ? round_(m, 4) : '');
+    row.push(isNum_(m) ? round_(m, 4) : '', isNum_(tv) ? tv : '');
     var r = C.line(row);
     C.fmt('text', r, 1);
-    C.fmt(ind.fmt, r, 2, 1, 4);
+    C.fmt(ind.fmt, r, 2, 1, 5);
   });
   C.blank();
   C.text('SUMMARY', 'bold');
@@ -551,6 +562,8 @@ function renderTrends_() {
     C.text(c.name + ': ' + fmtVal_(s[a], ind) + ' in ' + a + ', ' + fmtVal_(s[z], ind) + ' in ' + z +
       ' (' + (s[z] >= s[a] ? 'up' : 'down') + ' ' + fmtVal_(Math.abs(s[z] - s[a]), ind) + '). Highest: ' + fmtVal_(s[peak], ind) + ' in ' + peak + '.', null, 110);
   });
+  C.text(isNum_(tv) ? 'The flat line is the target: today\'s median of ' + reg.name + ' (' + fmtWithUnit_(tv, ind) + '), drawn across all years for comparison. Change the region in Settings (TARGET_REGION).' :
+    'No target line: this indicator has no region target (or the region figures are not downloaded yet).', 'note', 110);
   if (ind.id === 'HDI') C.text('Reading HDI: 0.80+ very high, 0.70-0.79 high, 0.55-0.69 medium, under 0.55 low. Libya fell after the 2011 war but stayed among the higher African scores; its business risk shows in the Stability pillar, not in HDI.', 'note', 110);
   C.flush(6);
   setChartTitle_(sh, 0, ind.name + ' (' + ind.unit + ')');
@@ -565,22 +578,30 @@ function renderIndicators_(R) {
   var sh = sh_(T.IND);
   var st = getStatus_();
   var W = readWeights_();
-  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  var width = L.WIDTH + 4;
+  ensureSize_(sh, sh.getMaxRows(), Math.max(width, L.KEY_COL));
+  var reg = R && R.target ? R.target : BENCH_REGIONS[0];
+  var C = new Canvas_(sh, L.CONTENT, width);
   var h = C.line(['Indicator ID', 'Indicator', 'Pillar', 'Direction', 'Unit', 'Source', 'Code', 'Used by (business)', 'Status', 'Countries with data',
-    'Typical year', 'Africa median', 'What it measures', 'Why a business person cares'], 'head');
+    'Typical year', 'Africa median', 'What it measures', 'Why a business person cares', reg.name + ' median (target)', 'Better for people when',
+    'How the gap is usually closed', 'Businesses that close it'], 'head');
   C.height(h, 34);
   INDICATORS.forEach(function (ind, k) {
     var used = BUSINESSES.filter(function (b, bi) { return W.ind[ind.id] && W.ind[ind.id][bi] > 0; }).map(function (b) { return b.short; }).join(', ');
     var status = ind.src === 'CALC' ? 'calculated' : (ind.src === 'REF' ? 'typed in' : (st[ind.id] ? st[ind.id].s : 'SAMPLE'));
     var years = R ? R.countries.map(function (c) { return cellOf_(R, c.iso, ind.id).y; }).filter(isNum_) : [];
+    var pb = playbook_(ind.id);
     var src = { WB: 'World Bank', WGI: 'World Bank WGI', OWID: 'Our World in Data', CT: 'UN Comtrade', CALC: 'Calculated', REF: 'Country_Reference' }[ind.src];
     var r = C.line([ind.id, ind.name, ind.pillar === 'CONTEXT' ? 'Background' : pillarById_(ind.pillar).name, ind.dir > 0 ? 'Higher = better' : (ind.dir < 0 ? 'Lower = better' : '-'),
-      ind.unit, src, ind.src === 'CT' ? 'HS ' + ind.code : ind.code, used || '-', status, R ? R.n[ind.id] : '', years.length ? median_(years) : '-', R && isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', ind.meaning, ind.why], 'wrap');
-    C.fmt(ind.fmt, r, 12); C.height(r, 64);
+      ind.unit, src, ind.src === 'CT' ? 'HS ' + ind.code : ind.code, used || '-', status, R ? R.n[ind.id] : '', years.length ? median_(years) : '-', R && isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', ind.meaning, ind.why,
+      pb && R && isNum_(targetValue_(R, ind.id, reg.id)) ? targetValue_(R, ind.id, reg.id) : '-', betterWhen_(ind.id), pb ? pb.how : '-',
+      pb && pb.biz.length ? pb.biz.map(function (id) { return bizById_(id).short; }).join(', ') : (pb ? 'none (business climate)' : '-')], 'wrap');
+    C.fmt(ind.fmt, r, 12); C.fmt(ind.fmt, r, 15); C.height(r, 64);
     if (status === 'FAILED') C.style('red', r, 9); else if (status === 'SAMPLE') C.style('amber', r, 9); else if (status === 'REAL') C.style('green', r, 9);
   });
-  C.flush();
+  C.flush(width);
   sh.setColumnWidth(13, 260); sh.setColumnWidth(14, 300); sh.setColumnWidth(2, 220); sh.setColumnWidth(7, 160);
+  sh.setColumnWidth(15, 110); sh.setColumnWidth(16, 90); sh.setColumnWidth(17, 300); sh.setColumnWidth(18, 160);
   var failed = INDICATORS.filter(function (i) { return st[i.id] && st[i.id].s === 'FAILED'; }).length;
   setNow_(sh, INDICATORS.length + ' indicators; ' + failed + ' failed to download; data mode ' + dataMode_() + '.');
 }

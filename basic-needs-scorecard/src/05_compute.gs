@@ -215,7 +215,8 @@ function writeTable_(sh, header, rows) {
 
 /** Reads the result tabs back (pages use this so a picker change does not recalculate everything). */
 function readResults_() {
-  var R = { countries: countries_(), val: {}, med: {}, n: {}, biz: {}, settings: readSettings_() };
+  var R = { countries: countries_(), val: {}, med: {}, n: {}, biz: {}, settings: readSettings_(), targets: readTargets_() };
+  R.target = benchByName_(R.settings.TARGET_REGION);
   R.countries.forEach(function (c) { R.val[c.iso] = {}; R.biz[c.iso] = {}; });
   var sc = sh_(T.SCORES), de = sh_(T.DETAIL);
   if (!sc || sc.getLastRow() <= L.CONTENT) return null;
@@ -263,7 +264,15 @@ function readWeights_() {
   scoredIndicators_().forEach(function (i) { W.ind[i.id] = BUSINESSES.map(function (b, bi) { return defaultWeight_(i, b, bi); }); });
   var sh = sh_(T.WEIGHTS);
   if (!sh || sh.getLastRow() <= L.CONTENT) return W;
-  var vals = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, 4 + BUSINESSES.length).getValues();
+  var vals = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, Math.max(4 + BUSINESSES.length, sh.getLastColumn())).getValues();
+  // Part B columns are found by business name, so a tab made by an older version (fewer businesses) still reads right;
+  // a business without a column keeps its default weights.
+  var colOf = {};
+  BUSINESSES.forEach(function (b, bi) { colOf[bi] = 4 + bi; });
+  vals.forEach(function (r) {
+    if (String(r[0]).trim() !== 'Indicator ID') return;
+    BUSINESSES.forEach(function (b, bi) { colOf[bi] = r.indexOf(b.short) >= 4 ? r.indexOf(b.short) : -1; });
+  });
   var clean = function (v, where) {
     if (v === '' || v === null) return 0;
     var n = Number(v);
@@ -277,7 +286,7 @@ function readWeights_() {
       var s = 0; PILLARS.forEach(function (p) { s += W.pillar[id][p.id]; });
       if (s <= 0) { W.problems.push('All pillar weights for ' + id + ' are 0; equal weights are used.'); PILLARS.forEach(function (p) { W.pillar[id][p.id] = 20; }); }
     } else if (W.ind[id] && indById_(id) && indById_(id).dir !== 0) {
-      BUSINESSES.forEach(function (b, bi) { W.ind[id][bi] = clean(r[4 + bi], 'Weights row ' + row); });
+      BUSINESSES.forEach(function (b, bi) { if (colOf[bi] >= 0) W.ind[id][bi] = clean(r[colOf[bi]], 'Weights row ' + row); });
     }
   });
   return W;

@@ -59,6 +59,17 @@ function runAudit_() {
   if (faoFailed) failed.push('FAO food balance sheets, ' + faoFailed + ' indicators (' + faoMsg + '; if FAO moved the file, put the new address in FAO_FILE on Settings)');
   if (mode === 'REAL') add('Supplier countries', nSup >= 30 ? 'PASS' : 'WARN', nSup + ' of ' + COUNTRIES.length + ' countries have supplier-country data on the Suppliers tab' +
     (nSup >= 30 ? '.' : '. Countries that do not report to UN Comtrade have none; if most are missing, run menu > 2 again later.'));
+  // region targets (Gap_To_Target page)
+  var TG = readTargets_().byId, tReal = 0, tFail = [], tWithTarget = 0;
+  benchIndicators_().forEach(function (ind) {
+    var t = TG[ind.id];
+    if (!playbook_(ind.id)) return;
+    tWithTarget++;
+    if (t && t.data === 'REAL') tReal++;
+    else if (t && t.data === 'FAILED') tFail.push(ind.name);
+  });
+  if (mode === 'REAL') add('Region targets', tReal >= tWithTarget * 0.8 ? 'PASS' : 'WARN', tReal + ' of ' + tWithTarget + ' indicators with a target have region figures (Targets tab)' +
+    (tFail.length ? '; missing: ' + tFail.slice(0, 8).join(', ') + (tFail.length > 8 ? ' and ' + (tFail.length - 8) + ' more' : '') + '. Run menu > 2 again later.' : '.'));
   if (mode === 'REAL') add('Downloads', failed.length ? 'WARN' : 'PASS', real + ' indicators loaded' + (failed.length ? '; failed (left out of scores): ' + failed.join('; ') + '. Try menu > 2 again later.' : '.'));
 
   // 4. Coverage

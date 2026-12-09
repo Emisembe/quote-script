@@ -29,6 +29,11 @@ function BOXES_() {
     how: 'Green cells are favourable for business (score 67+), red cells unfavourable (under 34). Compare the lines that matter most for your business.',
     say: '"Country 1 has more need, but Country 2 is more stable and has better logistics."',
     watch: 'Years can differ between countries; check the year columns. Missing data shows as "-".' };
+  b[T.GAPS] = { title: 'Gap to target - how far a country is from other regions, and which businesses close the gap',
+    what: 'For the country you choose: every indicator next to the median of the target region you choose (South Asia, East Asia, Latin America, the European Union, North America, lower-middle-income countries or the world), the size of each gap in people or tonnes, how such gaps are usually closed, and the businesses that close them.',
+    how: 'Section A lists the businesses that close the most gaps, with their opportunity score here. B = gaps that are markets (people lack water, power, protein...). C = gaps with no product to sell (business climate, policy, social goals). D = where the country is already at the target. E = all regions side by side.',
+    say: '"Kenya would need about 6 million more people with electricity to reach the South Asian level: that is the market for solar and mini-grids, and solar scores well in Kenya."',
+    watch: 'A target is a comparison, not a promise: people only buy more when they can pay. "How many" uses today\'s population. North America is the middle of only two countries. Region figures are on the Targets tab.' };
   b[T.TRENDS] = { title: 'Trends - how a country changed over time',
     what: 'Any indicator for up to three countries from ' + SETTINGS_DEFAULTS[0][1] + ' until today, with the Africa median. Default: the Human Development Index (HDI) for Libya, Kenya and Tunisia.',
     how: 'A rising line is improving or growing; a falling line is getting worse. Libya shows what war does: HDI fell after 2011 while Kenya kept rising.',
@@ -69,6 +74,11 @@ function BOXES_() {
     how: 'Use a filter on "Indicator ID" to see one indicator. "Latest value" is the newest number within the allowed age (Settings).',
     say: '"All numbers are stored here exactly as downloaded."',
     watch: 'Do not type here: the next download overwrites it. Use the Weights and Settings tabs instead.' };
+  b[T.TARGETS] = { title: 'Targets - the median of other world regions for every indicator (do not edit)',
+    what: 'For each indicator: the middle value of the countries in South Asia, East and South-East Asia, Latin America, the European Union, North America, lower-middle-income countries outside Africa, and the world, using each country\'s newest figure.',
+    how: '"Better for people when" says whether a higher or a lower number is the goal ("no target" = population, imports and other context). "Countries counted" is in the same order as the region columns.',
+    say: '"In the middle South Asian country 99% of people have electricity; in Kenya it is 76%."',
+    watch: 'Filled by menu > 2. Download real data (SAMPLE = invented practice numbers). The regions are lists of countries in the code (BENCH_REGIONS).' };
   b[T.SUPPLIERS] = { title: 'Suppliers - which countries sell each product to each African country (do not edit)',
     what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports, tonnes and price per kg, for the newest year that country reported to UN Comtrade.',
     how: 'Rank 0 is the total from all countries. Filter on "Country" or "Business ID". Country_Profile section F shows the same list for the chosen country.',
@@ -93,14 +103,14 @@ function renderStart_() {
   var sh = sh_(T.START);
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   C.text('THE IDEA IN ONE SENTENCE', 'h2');
-  C.text('A basic-needs business (water, baby food, dairy, poultry, meat, fish, flour, rice, cooking oil, feed, hygiene products, cooking gas, solar power, building materials, medicines, fertiliser) succeeds where people NEED it, the need is NOT MET locally, enough customers CAN PAY, the country is STABLE enough to keep your profit, and you CAN OPERATE a factory or farm there. This workbook scores those five things for 54 African countries.');
+  C.text('A basic-needs business (water, baby food, dairy, poultry, meat, fish, flour, rice, cooking oil, feed, hygiene products, cooking gas, solar power, building materials, medicines, fertiliser, plastic and textile recycling) succeeds where people NEED it, the need is NOT MET locally, enough customers CAN PAY, the country is STABLE enough to keep your profit, and you CAN OPERATE a factory or farm there. This workbook scores those five things for 54 African countries.');
   C.blank();
   C.text('HOW TO USE IT IN 5 STEPS', 'h2');
   [
     '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (10-20 minutes, no key needed). Wait for the message "Done".',
     '2. Opportunity_Map: see all countries and businesses at once. Note the green cells without HIGH RISK.',
     '3. Business_Ranking: choose your business and see the 54 countries in order, with the reasons (pillar scores) and the import bill you could replace.',
-    '4. Country_Profile: choose a country for the full story: verdict, flags, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, and Trends to see direction over time.',
+    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), and Trends to see direction over time.',
     '5. Investor_Checklist: before any decision, answer the questions the data cannot (costs, currency, competition, rules, partners). Change Weights if your priorities differ, then menu > 3. Recalculate.'
   ].forEach(function (t) { C.text(t); });
   C.blank();
@@ -133,6 +143,7 @@ function renderStart_() {
     ['World Bank Open Data (api.worldbank.org)', 'Population, income, poverty, water and sanitation (WHO/UNICEF Joint Monitoring Programme), child nutrition, inflation, exchange rates, electricity, logistics, fisheries, farming. Governance scores come from the Worldwide Governance Indicators.'],
     ['Our World in Data (ourworldindata.org)', 'Human Development Index from the UN Development Programme (UNDP), and food supply per person (milk, meat, chicken, beef, eggs, fish, protein) from the FAO food balance sheets.'],
     ['FAO food balance sheets (bulks-faostat.fao.org)', 'For 10 foods (milk, chicken, eggs, beef, goat and sheep meat, fish, rice, wheat, vegetable oil, maize): tonnes produced, imported and exported, and kg eaten per person, from 2010. From these the workbook calculates the share made in the country and the room to grow. FAO has no figures for some small or war-torn countries.'],
+    ['Targets (World Bank and Our World in Data)', 'For the Gap_To_Target page: the newest figure of every country in the world, and the median of each region (South Asia, East and South-East Asia, Latin America and Caribbean, European Union, North America, lower-middle-income countries outside Africa, world). Plastic waste per person: Meijer and others (2021) via Our World in Data.'],
     ['UN Comtrade (comtradeplus.un.org)', 'Imports of each product, as reported by each country, in total and by supplier country (Suppliers tab). Some countries report late or not at all.'],
     ['Country_Reference tab', 'Landlocked status, trade groups, currencies and agencies, typed into this workbook. Check them before relying on them.']
   ].forEach(function (x) { var r = C.line([x[0], x[1]], 'wrap'); C.merge(r, 2, 1, L.WIDTH - 1); C.style('bold', r, 1); C.height(r, 42); });
@@ -163,6 +174,8 @@ var ABBREVIATIONS = [
   ['UHT', 'Ultra-high temperature (long-life) milk'], ['UNDP', 'United Nations Development Programme'],
   ['WAEMU', 'West African Economic and Monetary Union (CFA franc XOF), also called UEMOA'], ['WASH', 'Water, sanitation and hygiene'],
   ['WGI', 'Worldwide Governance Indicators (World Bank)'], ['WHO', 'World Health Organization'],
+  ['EPR', 'Extended producer responsibility: laws that make brand owners pay for collecting and recycling their packaging'],
+  ['LPG', 'Liquefied petroleum gas (cooking gas in cylinders)'], ['Median', 'The middle value: half of the countries are above it, half below'],
   ['DFC', 'US International Development Finance Corporation (finance and political risk insurance for US investors)'],
   ['MIGA', 'Multilateral Investment Guarantee Agency (World Bank political risk insurance)'],
   ['IFC', 'International Finance Corporation (World Bank lending to private companies)'], ['AfDB', 'African Development Bank']

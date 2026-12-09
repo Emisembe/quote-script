@@ -52,6 +52,7 @@ function ensureDataLayout_() {
 function prepareDownload_() {
   var had = sh_(T.DATA).getLastRow() > L.CONTENT;
   var added = ensureDataLayout_();
+  ensureTargetsLayout_();
   if (added.years.length && had) {
     buildCharts_();
     log_('download', 'Added year column(s) ' + added.years.join(', ') + ' to the Data tab.');
@@ -185,10 +186,121 @@ function writeSampleData_() {
     status[ind.id] = { s: 'SAMPLE', when: nowText_(), msg: 'Invented practice numbers' };
   });
   D.sh.getRange(L.CONTENT + 1, 1, D.rows.length, D.width).setValues(D.rows);
+  writeSampleTargets_(D);
   setStatus_(status);
   writeSetting_('LAST_DOWNLOAD', '');
   props_().deleteProperty('LAST_DOWNLOAD_TEXT');
   log_('build', 'SAMPLE data created for ' + Object.keys(status).length + ' indicators.');
+}
+
+// =====================================================================================
+// TARGETS TAB: the median of other world regions for each indicator (latest value of each country)
+// =====================================================================================
+var TARGET_FIXED_COLS = 4;
+function targetHeader_() {
+  return ['Indicator ID', 'Indicator', 'Unit', 'Better for people when'].concat(BENCH_REGIONS.map(function (r) { return r.name; }))
+    .concat(['Countries counted (same order)', 'Years used', 'Data', 'Note']);
+}
+function benchIndicators_() { return INDICATORS.filter(function (i) { return i.src === 'WB' || i.src === 'WGI' || i.src === 'OWID'; }); }
+function betterWhen_(id) { var p = playbook_(id); return !p ? 'no target' : (p.good > 0 ? 'higher' : 'lower'); }
+function emptyTarget_() { return { vals: {}, n: {}, years: '', data: '', note: '' }; }
+
+function targetRow_(ind, t) {
+  t = t || emptyTarget_();
+  return [ind.id, ind.name, ind.unit, betterWhen_(ind.id)]
+    .concat(BENCH_REGIONS.map(function (r) { return isNum_(t.vals[r.id]) ? round_(t.vals[r.id], 4) : ''; }))
+    .concat([BENCH_REGIONS.map(function (r) { return isNum_(t.n[r.id]) ? t.n[r.id] : 0; }).join(' / '), String(t.years || ''), t.data || '', t.note || '']);
+}
+
+/** Reads the Targets tab: byId[id] = {vals: {region id: median}, n: {region id: countries}, years, data, note}. */
+function readTargets_() {
+  var out = { byId: {} };
+  var sh = sh_(T.TARGETS);
+  if (!sh || sh.getLastRow() <= L.CONTENT) return out;
+  var vals = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, sh.getLastColumn()).getValues();
+  var col = {};
+  vals[0].forEach(function (h, i) { col[h] = i; });
+  if (!('Indicator ID' in col)) return out;
+  var nCol = col['Countries counted (same order)'];
+  vals.slice(1).forEach(function (r) {
+    if (!r[0]) return;
+    var t = emptyTarget_();
+    var ns = nCol === undefined ? [] : String(r[nCol]).split('/');
+    BENCH_REGIONS.forEach(function (reg, k) {
+      if (reg.name in col) t.vals[reg.id] = toNum_(r[col[reg.name]]);
+      t.n[reg.id] = toNum_(String(ns[k] || '').trim()) || 0;
+    });
+    t.years = r[col['Years used']] || ''; t.data = r[col.Data] || ''; t.note = r[col.Note] || '';
+    out.byId[r[0]] = t;
+  });
+  return out;
+}
+
+/** Writes the whole Targets tab, replacing the rows given in updates (byId) and keeping the others. */
+function writeTargets_(updates) {
+  var sh = sh_(T.TARGETS);
+  if (!sh) return;
+  var old = readTargets_().byId;
+  Object.keys(updates || {}).forEach(function (id) { old[id] = updates[id]; });
+  writeTable_(sh, targetHeader_(), benchIndicators_().map(function (ind) { return targetRow_(ind, old[ind.id]); }));
+}
+/** Header and one row per indicator; keeps the numbers already there (adds rows for new indicators). */
+function ensureTargetsLayout_() {
+  var sh = sh_(T.TARGETS);
+  if (!sh) return;
+  writeTargets_({});
+  sh.setColumnWidth(2, 260); sh.setColumnWidth(TARGET_FIXED_COLS + BENCH_REGIONS.length + 4, 300);
+}
+
+/** Region medians from each country's newest value (not older than MAX_DATA_AGE). byIso = {iso: {year: value}}. */
+function targetFromSeries_(byIso, minYear) {
+  var latest = {};
+  Object.keys(byIso).forEach(function (iso) {
+    var s = byIso[iso], best = null;
+    Object.keys(s).forEach(function (y) { y = Number(y); if (y >= minYear && isNum_(s[y]) && (best === null || y > best)) best = y; });
+    if (best !== null) latest[iso] = { v: s[best], y: best };
+  });
+  var m = regionMedians_(latest);
+  var t = emptyTarget_();
+  t.vals = m.vals; t.n = m.n;
+  t.years = m.years.length ? (m.years[0] === m.years[m.years.length - 1] ? String(m.years[0]) : m.years[0] + '-' + m.years[m.years.length - 1]) : '';
+  t.data = m.n.WORLD > 0 ? 'REAL' : 'FAILED';
+  t.note = m.n.WORLD > 0 ? '' : 'No values for countries outside Africa';
+  return t;
+}
+/** When the region figures could not be downloaded: keep older real ones, otherwise leave the row empty. */
+function targetFailed_(old, msg) {
+  if (old && old.data === 'REAL') { old.note = 'Refresh failed, older figures kept: ' + String(msg).slice(0, 120); return old; }
+  var t = emptyTarget_();
+  t.data = 'FAILED'; t.note = String(msg).slice(0, 150);
+  return t;
+}
+
+/** SAMPLE targets: invented from the spread of the (sample) African values, so the pages can be tried. */
+var SAMPLE_TARGET_PCT = { SASIA: 60, EASIA: 80, LATAM: 80, EU27: 95, NAMER: 97, LMIC: 65, WORLD: 75 };
+var SAMPLE_TARGET_N = { SASIA: 8, EASIA: 16, LATAM: 33, EU27: 27, NAMER: 2, LMIC: 23, WORLD: 190 };
+function writeSampleTargets_(D) {
+  var up = {};
+  benchIndicators_().forEach(function (ind) {
+    var vals = [];
+    var idx = D.index[ind.id] || {};
+    Object.keys(idx).forEach(function (iso) {
+      var r = D.rows[idx[iso]];
+      for (var k = D.years.length - 1; k >= 0; k--) { var v = toNum_(r[D.yearCol[D.years[k]]]); if (v !== null) { vals.push(v); break; } }
+    });
+    var t = emptyTarget_();
+    var p = playbook_(ind.id);
+    if (vals.length >= 5) {
+      BENCH_REGIONS.forEach(function (reg) {
+        var pct = SAMPLE_TARGET_PCT[reg.id];
+        t.vals[reg.id] = round_(percentile_(vals, p && p.good < 0 ? 100 - pct : pct), 3);
+        t.n[reg.id] = SAMPLE_TARGET_N[reg.id];
+      });
+    }
+    t.years = String(thisYear_() - 2); t.data = 'SAMPLE'; t.note = 'Invented practice numbers';
+    up[ind.id] = t;
+  });
+  writeTargets_(up);
 }
 
 // =====================================================================================
@@ -198,7 +310,8 @@ function downloadSteps_() {
   var s = readSettings_();
   var steps = [{ fn: 'stepPrepareDownload' }];
   var wb = INDICATORS.filter(function (i) { return i.src === 'WB' || i.src === 'WGI'; }).map(function (i) { return i.id; });
-  for (var k = 0; k < wb.length; k += 4) steps.push({ fn: 'stepWorldBank', arg: { ids: wb.slice(k, k + 4) } });
+  // 3 indicators per step: each asks for the African countries and for every country in the world (targets)
+  for (var k = 0; k < wb.length; k += 3) steps.push({ fn: 'stepWorldBank', arg: { ids: wb.slice(k, k + 3) } });
   var slugs = {};
   INDICATORS.forEach(function (i) { if (i.src === 'OWID') slugs[i.code] = true; });
   Object.keys(slugs).forEach(function (sl) { steps.push({ fn: 'stepOwid', arg: { slug: sl } }); });
@@ -258,6 +371,11 @@ function wbUrl_(ind) {
     y[0] + ':' + y[y.length - 1] + (ind.src === 'WGI' ? '&source=3' : '');
 }
 
+/** Newest value of every country in the world (one row each), for the region targets. */
+function wbBenchUrl_(ind) {
+  return 'https://api.worldbank.org/v2/country/all/indicator/' + ind.code + '?format=json&mrnev=1&per_page=1000' + (ind.src === 'WGI' ? '&source=3' : '');
+}
+
 function parseWorldBank_(text) {
   var j = JSON.parse(text);
   if (!Array.isArray(j) || j.length < 2 || !Array.isArray(j[1])) {
@@ -277,9 +395,10 @@ function parseWorldBank_(text) {
 function downloadWorldBank_(ids, job) {
   var D = readData_();
   var inds = ids.map(indById_);
-  var responses = [];
+  var responses = [], okSeries = [];
   try {
-    responses = UrlFetchApp.fetchAll(inds.map(function (ind) { return { url: wbUrl_(ind), muteHttpExceptions: true }; }));
+    responses = UrlFetchApp.fetchAll(inds.map(function (ind) { return { url: wbUrl_(ind), muteHttpExceptions: true }; })
+      .concat(inds.map(function (ind) { return { url: wbBenchUrl_(ind), muteHttpExceptions: true }; })));
   } catch (e) { responses = []; }
   inds.forEach(function (ind, k) {
     var parsed = null, err = '';
@@ -290,6 +409,7 @@ function downloadWorldBank_(ids, job) {
       try { parsed = parseWorldBank_(text); }
       catch (e1) { parsed = parseWorldBank_(fetchText_(wbUrl_(ind))); }
     } catch (e) { err = e.message; }
+    okSeries[k] = !!(parsed && parsed.n > 0);
     if (parsed && parsed.n > 0) {
       writeIndicatorInto_(D, ind.id, parsed.byIso);
       flushIndicator_(D, ind.id);
@@ -298,6 +418,23 @@ function downloadWorldBank_(ids, job) {
       failIndicator_(D, ind, err || 'The World Bank returned no values', job);
     }
   });
+  // the same indicators for every country in the world -> region medians (targets)
+  var old = readTargets_().byId, up = {};
+  var minYear = thisYear_() - readSettings_().MAX_DATA_AGE;
+  inds.forEach(function (ind, k) {
+    var parsed = null, err = '';
+    try {
+      var r = responses[inds.length + k];
+      var text = r && r.getResponseCode() === 200 ? r.getContentText().replace(/^﻿/, '') : '';
+      // ask again only if the country download worked (when the World Bank is down, do not wait twice)
+      if (!text.trim() && okSeries[k]) text = fetchText_(wbBenchUrl_(ind));
+      if (!text.trim()) throw new Error('The World Bank did not answer');
+      parsed = parseWorldBank_(text);
+    } catch (e) { err = e.message; }
+    up[ind.id] = parsed && parsed.n > 0 ? targetFromSeries_(parsed.byIso, minYear) : targetFailed_(old[ind.id], err || 'The World Bank returned no values');
+    if (!(parsed && parsed.n > 0)) log_(job ? job.name : 'download', 'Region targets for ' + ind.name + ': ' + (err || 'no values'));
+  });
+  writeTargets_(up);
 }
 
 /** On failure: keep older REAL data if there is any, otherwise remove SAMPLE numbers so nothing invented stays. */
@@ -323,27 +460,32 @@ function downloadOwid_(slug, job) {
   try { rows = Utilities.parseCsv(fetchText_(owidUrl_(slug))); } catch (e) { err = e.message; }
   var isoSet = {};
   COUNTRIES.forEach(function (c) { isoSet[c[0]] = true; });
+  var oldT = readTargets_().byId, up = {};
+  var minYear = thisYear_() - readSettings_().MAX_DATA_AGE;
   inds.forEach(function (ind) {
-    if (!rows || rows.length < 2) { failIndicator_(D, ind, err || 'Empty file from Our World in Data', job); return; }
+    if (!rows || rows.length < 2) { up[ind.id] = targetFailed_(oldT[ind.id], err || 'Empty file'); failIndicator_(D, ind, err || 'Empty file from Our World in Data', job); return; }
     var head = rows[0].map(function (h) { return String(h).toLowerCase(); });
     var ci = -1;
     for (var c = 3; c < head.length; c++) if (head[c].indexOf(ind.col) >= 0) { ci = c; break; }
     var codeCol = head.indexOf('code'), yearCol = head.indexOf('year');
-    if (ci < 0 || codeCol < 0 || yearCol < 0) { failIndicator_(D, ind, 'Column "' + ind.col + '" not found; the file layout changed', job); return; }
-    var byIso = {}, n = 0;
+    if (ci < 0 || codeCol < 0 || yearCol < 0) { up[ind.id] = targetFailed_(oldT[ind.id], 'Column not found'); failIndicator_(D, ind, 'Column "' + ind.col + '" not found; the file layout changed', job); return; }
+    var byIso = {}, n = 0, world = {};
     for (var r = 1; r < rows.length; r++) {
       var iso = rows[r][codeCol];
-      if (!isoSet[iso]) continue;
       var v = toNum_(rows[r][ci]), y = Number(rows[r][yearCol]);
+      if (v !== null && y >= minYear && isCountryCode_(iso)) (world[iso] = world[iso] || {})[y] = v;
+      if (!isoSet[iso]) continue;
       if (v === null || !D.yearCol.hasOwnProperty(y)) continue;
       (byIso[iso] = byIso[iso] || {})[y] = v;
       n++;
     }
+    up[ind.id] = targetFromSeries_(world, minYear);
     if (n === 0) { failIndicator_(D, ind, 'No African values found in the file', job); return; }
     writeIndicatorInto_(D, ind.id, byIso);
     flushIndicator_(D, ind.id);
-    markStatus_(ind.id, 'REAL', n + ' values from Our World in Data (' + (ind.id === 'HDI' ? 'UNDP' : 'FAO') + ')');
+    markStatus_(ind.id, 'REAL', n + ' values from Our World in Data (' + (ind.id === 'HDI' ? 'UNDP' : (ind.id === 'MPW' ? 'Meijer and others' : 'FAO')) + ')');
   });
+  writeTargets_(up);
 }
 
 var CT_IDS = BUSINESSES.map(function (b) { return b.imp; });

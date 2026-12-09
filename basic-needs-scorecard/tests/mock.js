@@ -261,7 +261,8 @@ function makeEnv(opts) {
     if (env.failUrl && env.failUrl.test(url)) return response(500, 'Internal error');
     if (env.flakyUrl && env.flakyUrl.test(url) && !env.flakySeen[url]) { env.flakySeen[url] = true; return response(503, ''); }
     let key = null, m;
-    if ((m = /api\.worldbank\.org\/v2\/country\/[^/]+\/indicator\/([^?]+)/.exec(url))) key = 'WB|' + m[1];
+    if ((m = /api\.worldbank\.org\/v2\/country\/all\/indicator\/([^?]+)/.exec(url))) key = 'WBB|' + m[1];
+    else if ((m = /api\.worldbank\.org\/v2\/country\/[^/]+\/indicator\/([^?]+)/.exec(url))) key = 'WB|' + m[1];
     else if ((m = /ourworldindata\.org\/grapher\/([^.]+)\.csv/.exec(url))) key = 'OWID|' + m[1];
     else if (/bulks-faostat\.fao\.org/.test(url)) {
       if (!fixtures['FAO|zip']) return response(404, 'not found');

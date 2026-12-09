@@ -1,18 +1,19 @@
 # Africa Basic Needs Opportunity Scorecard
 
-A self-building Google Sheet that scores **16 basic-needs businesses** in **54 African countries**,
+A self-building Google Sheet that scores **18 basic-needs businesses** in **54 African countries**,
 using free public data. It is an independent workbook: one file, `Code.gs`.
 
 **Businesses:** water (bottled and refill), baby formula and infant food, dairy, poultry and eggs,
 red meat, fish and aquaculture, flour milling, rice, cooking oil, animal and fish feed,
 soap / detergent / hygiene products, clean cooking gas (LPG), off-grid solar,
-cement and building materials, essential medicines and oral rehydration salts, fertiliser.
+cement and building materials, essential medicines and oral rehydration salts, fertiliser,
+plastic recycling, used-clothes sorting and textile recycling.
 
 **The five questions (pillars) behind every score**
 
 | Pillar | Question | Examples of data |
 |---|---|---|
-| Need | Is there a real problem? | % without basic water, deaths from unsafe water, child stunting, milk / meat / fish supply per person, clean cooking, handwashing |
+| Need | Is there a real problem? | % without basic water, deaths from unsafe water, child stunting, milk / meat / fish supply per person, clean cooking, handwashing, plastic waste not managed |
 | Gap | Is the need unmet? | Imports of the product (total and per person, UN Comtrade), share of each food made in the country (FAO), food share of imports |
 | Market and pay | How many customers, and can they pay? | Population, urban share, income (GDP per person, PPP), household spending, poverty, HDI, births |
 | Stability | Will you keep your profit? | Political stability, rule of law, corruption, inflation, currency loss, HDI change over 10 years |
@@ -25,7 +26,16 @@ Warning flags take points off: **HIGH RISK** (Stability under 25), **CONFLICT** 
 goat and sheep meat, fish, rice, wheat, vegetable oil and maize, the tonnes produced, imported and exported
 (FAO food balance sheets, 2010 onwards), the share made in the country, kg eaten per person, the extra tonnes people
 would eat at the level of the top quarter of African countries, and the market in 5 years at today's habits.
-Below it, the top 5 supplier countries for each of the 16 businesses (UN Comtrade imports by partner, Suppliers tab).
+Below it, the top 5 supplier countries for each of the 18 businesses (UN Comtrade imports by partner, Suppliers tab).
+
+**Gap to target = business opportunities** (Gap_To_Target tab, Country_Profile section D2): every indicator next to the
+median of another region - South Asia (default), East and South-East Asia, Latin America and Caribbean, European Union,
+North America, lower-middle-income countries outside Africa, or the world - using each country's newest World Bank or
+Our World in Data figure. For each gap: its size in people or tonnes (for example "6 million more people" with electricity),
+how such gaps are usually closed, and which of the 18 businesses close it, with their score in that country. Gaps in the
+business climate (governance, inflation, interest rates) are listed apart: risks to manage, not products to sell.
+The target region is chosen on the page, and for the Profile, Compare and Trends on Settings (TARGET_REGION).
+The targets do not change the scores.
 
 ## Set it up (5 minutes)
 
@@ -40,8 +50,8 @@ Below it, the top 5 supplier countries for each of the 16 businesses (UN Comtrad
 
 ## Tabs
 
-Start_Here (guide) · Country_Profile · Business_Ranking · Opportunity_Map · Compare · Trends · Investor_Checklist ·
-Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Suppliers · Scores · Scores_Detail · Log
+Start_Here (guide) · Country_Profile · Business_Ranking · Opportunity_Map · Compare · Gap_To_Target · Trends · Investor_Checklist ·
+Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Targets · Suppliers · Scores · Scores_Detail · Log
 
 ## Keeping it up to date
 
@@ -51,8 +61,9 @@ Weights · Indicators · Country_Reference · Settings · Health_Check · Data �
 
 ## Data sources
 
-World Bank Open Data (including the Worldwide Governance Indicators), UNDP Human Development Index and FAO food supply
-per person (both via Our World in Data), the FAO food balance sheets for Africa (bulk file from bulks-faostat.fao.org,
+World Bank Open Data (including the Worldwide Governance Indicators; for the targets, the newest value of every country
+in the world), UNDP Human Development Index, FAO food supply per person and mismanaged plastic waste per person
+(Meijer and others 2021) via Our World in Data, the FAO food balance sheets for Africa (bulk file from bulks-faostat.fao.org,
 address on Settings: FAO_FILE), UN Comtrade totals and imports by supplier country (free preview service, 500 rows per
 call, so large countries are fetched in several parts; an optional key can be entered on Settings).
 
@@ -60,8 +71,8 @@ call, so large countries are fetched in several parts; an optional key can be en
 
 * `src/` holds the parts; `./make.sh` joins them into `Code.gs`.
 * `tests/run_all.sh` runs the tests against a strict mock of Google Apps Script, using real API answers saved in
-  `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp`).
+  `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp wbb owid`).
   * `workflows.js`: every menu action, every dropdown value, failed and partial downloads, 6-minute continuation,
-    update path, FAO and supplier downloads, and a simulated Google clock that fails the test if any run passes Google's time limit. 545 checks.
-  * `verify.js`: recalculates all 864 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow and top suppliers from the raw files. 39 checks.
+    update path, FAO and supplier downloads, region targets and the gap page, the recycling businesses, and a simulated Google clock that fails the test if any run passes Google's time limit. 599 checks.
+  * `verify.js`: recalculates all 972 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow, top suppliers and region medians from the raw files. 45 checks.
 * The tests cannot be a real Google Sheet: check the first build in a real sheet.

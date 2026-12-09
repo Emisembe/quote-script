@@ -11,7 +11,7 @@ const only = process.argv.slice(2);
 const want = (k) => !only.length || only.includes(k);
 const FIX = __dirname + '/fixtures/fixtures.json.gz';
 const out = only.length && fs.existsSync(FIX) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(FIX))) : {};
-if (want('wb') || want('wbnew') || want('owid') || want('ct')) {
+if (want('wb') || want('wbnew') || want('wbb') || want('owid') || want('ct')) {
 const isos = ctx.C.map(c => c[0]).join(';');
 for (const ind of ctx.I.filter(i => (i.src === 'WB' || i.src === 'WGI') && (!only.length || only.includes('wb') || (only.includes('wbnew') && !out['WB|' + i.code])))) {
   const url = `https://api.worldbank.org/v2/country/${isos}/indicator/${ind.code}?format=json&per_page=5000&date=2000:2026` + (ind.src === 'WGI' ? '&source=3' : '');
@@ -23,12 +23,25 @@ for (const ind of ctx.I.filter(i => (i.src === 'WB' || i.src === 'WGI') && (!onl
   out['WB|' + ind.code] = JSON.stringify(j);
   console.log(ind.code, j[1].length);
 }
+// latest value of every country in the world (for the region medians on the Targets tab)
+for (const ind of ctx.I.filter(i => (i.src === 'WB' || i.src === 'WGI') && (want('wbb') || (only.includes('wbnew') && !out['WBB|' + i.code])))) {
+  const url = `https://api.worldbank.org/v2/country/all/indicator/${ind.code}?format=json&mrnev=1&per_page=1000` + (ind.src === 'WGI' ? '&source=3' : '');
+  let t = '';
+  for (let k = 0; k < 4 && !t; k++) { t = get(url).replace(/^﻿/, ''); try { const j = JSON.parse(t); if (!Array.isArray(j) || !j[1]) t = ''; } catch (e) { t = ''; } }
+  if (!t) { console.log('FAILED bench', ind.code); continue; }
+  const j = JSON.parse(t);
+  j[1] = j[1].filter(r => r.value !== null).map(r => ({ countryiso3code: r.countryiso3code, date: r.date, value: r.value }));
+  out['WBB|' + ind.code] = JSON.stringify(j);
+  console.log('bench', ind.code, j[1].length);
+}
 const slugs = [...new Set(ctx.I.filter(i => i.src === 'OWID').map(i => i.code))];
 const af = new Set(ctx.C.map(c => c[0]));
 for (const s of (want('owid') ? slugs : [])) {
   const t = get(`https://ourworldindata.org/grapher/${s}.csv?v=1&csvType=full&useColumnShortNames=true`);
   const lines = t.split('\n');
-  const keep = [lines[0]].concat(lines.slice(1).filter(l => { const p = l.split(','); return af.has(p[1]) && Number(p[2]) >= 1995 || p[0] === 'France'; }));
+  // African countries from 1995; every other country (for the region medians) from 2010
+  const keep = [lines[0]].concat(lines.slice(1).filter(l => { const p = l.split(','); const n = p.length; const y = Number(p[2]);
+    return af.has(p[1]) ? y >= 1995 : (/^([A-Z]{3}|OWID_\w+)$/.test(p[1]) && y >= 2010); }));
   out['OWID|' + s] = keep.join('\n');
   console.log(s, keep.length);
 }

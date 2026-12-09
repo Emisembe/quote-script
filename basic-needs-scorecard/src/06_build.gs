@@ -14,6 +14,8 @@ PICKERS[T.MAP] = [{ col: 2, label: 'Region:', list: 'regions', def: ALL_AFRICA }
 PICKERS[T.COMPARE] = [{ col: 2, label: 'Country 1:', list: 'countries', def: 'Kenya' },
   { col: 5, label: 'Country 2:', list: 'countries', def: 'Nigeria' },
   { col: 8, label: 'Country 3:', list: 'countries+none', def: 'Libya' }];
+PICKERS[T.GAPS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
+  { col: 6, label: 'Target region:', list: 'targets', def: BENCH_REGIONS[0].name }];
 PICKERS[T.TRENDS] = [{ col: 2, label: 'Indicator:', list: 'indicators', def: 'Human Development Index (HDI)' },
   { col: 5, label: 'Country 1:', list: 'countries', def: 'Libya' },
   { col: 8, label: 'Country 2:', list: 'countries+none', def: 'Kenya' },
@@ -28,6 +30,7 @@ function pickerList_(kind) {
     case 'businesses': return BUSINESSES.map(function (b) { return b.name; });
     case 'regions': return [ALL_AFRICA].concat(REGIONS);
     case 'indicators': return INDICATORS.map(function (i) { return i.name; });
+    case 'targets': return BENCH_REGIONS.map(function (r) { return r.name; });
   }
   return [];
 }
@@ -73,12 +76,13 @@ function buildSetup_(fresh) {
   ensureDataLayout_();
   var sup = sh_(T.SUPPLIERS);
   if (fresh || sup.getLastRow() <= L.CONTENT) writeTable_(sup, SUPPLIER_COLS, []);
+  ensureTargetsLayout_();
   ensureEditTrigger_();
 }
 
 /** Build step 4: dropdowns on the result pages and the charts. */
 function buildPickersAndCharts_(fresh) {
-  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
   buildCharts_();
 }
 
@@ -151,7 +155,7 @@ function buildPickers_(sh, fresh) {
     cell.setBackground(COLORS.input).setFontWeight('bold').setBorder(true, true, true, true, false, false, '#f6b26b', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
     refs.push(a1_(L.PICK, p.col));
   });
-  if (name === T.PROFILE) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.PROFILE || name === T.GAPS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
   // The CHECK line: shows a warning if the dropdown changed but the page was not redrawn
   var key = a1_(L.PICK, L.KEY_COL);
   sh.getRange(L.CHECK, 1).setFormula('=IF(' + refs.join('&"|"&') + '=' + key + ',"","The dropdown changed but the page below was not redrawn yet. Wait 5 seconds, or use menu ' +
@@ -185,7 +189,7 @@ function buildCharts_() {
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });
   t.insertChart(chartTitleOptions_(t.newChart().setChartType(Charts.ChartType.LINE)
-    .addRange(t.getRange(L.CONTENT + 2, 1, years + 1, 5)).setNumHeaders(1)
+    .addRange(t.getRange(L.CONTENT + 2, 1, years + 1, 6)).setNumHeaders(1)
     .setPosition(L.CONTENT, 7, 0, 0).setOption('width', 760).setOption('height', 440), 'Trend').build());
 }
 
@@ -207,6 +211,10 @@ function buildSettings_(sh, fresh) {
   rows.push(['VERSION', APP.version, 'Filled in automatically: version of the code that built this workbook.']);
   writeTable_(sh, ['Setting', 'Value (you may change the yellow cells)', 'What it means'], rows);
   sh.getRange(L.CONTENT + 1, 2, SETTINGS_DEFAULTS.length - 1, 1).setBackground(COLORS.input);
+  // the target region is chosen from a list
+  var tr = SETTINGS_DEFAULTS.map(function (x) { return x[0]; }).indexOf('TARGET_REGION');
+  sh.getRange(L.CONTENT + 1 + tr, 2).setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(BENCH_REGIONS.map(function (r) { return r.name; }), true).setAllowInvalid(false).build());
   sh.setColumnWidth(2, 220); sh.setColumnWidth(3, 700);
   sh.getRange(L.CONTENT + 1, 3, rows.length, 1).setWrap(true);
 }

@@ -221,6 +221,86 @@ check(/FAO publishes no food balance figures for Somalia/.test(stxt), 'Somalia p
 env.edit(T.PROFILE, L.PICK, 2, 'Kenya');
 
 // ======================================================================
+console.log('4b. Targets: medians of other regions, gaps and the businesses that close them');
+const TG = ctx.readTargets_().byId;
+const minY = new ctx.Date().getFullYear() - ctx.readSettings_().MAX_DATA_AGE;
+const medOf = (arr) => { const a = arr.slice().sort((x, y) => x - y); const n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; };
+const benchMed = (code, isos) => {
+  const j = JSON.parse(fx['WBB|' + code]);
+  return medOf(j[1].filter(r => (isos === '*' ? ctx.isCountryCode_(r.countryiso3code) : isos.split(' ').includes(r.countryiso3code)) && Number(r.date) >= minY).map(r => r.value));
+};
+const SAS = ctx.BENCH_REGIONS[0], EU = ctx.BENCH_REGIONS.find(r => r.id === 'EU27');
+check(TG.ELEC && TG.ELEC.data === 'REAL' && Math.abs(TG.ELEC.vals.SASIA - benchMed('EG.ELC.ACCS.ZS', SAS.isos)) < 1e-4,
+  'South Asia median of electricity access = median of the World Bank figures for its 8 countries (' + (TG.ELEC && TG.ELEC.vals.SASIA) + '%)');
+check(TG.STUNT && Math.abs(TG.STUNT.vals.EU27 - (benchMed('SH.STA.STNT.ME.ZS', EU.isos) || 0)) < 1e-4 || (TG.STUNT && !ctx.isNum_(TG.STUNT.vals.EU27)), 'EU median of child stunting matches the World Bank figures (or EU countries have none)');
+check(Math.abs(TG.PV.vals.WORLD - benchMed('GOV_WGI_PV.EST', '*')) < 1e-4 && TG.PV.n.WORLD > 150, 'world median of political stability uses every country (' + TG.PV.n.WORLD + '), not groups of countries');
+check(TG.MILK && TG.MILK.data === 'REAL' && TG.MILK.n.EU27 >= 20, 'milk supply targets from Our World in Data (EU countries counted: ' + (TG.MILK && TG.MILK.n.EU27) + ')');
+check(TG.MPW && TG.MPW.data === 'REAL' && TG.MPW.vals.EU27 < TG.MPW.vals.SASIA, 'plastic waste not managed: Europe lower than South Asia (' + (TG.MPW && TG.MPW.vals.EU27) + ' vs ' + (TG.MPW && TG.MPW.vals.SASIA) + ' kg)');
+const withPb = ctx.benchIndicators_().filter(i => ctx.playbook_(i.id));
+check(withPb.filter(i => TG[i.id] && TG[i.id].data === 'REAL').length >= withPb.length - 2, 'region figures for ' + withPb.filter(i => TG[i.id] && TG[i.id].data === 'REAL').length + ' of ' + withPb.length + ' indicators with a target');
+check(Object.keys(ctx.GAP_PLAYBOOK).every(id => ctx.indById_(id)) && Object.keys(ctx.GAP_PLAYBOOK).every(id => ctx.GAP_PLAYBOOK[id].biz.every(b => ctx.bizById_(b))), 'every gap rule names a real indicator and real businesses');
+// the Gap_To_Target page for Kenya against South Asia
+env.edit(T.GAPS, L.PICK, 2, 'Kenya');
+env.edit(T.GAPS, L.PICK, 6, 'South Asia');
+nowOk(env, T.GAPS, 'gap page Kenya vs South Asia');
+const gsh = env.sheet(T.GAPS);
+const gtxt = () => gsh.getRange(L.CONTENT, 1, gsh.getLastRow() - L.CONTENT + 1, 1).getValues().map(r => String(r[0])).join('\n');
+const findRow = (sh, label) => { for (let r = L.CONTENT; r <= sh.getLastRow(); r++) if (String(sh.getRange(r, 1).getValue()) === label) return r; return null; };
+const elec = ctx.indById_('ELEC');
+const er = findRow(gsh, elec.name + ' (' + elec.unit + ')');
+const kElec = ctx.readResults_().val.KEN.ELEC.v, kPop = ctx.readResults_().val.KEN.POP.v;
+check(er && Math.abs(gsh.getRange(er, 5).getValue() - TG.ELEC.vals.SASIA) < 1e-6, 'Kenya electricity row shows the South Asia target');
+const people = (TG.ELEC.vals.SASIA - kElec) / 100 * kPop;
+check(er && String(gsh.getRange(er, 7).getValue()) === ctx.count_(people) + ' more people', 'size of the electricity gap = gap x population (' + (er && gsh.getRange(er, 7).getValue()) + ')');
+check(er && /Solar \(\d+\)/.test(gsh.getRange(er, 12).getValue()), 'electricity gap names the solar business with its Kenya score (' + (er && gsh.getRange(er, 12).getValue()) + ')');
+const gt = gtxt();
+check(/A\. BUSINESSES THAT CLOSE THE MOST GAPS IN KENYA/.test(gt) && /B\. GAPS THAT ARE BUSINESS OPPORTUNITIES/.test(gt) && /E\. ALL REGIONS SIDE BY SIDE/.test(gt), 'gap page has its sections');
+const nowSas = String(env.val(T.GAPS, L.NOW, 1));
+const behindN = (t) => Number((/behind on (\d+) of/.exec(t) || [0, -1])[1]);
+env.edit(T.GAPS, L.PICK, 6, 'European Union');
+const nowEu = String(env.val(T.GAPS, L.NOW, 1));
+check(behindN(nowEu) > behindN(nowSas), 'Kenya is behind on more indicators against the EU (' + behindN(nowEu) + ') than against South Asia (' + behindN(nowSas) + ')');
+console.log('     ' + nowSas.slice(0, 260));
+noJunk(env, 'gap page');
+// the Profile shows the target column and the biggest gaps
+const ktxt2 = lsh.getRange(L.CONTENT, 1, lsh.getLastRow() - L.CONTENT + 1, 1).getValues().map(r => String(r[0])).join('\n');
+check(/D2\. BIGGEST GAPS TO THE TARGET \(South Asia median/.test(ktxt2), 'Kenya profile has the gap section (South Asia from Settings)');
+check(lsh.getRange(L.CONTENT + 1, 5).getValue() === 'South Asia median (target)', 'key facts table has the target column');
+console.log('     Kenya D2: ' + (ktxt2.split('\n').find(l => /^1\. /.test(l) && /South Asia/.test(l)) || '').slice(0, 300));
+// the target region in Settings changes the Profile; a wrong value falls back to South Asia
+const setRow = (key) => { const sh = env.sheet(T.SETTINGS); for (let r = L.CONTENT + 1; r <= sh.getLastRow(); r++) if (sh.getRange(r, 1).getValue() === key) return r; return null; };
+env.sheet(T.SETTINGS).getRange(setRow('TARGET_REGION'), 2).setValue('European Union');
+ctx.renderPage_(T.PROFILE);
+check(lsh.getRange(L.CONTENT + 1, 5).getValue() === 'European Union median (target)', 'TARGET_REGION = European Union changes the Profile');
+env.sheet(T.SETTINGS).getRange(setRow('TARGET_REGION'), 2).setValue('Mars');
+check(ctx.readSettings_().TARGET_REGION === 'South Asia' && ctx.readSettings_()._problems.some(p => /TARGET_REGION/.test(p)), 'an unknown target region falls back to South Asia and is reported');
+env.sheet(T.SETTINGS).getRange(setRow('TARGET_REGION'), 2).setValue('South Asia');
+ctx.renderPage_(T.PROFILE);
+// Trends shows the target line
+env.edit(T.TRENDS, L.PICK, 2, elec.name);
+const tsh = env.sheet(T.TRENDS);
+const thead = tsh.getRange(L.CONTENT + 2, 1, 1, 6).getValues()[0];
+check(thead[5] === 'South Asia (target)' && tsh.getRange(L.CONTENT + 3, 6).getValue() === TG.ELEC.vals.SASIA, 'Trends adds the South Asia target line for electricity');
+env.edit(T.TRENDS, L.PICK, 2, 'Human Development Index (HDI)');
+// recycling businesses
+const ctKen2 = (codes) => ctKen.data.filter(r => r.reporterCode === 404 && codes.includes(r.cmdCode)).reduce((s2, r) => s2 + r.primaryValue, 0);
+check(Math.abs(ser('CT_PLA', 'KEN')[2024] - Math.round(ctKen2(['3901', '3902', '3907']))) < 1, 'Kenya plastic imports 2024 = HS 3901 + 3902 + 3907 (' + ser('CT_PLA', 'KEN')[2024] + ')');
+check(Math.abs(ser('CT_TEX', 'KEN')[2024] - Math.round(ctKen2(['6309']))) < 1 && ser('CT_TEX', 'KEN')[2024] > 0, 'Kenya used-clothes imports 2024 = HS 6309 (' + ser('CT_TEX', 'KEN')[2024] + ')');
+check(ctx.getStatus_().MPW.s === 'REAL' && ctx.isNum_(ctx.readResults_().val.KEN.MPW.v), 'plastic waste per person loaded (Kenya ' + ctx.readResults_().val.KEN.MPW.v + ' kg)');
+const rk = ctx.readResults_();
+check(ctx.isNum_(rk.biz.KEN.PLA.total) && ctx.isNum_(rk.biz.KEN.TEX.total), 'Kenya has scores for plastic recycling (' + rk.biz.KEN.PLA.total + ') and textile recycling (' + rk.biz.KEN.TEX.total + ')');
+// a Weights tab from an older version (without the recycling columns) still reads right
+const wsh4b = env.sheet(T.WEIGHTS);
+let hdrRow = null; for (let r = L.CONTENT; r <= wsh4b.getLastRow(); r++) if (wsh4b.getRange(r, 1).getValue() === 'Indicator ID') { hdrRow = r; break; }
+const plaCol = wsh4b.getRange(hdrRow, 1, 1, wsh4b.getLastColumn()).getValues()[0].indexOf('Plastic recycling') + 1;
+const keepHdr = wsh4b.getRange(hdrRow, plaCol).getValue(), keepCell = wsh4b.getRange(hdrRow + 1, plaCol).getValue();
+wsh4b.getRange(hdrRow, plaCol).setValue(''); wsh4b.getRange(hdrRow + 1, plaCol).setValue('text');
+const W2 = ctx.readWeights_();
+check(W2.problems.length === 0 && W2.ind.MPW[ctx.BUSINESSES.findIndex(b => b.id === 'PLA')] === 5, 'Weights tab without a recycling column: defaults used, no false warning');
+wsh4b.getRange(hdrRow, plaCol).setValue(keepHdr); wsh4b.getRange(hdrRow + 1, plaCol).setValue(keepCell);
+env.edit(T.PROFILE, L.PICK, 2, 'Kenya');
+
+// ======================================================================
 console.log('5. Refresh where a source fails: older real data is kept');
 env.failUrl = /SP\.URB\.TOTL\.IN\.ZS/;
 env.flakyUrl = null; env.bomUrl = null;
@@ -268,7 +348,7 @@ check(env.triggers.filter(t => t.fn === 'onEditInstalled').length === 1, 'exactl
 // safety net: a run killed by Google (no continuation trigger) is restarted
 ctx.menuDownload();
 env.triggers.splice(env.triggers.findIndex(t => t.fn === 'jobContinue'), 1);
-const job = JSON.parse(env.props.JOB); job.beat = Date.now() - 9 * 60000; env.props.JOB = JSON.stringify(job);
+const job = JSON.parse(env.props.JOB); job.beat = ctx.Date.now() - 9 * 60000; env.props.JOB = JSON.stringify(job);
 ctx.jobSafetyNet();
 check(JSON.parse(env.props.JOB || '{"pos":99}').pos >= 2 || !env.props.JOB, 'safety net continued the stuck job');
 ctx.menuStop();
@@ -348,7 +428,7 @@ check(env.triggers.some(t => t.fn === 'autoUpdate' && t.kind === 'month'), 'mont
 check(ctx.readSettings_().AUTO_UPDATE === 'ON', 'setting shows ON');
 ctx.menuToggleAuto();
 check(!env.triggers.some(t => t.fn === 'autoUpdate') && ctx.readSettings_().AUTO_UPDATE === 'OFF', 'monthly trigger removed');
-ctx.menuAbout(); check(/16 basic-needs businesses/.test(env.alerts[env.alerts.length - 1]), 'About names 16 businesses');
+ctx.menuAbout(); check(/18 basic-needs businesses/.test(env.alerts[env.alerts.length - 1]), 'About names 18 businesses');
 env.ss.setActiveSheet(env.sheet(T.RANK)); ctx.menuRefreshPage(); nowOk(env, T.RANK, 'refresh');
 env.ss.setActiveSheet(env.sheet(T.START)); ctx.menuRefreshPage(); check(/no picker/.test(env.ss.toasts[env.ss.toasts.length - 1]), 'refresh on a tab without picker explains');
 env.uiAnswer = 'NO'; ctx.menuBuild(); env.uiAnswer = 'YES';

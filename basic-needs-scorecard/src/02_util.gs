@@ -65,6 +65,10 @@ function readSettings_() {
   }
   out.START_YEAR = Math.max(1990, Math.min(thisYear_() - 5, Math.round(out.START_YEAR)));
   out.COMTRADE_YEARS = Math.max(1, Math.min(8, Math.round(out.COMTRADE_YEARS)));
+  if (!benchByName_(out.TARGET_REGION)) {
+    problems.push('Setting TARGET_REGION "' + out.TARGET_REGION + '" is not one of the regions in the list; South Asia is used.');
+    out.TARGET_REGION = BENCH_REGIONS[0].name;
+  }
   out._problems = problems;
   return out;
 }
@@ -120,6 +124,34 @@ function percentile_(arr, p) {
   var pos = (a.length - 1) * p / 100, lo = Math.floor(pos), hi = Math.ceil(pos);
   return a[lo] + (a[hi] - a[lo]) * (pos - lo);
 }
+// ---------- Target regions ----------
+function benchByName_(name) {
+  for (var i = 0; i < BENCH_REGIONS.length; i++) if (BENCH_REGIONS[i].name === name || BENCH_REGIONS[i].id === name) return BENCH_REGIONS[i];
+  return null;
+}
+/** True for a real country code (not a group such as WLD, SSF or OWID_AFR). */
+function isCountryCode_(code) { return /^[A-Z]{3}$/.test(String(code)) && GROUP_CODES.indexOf(String(code)) < 0; }
+/** Medians of the latest values per region. latest = {iso: {v: value, y: year}}. */
+function regionMedians_(latest) {
+  var out = { vals: {}, n: {}, years: [] };
+  BENCH_REGIONS.forEach(function (reg) {
+    var set = reg.isos === '*' ? null : reg.isos.split(' ');
+    var list = [];
+    Object.keys(latest).forEach(function (iso) {
+      if (!isCountryCode_(iso)) return;
+      if (set && set.indexOf(iso) < 0) return;
+      list.push(latest[iso].v);
+      if (out.years.indexOf(latest[iso].y) < 0) out.years.push(latest[iso].y);
+    });
+    out.vals[reg.id] = list.length ? median_(list) : null;
+    out.n[reg.id] = list.length;
+  });
+  out.years.sort(function (a, b) { return a - b; });
+  return out;
+}
+/** The playbook entry of an indicator (how its gap is closed), or null when it has no target. */
+function playbook_(id) { return GAP_PLAYBOOK[id] || null; }
+
 function mean_(arr) { var a = arr.filter(isNum_); if (!a.length) return null; return a.reduce(function (s, x) { return s + x; }, 0) / a.length; }
 
 var NUMBER_FORMATS = { text: '@', int: '#,##0', dec1: '#,##0.0', dec2: '#,##0.00', dec3: '0.000', pct: '0.0"%"', usd: '$#,##0', usd2: '$#,##0.00', score: '0' };

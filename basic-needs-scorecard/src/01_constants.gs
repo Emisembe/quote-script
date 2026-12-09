@@ -4,9 +4,10 @@
  * One file. Paste it into Extensions > Apps Script of an EMPTY Google Sheet, save, reload the
  * sheet, then use the menu "Basic Needs Scorecard" > "1. Build workbook (sample data)".
  *
- * What it does: for every one of the 54 African countries it scores 16 basic-needs businesses
+ * What it does: for every one of the 54 African countries it scores 18 basic-needs businesses
  * (water, baby formula, dairy, poultry, red meat, fish, flour, rice, cooking oil, animal feed,
- *  hygiene products, cooking gas, off-grid solar, building materials, medicines, fertiliser)
+ *  hygiene products, cooking gas, off-grid solar, building materials, medicines, fertiliser,
+ *  plastic recycling, used-clothes and textile recycling)
  * on 5 questions a business person asks:
  *   NEED     - is there a real problem people suffer from?
  *   GAP      - is the need going unmet (the country imports what it could make)?
@@ -24,7 +25,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.2.1'
+  version: '1.3.0'
 };
 
 // ---------- Tab names ----------
@@ -34,6 +35,7 @@ var T = {
   RANK: 'Business_Ranking',
   MAP: 'Opportunity_Map',
   COMPARE: 'Compare',
+  GAPS: 'Gap_To_Target',
   TRENDS: 'Trends',
   CHECKLIST: 'Investor_Checklist',
   WEIGHTS: 'Weights',
@@ -42,16 +44,17 @@ var T = {
   SETTINGS: 'Settings',
   HEALTH: 'Health_Check',
   DATA: 'Data',
+  TARGETS: 'Targets',
   SUPPLIERS: 'Suppliers',
   SCORES: 'Scores',
   DETAIL: 'Scores_Detail',
   LOG: 'Log'
 };
-var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
-  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
+var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
+  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};
 TAB_COLORS[T.START] = '#1a73e8'; TAB_COLORS[T.PROFILE] = '#0b8043'; TAB_COLORS[T.RANK] = '#0b8043';
-TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.TRENDS] = '#0b8043';
+TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.GAPS] = '#0b8043'; TAB_COLORS[T.TARGETS] = '#999999'; TAB_COLORS[T.TRENDS] = '#0b8043';
 TAB_COLORS[T.CHECKLIST] = '#0b8043'; TAB_COLORS[T.WEIGHTS] = '#f6b26b'; TAB_COLORS[T.IND] = '#f6b26b';
 TAB_COLORS[T.REF] = '#f6b26b'; TAB_COLORS[T.SETTINGS] = '#f6b26b'; TAB_COLORS[T.HEALTH] = '#cc0000';
 TAB_COLORS[T.DATA] = '#999999'; TAB_COLORS[T.SUPPLIERS] = '#999999'; TAB_COLORS[T.SCORES] = '#999999'; TAB_COLORS[T.DETAIL] = '#999999';
@@ -197,7 +200,24 @@ var BUSINESSES = [
     crowded: 'Compete through soil testing, blends for local crops and dealer networks.',
     weak: 'Weak case: agro-dealer shops or organic fertiliser (compost, manure).',
     watch: 'Imported raw materials priced in dollars, government subsidy programmes that can crowd out private sellers, fake fertiliser, seasonal cash flow.',
-    w: { POP: 1, HHC: 1, GDPPC: 1, ARABLE: 4, FERT: 5, FINS: 3, UNDN: 2, IMP_FER: 5, FOODIMP: 2, ELEC: 1, LPI: 4, LEND: 3, SEA: 2 } }
+    w: { POP: 1, HHC: 1, GDPPC: 1, ARABLE: 4, FERT: 5, FINS: 3, UNDN: 2, IMP_FER: 5, FOODIMP: 2, ELEC: 1, LPI: 4, LEND: 3, SEA: 2 } },
+  // ----- Recycling: waste is a raw material -----
+  { id: 'PLA', name: 'Plastic recycling - bottles, bags and packaging', short: 'Plastic recycling', ct: ['3901', '3902', '3907'],
+    hs: '3901, 3902, 3907 (new polyethylene, polypropylene and PET plastic: what recycled flakes and pellets replace)',
+    premium: 'Washed, food-grade PET flakes and pellets for bottlers and packaging makers (needs a washing line and certification), or clean flakes for export.',
+    mass: 'Collection and sorting centres that buy bottles and bags from waste pickers; washed flakes and pellets for buckets, pipes, chairs, crates and bags.',
+    crowded: 'Recyclers exist already: compete on the collection network (pay pickers fairly and on time) and on cleaner, better sorted material.',
+    weak: 'Weak case: collect and bale bottles for a recycler in a neighbouring country.',
+    watch: 'Collection is the hard part: you need a steady supply of clean waste. Electricity and water for washing and melting. When oil is cheap, new plastic is cheap and recycled plastic hard to sell. Plastic bag bans and producer-pays laws (EPR) can make brand owners pay for collection.',
+    w: { POP: 3, URB: 4, URBG: 2, GDPPC: 2, HHC: 3, MPW: 5, SLUM: 1, IMP_PLA: 4, ELEC: 3, ELOSS: 3, LPI: 2, LEND: 3, FRESH: 1, MOB: 1, SEA: 1 } },
+  { id: 'TEX', name: 'Used clothes sorting and textile recycling', short: 'Textile recycling', ct: ['6309'],
+    hs: '6309 (worn clothing and other used textiles)',
+    premium: 'Sorting imported bales into graded first-choice clothes for shops and online sellers; repaired and redesigned (upcycled) fashion.',
+    mass: 'Grading used clothes for markets, and turning the clothes nobody buys into rags, wipers and filling for mattresses and cushions.',
+    crowded: 'Many traders already sell second-hand clothes: add value by recycling the part of each bale that cannot be sold (shredding cotton into fibre for filling, felt and new yarn).',
+    weak: 'Weak case: rags and wipers for garages, workshops and factories only.',
+    watch: 'Some countries tax or ban used-clothes imports (Rwanda raised the duty sharply in 2016; other East African countries have debated bans): check the current rule. Bales contain waste that must be disposed of. Turning cotton back into fibre needs shredding machines and buyers (spinning mills, mattress makers).',
+    w: { POP: 3, URB: 3, URBG: 2, HHC: 2, GDPPC: 1, POV: 2, IMP_TEX: 4, ELEC: 2, LPI: 3, LEND: 3, MOB: 1, SEA: 2 } }
 ];
 
 // ---------- The five pillars ----------
@@ -226,7 +246,9 @@ var DEFAULT_PILLAR_WEIGHTS = {
   SOL: { NEED: 30, GAP: 15, PAY: 25, STABLE: 15, OPERATE: 15 },
   CEM: { NEED: 20, GAP: 20, PAY: 25, STABLE: 15, OPERATE: 20 },
   MED: { NEED: 25, GAP: 25, PAY: 20, STABLE: 20, OPERATE: 10 },
-  FER: { NEED: 25, GAP: 25, PAY: 20, STABLE: 15, OPERATE: 15 }
+  FER: { NEED: 25, GAP: 25, PAY: 20, STABLE: 15, OPERATE: 15 },
+  PLA: { NEED: 20, GAP: 20, PAY: 25, STABLE: 15, OPERATE: 20 },
+  TEX: { NEED: 0, GAP: 35, PAY: 35, STABLE: 15, OPERATE: 15 } // no public data measures a need for clothes
 };
 // Stability indicators count the same way for every business added with a weight map ("w") above.
 var STANDARD_STABILITY_WEIGHTS = { PV: 4, RL: 3, CC: 2, RQ: 3, GE: 2, INFL3: 4, FXDEP5: 4, GDPG5: 2, HDICHG: 1, FDI: 1 };
@@ -451,6 +473,9 @@ var INDICATORS = [
   { id: 'FERT', name: 'Fertiliser use', unit: 'kg per hectare', src: 'WB', code: 'AG.CON.FERT.ZS', pillar: 'NEED', dir: -1, w: [0, 0, 0, 0, 0, 0], fmt: 'dec1',
     meaning: 'Fertiliser used per hectare of farmland. Africa averages around 20 kg; Asia uses over 100.', s: [5, 150, 0.8, 0.02],
     why: 'Very low use means low harvests and a large market if farmers can afford fertiliser.' },
+  { id: 'MPW', name: 'Plastic waste not managed (littered or dumped)', unit: 'kg per person per year', src: 'OWID', code: 'mismanaged-plastic-waste-per-capita', col: 'mismanaged_plastic_waste', pillar: 'NEED', dir: 1, w: [0, 0, 0, 0, 0, 0], fmt: 'dec1',
+    meaning: 'Plastic waste per person each year that is littered, dumped or burned in the open instead of collected and treated (Meijer and others, 2021, via Our World in Data; one year, 2019).', s: [3, 15, 0.5, 0],
+    why: 'Plastic lying around is raw material for a recycler, and a problem cities want solved.' },
   { id: 'ARABLE', name: 'Farmland (arable land)', unit: 'hectares', src: 'WB', code: 'AG.LND.ARBL.HA', pillar: 'PAY', dir: 1, w: [0, 0, 0, 0, 0, 0], fmt: 'int',
     meaning: 'Land used for crops.', s: [500000, 3000000, 1.5, 0.005],
     why: 'More farmland means more customers for fertiliser, seed and farm inputs.' },
@@ -541,6 +566,90 @@ function defaultWeight_(ind, b, bi) {
   return ind.w ? (ind.w[bi] || 0) : 0;
 }
 
+// ---------- Targets: the median of other world regions, to compare with ----------
+// isos = the countries whose median is the target ('*' = every country in the world).
+// Countries follow the World Bank lists of 2026; South Asia keeps Pakistan and Afghanistan (the World Bank moved them
+// to its Middle East region in 2025, but most people still think of them as South Asia).
+var BENCH_REGIONS = [
+  { id: 'SASIA', name: 'South Asia', isos: 'AFG BGD BTN IND LKA MDV NPL PAK',
+    why: 'India, Pakistan, Bangladesh and their neighbours were as poor as much of Africa 30 years ago: a realistic next step.' },
+  { id: 'EASIA', name: 'East and South-East Asia', isos: 'BRN CHN HKG IDN JPN KHM KOR LAO MMR MNG MYS PHL SGP THA TLS VNM',
+    why: 'Countries such as Viet Nam, Indonesia and China grew fast through farming and factories: an ambitious target.' },
+  { id: 'LATAM', name: 'Latin America and Caribbean', isos: 'ARG ATG BHS BLZ BOL BRA BRB CHL COL CRI CUB DMA DOM ECU GRD GTM GUY HND HTI JAM KNA LCA MEX NIC PAN PER PRY SLV SUR TTO URY VCT VEN',
+    why: 'Mostly middle-income countries with big towns: what an urban African country can become.' },
+  { id: 'EU27', name: 'European Union', isos: 'AUT BEL BGR CYP CZE DEU DNK ESP EST FIN FRA GRC HRV HUN IRL ITA LTU LUX LVA MLT NLD POL PRT ROU SVK SVN SWE',
+    why: 'Rich countries: the long-term level, not a target for the next ten years.' },
+  { id: 'NAMER', name: 'North America (USA, Canada)', isos: 'CAN USA',
+    why: 'Two rich countries only (the middle of two values): the long-term level.' },
+  { id: 'LMIC', name: 'Lower-middle-income countries outside Africa', isos: 'BGD BOL BTN HND HTI IND KGZ KHM KIR LAO LBN MMR NIC NPL PAK PNG PSE SLB TJK TLS UZB VEN VUT',
+    why: 'Countries with incomes like the better-off African countries: the fairest comparison.' },
+  { id: 'WORLD', name: 'World (all countries)', isos: '*',
+    why: 'The middle country of the world, Africa included.' }
+];
+// World Bank and Our World in Data codes that are groups of countries, not countries (left out of the World median).
+var GROUP_CODES = ('AFE AFW ARB CEB CSS EAP EAR EAS ECA ECS EMU EUU FCS HIC HPC IBD IBT IDA IDB IDX INX LAC LCN LDC LIC LMC LMY LTE MEA MIC MNA NAC ' +
+  'OED OSS PRE PSS PST SAS SSA SSF SST TEA TEC TLA TMN TSA TSS UMC WLD').split(' ');
+
+// How each gap to the target is usually closed, and which businesses close it.
+// good: 1 = higher is better for people, -1 = lower is better. Indicators not listed here get no target (population, imports...).
+// size: how to turn the gap into a number of customers or tonnes - pop = people, rural = rural people, urban = town people,
+//       adults, under5 = young children, deaths5 = deaths per 100,000, births = deaths per 1,000 births, cases = per 1,000 people,
+//       kg = kg per person per year, per100 = per 100 people, usd = US$ per person, ha = kg per hectare of farmland.
+// biz: businesses that close the gap (empty = a business-climate gap: a risk to manage, not a product to sell).
+// from: use the target of another indicator (the 3- and 5-year averages use the single-year figures).
+var GAP_PLAYBOOK = {
+  GDPPC: { good: 1, biz: ['FER', 'SOL', 'FED'], how: 'Income rises with productivity: better harvests, local processing instead of exporting raw crops, and reliable power for workshops and farms.' },
+  HHC: { good: 1, biz: [], how: 'Household spending grows with jobs and income. Small, affordable packs let poorer households buy more.' },
+  POV: { good: -1, size: 'pop', biz: ['FLO', 'RIC', 'OIL', 'SOL'], how: 'Poverty falls when jobs are created and basics get cheaper: low-cost flour, rice and oil, and pay-as-you-go solar instead of kerosene.' },
+  HDI: { good: 1, biz: ['WAT', 'MED', 'DAI'], how: 'HDI rises with health, schooling and income. Safe water, good nutrition and medicines improve the health part.' },
+  BFED: { good: 1, size: 'babies', biz: [], how: 'Closed by support for mothers (clinics, time off work), not by selling a product. Do not market formula against breastfeeding (WHO Code).' },
+  HEXP: { good: 1, size: 'usd', biz: ['MED'], how: 'More money for health comes from insurance schemes, public budgets and private clinics. Local medicine making lowers prices.' },
+  BASW: { good: 1, size: 'pop', biz: ['WAT'], how: 'Boreholes, piped connections, water kiosks and refill stations reach people who have no basic water.' },
+  SMDW: { good: 1, size: 'pop', biz: ['WAT', 'HYG'], how: 'Treated water at home: purification plants, refill jugs, household filters and chlorine tablets.' },
+  WASH: { good: -1, size: 'deaths5', biz: ['WAT', 'HYG', 'MED'], how: 'Safe water, toilets and handwashing prevent these deaths; oral rehydration salts treat diarrhoea.' },
+  SAN: { good: 1, size: 'pop', biz: ['CEM', 'HYG'], how: 'Toilets, septic tanks and sewer connections; low-cost toilet products and pit-emptying services.' },
+  STUNT: { good: -1, size: 'under5', biz: ['DAI', 'POU', 'FSH', 'FOR', 'FLO'], how: 'Protein and fortified food for mothers and young children: milk, eggs, fish, fortified flour and infant cereals.' },
+  WAST: { good: -1, size: 'under5', biz: ['FOR', 'FLO', 'DAI'], how: 'Therapeutic and fortified foods, mostly bought by aid programmes and clinics.' },
+  ANEM: { good: -1, size: 'under5', biz: ['MEA', 'POU', 'FSH', 'FLO', 'MED'], how: 'Iron-rich food (meat, eggs, fish), iron-fortified flour, iron supplements and malaria control.' },
+  U5MR: { good: -1, size: 'births', biz: ['WAT', 'MED', 'FOR'], how: 'Clean water, oral rehydration salts, malaria medicines, nutrition and clinics close to home.' },
+  FINS: { good: -1, size: 'pop', biz: ['FLO', 'RIC', 'OIL', 'FER'], how: 'More and cheaper staple food: local milling of flour and rice, cooking oil, and bigger harvests (fertiliser).' },
+  UNDN: { good: -1, size: 'pop', biz: ['FLO', 'RIC', 'OIL', 'FER'], how: 'Enough calories for everyone: cheaper staples and bigger harvests.' },
+  MILK: { good: 1, size: 'kg', biz: ['DAI', 'FED'], how: 'Milk collection and cooling centres, long-life (UHT) and powdered milk, and better feed for dairy cows.' },
+  MEAT: { good: 1, size: 'kg', biz: ['POU', 'MEA', 'FED'], how: 'Chicken is the fastest way to more meat (hatcheries, feed, processing); modern abattoirs for beef and goat.' },
+  POULTRY: { good: 1, size: 'kg', biz: ['POU', 'FED'], how: 'Day-old chicks, feed mills, broiler farms and processing plants.' },
+  BEEF: { good: 1, size: 'kg', biz: ['MEA', 'FED'], how: 'Feedlots, abattoirs and cold storage.' },
+  EGGS: { good: 1, size: 'kg', biz: ['POU', 'FED'], how: 'Layer farms, feed and egg distribution.' },
+  FISH: { good: 1, size: 'kg', biz: ['FSH', 'FED'], how: 'Fish farming (tilapia, catfish), fish feed and cold chain.' },
+  PROTEIN: { good: 1, biz: ['DAI', 'POU', 'FSH', 'MEA'], how: 'Protein comes from milk, eggs, chicken, fish, meat and beans.' },
+  VOIL: { good: 1, biz: ['OIL'], how: 'Affordable cooking oil: oilseed crushing, refining and small refill packs.' },
+  CALORIES: { good: 1, biz: ['FLO', 'RIC', 'OIL', 'FER'], how: 'More staple food: flour, rice, cooking oil and bigger harvests.' },
+  CLEANCOOK: { good: 1, size: 'pop', biz: ['LPG', 'SOL'], how: 'Cooking gas (LPG) cylinders and refills, clean stoves, and electric cooking where power is reliable.' },
+  AIRP: { good: -1, size: 'deaths5', biz: ['LPG'], how: 'Clean cooking with gas or electricity instead of wood and charcoal.' },
+  HANDW: { good: 1, size: 'pop', biz: ['HYG', 'WAT'], how: 'Soap, handwashing stations and hygiene products.' },
+  SLUM: { good: -1, size: 'urban', biz: ['CEM'], how: 'Affordable houses: cement, blocks, roofing, and rent-to-own or mortgage finance.' },
+  ELECRUR: { good: 1, size: 'rural', biz: ['SOL'], how: 'Solar home systems and mini-grids, paid in small instalments by mobile money.' },
+  MALARIA: { good: -1, size: 'cases', biz: ['MED'], how: 'Bed nets, rapid tests, malaria medicines and drainage.' },
+  FERT: { good: 1, size: 'ha', biz: ['FER'], how: 'Fertiliser blended near farmers, sold in small bags with credit and advice through agro-dealers.' },
+  MPW: { good: -1, size: 'kg', biz: ['PLA'], how: 'Collection, sorting and recycling of bottles and bags into flakes, pellets and new products; deposit schemes and producer-pays laws.' },
+  PV: { good: 1, biz: [], how: 'Set by politics, not by a business. Choose safe regions, work with local partners, and consider political risk insurance.' },
+  RL: { good: 1, biz: [], how: 'Set by government. Use clear contracts, local lawyers and international arbitration clauses.' },
+  CC: { good: 1, biz: [], how: 'Set by government. Use transparent processes and digital payments, and refuse bribes from day one.' },
+  RQ: { good: 1, biz: [], how: 'Set by government. Ask the investment agency for a one-stop shop and written approvals.' },
+  GE: { good: 1, biz: [], how: 'Set by government. Plan for slow permits and public services.' },
+  INFL3: { good: -1, from: 'INFL', biz: [], how: 'Set by the central bank. Price in stable terms, keep stock short, and review prices often.' },
+  GDPG5: { good: 1, from: 'GDPG', biz: [], how: 'Growth comes from investment and productivity. Businesses that replace imports add to it.' },
+  FDI: { good: 1, biz: [], how: 'Other investors arriving is a good sign; ask them about their experience.' },
+  ELEC: { good: 1, size: 'pop', biz: ['SOL'], how: 'Grid connections where the grid is near; solar home systems and mini-grids where it is not.' },
+  ELOSS: { good: -1, biz: ['SOL'], how: 'Better grids and meters. For a factory, own solar panels and batteries reduce power cuts.' },
+  LPI: { good: 1, biz: [], how: 'Better ports, roads and customs. Cold-chain trucks and warehouses are a business of their own.' },
+  MOB: { good: 1, size: 'per100', biz: [], how: 'More phones mean mobile money, which lets poorer customers pay in small instalments.' },
+  NET: { good: 1, size: 'pop', biz: [], how: 'Cheaper smartphones and data; it opens online ordering and marketing.' },
+  ACCT: { good: 1, size: 'adults', biz: [], how: 'Mobile money and agent banking. Customers with accounts can pay by instalments.' },
+  LEND: { good: -1, biz: [], how: 'Lower inflation and more competition between banks. Development lenders and supplier credit are cheaper today.' },
+  CEREAL: { good: 1, biz: ['FER', 'FED'], how: 'Fertiliser, better seed, irrigation and storage.' }, // no size: farmland is not all grain land
+  LIFE: { good: 1, biz: ['WAT', 'MED'], how: 'Clean water, nutrition, medicines and clinics.' }
+};
+
 // ---------- The 54 countries ----------
 // [ISO3, name, Comtrade code, sub-region, landlocked (1/0), regional groups, currency,
 //  investment promotion agency, food / standards regulator, sample HDI, sample population (millions)]
@@ -619,6 +728,7 @@ var SETTINGS_DEFAULTS = [
   ['SMALL_PENALTY', 10, 'Points taken off the total score of SMALL MARKET countries. Set 0 to switch off.'],
   ['GROW_BENCH', 75, 'Room to grow: the level of food eaten per person that counts as reachable, as a percentile of African countries (75 = the top quarter).'],
   ['FAO_FILE', 'https://bulks-faostat.fao.org/production/FoodBalanceSheets_E_Africa.zip', 'Address of the FAO food balance file for Africa (made locally / imported). Change it only if FAO moves the file.'],
+  ['TARGET_REGION', 'South Asia', 'The region whose median is the TARGET on Gap_To_Target, Country_Profile, Compare and Trends. Choose from the list: South Asia, East and South-East Asia, Latin America and Caribbean, European Union, North America (USA, Canada), Lower-middle-income countries outside Africa, World (all countries).'],
   ['NEED_PAY_LINE', 55, 'Score that counts as "high" when choosing the suggested business model (Need and Pay scores).'],
   ['AUTO_UPDATE', 'OFF', 'ON = download fresh data automatically on the 1st of every month. Change it with the menu, not here.']
 ];

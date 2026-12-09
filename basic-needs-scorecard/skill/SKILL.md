@@ -68,6 +68,17 @@ These each cost a round of user frustration on the original project; keep them.
 - **Benchmarks are context, not flags.** When adding a comparison (for example a European median next to the
   African one), keep scores and GAP flags on the original basis, and make charts fall back gracefully when
   the benchmark data is missing.
+- **Targets from other regions: compute real medians, then turn gaps into businesses.** One extra World Bank call per
+  indicator (`country/all/indicator/CODE?mrnev=1`) gives every country's newest value; Our World in Data files already
+  hold all countries. Compute the median of fixed country lists per region yourself (World Bank region aggregates are
+  weighted averages, and the World Bank moved Pakistan and Afghanistan out of South Asia in 2025), drop group codes (WLD,
+  SSF, OWID_...). Keep a playbook per indicator: whether higher or lower is better for people (this is NOT the scoring
+  direction: low water access scores high for a water business), how the gap is usually closed, which businesses close
+  it, and how to size it (gap x population = people; kg per person x population = tonnes). Separate gaps that are
+  markets from gaps with no product to sell (governance, inflation). Let the user pick the target region on the page and
+  in Settings; default to a realistic peer (South Asia), not Europe.
+- **Adding a business must not break old Weights tabs.** Read weight columns by business name from the header row,
+  and give a business without a column its default weights; otherwise old tabs read the notes column as weights.
 
 ## Staying inside Google's time limits
 
@@ -94,6 +105,8 @@ plan for half of the limit.
   `onEdit` would be killed at 30. During build, create an installable edit trigger (`onEditInstalled`) and save
   the spreadsheet id in a property; the simple `onEdit` returns at once when that property matches, so the
   work runs only once, with 6 minutes.
+- **Tests that set times must use the simulated clock** (`ctx.Date.now()`), never Node's real clock: the two drift
+  apart as the simulated jobs get longer, and a check like "the job looks stuck" then fails for the wrong reason.
 - **Tests must measure time.** The mock has a simulated Google clock: every Range/Sheet/Spreadsheet call adds a
   base cost plus a per-cell cost, UrlFetch, sleep, unzip and CSV parsing add theirs, and `Date.now` reads that
   clock, so the job runner reacts as in Google. The harness wraps every entry point (menus, onOpen, onEdit,

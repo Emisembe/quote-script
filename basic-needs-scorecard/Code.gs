@@ -4,9 +4,10 @@
  * One file. Paste it into Extensions > Apps Script of an EMPTY Google Sheet, save, reload the
  * sheet, then use the menu "Basic Needs Scorecard" > "1. Build workbook (sample data)".
  *
- * What it does: for every one of the 54 African countries it scores 16 basic-needs businesses
+ * What it does: for every one of the 54 African countries it scores 18 basic-needs businesses
  * (water, baby formula, dairy, poultry, red meat, fish, flour, rice, cooking oil, animal feed,
- *  hygiene products, cooking gas, off-grid solar, building materials, medicines, fertiliser)
+ *  hygiene products, cooking gas, off-grid solar, building materials, medicines, fertiliser,
+ *  plastic recycling, used-clothes and textile recycling)
  * on 5 questions a business person asks:
  *   NEED     - is there a real problem people suffer from?
  *   GAP      - is the need going unmet (the country imports what it could make)?
@@ -24,7 +25,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.2.1'
+  version: '1.3.0'
 };
 
 // ---------- Tab names ----------
@@ -34,6 +35,7 @@ var T = {
   RANK: 'Business_Ranking',
   MAP: 'Opportunity_Map',
   COMPARE: 'Compare',
+  GAPS: 'Gap_To_Target',
   TRENDS: 'Trends',
   CHECKLIST: 'Investor_Checklist',
   WEIGHTS: 'Weights',
@@ -42,16 +44,17 @@ var T = {
   SETTINGS: 'Settings',
   HEALTH: 'Health_Check',
   DATA: 'Data',
+  TARGETS: 'Targets',
   SUPPLIERS: 'Suppliers',
   SCORES: 'Scores',
   DETAIL: 'Scores_Detail',
   LOG: 'Log'
 };
-var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
-  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
+var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
+  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};
 TAB_COLORS[T.START] = '#1a73e8'; TAB_COLORS[T.PROFILE] = '#0b8043'; TAB_COLORS[T.RANK] = '#0b8043';
-TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.TRENDS] = '#0b8043';
+TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.GAPS] = '#0b8043'; TAB_COLORS[T.TARGETS] = '#999999'; TAB_COLORS[T.TRENDS] = '#0b8043';
 TAB_COLORS[T.CHECKLIST] = '#0b8043'; TAB_COLORS[T.WEIGHTS] = '#f6b26b'; TAB_COLORS[T.IND] = '#f6b26b';
 TAB_COLORS[T.REF] = '#f6b26b'; TAB_COLORS[T.SETTINGS] = '#f6b26b'; TAB_COLORS[T.HEALTH] = '#cc0000';
 TAB_COLORS[T.DATA] = '#999999'; TAB_COLORS[T.SUPPLIERS] = '#999999'; TAB_COLORS[T.SCORES] = '#999999'; TAB_COLORS[T.DETAIL] = '#999999';
@@ -197,7 +200,24 @@ var BUSINESSES = [
     crowded: 'Compete through soil testing, blends for local crops and dealer networks.',
     weak: 'Weak case: agro-dealer shops or organic fertiliser (compost, manure).',
     watch: 'Imported raw materials priced in dollars, government subsidy programmes that can crowd out private sellers, fake fertiliser, seasonal cash flow.',
-    w: { POP: 1, HHC: 1, GDPPC: 1, ARABLE: 4, FERT: 5, FINS: 3, UNDN: 2, IMP_FER: 5, FOODIMP: 2, ELEC: 1, LPI: 4, LEND: 3, SEA: 2 } }
+    w: { POP: 1, HHC: 1, GDPPC: 1, ARABLE: 4, FERT: 5, FINS: 3, UNDN: 2, IMP_FER: 5, FOODIMP: 2, ELEC: 1, LPI: 4, LEND: 3, SEA: 2 } },
+  // ----- Recycling: waste is a raw material -----
+  { id: 'PLA', name: 'Plastic recycling - bottles, bags and packaging', short: 'Plastic recycling', ct: ['3901', '3902', '3907'],
+    hs: '3901, 3902, 3907 (new polyethylene, polypropylene and PET plastic: what recycled flakes and pellets replace)',
+    premium: 'Washed, food-grade PET flakes and pellets for bottlers and packaging makers (needs a washing line and certification), or clean flakes for export.',
+    mass: 'Collection and sorting centres that buy bottles and bags from waste pickers; washed flakes and pellets for buckets, pipes, chairs, crates and bags.',
+    crowded: 'Recyclers exist already: compete on the collection network (pay pickers fairly and on time) and on cleaner, better sorted material.',
+    weak: 'Weak case: collect and bale bottles for a recycler in a neighbouring country.',
+    watch: 'Collection is the hard part: you need a steady supply of clean waste. Electricity and water for washing and melting. When oil is cheap, new plastic is cheap and recycled plastic hard to sell. Plastic bag bans and producer-pays laws (EPR) can make brand owners pay for collection.',
+    w: { POP: 3, URB: 4, URBG: 2, GDPPC: 2, HHC: 3, MPW: 5, SLUM: 1, IMP_PLA: 4, ELEC: 3, ELOSS: 3, LPI: 2, LEND: 3, FRESH: 1, MOB: 1, SEA: 1 } },
+  { id: 'TEX', name: 'Used clothes sorting and textile recycling', short: 'Textile recycling', ct: ['6309'],
+    hs: '6309 (worn clothing and other used textiles)',
+    premium: 'Sorting imported bales into graded first-choice clothes for shops and online sellers; repaired and redesigned (upcycled) fashion.',
+    mass: 'Grading used clothes for markets, and turning the clothes nobody buys into rags, wipers and filling for mattresses and cushions.',
+    crowded: 'Many traders already sell second-hand clothes: add value by recycling the part of each bale that cannot be sold (shredding cotton into fibre for filling, felt and new yarn).',
+    weak: 'Weak case: rags and wipers for garages, workshops and factories only.',
+    watch: 'Some countries tax or ban used-clothes imports (Rwanda raised the duty sharply in 2016; other East African countries have debated bans): check the current rule. Bales contain waste that must be disposed of. Turning cotton back into fibre needs shredding machines and buyers (spinning mills, mattress makers).',
+    w: { POP: 3, URB: 3, URBG: 2, HHC: 2, GDPPC: 1, POV: 2, IMP_TEX: 4, ELEC: 2, LPI: 3, LEND: 3, MOB: 1, SEA: 2 } }
 ];
 
 // ---------- The five pillars ----------
@@ -226,7 +246,9 @@ var DEFAULT_PILLAR_WEIGHTS = {
   SOL: { NEED: 30, GAP: 15, PAY: 25, STABLE: 15, OPERATE: 15 },
   CEM: { NEED: 20, GAP: 20, PAY: 25, STABLE: 15, OPERATE: 20 },
   MED: { NEED: 25, GAP: 25, PAY: 20, STABLE: 20, OPERATE: 10 },
-  FER: { NEED: 25, GAP: 25, PAY: 20, STABLE: 15, OPERATE: 15 }
+  FER: { NEED: 25, GAP: 25, PAY: 20, STABLE: 15, OPERATE: 15 },
+  PLA: { NEED: 20, GAP: 20, PAY: 25, STABLE: 15, OPERATE: 20 },
+  TEX: { NEED: 0, GAP: 35, PAY: 35, STABLE: 15, OPERATE: 15 } // no public data measures a need for clothes
 };
 // Stability indicators count the same way for every business added with a weight map ("w") above.
 var STANDARD_STABILITY_WEIGHTS = { PV: 4, RL: 3, CC: 2, RQ: 3, GE: 2, INFL3: 4, FXDEP5: 4, GDPG5: 2, HDICHG: 1, FDI: 1 };
@@ -451,6 +473,9 @@ var INDICATORS = [
   { id: 'FERT', name: 'Fertiliser use', unit: 'kg per hectare', src: 'WB', code: 'AG.CON.FERT.ZS', pillar: 'NEED', dir: -1, w: [0, 0, 0, 0, 0, 0], fmt: 'dec1',
     meaning: 'Fertiliser used per hectare of farmland. Africa averages around 20 kg; Asia uses over 100.', s: [5, 150, 0.8, 0.02],
     why: 'Very low use means low harvests and a large market if farmers can afford fertiliser.' },
+  { id: 'MPW', name: 'Plastic waste not managed (littered or dumped)', unit: 'kg per person per year', src: 'OWID', code: 'mismanaged-plastic-waste-per-capita', col: 'mismanaged_plastic_waste', pillar: 'NEED', dir: 1, w: [0, 0, 0, 0, 0, 0], fmt: 'dec1',
+    meaning: 'Plastic waste per person each year that is littered, dumped or burned in the open instead of collected and treated (Meijer and others, 2021, via Our World in Data; one year, 2019).', s: [3, 15, 0.5, 0],
+    why: 'Plastic lying around is raw material for a recycler, and a problem cities want solved.' },
   { id: 'ARABLE', name: 'Farmland (arable land)', unit: 'hectares', src: 'WB', code: 'AG.LND.ARBL.HA', pillar: 'PAY', dir: 1, w: [0, 0, 0, 0, 0, 0], fmt: 'int',
     meaning: 'Land used for crops.', s: [500000, 3000000, 1.5, 0.005],
     why: 'More farmland means more customers for fertiliser, seed and farm inputs.' },
@@ -541,6 +566,90 @@ function defaultWeight_(ind, b, bi) {
   return ind.w ? (ind.w[bi] || 0) : 0;
 }
 
+// ---------- Targets: the median of other world regions, to compare with ----------
+// isos = the countries whose median is the target ('*' = every country in the world).
+// Countries follow the World Bank lists of 2026; South Asia keeps Pakistan and Afghanistan (the World Bank moved them
+// to its Middle East region in 2025, but most people still think of them as South Asia).
+var BENCH_REGIONS = [
+  { id: 'SASIA', name: 'South Asia', isos: 'AFG BGD BTN IND LKA MDV NPL PAK',
+    why: 'India, Pakistan, Bangladesh and their neighbours were as poor as much of Africa 30 years ago: a realistic next step.' },
+  { id: 'EASIA', name: 'East and South-East Asia', isos: 'BRN CHN HKG IDN JPN KHM KOR LAO MMR MNG MYS PHL SGP THA TLS VNM',
+    why: 'Countries such as Viet Nam, Indonesia and China grew fast through farming and factories: an ambitious target.' },
+  { id: 'LATAM', name: 'Latin America and Caribbean', isos: 'ARG ATG BHS BLZ BOL BRA BRB CHL COL CRI CUB DMA DOM ECU GRD GTM GUY HND HTI JAM KNA LCA MEX NIC PAN PER PRY SLV SUR TTO URY VCT VEN',
+    why: 'Mostly middle-income countries with big towns: what an urban African country can become.' },
+  { id: 'EU27', name: 'European Union', isos: 'AUT BEL BGR CYP CZE DEU DNK ESP EST FIN FRA GRC HRV HUN IRL ITA LTU LUX LVA MLT NLD POL PRT ROU SVK SVN SWE',
+    why: 'Rich countries: the long-term level, not a target for the next ten years.' },
+  { id: 'NAMER', name: 'North America (USA, Canada)', isos: 'CAN USA',
+    why: 'Two rich countries only (the middle of two values): the long-term level.' },
+  { id: 'LMIC', name: 'Lower-middle-income countries outside Africa', isos: 'BGD BOL BTN HND HTI IND KGZ KHM KIR LAO LBN MMR NIC NPL PAK PNG PSE SLB TJK TLS UZB VEN VUT',
+    why: 'Countries with incomes like the better-off African countries: the fairest comparison.' },
+  { id: 'WORLD', name: 'World (all countries)', isos: '*',
+    why: 'The middle country of the world, Africa included.' }
+];
+// World Bank and Our World in Data codes that are groups of countries, not countries (left out of the World median).
+var GROUP_CODES = ('AFE AFW ARB CEB CSS EAP EAR EAS ECA ECS EMU EUU FCS HIC HPC IBD IBT IDA IDB IDX INX LAC LCN LDC LIC LMC LMY LTE MEA MIC MNA NAC ' +
+  'OED OSS PRE PSS PST SAS SSA SSF SST TEA TEC TLA TMN TSA TSS UMC WLD').split(' ');
+
+// How each gap to the target is usually closed, and which businesses close it.
+// good: 1 = higher is better for people, -1 = lower is better. Indicators not listed here get no target (population, imports...).
+// size: how to turn the gap into a number of customers or tonnes - pop = people, rural = rural people, urban = town people,
+//       adults, under5 = young children, deaths5 = deaths per 100,000, births = deaths per 1,000 births, cases = per 1,000 people,
+//       kg = kg per person per year, per100 = per 100 people, usd = US$ per person, ha = kg per hectare of farmland.
+// biz: businesses that close the gap (empty = a business-climate gap: a risk to manage, not a product to sell).
+// from: use the target of another indicator (the 3- and 5-year averages use the single-year figures).
+var GAP_PLAYBOOK = {
+  GDPPC: { good: 1, biz: ['FER', 'SOL', 'FED'], how: 'Income rises with productivity: better harvests, local processing instead of exporting raw crops, and reliable power for workshops and farms.' },
+  HHC: { good: 1, biz: [], how: 'Household spending grows with jobs and income. Small, affordable packs let poorer households buy more.' },
+  POV: { good: -1, size: 'pop', biz: ['FLO', 'RIC', 'OIL', 'SOL'], how: 'Poverty falls when jobs are created and basics get cheaper: low-cost flour, rice and oil, and pay-as-you-go solar instead of kerosene.' },
+  HDI: { good: 1, biz: ['WAT', 'MED', 'DAI'], how: 'HDI rises with health, schooling and income. Safe water, good nutrition and medicines improve the health part.' },
+  BFED: { good: 1, size: 'babies', biz: [], how: 'Closed by support for mothers (clinics, time off work), not by selling a product. Do not market formula against breastfeeding (WHO Code).' },
+  HEXP: { good: 1, size: 'usd', biz: ['MED'], how: 'More money for health comes from insurance schemes, public budgets and private clinics. Local medicine making lowers prices.' },
+  BASW: { good: 1, size: 'pop', biz: ['WAT'], how: 'Boreholes, piped connections, water kiosks and refill stations reach people who have no basic water.' },
+  SMDW: { good: 1, size: 'pop', biz: ['WAT', 'HYG'], how: 'Treated water at home: purification plants, refill jugs, household filters and chlorine tablets.' },
+  WASH: { good: -1, size: 'deaths5', biz: ['WAT', 'HYG', 'MED'], how: 'Safe water, toilets and handwashing prevent these deaths; oral rehydration salts treat diarrhoea.' },
+  SAN: { good: 1, size: 'pop', biz: ['CEM', 'HYG'], how: 'Toilets, septic tanks and sewer connections; low-cost toilet products and pit-emptying services.' },
+  STUNT: { good: -1, size: 'under5', biz: ['DAI', 'POU', 'FSH', 'FOR', 'FLO'], how: 'Protein and fortified food for mothers and young children: milk, eggs, fish, fortified flour and infant cereals.' },
+  WAST: { good: -1, size: 'under5', biz: ['FOR', 'FLO', 'DAI'], how: 'Therapeutic and fortified foods, mostly bought by aid programmes and clinics.' },
+  ANEM: { good: -1, size: 'under5', biz: ['MEA', 'POU', 'FSH', 'FLO', 'MED'], how: 'Iron-rich food (meat, eggs, fish), iron-fortified flour, iron supplements and malaria control.' },
+  U5MR: { good: -1, size: 'births', biz: ['WAT', 'MED', 'FOR'], how: 'Clean water, oral rehydration salts, malaria medicines, nutrition and clinics close to home.' },
+  FINS: { good: -1, size: 'pop', biz: ['FLO', 'RIC', 'OIL', 'FER'], how: 'More and cheaper staple food: local milling of flour and rice, cooking oil, and bigger harvests (fertiliser).' },
+  UNDN: { good: -1, size: 'pop', biz: ['FLO', 'RIC', 'OIL', 'FER'], how: 'Enough calories for everyone: cheaper staples and bigger harvests.' },
+  MILK: { good: 1, size: 'kg', biz: ['DAI', 'FED'], how: 'Milk collection and cooling centres, long-life (UHT) and powdered milk, and better feed for dairy cows.' },
+  MEAT: { good: 1, size: 'kg', biz: ['POU', 'MEA', 'FED'], how: 'Chicken is the fastest way to more meat (hatcheries, feed, processing); modern abattoirs for beef and goat.' },
+  POULTRY: { good: 1, size: 'kg', biz: ['POU', 'FED'], how: 'Day-old chicks, feed mills, broiler farms and processing plants.' },
+  BEEF: { good: 1, size: 'kg', biz: ['MEA', 'FED'], how: 'Feedlots, abattoirs and cold storage.' },
+  EGGS: { good: 1, size: 'kg', biz: ['POU', 'FED'], how: 'Layer farms, feed and egg distribution.' },
+  FISH: { good: 1, size: 'kg', biz: ['FSH', 'FED'], how: 'Fish farming (tilapia, catfish), fish feed and cold chain.' },
+  PROTEIN: { good: 1, biz: ['DAI', 'POU', 'FSH', 'MEA'], how: 'Protein comes from milk, eggs, chicken, fish, meat and beans.' },
+  VOIL: { good: 1, biz: ['OIL'], how: 'Affordable cooking oil: oilseed crushing, refining and small refill packs.' },
+  CALORIES: { good: 1, biz: ['FLO', 'RIC', 'OIL', 'FER'], how: 'More staple food: flour, rice, cooking oil and bigger harvests.' },
+  CLEANCOOK: { good: 1, size: 'pop', biz: ['LPG', 'SOL'], how: 'Cooking gas (LPG) cylinders and refills, clean stoves, and electric cooking where power is reliable.' },
+  AIRP: { good: -1, size: 'deaths5', biz: ['LPG'], how: 'Clean cooking with gas or electricity instead of wood and charcoal.' },
+  HANDW: { good: 1, size: 'pop', biz: ['HYG', 'WAT'], how: 'Soap, handwashing stations and hygiene products.' },
+  SLUM: { good: -1, size: 'urban', biz: ['CEM'], how: 'Affordable houses: cement, blocks, roofing, and rent-to-own or mortgage finance.' },
+  ELECRUR: { good: 1, size: 'rural', biz: ['SOL'], how: 'Solar home systems and mini-grids, paid in small instalments by mobile money.' },
+  MALARIA: { good: -1, size: 'cases', biz: ['MED'], how: 'Bed nets, rapid tests, malaria medicines and drainage.' },
+  FERT: { good: 1, size: 'ha', biz: ['FER'], how: 'Fertiliser blended near farmers, sold in small bags with credit and advice through agro-dealers.' },
+  MPW: { good: -1, size: 'kg', biz: ['PLA'], how: 'Collection, sorting and recycling of bottles and bags into flakes, pellets and new products; deposit schemes and producer-pays laws.' },
+  PV: { good: 1, biz: [], how: 'Set by politics, not by a business. Choose safe regions, work with local partners, and consider political risk insurance.' },
+  RL: { good: 1, biz: [], how: 'Set by government. Use clear contracts, local lawyers and international arbitration clauses.' },
+  CC: { good: 1, biz: [], how: 'Set by government. Use transparent processes and digital payments, and refuse bribes from day one.' },
+  RQ: { good: 1, biz: [], how: 'Set by government. Ask the investment agency for a one-stop shop and written approvals.' },
+  GE: { good: 1, biz: [], how: 'Set by government. Plan for slow permits and public services.' },
+  INFL3: { good: -1, from: 'INFL', biz: [], how: 'Set by the central bank. Price in stable terms, keep stock short, and review prices often.' },
+  GDPG5: { good: 1, from: 'GDPG', biz: [], how: 'Growth comes from investment and productivity. Businesses that replace imports add to it.' },
+  FDI: { good: 1, biz: [], how: 'Other investors arriving is a good sign; ask them about their experience.' },
+  ELEC: { good: 1, size: 'pop', biz: ['SOL'], how: 'Grid connections where the grid is near; solar home systems and mini-grids where it is not.' },
+  ELOSS: { good: -1, biz: ['SOL'], how: 'Better grids and meters. For a factory, own solar panels and batteries reduce power cuts.' },
+  LPI: { good: 1, biz: [], how: 'Better ports, roads and customs. Cold-chain trucks and warehouses are a business of their own.' },
+  MOB: { good: 1, size: 'per100', biz: [], how: 'More phones mean mobile money, which lets poorer customers pay in small instalments.' },
+  NET: { good: 1, size: 'pop', biz: [], how: 'Cheaper smartphones and data; it opens online ordering and marketing.' },
+  ACCT: { good: 1, size: 'adults', biz: [], how: 'Mobile money and agent banking. Customers with accounts can pay by instalments.' },
+  LEND: { good: -1, biz: [], how: 'Lower inflation and more competition between banks. Development lenders and supplier credit are cheaper today.' },
+  CEREAL: { good: 1, biz: ['FER', 'FED'], how: 'Fertiliser, better seed, irrigation and storage.' }, // no size: farmland is not all grain land
+  LIFE: { good: 1, biz: ['WAT', 'MED'], how: 'Clean water, nutrition, medicines and clinics.' }
+};
+
 // ---------- The 54 countries ----------
 // [ISO3, name, Comtrade code, sub-region, landlocked (1/0), regional groups, currency,
 //  investment promotion agency, food / standards regulator, sample HDI, sample population (millions)]
@@ -619,6 +728,7 @@ var SETTINGS_DEFAULTS = [
   ['SMALL_PENALTY', 10, 'Points taken off the total score of SMALL MARKET countries. Set 0 to switch off.'],
   ['GROW_BENCH', 75, 'Room to grow: the level of food eaten per person that counts as reachable, as a percentile of African countries (75 = the top quarter).'],
   ['FAO_FILE', 'https://bulks-faostat.fao.org/production/FoodBalanceSheets_E_Africa.zip', 'Address of the FAO food balance file for Africa (made locally / imported). Change it only if FAO moves the file.'],
+  ['TARGET_REGION', 'South Asia', 'The region whose median is the TARGET on Gap_To_Target, Country_Profile, Compare and Trends. Choose from the list: South Asia, East and South-East Asia, Latin America and Caribbean, European Union, North America (USA, Canada), Lower-middle-income countries outside Africa, World (all countries).'],
   ['NEED_PAY_LINE', 55, 'Score that counts as "high" when choosing the suggested business model (Need and Pay scores).'],
   ['AUTO_UPDATE', 'OFF', 'ON = download fresh data automatically on the 1st of every month. Change it with the menu, not here.']
 ];
@@ -689,6 +799,10 @@ function readSettings_() {
   }
   out.START_YEAR = Math.max(1990, Math.min(thisYear_() - 5, Math.round(out.START_YEAR)));
   out.COMTRADE_YEARS = Math.max(1, Math.min(8, Math.round(out.COMTRADE_YEARS)));
+  if (!benchByName_(out.TARGET_REGION)) {
+    problems.push('Setting TARGET_REGION "' + out.TARGET_REGION + '" is not one of the regions in the list; South Asia is used.');
+    out.TARGET_REGION = BENCH_REGIONS[0].name;
+  }
   out._problems = problems;
   return out;
 }
@@ -744,6 +858,34 @@ function percentile_(arr, p) {
   var pos = (a.length - 1) * p / 100, lo = Math.floor(pos), hi = Math.ceil(pos);
   return a[lo] + (a[hi] - a[lo]) * (pos - lo);
 }
+// ---------- Target regions ----------
+function benchByName_(name) {
+  for (var i = 0; i < BENCH_REGIONS.length; i++) if (BENCH_REGIONS[i].name === name || BENCH_REGIONS[i].id === name) return BENCH_REGIONS[i];
+  return null;
+}
+/** True for a real country code (not a group such as WLD, SSF or OWID_AFR). */
+function isCountryCode_(code) { return /^[A-Z]{3}$/.test(String(code)) && GROUP_CODES.indexOf(String(code)) < 0; }
+/** Medians of the latest values per region. latest = {iso: {v: value, y: year}}. */
+function regionMedians_(latest) {
+  var out = { vals: {}, n: {}, years: [] };
+  BENCH_REGIONS.forEach(function (reg) {
+    var set = reg.isos === '*' ? null : reg.isos.split(' ');
+    var list = [];
+    Object.keys(latest).forEach(function (iso) {
+      if (!isCountryCode_(iso)) return;
+      if (set && set.indexOf(iso) < 0) return;
+      list.push(latest[iso].v);
+      if (out.years.indexOf(latest[iso].y) < 0) out.years.push(latest[iso].y);
+    });
+    out.vals[reg.id] = list.length ? median_(list) : null;
+    out.n[reg.id] = list.length;
+  });
+  out.years.sort(function (a, b) { return a - b; });
+  return out;
+}
+/** The playbook entry of an indicator (how its gap is closed), or null when it has no target. */
+function playbook_(id) { return GAP_PLAYBOOK[id] || null; }
+
 function mean_(arr) { var a = arr.filter(isNum_); if (!a.length) return null; return a.reduce(function (s, x) { return s + x; }, 0) / a.length; }
 
 var NUMBER_FORMATS = { text: '@', int: '#,##0', dec1: '#,##0.0', dec2: '#,##0.00', dec3: '0.000', pct: '0.0"%"', usd: '$#,##0', usd2: '$#,##0.00', score: '0' };
@@ -1283,6 +1425,7 @@ function ensureDataLayout_() {
 function prepareDownload_() {
   var had = sh_(T.DATA).getLastRow() > L.CONTENT;
   var added = ensureDataLayout_();
+  ensureTargetsLayout_();
   if (added.years.length && had) {
     buildCharts_();
     log_('download', 'Added year column(s) ' + added.years.join(', ') + ' to the Data tab.');
@@ -1416,10 +1559,121 @@ function writeSampleData_() {
     status[ind.id] = { s: 'SAMPLE', when: nowText_(), msg: 'Invented practice numbers' };
   });
   D.sh.getRange(L.CONTENT + 1, 1, D.rows.length, D.width).setValues(D.rows);
+  writeSampleTargets_(D);
   setStatus_(status);
   writeSetting_('LAST_DOWNLOAD', '');
   props_().deleteProperty('LAST_DOWNLOAD_TEXT');
   log_('build', 'SAMPLE data created for ' + Object.keys(status).length + ' indicators.');
+}
+
+// =====================================================================================
+// TARGETS TAB: the median of other world regions for each indicator (latest value of each country)
+// =====================================================================================
+var TARGET_FIXED_COLS = 4;
+function targetHeader_() {
+  return ['Indicator ID', 'Indicator', 'Unit', 'Better for people when'].concat(BENCH_REGIONS.map(function (r) { return r.name; }))
+    .concat(['Countries counted (same order)', 'Years used', 'Data', 'Note']);
+}
+function benchIndicators_() { return INDICATORS.filter(function (i) { return i.src === 'WB' || i.src === 'WGI' || i.src === 'OWID'; }); }
+function betterWhen_(id) { var p = playbook_(id); return !p ? 'no target' : (p.good > 0 ? 'higher' : 'lower'); }
+function emptyTarget_() { return { vals: {}, n: {}, years: '', data: '', note: '' }; }
+
+function targetRow_(ind, t) {
+  t = t || emptyTarget_();
+  return [ind.id, ind.name, ind.unit, betterWhen_(ind.id)]
+    .concat(BENCH_REGIONS.map(function (r) { return isNum_(t.vals[r.id]) ? round_(t.vals[r.id], 4) : ''; }))
+    .concat([BENCH_REGIONS.map(function (r) { return isNum_(t.n[r.id]) ? t.n[r.id] : 0; }).join(' / '), String(t.years || ''), t.data || '', t.note || '']);
+}
+
+/** Reads the Targets tab: byId[id] = {vals: {region id: median}, n: {region id: countries}, years, data, note}. */
+function readTargets_() {
+  var out = { byId: {} };
+  var sh = sh_(T.TARGETS);
+  if (!sh || sh.getLastRow() <= L.CONTENT) return out;
+  var vals = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, sh.getLastColumn()).getValues();
+  var col = {};
+  vals[0].forEach(function (h, i) { col[h] = i; });
+  if (!('Indicator ID' in col)) return out;
+  var nCol = col['Countries counted (same order)'];
+  vals.slice(1).forEach(function (r) {
+    if (!r[0]) return;
+    var t = emptyTarget_();
+    var ns = nCol === undefined ? [] : String(r[nCol]).split('/');
+    BENCH_REGIONS.forEach(function (reg, k) {
+      if (reg.name in col) t.vals[reg.id] = toNum_(r[col[reg.name]]);
+      t.n[reg.id] = toNum_(String(ns[k] || '').trim()) || 0;
+    });
+    t.years = r[col['Years used']] || ''; t.data = r[col.Data] || ''; t.note = r[col.Note] || '';
+    out.byId[r[0]] = t;
+  });
+  return out;
+}
+
+/** Writes the whole Targets tab, replacing the rows given in updates (byId) and keeping the others. */
+function writeTargets_(updates) {
+  var sh = sh_(T.TARGETS);
+  if (!sh) return;
+  var old = readTargets_().byId;
+  Object.keys(updates || {}).forEach(function (id) { old[id] = updates[id]; });
+  writeTable_(sh, targetHeader_(), benchIndicators_().map(function (ind) { return targetRow_(ind, old[ind.id]); }));
+}
+/** Header and one row per indicator; keeps the numbers already there (adds rows for new indicators). */
+function ensureTargetsLayout_() {
+  var sh = sh_(T.TARGETS);
+  if (!sh) return;
+  writeTargets_({});
+  sh.setColumnWidth(2, 260); sh.setColumnWidth(TARGET_FIXED_COLS + BENCH_REGIONS.length + 4, 300);
+}
+
+/** Region medians from each country's newest value (not older than MAX_DATA_AGE). byIso = {iso: {year: value}}. */
+function targetFromSeries_(byIso, minYear) {
+  var latest = {};
+  Object.keys(byIso).forEach(function (iso) {
+    var s = byIso[iso], best = null;
+    Object.keys(s).forEach(function (y) { y = Number(y); if (y >= minYear && isNum_(s[y]) && (best === null || y > best)) best = y; });
+    if (best !== null) latest[iso] = { v: s[best], y: best };
+  });
+  var m = regionMedians_(latest);
+  var t = emptyTarget_();
+  t.vals = m.vals; t.n = m.n;
+  t.years = m.years.length ? (m.years[0] === m.years[m.years.length - 1] ? String(m.years[0]) : m.years[0] + '-' + m.years[m.years.length - 1]) : '';
+  t.data = m.n.WORLD > 0 ? 'REAL' : 'FAILED';
+  t.note = m.n.WORLD > 0 ? '' : 'No values for countries outside Africa';
+  return t;
+}
+/** When the region figures could not be downloaded: keep older real ones, otherwise leave the row empty. */
+function targetFailed_(old, msg) {
+  if (old && old.data === 'REAL') { old.note = 'Refresh failed, older figures kept: ' + String(msg).slice(0, 120); return old; }
+  var t = emptyTarget_();
+  t.data = 'FAILED'; t.note = String(msg).slice(0, 150);
+  return t;
+}
+
+/** SAMPLE targets: invented from the spread of the (sample) African values, so the pages can be tried. */
+var SAMPLE_TARGET_PCT = { SASIA: 60, EASIA: 80, LATAM: 80, EU27: 95, NAMER: 97, LMIC: 65, WORLD: 75 };
+var SAMPLE_TARGET_N = { SASIA: 8, EASIA: 16, LATAM: 33, EU27: 27, NAMER: 2, LMIC: 23, WORLD: 190 };
+function writeSampleTargets_(D) {
+  var up = {};
+  benchIndicators_().forEach(function (ind) {
+    var vals = [];
+    var idx = D.index[ind.id] || {};
+    Object.keys(idx).forEach(function (iso) {
+      var r = D.rows[idx[iso]];
+      for (var k = D.years.length - 1; k >= 0; k--) { var v = toNum_(r[D.yearCol[D.years[k]]]); if (v !== null) { vals.push(v); break; } }
+    });
+    var t = emptyTarget_();
+    var p = playbook_(ind.id);
+    if (vals.length >= 5) {
+      BENCH_REGIONS.forEach(function (reg) {
+        var pct = SAMPLE_TARGET_PCT[reg.id];
+        t.vals[reg.id] = round_(percentile_(vals, p && p.good < 0 ? 100 - pct : pct), 3);
+        t.n[reg.id] = SAMPLE_TARGET_N[reg.id];
+      });
+    }
+    t.years = String(thisYear_() - 2); t.data = 'SAMPLE'; t.note = 'Invented practice numbers';
+    up[ind.id] = t;
+  });
+  writeTargets_(up);
 }
 
 // =====================================================================================
@@ -1429,7 +1683,8 @@ function downloadSteps_() {
   var s = readSettings_();
   var steps = [{ fn: 'stepPrepareDownload' }];
   var wb = INDICATORS.filter(function (i) { return i.src === 'WB' || i.src === 'WGI'; }).map(function (i) { return i.id; });
-  for (var k = 0; k < wb.length; k += 4) steps.push({ fn: 'stepWorldBank', arg: { ids: wb.slice(k, k + 4) } });
+  // 3 indicators per step: each asks for the African countries and for every country in the world (targets)
+  for (var k = 0; k < wb.length; k += 3) steps.push({ fn: 'stepWorldBank', arg: { ids: wb.slice(k, k + 3) } });
   var slugs = {};
   INDICATORS.forEach(function (i) { if (i.src === 'OWID') slugs[i.code] = true; });
   Object.keys(slugs).forEach(function (sl) { steps.push({ fn: 'stepOwid', arg: { slug: sl } }); });
@@ -1489,6 +1744,11 @@ function wbUrl_(ind) {
     y[0] + ':' + y[y.length - 1] + (ind.src === 'WGI' ? '&source=3' : '');
 }
 
+/** Newest value of every country in the world (one row each), for the region targets. */
+function wbBenchUrl_(ind) {
+  return 'https://api.worldbank.org/v2/country/all/indicator/' + ind.code + '?format=json&mrnev=1&per_page=1000' + (ind.src === 'WGI' ? '&source=3' : '');
+}
+
 function parseWorldBank_(text) {
   var j = JSON.parse(text);
   if (!Array.isArray(j) || j.length < 2 || !Array.isArray(j[1])) {
@@ -1508,9 +1768,10 @@ function parseWorldBank_(text) {
 function downloadWorldBank_(ids, job) {
   var D = readData_();
   var inds = ids.map(indById_);
-  var responses = [];
+  var responses = [], okSeries = [];
   try {
-    responses = UrlFetchApp.fetchAll(inds.map(function (ind) { return { url: wbUrl_(ind), muteHttpExceptions: true }; }));
+    responses = UrlFetchApp.fetchAll(inds.map(function (ind) { return { url: wbUrl_(ind), muteHttpExceptions: true }; })
+      .concat(inds.map(function (ind) { return { url: wbBenchUrl_(ind), muteHttpExceptions: true }; })));
   } catch (e) { responses = []; }
   inds.forEach(function (ind, k) {
     var parsed = null, err = '';
@@ -1521,6 +1782,7 @@ function downloadWorldBank_(ids, job) {
       try { parsed = parseWorldBank_(text); }
       catch (e1) { parsed = parseWorldBank_(fetchText_(wbUrl_(ind))); }
     } catch (e) { err = e.message; }
+    okSeries[k] = !!(parsed && parsed.n > 0);
     if (parsed && parsed.n > 0) {
       writeIndicatorInto_(D, ind.id, parsed.byIso);
       flushIndicator_(D, ind.id);
@@ -1529,6 +1791,23 @@ function downloadWorldBank_(ids, job) {
       failIndicator_(D, ind, err || 'The World Bank returned no values', job);
     }
   });
+  // the same indicators for every country in the world -> region medians (targets)
+  var old = readTargets_().byId, up = {};
+  var minYear = thisYear_() - readSettings_().MAX_DATA_AGE;
+  inds.forEach(function (ind, k) {
+    var parsed = null, err = '';
+    try {
+      var r = responses[inds.length + k];
+      var text = r && r.getResponseCode() === 200 ? r.getContentText().replace(/^﻿/, '') : '';
+      // ask again only if the country download worked (when the World Bank is down, do not wait twice)
+      if (!text.trim() && okSeries[k]) text = fetchText_(wbBenchUrl_(ind));
+      if (!text.trim()) throw new Error('The World Bank did not answer');
+      parsed = parseWorldBank_(text);
+    } catch (e) { err = e.message; }
+    up[ind.id] = parsed && parsed.n > 0 ? targetFromSeries_(parsed.byIso, minYear) : targetFailed_(old[ind.id], err || 'The World Bank returned no values');
+    if (!(parsed && parsed.n > 0)) log_(job ? job.name : 'download', 'Region targets for ' + ind.name + ': ' + (err || 'no values'));
+  });
+  writeTargets_(up);
 }
 
 /** On failure: keep older REAL data if there is any, otherwise remove SAMPLE numbers so nothing invented stays. */
@@ -1554,27 +1833,32 @@ function downloadOwid_(slug, job) {
   try { rows = Utilities.parseCsv(fetchText_(owidUrl_(slug))); } catch (e) { err = e.message; }
   var isoSet = {};
   COUNTRIES.forEach(function (c) { isoSet[c[0]] = true; });
+  var oldT = readTargets_().byId, up = {};
+  var minYear = thisYear_() - readSettings_().MAX_DATA_AGE;
   inds.forEach(function (ind) {
-    if (!rows || rows.length < 2) { failIndicator_(D, ind, err || 'Empty file from Our World in Data', job); return; }
+    if (!rows || rows.length < 2) { up[ind.id] = targetFailed_(oldT[ind.id], err || 'Empty file'); failIndicator_(D, ind, err || 'Empty file from Our World in Data', job); return; }
     var head = rows[0].map(function (h) { return String(h).toLowerCase(); });
     var ci = -1;
     for (var c = 3; c < head.length; c++) if (head[c].indexOf(ind.col) >= 0) { ci = c; break; }
     var codeCol = head.indexOf('code'), yearCol = head.indexOf('year');
-    if (ci < 0 || codeCol < 0 || yearCol < 0) { failIndicator_(D, ind, 'Column "' + ind.col + '" not found; the file layout changed', job); return; }
-    var byIso = {}, n = 0;
+    if (ci < 0 || codeCol < 0 || yearCol < 0) { up[ind.id] = targetFailed_(oldT[ind.id], 'Column not found'); failIndicator_(D, ind, 'Column "' + ind.col + '" not found; the file layout changed', job); return; }
+    var byIso = {}, n = 0, world = {};
     for (var r = 1; r < rows.length; r++) {
       var iso = rows[r][codeCol];
-      if (!isoSet[iso]) continue;
       var v = toNum_(rows[r][ci]), y = Number(rows[r][yearCol]);
+      if (v !== null && y >= minYear && isCountryCode_(iso)) (world[iso] = world[iso] || {})[y] = v;
+      if (!isoSet[iso]) continue;
       if (v === null || !D.yearCol.hasOwnProperty(y)) continue;
       (byIso[iso] = byIso[iso] || {})[y] = v;
       n++;
     }
+    up[ind.id] = targetFromSeries_(world, minYear);
     if (n === 0) { failIndicator_(D, ind, 'No African values found in the file', job); return; }
     writeIndicatorInto_(D, ind.id, byIso);
     flushIndicator_(D, ind.id);
-    markStatus_(ind.id, 'REAL', n + ' values from Our World in Data (' + (ind.id === 'HDI' ? 'UNDP' : 'FAO') + ')');
+    markStatus_(ind.id, 'REAL', n + ' values from Our World in Data (' + (ind.id === 'HDI' ? 'UNDP' : (ind.id === 'MPW' ? 'Meijer and others' : 'FAO')) + ')');
   });
+  writeTargets_(up);
 }
 
 var CT_IDS = BUSINESSES.map(function (b) { return b.imp; });
@@ -2091,7 +2375,8 @@ function writeTable_(sh, header, rows) {
 
 /** Reads the result tabs back (pages use this so a picker change does not recalculate everything). */
 function readResults_() {
-  var R = { countries: countries_(), val: {}, med: {}, n: {}, biz: {}, settings: readSettings_() };
+  var R = { countries: countries_(), val: {}, med: {}, n: {}, biz: {}, settings: readSettings_(), targets: readTargets_() };
+  R.target = benchByName_(R.settings.TARGET_REGION);
   R.countries.forEach(function (c) { R.val[c.iso] = {}; R.biz[c.iso] = {}; });
   var sc = sh_(T.SCORES), de = sh_(T.DETAIL);
   if (!sc || sc.getLastRow() <= L.CONTENT) return null;
@@ -2139,7 +2424,15 @@ function readWeights_() {
   scoredIndicators_().forEach(function (i) { W.ind[i.id] = BUSINESSES.map(function (b, bi) { return defaultWeight_(i, b, bi); }); });
   var sh = sh_(T.WEIGHTS);
   if (!sh || sh.getLastRow() <= L.CONTENT) return W;
-  var vals = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, 4 + BUSINESSES.length).getValues();
+  var vals = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, Math.max(4 + BUSINESSES.length, sh.getLastColumn())).getValues();
+  // Part B columns are found by business name, so a tab made by an older version (fewer businesses) still reads right;
+  // a business without a column keeps its default weights.
+  var colOf = {};
+  BUSINESSES.forEach(function (b, bi) { colOf[bi] = 4 + bi; });
+  vals.forEach(function (r) {
+    if (String(r[0]).trim() !== 'Indicator ID') return;
+    BUSINESSES.forEach(function (b, bi) { colOf[bi] = r.indexOf(b.short) >= 4 ? r.indexOf(b.short) : -1; });
+  });
   var clean = function (v, where) {
     if (v === '' || v === null) return 0;
     var n = Number(v);
@@ -2153,7 +2446,7 @@ function readWeights_() {
       var s = 0; PILLARS.forEach(function (p) { s += W.pillar[id][p.id]; });
       if (s <= 0) { W.problems.push('All pillar weights for ' + id + ' are 0; equal weights are used.'); PILLARS.forEach(function (p) { W.pillar[id][p.id] = 20; }); }
     } else if (W.ind[id] && indById_(id) && indById_(id).dir !== 0) {
-      BUSINESSES.forEach(function (b, bi) { W.ind[id][bi] = clean(r[4 + bi], 'Weights row ' + row); });
+      BUSINESSES.forEach(function (b, bi) { if (colOf[bi] >= 0) W.ind[id][bi] = clean(r[colOf[bi]], 'Weights row ' + row); });
     }
   });
   return W;
@@ -2174,6 +2467,8 @@ PICKERS[T.MAP] = [{ col: 2, label: 'Region:', list: 'regions', def: ALL_AFRICA }
 PICKERS[T.COMPARE] = [{ col: 2, label: 'Country 1:', list: 'countries', def: 'Kenya' },
   { col: 5, label: 'Country 2:', list: 'countries', def: 'Nigeria' },
   { col: 8, label: 'Country 3:', list: 'countries+none', def: 'Libya' }];
+PICKERS[T.GAPS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
+  { col: 6, label: 'Target region:', list: 'targets', def: BENCH_REGIONS[0].name }];
 PICKERS[T.TRENDS] = [{ col: 2, label: 'Indicator:', list: 'indicators', def: 'Human Development Index (HDI)' },
   { col: 5, label: 'Country 1:', list: 'countries', def: 'Libya' },
   { col: 8, label: 'Country 2:', list: 'countries+none', def: 'Kenya' },
@@ -2188,6 +2483,7 @@ function pickerList_(kind) {
     case 'businesses': return BUSINESSES.map(function (b) { return b.name; });
     case 'regions': return [ALL_AFRICA].concat(REGIONS);
     case 'indicators': return INDICATORS.map(function (i) { return i.name; });
+    case 'targets': return BENCH_REGIONS.map(function (r) { return r.name; });
   }
   return [];
 }
@@ -2233,12 +2529,13 @@ function buildSetup_(fresh) {
   ensureDataLayout_();
   var sup = sh_(T.SUPPLIERS);
   if (fresh || sup.getLastRow() <= L.CONTENT) writeTable_(sup, SUPPLIER_COLS, []);
+  ensureTargetsLayout_();
   ensureEditTrigger_();
 }
 
 /** Build step 4: dropdowns on the result pages and the charts. */
 function buildPickersAndCharts_(fresh) {
-  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
   buildCharts_();
 }
 
@@ -2311,7 +2608,7 @@ function buildPickers_(sh, fresh) {
     cell.setBackground(COLORS.input).setFontWeight('bold').setBorder(true, true, true, true, false, false, '#f6b26b', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
     refs.push(a1_(L.PICK, p.col));
   });
-  if (name === T.PROFILE) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.PROFILE || name === T.GAPS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
   // The CHECK line: shows a warning if the dropdown changed but the page was not redrawn
   var key = a1_(L.PICK, L.KEY_COL);
   sh.getRange(L.CHECK, 1).setFormula('=IF(' + refs.join('&"|"&') + '=' + key + ',"","The dropdown changed but the page below was not redrawn yet. Wait 5 seconds, or use menu ' +
@@ -2345,7 +2642,7 @@ function buildCharts_() {
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });
   t.insertChart(chartTitleOptions_(t.newChart().setChartType(Charts.ChartType.LINE)
-    .addRange(t.getRange(L.CONTENT + 2, 1, years + 1, 5)).setNumHeaders(1)
+    .addRange(t.getRange(L.CONTENT + 2, 1, years + 1, 6)).setNumHeaders(1)
     .setPosition(L.CONTENT, 7, 0, 0).setOption('width', 760).setOption('height', 440), 'Trend').build());
 }
 
@@ -2367,6 +2664,10 @@ function buildSettings_(sh, fresh) {
   rows.push(['VERSION', APP.version, 'Filled in automatically: version of the code that built this workbook.']);
   writeTable_(sh, ['Setting', 'Value (you may change the yellow cells)', 'What it means'], rows);
   sh.getRange(L.CONTENT + 1, 2, SETTINGS_DEFAULTS.length - 1, 1).setBackground(COLORS.input);
+  // the target region is chosen from a list
+  var tr = SETTINGS_DEFAULTS.map(function (x) { return x[0]; }).indexOf('TARGET_REGION');
+  sh.getRange(L.CONTENT + 1 + tr, 2).setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(BENCH_REGIONS.map(function (r) { return r.name; }), true).setAllowInvalid(false).build());
   sh.setColumnWidth(2, 220); sh.setColumnWidth(3, 700);
   sh.getRange(L.CONTENT + 1, 3, rows.length, 1).setWrap(true);
 }
@@ -2461,6 +2762,11 @@ function BOXES_() {
     how: 'Green cells are favourable for business (score 67+), red cells unfavourable (under 34). Compare the lines that matter most for your business.',
     say: '"Country 1 has more need, but Country 2 is more stable and has better logistics."',
     watch: 'Years can differ between countries; check the year columns. Missing data shows as "-".' };
+  b[T.GAPS] = { title: 'Gap to target - how far a country is from other regions, and which businesses close the gap',
+    what: 'For the country you choose: every indicator next to the median of the target region you choose (South Asia, East Asia, Latin America, the European Union, North America, lower-middle-income countries or the world), the size of each gap in people or tonnes, how such gaps are usually closed, and the businesses that close them.',
+    how: 'Section A lists the businesses that close the most gaps, with their opportunity score here. B = gaps that are markets (people lack water, power, protein...). C = gaps with no product to sell (business climate, policy, social goals). D = where the country is already at the target. E = all regions side by side.',
+    say: '"Kenya would need about 6 million more people with electricity to reach the South Asian level: that is the market for solar and mini-grids, and solar scores well in Kenya."',
+    watch: 'A target is a comparison, not a promise: people only buy more when they can pay. "How many" uses today\'s population. North America is the middle of only two countries. Region figures are on the Targets tab.' };
   b[T.TRENDS] = { title: 'Trends - how a country changed over time',
     what: 'Any indicator for up to three countries from ' + SETTINGS_DEFAULTS[0][1] + ' until today, with the Africa median. Default: the Human Development Index (HDI) for Libya, Kenya and Tunisia.',
     how: 'A rising line is improving or growing; a falling line is getting worse. Libya shows what war does: HDI fell after 2011 while Kenya kept rising.',
@@ -2501,6 +2807,11 @@ function BOXES_() {
     how: 'Use a filter on "Indicator ID" to see one indicator. "Latest value" is the newest number within the allowed age (Settings).',
     say: '"All numbers are stored here exactly as downloaded."',
     watch: 'Do not type here: the next download overwrites it. Use the Weights and Settings tabs instead.' };
+  b[T.TARGETS] = { title: 'Targets - the median of other world regions for every indicator (do not edit)',
+    what: 'For each indicator: the middle value of the countries in South Asia, East and South-East Asia, Latin America, the European Union, North America, lower-middle-income countries outside Africa, and the world, using each country\'s newest figure.',
+    how: '"Better for people when" says whether a higher or a lower number is the goal ("no target" = population, imports and other context). "Countries counted" is in the same order as the region columns.',
+    say: '"In the middle South Asian country 99% of people have electricity; in Kenya it is 76%."',
+    watch: 'Filled by menu > 2. Download real data (SAMPLE = invented practice numbers). The regions are lists of countries in the code (BENCH_REGIONS).' };
   b[T.SUPPLIERS] = { title: 'Suppliers - which countries sell each product to each African country (do not edit)',
     what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports, tonnes and price per kg, for the newest year that country reported to UN Comtrade.',
     how: 'Rank 0 is the total from all countries. Filter on "Country" or "Business ID". Country_Profile section F shows the same list for the chosen country.',
@@ -2525,14 +2836,14 @@ function renderStart_() {
   var sh = sh_(T.START);
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   C.text('THE IDEA IN ONE SENTENCE', 'h2');
-  C.text('A basic-needs business (water, baby food, dairy, poultry, meat, fish, flour, rice, cooking oil, feed, hygiene products, cooking gas, solar power, building materials, medicines, fertiliser) succeeds where people NEED it, the need is NOT MET locally, enough customers CAN PAY, the country is STABLE enough to keep your profit, and you CAN OPERATE a factory or farm there. This workbook scores those five things for 54 African countries.');
+  C.text('A basic-needs business (water, baby food, dairy, poultry, meat, fish, flour, rice, cooking oil, feed, hygiene products, cooking gas, solar power, building materials, medicines, fertiliser, plastic and textile recycling) succeeds where people NEED it, the need is NOT MET locally, enough customers CAN PAY, the country is STABLE enough to keep your profit, and you CAN OPERATE a factory or farm there. This workbook scores those five things for 54 African countries.');
   C.blank();
   C.text('HOW TO USE IT IN 5 STEPS', 'h2');
   [
     '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (10-20 minutes, no key needed). Wait for the message "Done".',
     '2. Opportunity_Map: see all countries and businesses at once. Note the green cells without HIGH RISK.',
     '3. Business_Ranking: choose your business and see the 54 countries in order, with the reasons (pillar scores) and the import bill you could replace.',
-    '4. Country_Profile: choose a country for the full story: verdict, flags, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, and Trends to see direction over time.',
+    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), and Trends to see direction over time.',
     '5. Investor_Checklist: before any decision, answer the questions the data cannot (costs, currency, competition, rules, partners). Change Weights if your priorities differ, then menu > 3. Recalculate.'
   ].forEach(function (t) { C.text(t); });
   C.blank();
@@ -2565,6 +2876,7 @@ function renderStart_() {
     ['World Bank Open Data (api.worldbank.org)', 'Population, income, poverty, water and sanitation (WHO/UNICEF Joint Monitoring Programme), child nutrition, inflation, exchange rates, electricity, logistics, fisheries, farming. Governance scores come from the Worldwide Governance Indicators.'],
     ['Our World in Data (ourworldindata.org)', 'Human Development Index from the UN Development Programme (UNDP), and food supply per person (milk, meat, chicken, beef, eggs, fish, protein) from the FAO food balance sheets.'],
     ['FAO food balance sheets (bulks-faostat.fao.org)', 'For 10 foods (milk, chicken, eggs, beef, goat and sheep meat, fish, rice, wheat, vegetable oil, maize): tonnes produced, imported and exported, and kg eaten per person, from 2010. From these the workbook calculates the share made in the country and the room to grow. FAO has no figures for some small or war-torn countries.'],
+    ['Targets (World Bank and Our World in Data)', 'For the Gap_To_Target page: the newest figure of every country in the world, and the median of each region (South Asia, East and South-East Asia, Latin America and Caribbean, European Union, North America, lower-middle-income countries outside Africa, world). Plastic waste per person: Meijer and others (2021) via Our World in Data.'],
     ['UN Comtrade (comtradeplus.un.org)', 'Imports of each product, as reported by each country, in total and by supplier country (Suppliers tab). Some countries report late or not at all.'],
     ['Country_Reference tab', 'Landlocked status, trade groups, currencies and agencies, typed into this workbook. Check them before relying on them.']
   ].forEach(function (x) { var r = C.line([x[0], x[1]], 'wrap'); C.merge(r, 2, 1, L.WIDTH - 1); C.style('bold', r, 1); C.height(r, 42); });
@@ -2595,6 +2907,8 @@ var ABBREVIATIONS = [
   ['UHT', 'Ultra-high temperature (long-life) milk'], ['UNDP', 'United Nations Development Programme'],
   ['WAEMU', 'West African Economic and Monetary Union (CFA franc XOF), also called UEMOA'], ['WASH', 'Water, sanitation and hygiene'],
   ['WGI', 'Worldwide Governance Indicators (World Bank)'], ['WHO', 'World Health Organization'],
+  ['EPR', 'Extended producer responsibility: laws that make brand owners pay for collecting and recycling their packaging'],
+  ['LPG', 'Liquefied petroleum gas (cooking gas in cylinders)'], ['Median', 'The middle value: half of the countries are above it, half below'],
   ['DFC', 'US International Development Finance Corporation (finance and political risk insurance for US investors)'],
   ['MIGA', 'Multilateral Investment Guarantee Agency (World Bank political risk insurance)'],
   ['IFC', 'International Finance Corporation (World Bank lending to private companies)'], ['AfDB', 'African Development Bank']
@@ -2663,11 +2977,221 @@ function renderChecklist_() {
   C.flush();
 }
 // =====================================================================================
+// GAP TO TARGET: how far a country is from the median of another region, how such gaps are
+// usually closed, and which of the businesses close them. A gap is a market that is not served yet.
+// Targets never change the scores (they are context, like a second ruler).
+// =====================================================================================
+
+/** The target of an indicator for a region (the 3- and 5-year averages use the single-year figure). */
+function targetValue_(R, id, regId) {
+  var p = playbook_(id), src = (p && p.from) || id;
+  var t = R.targets && R.targets.byId[src];
+  return t && isNum_(t.vals[regId]) ? t.vals[regId] : null;
+}
+
+/** Everything about one gap: value, target, gap, behind or not, and how big it is in people or tonnes. */
+function gapInfo_(R, iso, ind, regId) {
+  var p = playbook_(ind.id);
+  var cell = cellOf_(R, iso, ind.id);
+  var t = targetValue_(R, ind.id, regId);
+  var g = { ind: ind, p: p, v: cell.v, y: cell.y, target: t, gap: null, behind: false, rel: 0, size: '' };
+  if (!p || !isNum_(cell.v) || !isNum_(t)) return g;
+  g.gap = t - cell.v;
+  var scale = ind.unit.indexOf('-2.5') >= 0 ? 5 : Math.max(Math.abs(t), Math.abs(cell.v), 1e-9);
+  g.rel = Math.abs(g.gap) / scale;
+  g.behind = p.good * g.gap > 0 && g.rel >= 0.02; // less than 2% away counts as "at the target"
+  if (g.behind) g.size = gapSize_(R, iso, p, Math.abs(g.gap));
+  return g;
+}
+
+/** "25.3 million more people", "1,200 fewer deaths a year", "45 thousand tonnes more a year". */
+function gapSize_(R, iso, p, d) {
+  var v = function (id) { return cellOf_(R, iso, id).v; };
+  var pop = v('POP'), births = v('BIRTHS'), urb = v('URB'), kids = v('KIDS'), ha = v('ARABLE');
+  var mf = p.good > 0 ? 'more' : 'fewer';
+  if (!isNum_(pop)) return '';
+  switch (p.size) {
+    case 'pop': return count_(d / 100 * pop) + ' ' + mf + ' people';
+    case 'rural': return isNum_(urb) ? count_(d / 100 * pop * (1 - urb / 100)) + ' ' + mf + ' rural people' : '';
+    case 'urban': return isNum_(urb) ? count_(d / 100 * pop * urb / 100) + ' ' + mf + ' town dwellers' : '';
+    case 'adults': return count_(d / 100 * pop * (1 - (isNum_(kids) ? kids : 40) / 100)) + ' ' + mf + ' adults';
+    case 'under5': return isNum_(births) ? count_(d / 100 * births * 5) + ' ' + mf + ' young children' : '';
+    case 'babies': return isNum_(births) ? count_(d / 100 * births / 2) + ' ' + mf + ' babies' : '';
+    case 'deaths5': return count_(d * pop / 1e5) + ' fewer deaths a year';
+    case 'births': return isNum_(births) ? count_(d * births / 1000) + ' fewer child deaths a year' : '';
+    case 'cases': return count_(d * pop / 1000) + ' fewer cases a year';
+    case 'kg': return fmtTonnes_(d * pop / 1000) + (p.good > 0 ? ' more a year' : ' a year to collect and treat');
+    case 'per100': return count_(d * pop / 100) + ' more subscriptions';
+    case 'usd': return money_(d * pop) + ' more a year';
+    case 'ha': return isNum_(ha) ? fmtTonnes_(d * ha / 1000) + ' more a year' : '';
+  }
+  return '';
+}
+function count_(n) {
+  n = Math.round(n);
+  return n >= 1e6 ? (n / 1e6).toFixed(1) + ' million' : (n >= 1e4 ? Math.round(n / 1e3).toLocaleString('en-US') + ' thousand' : n.toLocaleString('en-US'));
+}
+/** "+46.0 points", "-12.5" (units ending in % are points). */
+function gapText_(g) {
+  if (!isNum_(g.gap)) return '-';
+  var s = (g.gap > 0 ? '+' : '-') + fmtVal_(Math.abs(g.gap), g.ind);
+  return g.ind.unit.indexOf('%') === 0 ? s + ' points' : s;
+}
+function bizScores_(R, iso, ids) {
+  return ids.map(function (id) {
+    var b = bizById_(id), x = R.biz[iso][id];
+    return b.short + (x ? ' (' + Math.round(x.total) + ')' : '');
+  }).join(', ');
+}
+/** True if the Targets tab holds any figures (sample or real). */
+function hasTargets_(R) {
+  return Object.keys((R.targets || {}).byId || {}).some(function (id) {
+    var t = R.targets.byId[id];
+    return BENCH_REGIONS.some(function (reg) { return isNum_(t.vals[reg.id]); });
+  });
+}
+/** All gaps of a country against one region, split into business opportunities, business-climate gaps and strengths. */
+function gapsFor_(R, iso, regId) {
+  var all = INDICATORS.filter(function (ind) { return playbook_(ind.id); }).map(function (ind) { return gapInfo_(R, iso, ind, regId); });
+  var known = all.filter(function (g) { return isNum_(g.v) && isNum_(g.target); });
+  var byRel = function (a, b) { return b.rel - a.rel; };
+  return {
+    known: known,
+    opp: known.filter(function (g) { return g.behind && g.p.biz.length; }).sort(byRel),
+    climate: known.filter(function (g) { return g.behind && !g.p.biz.length; }).sort(byRel),
+    ahead: known.filter(function (g) { return !g.behind; }).sort(function (a, b) { return a.ind.name < b.ind.name ? -1 : 1; })
+  };
+}
+/** Businesses ranked by how many gaps they help close (then by their score in the country). */
+function gapBusinesses_(R, iso, opp) {
+  var map = {};
+  opp.forEach(function (g) { g.p.biz.forEach(function (id) { (map[id] = map[id] || []).push(g.ind.name); }); });
+  return Object.keys(map).map(function (id) { return { b: bizById_(id), x: R.biz[iso][id], gaps: map[id] }; })
+    .sort(function (a, b) { return (b.gaps.length - a.gaps.length) || ((b.x ? b.x.total : 0) - (a.x ? a.x.total : 0)); });
+}
+
+function renderGaps_(R) {
+  var sh = sh_(T.GAPS);
+  if (!R) { noResults_(sh); return; }
+  var pv = pickerValues_(sh);
+  var c = countryByName_(R.countries, pv[0]);
+  var reg = benchByName_(pv[1]) || R.target || BENCH_REGIONS[0];
+  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  if (!c) { C.flush(); setNow_(sh, 'Please choose a country from the dropdown list in cell B8.', false); return; }
+  if (!hasTargets_(R)) {
+    C.text('There are no region figures yet. Use menu "' + APP.menu + '" > 2. Download real data (or 1. Build workbook for practice numbers).', 'redtext');
+    C.flush(); setNow_(sh, 'no region figures on the Targets tab yet.', false); return;
+  }
+  var iso = c.iso, tn = reg.name + ' median (target)';
+  var G = gapsFor_(R, iso, reg.id);
+
+  C.text(c.name.toUpperCase() + ' COMPARED WITH ' + reg.name.toUpperCase() + ': ' + reg.why, 'h2', 120);
+  C.text('Target = the middle country of ' + reg.name + ' (half of its countries are above, half below), using each country\'s newest figure. ' +
+    'A gap is the distance to that level. Where a gap means people lack something, it is a market not yet served: the businesses listed close it. ' +
+    'The scores do not change; the targets are a second ruler next to the Africa median.', 'note', 120);
+
+  // ---- A. Businesses that close the most gaps ----
+  C.blank();
+  C.text('A. BUSINESSES THAT CLOSE THE MOST GAPS IN ' + c.name.toUpperCase(), 'h2');
+  var gb = gapBusinesses_(R, iso, G.opp);
+  if (!gb.length) C.text(c.name + ' is at or above the ' + reg.name + ' level on every indicator with a business answer. Try a richer target region.', 'note');
+  else {
+    var h = C.line(['Business', 'Gaps it helps close', 'Opportunity score here', 'Rank in Africa', 'Which gaps']);
+    C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 5, 1, L.WIDTH - 4);
+    gb.forEach(function (z) {
+      var r = C.line([z.b.name, z.gaps.length, z.x ? z.x.total : '-', z.x ? z.x.rank + ' of 54' : '-', z.gaps.join('; ')]);
+      C.merge(r, 5, 1, L.WIDTH - 4); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34); C.fmt('score', r, 3);
+      if (z.x) C.style(scoreBand_(z.x.total), r, 3);
+    });
+    C.text('Read it together: a business that closes many gaps AND has a high opportunity score is the strongest case. A big gap with a low score means the need is there but stability, buying power or operating conditions are weak.', 'note', 120);
+  }
+
+  // ---- B. Gaps that are business opportunities ----
+  var gapTable = function (list, withBiz) {
+    var head = ['Indicator (unit)', c.name, 'Year', 'Africa median', tn, 'Gap to target', 'How many (at the target level)', 'How the gap is usually closed'];
+    if (withBiz) head.push('', '', '', 'Businesses that close it (score here)');
+    var hh = C.line(head);
+    C.style('head', hh, 1, 1, L.WIDTH); C.height(hh, 48);
+    if (withBiz) { C.merge(hh, 8, 1, 4); C.merge(hh, 12, 1, 3); } else C.merge(hh, 8, 1, L.WIDTH - 7);
+    list.forEach(function (g) {
+      var row = [g.ind.name + ' (' + g.ind.unit + ')', g.v, g.y || '-', isNum_(R.med[g.ind.id]) ? R.med[g.ind.id] : '-', g.target, gapText_(g), g.size || '-', g.p.how];
+      if (withBiz) row.push('', '', '', bizScores_(R, iso, g.p.biz));
+      var r = C.line(row);
+      if (withBiz) { C.merge(r, 8, 1, 4); C.merge(r, 12, 1, 3); } else C.merge(r, 8, 1, L.WIDTH - 7);
+      C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 62);
+      C.fmt(g.ind.fmt, r, 2); C.fmt(g.ind.fmt, r, 4, 1, 2); C.fmt('text', r, 3);
+      C.style(g.rel >= 0.5 ? 'green' : (g.rel >= 0.2 ? 'amber' : 'grey'), r, 6);
+    });
+  };
+  C.blank();
+  C.text('B. GAPS THAT ARE BUSINESS OPPORTUNITIES (biggest gap first)', 'h2');
+  if (!G.opp.length) C.text('None: ' + c.name + ' is at or above the ' + reg.name + ' level wherever the data allows.', 'note');
+  else {
+    gapTable(G.opp, true);
+    C.text('Gap colour: green = more than half of the way still to go, amber = a fifth to a half, grey = small. "How many" turns the gap into customers or tonnes with today\'s population; it is a size, not a forecast.', 'note', 120);
+  }
+
+  // ---- C. Business-climate gaps ----
+  C.blank();
+  C.text('C. GAPS WITH NO PRODUCT TO SELL (business climate, policy and social goals: risks and context to know)', 'h2');
+  if (!G.climate.length) C.text('None: at or above the ' + reg.name + ' level wherever the data allows.', 'note');
+  else gapTable(G.climate, false);
+
+  // ---- D. Where the country is already at or above the target ----
+  C.blank();
+  C.text('D. WHERE ' + c.name.toUpperCase() + ' ALREADY MATCHES OR BEATS ' + reg.name.toUpperCase(), 'h2');
+  if (!G.ahead.length) C.text('Nowhere yet.', 'note');
+  else {
+    var ha = C.line(['Indicator (unit)', c.name, 'Year', 'Africa median', tn, 'Difference', 'Why it matters']);
+    C.style('head', ha, 1, 1, L.WIDTH); C.merge(ha, 7, 1, L.WIDTH - 6); C.height(ha, 34);
+    G.ahead.forEach(function (g) {
+      var r = C.line([g.ind.name + ' (' + g.ind.unit + ')', g.v, g.y || '-', isNum_(R.med[g.ind.id]) ? R.med[g.ind.id] : '-', g.target, gapText_(g), g.ind.why]);
+      C.merge(r, 7, 1, L.WIDTH - 6); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34);
+      C.fmt(g.ind.fmt, r, 2); C.fmt(g.ind.fmt, r, 4, 1, 2); C.fmt('text', r, 3); C.style('green', r, 2);
+    });
+  }
+
+  // ---- E. All regions side by side ----
+  C.blank();
+  C.text('E. ALL REGIONS SIDE BY SIDE (median of each region; ' + c.name + ' and the Africa median for comparison)', 'h2');
+  var he = C.line(['Indicator (unit)', c.name, 'Africa median'].concat(BENCH_REGIONS.map(function (x) { return x.name; })).concat(['Better for people when', 'Region data']));
+  C.style('head', he, 1, 1, L.WIDTH); C.height(he, 62);
+  benchIndicators_().forEach(function (ind) {
+    var t = R.targets.byId[ind.id] || emptyTarget_();
+    var cell = cellOf_(R, iso, ind.id);
+    var r = C.line([ind.name + ' (' + ind.unit + ')', isNum_(cell.v) ? cell.v : '-', isNum_(R.med[ind.id]) ? R.med[ind.id] : '-']
+      .concat(BENCH_REGIONS.map(function (x) { return isNum_(t.vals[x.id]) ? t.vals[x.id] : '-'; }))
+      .concat([betterWhen_(ind.id), t.data || '-']));
+    C.style('wrap', r, 1); C.fmt(ind.fmt, r, 2, 1, 2 + BENCH_REGIONS.length);
+    var ri = BENCH_REGIONS.indexOf(reg);
+    if (ri >= 0) C.style('amber', r, 4 + ri);
+  });
+  C.text('Countries counted and years used for each region are on the Targets tab. North America is the middle of only two countries (USA and Canada).', 'note', 120);
+  C.flush();
+  var best = gb.slice(0, 3).map(function (z) { return z.b.short + ' (' + z.gaps.length + ')'; }).join(', ');
+  setNow_(sh, c.name + ' vs ' + reg.name + ': behind on ' + (G.opp.length + G.climate.length) + ' of ' + G.known.length + ' indicators with a target; ' +
+    G.opp.length + ' of these gaps are business opportunities. ' + (best ? 'Businesses that close the most gaps: ' + best + '.' : ''));
+}
+
+/** Short version for the Country_Profile: the biggest opportunity gaps against the target region in Settings. */
+function renderProfileGaps_(C, R, c) {
+  var reg = R.target || BENCH_REGIONS[0];
+  C.text('D2. BIGGEST GAPS TO THE TARGET (' + reg.name + ' median, set in Settings) = BUSINESS OPPORTUNITIES', 'h2');
+  if (!hasTargets_(R)) { C.text('Region targets appear after menu > 2. Download real data.', 'note'); return; }
+  var G = gapsFor_(R, c.iso, reg.id);
+  if (!G.opp.length) { C.text(c.name + ' is at or above the ' + reg.name + ' level wherever the data allows. See the Gap_To_Target tab to compare with other regions.', 'note'); return; }
+  G.opp.slice(0, 6).forEach(function (g, i) {
+    C.text((i + 1) + '. ' + g.ind.name + ': ' + fmtWithUnit_(g.v, g.ind) + ' here, ' + fmtWithUnit_(g.target, g.ind) + ' in ' + reg.name +
+      (g.size ? ' (' + g.size + ' at that level)' : '') + '. How it is closed: ' + g.p.how + ' Businesses: ' + bizScores_(R, c.iso, g.p.biz) + '.', null, 140);
+  });
+  C.text('All gaps, the business-climate gaps and every region side by side: Gap_To_Target tab. Numbers in brackets after a business = its opportunity score here.', 'note');
+}
+// =====================================================================================
 // DRAWING THE PAGES
 // =====================================================================================
 
 // Pages drawn after every calculation, each in its own background step (see recalcSteps_).
-var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS, T.IND, T.START];
+var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS, T.IND, T.START];
 function renderOne_(page) {
   if (page === 'banners') { writeAllBanners_(); return; }
   if (page === T.TRENDS) { renderTrends_(); return; }
@@ -2677,6 +3201,7 @@ function renderOne_(page) {
   else if (page === T.RANK) renderRanking_(R);
   else if (page === T.MAP) renderMap_(R);
   else if (page === T.COMPARE) renderCompare_(R);
+  else if (page === T.GAPS) renderGaps_(R);
   else if (page === T.IND) renderIndicators_(R);
 }
 /** All pages at once (kept for jobs saved by older versions; new jobs draw one page per step). */
@@ -2689,6 +3214,7 @@ function renderPage_(name) {
   map[T.RANK] = function () { renderRanking_(readResults_()); };
   map[T.MAP] = function () { renderMap_(readResults_()); };
   map[T.COMPARE] = function () { renderCompare_(readResults_()); };
+  map[T.GAPS] = function () { renderGaps_(readResults_()); };
   map[T.TRENDS] = function () { renderTrends_(); };
   map[T.IND] = function () { renderIndicators_(readResults_()); };
   if (!map[name]) return false;
@@ -2772,14 +3298,15 @@ function renderProfile_(R) {
 
   // ---- A. Key facts ----
   C.text('A. KEY FACTS - ' + c.name.toUpperCase() + ' (' + c.region + ' Africa, ' + (c.landlocked ? 'landlocked' : 'has a sea coast') + ', currency ' + c.currency + ')', 'h2');
-  var h = C.line(['Fact', 'Value', 'Year', 'Africa median', 'Rank in Africa', 'What it means for a business']);
-  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 6, 1, L.WIDTH - 5);
+  var reg = R.target || BENCH_REGIONS[0];
+  var h = C.line(['Fact', 'Value', 'Year', 'Africa median', reg.name + ' median (target)', 'Rank in Africa', 'What it means for a business']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 7, 1, L.WIDTH - 6); C.height(h, 34);
   PROFILE_FACTS.forEach(function (id) {
-    var ind = indById_(id), cell = cellOf_(R, iso, id);
+    var ind = indById_(id), cell = cellOf_(R, iso, id), tv = targetValue_(R, id, reg.id);
     var r = C.line([ind.name + ' (' + ind.unit + ')', isNum_(cell.v) ? cell.v : 'no data', cell.y || '-', isNum_(R.med[id]) ? R.med[id] : '-',
-      rankText_(R, iso, id), ind.why]);
-    C.merge(r, 6, 1, L.WIDTH - 5); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34);
-    C.fmt(ind.fmt, r, 2); C.fmt(ind.fmt, r, 4);
+      isNum_(tv) ? tv : '-', rankText_(R, iso, id), ind.why]);
+    C.merge(r, 7, 1, L.WIDTH - 6); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34);
+    C.fmt(ind.fmt, r, 2); C.fmt(ind.fmt, r, 4, 1, 2);
     if (isNum_(cell.score)) C.style(scoreBand_(cell.score), r, 2);
   });
 
@@ -2835,21 +3362,26 @@ function renderProfile_(R) {
   if (!flags.length) C.text('No special flags.');
   flags.forEach(function (f) { var r = C.text(f[1], null, 140); C.style(f[0], r, 1, 1, L.WIDTH); });
 
+  // ---- D2. Gaps to the target region ----
+  C.blank();
+  renderProfileGaps_(C, R, c);
+
   // ---- E. Every indicator ----
   C.blank();
-  C.text('E. EVERY INDICATOR (score 100 = most favourable for business in Africa; "old" = more than 6 years old)', 'h2');
+  C.text('E. EVERY INDICATOR (score 100 = most favourable for business in Africa; "old" = more than 6 years old; target = ' + reg.name + ' median, "-" = no target)', 'h2');
   PILLARS.concat([{ id: 'CONTEXT', name: 'Background (not scored)' }]).forEach(function (p) {
     var r0 = C.line([p.name.toUpperCase() + (p.q ? ' - ' + p.q : '')], 'bold'); C.merge(r0, 1, 1, L.WIDTH); C.style('grey', r0, 1, 1, L.WIDTH);
-    var hh = C.line(['Indicator (unit)', 'Value', 'Year', 'Africa median', 'Rank', 'Score', 'Reading', 'Why it matters']);
-    C.style('head', hh, 1, 1, L.WIDTH); C.merge(hh, 8, 1, L.WIDTH - 7);
+    var hh = C.line(['Indicator (unit)', 'Value', 'Year', 'Africa median', reg.name + ' median (target)', 'Rank', 'Score', 'Reading', 'Why it matters']);
+    C.style('head', hh, 1, 1, L.WIDTH); C.merge(hh, 9, 1, L.WIDTH - 8); C.height(hh, 34);
     INDICATORS.forEach(function (ind) {
       if (ind.pillar !== p.id || ind.src === 'FAO' || /^GROW_/.test(ind.id)) return; // food tonnes are in section F
       var cell = cellOf_(R, iso, ind.id);
+      var tv = playbook_(ind.id) ? targetValue_(R, ind.id, reg.id) : null;
       var r = C.line([ind.name + ' (' + ind.unit + ')', isNum_(cell.v) ? cell.v : 'no data', (cell.y || '-') + (cell.old ? ' old' : ''),
-        isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', rankText_(R, iso, ind.id), isNum_(cell.score) ? cell.score : '-', readingText_(ind, cell), ind.why]);
-      C.merge(r, 8, 1, L.WIDTH - 7); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 42);
-      C.fmt(ind.fmt, r, 2); C.fmt(ind.fmt, r, 4); C.fmt('score', r, 6);
-      if (isNum_(cell.score)) C.style(scoreBand_(cell.score), r, 6);
+        isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', isNum_(tv) ? tv : '-', rankText_(R, iso, ind.id), isNum_(cell.score) ? cell.score : '-', readingText_(ind, cell), ind.why]);
+      C.merge(r, 9, 1, L.WIDTH - 8); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 42);
+      C.fmt(ind.fmt, r, 2); C.fmt(ind.fmt, r, 4, 1, 2); C.fmt('score', r, 7);
+      if (isNum_(cell.score)) C.style(scoreBand_(cell.score), r, 7);
       if (cell.old) C.style('amber', r, 3);
     });
   });
@@ -3157,8 +3689,8 @@ function renderCompare_(R) {
     var r0 = C.line([p.name.toUpperCase()], 'bold'); C.style('grey', r0, 1, 1, L.WIDTH);
     var hh = ['Indicator (unit)'];
     cs.forEach(function (c) { hh.push(c.name, 'Score'); });
-    hh.push('Africa median', 'Year(s)');
-    C.line(hh, 'head');
+    hh.push('Africa median', (R.target || BENCH_REGIONS[0]).name + ' median (target)', 'Year(s)');
+    var hr = C.line(hh, 'head'); C.style('wrap', hr, 1, 1, L.WIDTH); C.height(hr, 34);
     INDICATORS.forEach(function (ind) {
       if (ind.pillar !== p.id) return;
       var row = [ind.name + ' (' + ind.unit + ')'], years = [];
@@ -3167,7 +3699,8 @@ function renderCompare_(R) {
         row.push(isNum_(cell.v) ? fmtVal_(cell.v, ind) : '-', isNum_(cell.score) ? Math.round(cell.score) : '-');
         years.push(cell.y || '-');
       });
-      row.push(isNum_(R.med[ind.id]) ? fmtVal_(R.med[ind.id], ind) : '-', years.join(' / '));
+      var tv = playbook_(ind.id) ? targetValue_(R, ind.id, (R.target || BENCH_REGIONS[0]).id) : null;
+      row.push(isNum_(R.med[ind.id]) ? fmtVal_(R.med[ind.id], ind) : '-', isNum_(tv) ? fmtVal_(tv, ind) : '-', years.join(' / '));
       var r = C.line(row);
       C.style('wrap', r, 1);
       cs.forEach(function (c, k) { var cell = cellOf_(R, c.iso, ind.id); if (isNum_(cell.score)) C.style(scoreBand_(cell.score), r, 3 + 2 * k); });
@@ -3190,18 +3723,20 @@ function renderTrends_() {
   var list = countries_();
   var cs = pv.slice(1).map(function (n) { return n === NONE ? null : countryByName_(list, n); });
   var blk = readSeriesBlock_(ind.id);
+  var S = readSettings_(), reg = benchByName_(S.TARGET_REGION) || BENCH_REGIONS[0];
+  var tv = playbook_(ind.id) ? targetValue_({ targets: readTargets_() }, ind.id, reg.id) : null;
   C.text(ind.name + ' (' + ind.unit + '). ' + ind.meaning, 'bold', 110);
   C.text('Source: ' + ind.src + ' ' + ind.code + '. Why it matters: ' + ind.why, 'note', 110);
-  C.line(['Year'].concat(cs.map(function (c, k) { return c ? c.name : (k === 0 ? '-' : ' '); })).concat(['Africa median']), 'head');
+  C.line(['Year'].concat(cs.map(function (c, k) { return c ? c.name : (k === 0 ? '-' : ' '); })).concat(['Africa median', reg.name + ' (target)']), 'head');
   var found = 0;
   blk.years.forEach(function (y) {
     var row = [String(y)];
     cs.forEach(function (c) { var v = c && blk.byIso[c.iso] ? blk.byIso[c.iso][y] : null; if (isNum_(v)) found++; row.push(isNum_(v) ? v : ''); });
     var m = median_(Object.keys(blk.byIso).map(function (k) { return blk.byIso[k][y]; }));
-    row.push(isNum_(m) ? round_(m, 4) : '');
+    row.push(isNum_(m) ? round_(m, 4) : '', isNum_(tv) ? tv : '');
     var r = C.line(row);
     C.fmt('text', r, 1);
-    C.fmt(ind.fmt, r, 2, 1, 4);
+    C.fmt(ind.fmt, r, 2, 1, 5);
   });
   C.blank();
   C.text('SUMMARY', 'bold');
@@ -3215,6 +3750,8 @@ function renderTrends_() {
     C.text(c.name + ': ' + fmtVal_(s[a], ind) + ' in ' + a + ', ' + fmtVal_(s[z], ind) + ' in ' + z +
       ' (' + (s[z] >= s[a] ? 'up' : 'down') + ' ' + fmtVal_(Math.abs(s[z] - s[a]), ind) + '). Highest: ' + fmtVal_(s[peak], ind) + ' in ' + peak + '.', null, 110);
   });
+  C.text(isNum_(tv) ? 'The flat line is the target: today\'s median of ' + reg.name + ' (' + fmtWithUnit_(tv, ind) + '), drawn across all years for comparison. Change the region in Settings (TARGET_REGION).' :
+    'No target line: this indicator has no region target (or the region figures are not downloaded yet).', 'note', 110);
   if (ind.id === 'HDI') C.text('Reading HDI: 0.80+ very high, 0.70-0.79 high, 0.55-0.69 medium, under 0.55 low. Libya fell after the 2011 war but stayed among the higher African scores; its business risk shows in the Stability pillar, not in HDI.', 'note', 110);
   C.flush(6);
   setChartTitle_(sh, 0, ind.name + ' (' + ind.unit + ')');
@@ -3229,22 +3766,30 @@ function renderIndicators_(R) {
   var sh = sh_(T.IND);
   var st = getStatus_();
   var W = readWeights_();
-  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  var width = L.WIDTH + 4;
+  ensureSize_(sh, sh.getMaxRows(), Math.max(width, L.KEY_COL));
+  var reg = R && R.target ? R.target : BENCH_REGIONS[0];
+  var C = new Canvas_(sh, L.CONTENT, width);
   var h = C.line(['Indicator ID', 'Indicator', 'Pillar', 'Direction', 'Unit', 'Source', 'Code', 'Used by (business)', 'Status', 'Countries with data',
-    'Typical year', 'Africa median', 'What it measures', 'Why a business person cares'], 'head');
+    'Typical year', 'Africa median', 'What it measures', 'Why a business person cares', reg.name + ' median (target)', 'Better for people when',
+    'How the gap is usually closed', 'Businesses that close it'], 'head');
   C.height(h, 34);
   INDICATORS.forEach(function (ind, k) {
     var used = BUSINESSES.filter(function (b, bi) { return W.ind[ind.id] && W.ind[ind.id][bi] > 0; }).map(function (b) { return b.short; }).join(', ');
     var status = ind.src === 'CALC' ? 'calculated' : (ind.src === 'REF' ? 'typed in' : (st[ind.id] ? st[ind.id].s : 'SAMPLE'));
     var years = R ? R.countries.map(function (c) { return cellOf_(R, c.iso, ind.id).y; }).filter(isNum_) : [];
+    var pb = playbook_(ind.id);
     var src = { WB: 'World Bank', WGI: 'World Bank WGI', OWID: 'Our World in Data', CT: 'UN Comtrade', CALC: 'Calculated', REF: 'Country_Reference' }[ind.src];
     var r = C.line([ind.id, ind.name, ind.pillar === 'CONTEXT' ? 'Background' : pillarById_(ind.pillar).name, ind.dir > 0 ? 'Higher = better' : (ind.dir < 0 ? 'Lower = better' : '-'),
-      ind.unit, src, ind.src === 'CT' ? 'HS ' + ind.code : ind.code, used || '-', status, R ? R.n[ind.id] : '', years.length ? median_(years) : '-', R && isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', ind.meaning, ind.why], 'wrap');
-    C.fmt(ind.fmt, r, 12); C.height(r, 64);
+      ind.unit, src, ind.src === 'CT' ? 'HS ' + ind.code : ind.code, used || '-', status, R ? R.n[ind.id] : '', years.length ? median_(years) : '-', R && isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', ind.meaning, ind.why,
+      pb && R && isNum_(targetValue_(R, ind.id, reg.id)) ? targetValue_(R, ind.id, reg.id) : '-', betterWhen_(ind.id), pb ? pb.how : '-',
+      pb && pb.biz.length ? pb.biz.map(function (id) { return bizById_(id).short; }).join(', ') : (pb ? 'none (business climate)' : '-')], 'wrap');
+    C.fmt(ind.fmt, r, 12); C.fmt(ind.fmt, r, 15); C.height(r, 64);
     if (status === 'FAILED') C.style('red', r, 9); else if (status === 'SAMPLE') C.style('amber', r, 9); else if (status === 'REAL') C.style('green', r, 9);
   });
-  C.flush();
+  C.flush(width);
   sh.setColumnWidth(13, 260); sh.setColumnWidth(14, 300); sh.setColumnWidth(2, 220); sh.setColumnWidth(7, 160);
+  sh.setColumnWidth(15, 110); sh.setColumnWidth(16, 90); sh.setColumnWidth(17, 300); sh.setColumnWidth(18, 160);
   var failed = INDICATORS.filter(function (i) { return st[i.id] && st[i.id].s === 'FAILED'; }).length;
   setNow_(sh, INDICATORS.length + ' indicators; ' + failed + ' failed to download; data mode ' + dataMode_() + '.');
 }
@@ -3309,6 +3854,17 @@ function runAudit_() {
   if (faoFailed) failed.push('FAO food balance sheets, ' + faoFailed + ' indicators (' + faoMsg + '; if FAO moved the file, put the new address in FAO_FILE on Settings)');
   if (mode === 'REAL') add('Supplier countries', nSup >= 30 ? 'PASS' : 'WARN', nSup + ' of ' + COUNTRIES.length + ' countries have supplier-country data on the Suppliers tab' +
     (nSup >= 30 ? '.' : '. Countries that do not report to UN Comtrade have none; if most are missing, run menu > 2 again later.'));
+  // region targets (Gap_To_Target page)
+  var TG = readTargets_().byId, tReal = 0, tFail = [], tWithTarget = 0;
+  benchIndicators_().forEach(function (ind) {
+    var t = TG[ind.id];
+    if (!playbook_(ind.id)) return;
+    tWithTarget++;
+    if (t && t.data === 'REAL') tReal++;
+    else if (t && t.data === 'FAILED') tFail.push(ind.name);
+  });
+  if (mode === 'REAL') add('Region targets', tReal >= tWithTarget * 0.8 ? 'PASS' : 'WARN', tReal + ' of ' + tWithTarget + ' indicators with a target have region figures (Targets tab)' +
+    (tFail.length ? '; missing: ' + tFail.slice(0, 8).join(', ') + (tFail.length > 8 ? ' and ' + (tFail.length - 8) + ' more' : '') + '. Run menu > 2 again later.' : '.'));
   if (mode === 'REAL') add('Downloads', failed.length ? 'WARN' : 'PASS', real + ' indicators loaded' + (failed.length ? '; failed (left out of scores): ' + failed.join('; ') + '. Try menu > 2 again later.' : '.'));
 
   // 4. Coverage

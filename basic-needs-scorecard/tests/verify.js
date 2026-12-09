@@ -147,6 +147,30 @@ check(R.val[inf[0].iso].INFL3.score === 0, 'highest inflation (' + inf[0].name +
   console.log('  Kenya suppliers: ' + ken.map(r => r[2] + ' ' + r[6] + ' ' + r[9] + '%').join(', '));
 }
 
+// ---- Targets: region medians recalculated from the raw Our World in Data file, and the Kenya gap list ----
+{
+  const TG = ctx.readTargets_().byId;
+  const minY = new ctx.Date().getFullYear() - ctx.readSettings_().MAX_DATA_AGE;
+  const rows = ctx.Utilities.parseCsv(env.fixtures['OWID|per-capita-milk-consumption']);
+  const head = rows[0].map(h => h.toLowerCase()), ci = head.findIndex((h, i) => i >= 3 && h.indexOf('milk') >= 0);
+  const latest = {};
+  rows.slice(1).forEach(r => { const y = Number(r[2]), v = Number(r[ci]); if (r[ci] !== '' && y >= minY && /^[A-Z]{3}$/.test(r[1]) && (!latest[r[1]] || latest[r[1]].y < y)) latest[r[1]] = { y, v }; });
+  const med = (a) => { a = a.slice().sort((x, y) => x - y); const n = a.length; return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2; };
+  let bad = [];
+  ctx.BENCH_REGIONS.forEach(reg => {
+    const isos = Object.keys(latest).filter(k => reg.isos === '*' ? ctx.GROUP_CODES.indexOf(k) < 0 : reg.isos.split(' ').includes(k));
+    const want = isos.length ? med(isos.map(k => latest[k].v)) : null;
+    if (Math.abs((TG.MILK.vals[reg.id] || 0) - (want || 0)) > 1e-4) bad.push(reg.name + ' want ' + want + ' got ' + TG.MILK.vals[reg.id]);
+  });
+  check(!bad.length, 'milk supply median of all 7 regions recalculated from the raw file' + (bad.length ? ': ' + bad.join('; ') : ' (South Asia ' + ctx.round_(TG.MILK.vals.SASIA, 1) + ' kg, EU ' + ctx.round_(TG.MILK.vals.EU27, 1) + ' kg)'));
+  const R2 = ctx.readResults_();
+  const G = ctx.gapsFor_(R2, 'KEN', 'SASIA');
+  check(G.opp.every(g => g.p.good * (g.target - g.v) > 0) && G.ahead.every(g => !(g.p.good * (g.target - g.v) > 0 && g.rel >= 0.02)), 'every Kenya gap is on the right side of the target');
+  console.log('  Kenya vs South Asia, biggest gaps that are business opportunities:');
+  G.opp.slice(0, 8).forEach(g => console.log('    ' + g.ind.name + ': ' + ctx.fmtWithUnit_(g.v, g.ind) + ' vs ' + ctx.fmtWithUnit_(g.target, g.ind) + ' | ' + (g.size || '-') + ' | ' + g.p.biz.join(', ')));
+  console.log('  Businesses closing most gaps: ' + ctx.gapBusinesses_(R2, 'KEN', G.opp).slice(0, 5).map(z => z.b.short + ' ' + z.gaps.length).join(', '));
+}
+
 // change weights and settings, verify again
 const wsh = env.sheet(T.WEIGHTS);
 for (let r = L.CONTENT; r <= wsh.getLastRow(); r++) if (wsh.getRange(r, 1).getValue() === 'DAI') wsh.getRange(r, 3).setValue(70);
@@ -157,7 +181,7 @@ console.log('\nSense check with the real data:');
 ['HIGH RISK', 'CONFLICT', 'SMALL MARKET'].forEach(f => console.log('  ' + f + ': ' + R.countries.filter(c => R.biz[c.iso].WAT.flags.indexOf(f) >= 0).map(c => c.name).join(', ')));
 ctx.BUSINESSES.forEach(b => {
   const top = R.countries.slice().sort((x, y) => R.biz[y.iso][b.id].total - R.biz[x.iso][b.id].total).slice(0, 5);
-  console.log('  ' + b.short.padEnd(13) + top.map(c => c.name + ' ' + Math.round(R.biz[c.iso][b.id].total)).join(', '));
+  console.log('  ' + b.short.padEnd(18) + top.map(c => c.name + ' ' + Math.round(R.biz[c.iso][b.id].total)).join(', '));
 });
 ['KEN', 'NGA', 'LBY', 'EGY', 'ETH', 'GHA'].forEach(iso => {
   const c = R.countries.find(x => x.iso === iso);
