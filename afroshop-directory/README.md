@@ -127,7 +127,8 @@ the QR code; a second scan shows "already used at 21:14". AfroKauf invoices its 
 
 The CRM files are `signup/Code.gs` + `signup/QR.gs` + `signup/Events.gs` (one Apps Script project).
 
-1. Paste the three files into the Apps Script project, **Deploy → Manage deployments → New version**, then in the
+1. Install the new theme (it has the ticket box; `crm_endpoint` must be set in Directory settings).
+   Paste the three files into the Apps Script project, **Deploy → Manage deployments → New version**, then in the
    Sheet run **AfroKauf → Set up the sheet** again. It adds the tabs `Organisers`, `Events`, `Reservations`, `Tickets`,
    `Invoices`, the new Settings rows (fill in the **Invoice:** rows once with your tax adviser) and an hourly trigger.
 2. Blogger: **Pages → New page**, title `Sell tickets`, HTML view, paste `signup/sell-tickets.html`, put your web app
