@@ -5,7 +5,8 @@ var DATA_FIXED_COLS = 7; // ISO3, Country, Indicator ID, Indicator, Source, Late
 
 function dataYears_() { var s = readSettings_(); var out = []; for (var y = s.START_YEAR; y <= thisYear_(); y++) out.push(y); return out; }
 
-/** Makes sure the Data tab has the header, every year column and one block per indicator. Never deletes data. */
+/** Makes sure the Data tab has the header, every year column and one block per indicator. Never deletes data.
+ *  Returns the years and indicator blocks it had to add. */
 function ensureDataLayout_() {
   var sh = sh_(T.DATA);
   var head = L.CONTENT;
@@ -18,7 +19,8 @@ function ensureDataLayout_() {
   var have = {};
   header.slice(DATA_FIXED_COLS).forEach(function (y) { if (y !== '') have[Number(y)] = true; });
   header = header.slice(0, DATA_FIXED_COLS).concat(header.slice(DATA_FIXED_COLS).filter(function (y) { return y !== ''; }));
-  years.forEach(function (y) { if (!have[y]) header.push(y); });
+  var newYears = [];
+  years.forEach(function (y) { if (!have[y]) { header.push(y); newYears.push(y); } });
   ensureSize_(sh, Math.max(sh.getMaxRows(), head + 1), header.length, true);
   sh.getRange(head, 1, 1, header.length).setValues([header]).setFontWeight('bold').setBackground(COLORS.head).setFontColor(COLORS.headText);
   sh.setFrozenRows(head);
@@ -42,6 +44,19 @@ function ensureDataLayout_() {
     if (sh.getMaxRows() < start + add.length) sh.insertRowsAfter(sh.getMaxRows(), start + add.length - sh.getMaxRows());
     sh.getRange(start, 1, add.length, header.length).setValues(add);
   }
+  return { years: newYears, blocks: add.length / COUNTRIES.length };
+}
+
+/** First step of every download: adds a column for a new calendar year (and blocks for new indicators)
+ *  so new data is never skipped, then redraws the charts so they include the new year. */
+function prepareDownload_() {
+  var had = sh_(T.DATA).getLastRow() > L.CONTENT;
+  var added = ensureDataLayout_();
+  if (added.years.length && had) {
+    buildCharts_();
+    log_('download', 'Added year column(s) ' + added.years.join(', ') + ' to the Data tab.');
+  }
+  if (added.blocks) log_('download', 'Added ' + added.blocks + ' new indicator block(s) to the Data tab.');
 }
 
 /** Reads the whole Data tab into memory. */
@@ -181,7 +196,7 @@ function writeSampleData_() {
 // =====================================================================================
 function downloadSteps_() {
   var s = readSettings_();
-  var steps = [];
+  var steps = [{ fn: 'stepPrepareDownload' }];
   var wb = INDICATORS.filter(function (i) { return i.src === 'WB' || i.src === 'WGI'; }).map(function (i) { return i.id; });
   for (var k = 0; k < wb.length; k += 6) steps.push({ fn: 'stepWorldBank', arg: { ids: wb.slice(k, k + 6) } });
   var slugs = {};

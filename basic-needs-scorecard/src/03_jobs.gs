@@ -228,6 +228,7 @@ function describeStep_(step) {
     case 'stepCompute': return 'calculating scores';
     case 'stepRenderAll': return 'drawing pages';
     case 'stepAudit': return 'running the audit';
+    case 'stepPrepareDownload': return 'checking year columns';
     case 'stepWorldBank': return 'World Bank: ' + (a.ids || []).join(', ');
     case 'stepOwid': return 'Our World in Data: ' + a.slug;
     case 'stepComtradeReset': return 'UN Comtrade: preparing';
@@ -243,6 +244,7 @@ var STEP_FUNCTIONS = {
   stepCompute: function () { computeAll_(); },
   stepRenderAll: function () { renderAll_(); },
   stepAudit: function () { AUDIT_INSIDE_JOB = true; try { runAudit_(); } finally { AUDIT_INSIDE_JOB = false; } },
+  stepPrepareDownload: function () { prepareDownload_(); },
   stepWorldBank: function (arg, job) { downloadWorldBank_(arg.ids, job); },
   stepOwid: function (arg, job) { downloadOwid_(arg.slug, job); },
   stepComtradeReset: function () { resetComtrade_(); },

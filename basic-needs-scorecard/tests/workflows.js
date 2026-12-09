@@ -268,6 +268,36 @@ Object.keys(ctx.PICKERS).forEach(n => nowOk(env, n, 'after update'));
 check(ctx.dataMode_() === 'REAL', 'still REAL data after update');
 
 // ======================================================================
+console.log('7b. A new calendar year: the download adds its column by itself');
+{
+  const ds = env.sheet(T.DATA);
+  const yr = ctx.thisYear_();
+  const head = ds.getRange(L.CONTENT, 1, 1, ds.getLastColumn()).getValues()[0];
+  const col = head.findIndex(h => Number(h) === yr) + 1;
+  check(col > 0, 'Data tab has a column for ' + yr);
+  const keepPop = ctx.series_(ctx.readData_(), 'POP', 'KEN')[2025];
+  ds.deleteColumns(col, 1);             // the workbook as it looked before this year began
+  check(!(yr in ctx.readData_().yearCol), 'column for ' + yr + ' removed for the test');
+  ctx.runAudit_();
+  const sheetHas = (n, re) => { const sh = env.sheet(n); return sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues().some(r => r.some(v => re.test(String(v)))); };
+  check(sheetHas(T.HEALTH, /Year columns/) && sheetHas(T.HEALTH, new RegExp('no column for ' + yr)), 'Health_Check warns that the ' + yr + ' column is missing');
+  ctx.menuDownload();
+  check(!env.props.JOB, 'download finished');
+  const D2 = ctx.readData_();
+  check(yr in D2.yearCol, 'download added the column for ' + yr + ' again');
+  check(D2.years.join(',') === ctx.dataYears_().join(','), 'Data tab years match ' + ctx.dataYears_()[0] + '-' + yr);
+  check(ctx.series_(D2, 'POP', 'KEN')[2025] === keepPop, 'older data kept');
+  check(env.sheet(T.PROFILE).getCharts().length === 2 && env.sheet(T.TRENDS).getCharts().length === 1, 'charts redrawn, none duplicated');
+  check(sheetHas(T.LOG, new RegExp('Added year column\\(s\\) ' + yr)), 'log says which year column was added');
+  check(!sheetHas(T.HEALTH, /Year columns/), 'Health_Check no longer warns about year columns');
+  a = auditCounts(env);
+  check(a && a.fail === 0, 'audit after new-year download has no FAIL');
+  const ds2 = ctx.readData_();
+  ctx.menuDownload();
+  check(ctx.readData_().width === ds2.width, 'a second download adds no extra columns');
+}
+
+// ======================================================================
 console.log('8. Monthly update switch, About, refresh, rebuild protection');
 ctx.menuToggleAuto();
 check(env.triggers.some(t => t.fn === 'autoUpdate' && t.kind === 'month'), 'monthly trigger created');

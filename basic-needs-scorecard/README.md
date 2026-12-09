@@ -39,7 +39,7 @@ Weights · Indicators · Country_Reference · Settings · Health_Check · Data �
 
 ## Keeping it up to date
 
-* Menu **2. Download real data** at any time, or **Turn monthly automatic update ON**.
+* Menu **2. Download real data** at any time, or **Turn monthly automatic update ON**. Each download covers the start year to today and adds a column for a new calendar year by itself.
 * New code version: paste the new `Code.gs` over the old one, save, reload, then menu
   **Update workbook to this code version**. Data, weights, settings, notes and checklist ticks are kept.
 

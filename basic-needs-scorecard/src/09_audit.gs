@@ -38,6 +38,8 @@ function runAudit_() {
   // 3. Data
   var D = readData_(), lay = [];
   INDICATORS.forEach(function (ind) { var n = D.index[ind.id] ? Object.keys(D.index[ind.id]).length : 0; if (n !== COUNTRIES.length) lay.push(ind.id + ' (' + n + ' rows)'); });
+  var noCol = dataYears_().filter(function (y) { return !(y in D.yearCol); });
+  if (noCol.length) add('Year columns', 'WARN', 'The Data tab has no column for ' + noCol.join(', ') + '. Menu > 2. Download real data or Update workbook adds it.');
   add('Data tab layout', lay.length ? 'FAIL' : 'PASS', lay.length ? 'Indicators without 54 rows: ' + lay.join(', ') + '. Use menu > Update workbook.' :
     INDICATORS.length + ' indicators x ' + COUNTRIES.length + ' countries, years ' + D.years[0] + '-' + D.years[D.years.length - 1] + '.');
   var mode = dataMode_();

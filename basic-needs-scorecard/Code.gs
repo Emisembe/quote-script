@@ -24,7 +24,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.0.0'
+  version: '1.0.1'
 };
 
 // ---------- Tab names ----------
@@ -1061,6 +1061,7 @@ function describeStep_(step) {
     case 'stepCompute': return 'calculating scores';
     case 'stepRenderAll': return 'drawing pages';
     case 'stepAudit': return 'running the audit';
+    case 'stepPrepareDownload': return 'checking year columns';
     case 'stepWorldBank': return 'World Bank: ' + (a.ids || []).join(', ');
     case 'stepOwid': return 'Our World in Data: ' + a.slug;
     case 'stepComtradeReset': return 'UN Comtrade: preparing';
@@ -1076,6 +1077,7 @@ var STEP_FUNCTIONS = {
   stepCompute: function () { computeAll_(); },
   stepRenderAll: function () { renderAll_(); },
   stepAudit: function () { AUDIT_INSIDE_JOB = true; try { runAudit_(); } finally { AUDIT_INSIDE_JOB = false; } },
+  stepPrepareDownload: function () { prepareDownload_(); },
   stepWorldBank: function (arg, job) { downloadWorldBank_(arg.ids, job); },
   stepOwid: function (arg, job) { downloadOwid_(arg.slug, job); },
   stepComtradeReset: function () { resetComtrade_(); },
@@ -1089,7 +1091,8 @@ var DATA_FIXED_COLS = 7; // ISO3, Country, Indicator ID, Indicator, Source, Late
 
 function dataYears_() { var s = readSettings_(); var out = []; for (var y = s.START_YEAR; y <= thisYear_(); y++) out.push(y); return out; }
 
-/** Makes sure the Data tab has the header, every year column and one block per indicator. Never deletes data. */
+/** Makes sure the Data tab has the header, every year column and one block per indicator. Never deletes data.
+ *  Returns the years and indicator blocks it had to add. */
 function ensureDataLayout_() {
   var sh = sh_(T.DATA);
   var head = L.CONTENT;
@@ -1102,7 +1105,8 @@ function ensureDataLayout_() {
   var have = {};
   header.slice(DATA_FIXED_COLS).forEach(function (y) { if (y !== '') have[Number(y)] = true; });
   header = header.slice(0, DATA_FIXED_COLS).concat(header.slice(DATA_FIXED_COLS).filter(function (y) { return y !== ''; }));
-  years.forEach(function (y) { if (!have[y]) header.push(y); });
+  var newYears = [];
+  years.forEach(function (y) { if (!have[y]) { header.push(y); newYears.push(y); } });
   ensureSize_(sh, Math.max(sh.getMaxRows(), head + 1), header.length, true);
   sh.getRange(head, 1, 1, header.length).setValues([header]).setFontWeight('bold').setBackground(COLORS.head).setFontColor(COLORS.headText);
   sh.setFrozenRows(head);
@@ -1126,6 +1130,19 @@ function ensureDataLayout_() {
     if (sh.getMaxRows() < start + add.length) sh.insertRowsAfter(sh.getMaxRows(), start + add.length - sh.getMaxRows());
     sh.getRange(start, 1, add.length, header.length).setValues(add);
   }
+  return { years: newYears, blocks: add.length / COUNTRIES.length };
+}
+
+/** First step of every download: adds a column for a new calendar year (and blocks for new indicators)
+ *  so new data is never skipped, then redraws the charts so they include the new year. */
+function prepareDownload_() {
+  var had = sh_(T.DATA).getLastRow() > L.CONTENT;
+  var added = ensureDataLayout_();
+  if (added.years.length && had) {
+    buildCharts_();
+    log_('download', 'Added year column(s) ' + added.years.join(', ') + ' to the Data tab.');
+  }
+  if (added.blocks) log_('download', 'Added ' + added.blocks + ' new indicator block(s) to the Data tab.');
 }
 
 /** Reads the whole Data tab into memory. */
@@ -1265,7 +1282,7 @@ function writeSampleData_() {
 // =====================================================================================
 function downloadSteps_() {
   var s = readSettings_();
-  var steps = [];
+  var steps = [{ fn: 'stepPrepareDownload' }];
   var wb = INDICATORS.filter(function (i) { return i.src === 'WB' || i.src === 'WGI'; }).map(function (i) { return i.id; });
   for (var k = 0; k < wb.length; k += 6) steps.push({ fn: 'stepWorldBank', arg: { ids: wb.slice(k, k + 6) } });
   var slugs = {};
@@ -2131,7 +2148,7 @@ function renderStart_() {
   C.blank();
   C.text('KEEPING IT UP TO DATE', 'h2');
   [
-    'Menu > 2. Download real data refreshes everything. Or switch on menu > Turn monthly automatic update ON / OFF.',
+    'Menu > 2. Download real data refreshes everything, from the start year to today. When a new calendar year begins it adds a column for that year by itself. Or switch on menu > Turn monthly automatic update ON / OFF.',
     'When you receive a new version of the code: open Extensions > Apps Script, replace all the code, save, reload the sheet, then menu > Update workbook to this code version. Your data, weights, settings and notes are kept.',
     'Menu > Run full audit checks that everything works. Version: ' + APP.version + '.'
   ].forEach(function (t) { C.text(t); });
@@ -2759,6 +2776,8 @@ function runAudit_() {
   // 3. Data
   var D = readData_(), lay = [];
   INDICATORS.forEach(function (ind) { var n = D.index[ind.id] ? Object.keys(D.index[ind.id]).length : 0; if (n !== COUNTRIES.length) lay.push(ind.id + ' (' + n + ' rows)'); });
+  var noCol = dataYears_().filter(function (y) { return !(y in D.yearCol); });
+  if (noCol.length) add('Year columns', 'WARN', 'The Data tab has no column for ' + noCol.join(', ') + '. Menu > 2. Download real data or Update workbook adds it.');
   add('Data tab layout', lay.length ? 'FAIL' : 'PASS', lay.length ? 'Indicators without 54 rows: ' + lay.join(', ') + '. Use menu > Update workbook.' :
     INDICATORS.length + ' indicators x ' + COUNTRIES.length + ' countries, years ' + D.years[0] + '-' + D.years[D.years.length - 1] + '.');
   var mode = dataMode_();

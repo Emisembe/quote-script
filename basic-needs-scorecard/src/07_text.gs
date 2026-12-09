@@ -136,7 +136,7 @@ function renderStart_() {
   C.blank();
   C.text('KEEPING IT UP TO DATE', 'h2');
   [
-    'Menu > 2. Download real data refreshes everything. Or switch on menu > Turn monthly automatic update ON / OFF.',
+    'Menu > 2. Download real data refreshes everything, from the start year to today. When a new calendar year begins it adds a column for that year by itself. Or switch on menu > Turn monthly automatic update ON / OFF.',
     'When you receive a new version of the code: open Extensions > Apps Script, replace all the code, save, reload the sheet, then menu > Update workbook to this code version. Your data, weights, settings and notes are kept.',
     'Menu > Run full audit checks that everything works. Version: ' + APP.version + '.'
   ].forEach(function (t) { C.text(t); });
