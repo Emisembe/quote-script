@@ -1086,6 +1086,27 @@ html.cart-locked { overflow: hidden; }
   .row-scroll .dcard-body { padding: 12px 14px 14px; }
   .row-scroll { grid-auto-columns: 72%; }
 }
+
+/* ---- event tickets (ticket box on event pages) */
+.ticket-box { scroll-margin-top: calc(66px + 16px); border-top: 4px solid $(accent.color); }
+.tix-types { display: grid; gap: 8px; margin: 0 0 14px; }
+.tix-type { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 12px 14px; border: 1px solid $(border.color); border-radius: 9px; background: #fff; cursor: pointer; }
+.tix-type:has(input:checked) { border-color: $(primary.color); box-shadow: 0 0 0 2px $(primary.color) inset; background: #F4F9F6; }
+.tix-type input { width: 18px; height: 18px; accent-color: $(primary.color); margin: 0; }
+.tix-type.is-off { opacity: .55; cursor: default; }
+.tix-name b { display: block; font-size: 15px; }
+.tix-name small { display: block; font-size: 12px; color: $(clay.color); font-weight: 700; margin-top: 2px; }
+.tix-price { font-weight: 800; color: $(primary.color); white-space: nowrap; }
+.tix-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; font-weight: 700; }
+.tix-total { margin-left: auto; font-size: 18px; color: $(primary.color); }
+.tix-go { width: 100%; margin-top: 12px; }
+.tix-form .news-consent { color: $(muted.color); }
+.tix-state { margin: 0; padding: 12px 14px; border-radius: 9px; background: #FFF3CD; color: #7A5800; font-weight: 700; }
+.tix-ref { font-family: Consolas, Menlo, monospace; font-size: 22px; font-weight: 800; color: $(primary.color); letter-spacing: 1px; }
+.tix-steps { margin: 8px 0 12px; padding-left: 22px; line-height: 1.55; list-style: decimal; }
+.tix-steps li { margin: 0 0 4px; }
+.tix-pay { width: 100%; }
+.dcard.has-tickets .dcard-actions .btn { width: 100%; }
 ]]></b:skin>
 <b:if cond='data:blog.url == data:blog.homepageUrl'>
 <style type='text/css'>.home-only { display: block; } .finder-band { margin-top: -64px; padding-top: 0; }</style>
@@ -2594,7 +2615,42 @@ Sun = So
 SKU = Art.-Nr.
 Book a time = Termin buchen
 Can I talk to someone from AfroKauf? = Kann ich mit jemandem von AfroKauf sprechen?
-for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = – für ein kostenloses Gespräch: AfroKauf kennenlernen, Ihre Shop-Seite einrichten, ein Interview in unserer Live-Show oder ein Branding-Tag in Ihrem Laden.]]></b:widget-setting>
+for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = – für ein kostenloses Gespräch: AfroKauf kennenlernen, Ihre Shop-Seite einrichten, ein Interview in unserer Live-Show oder ein Branding-Tag in Ihrem Laden.
+Buy tickets = Tickets kaufen
+Tickets = Tickets
+Loading tickets… = Tickets werden geladen…
+Tickets cannot be loaded right now. Please try again later. = Die Tickets können gerade nicht geladen werden. Bitte versuchen Sie es später noch einmal.
+Share on WhatsApp = Auf WhatsApp teilen
+Ticket sales start soon. = Der Ticketverkauf beginnt bald.
+Ticket sales are paused at the moment. = Der Ticketverkauf ist gerade pausiert.
+This event is cancelled. = Diese Veranstaltung ist abgesagt.
+Online ticket sales are closed. = Der Online-Ticketverkauf ist beendet.
+At the door = An der Abendkasse
+Sale ended = Verkauf beendet
+only = nur noch
+left = übrig
+Sold out online. = Online ausverkauft.
+Number of tickets = Anzahl Tickets
+Email (your tickets come here) = E-Mail (hierhin kommen Ihre Tickets)
+I agree that my details go to AfroKauf and the organiser to handle my tickets. = Ich bin einverstanden, dass meine Angaben an AfroKauf und den Veranstalter gehen, um meine Tickets abzuwickeln.
+Yes, tell me by email about future events of this organiser and AfroKauf (optional, you can stop it at any time). = Ja, informiert mich per E-Mail über künftige Veranstaltungen dieses Veranstalters und von AfroKauf (freiwillig, jederzeit abbestellbar).
+Get free tickets = Kostenlose Tickets holen
+Reserve tickets = Tickets reservieren
+You pay the organiser directly with PayPal. Your tickets are held for = Sie bezahlen den Veranstalter direkt mit PayPal. Ihre Tickets werden reserviert für
+hours = Stunden
+After the payment you get your tickets with a QR code by email. = Nach der Zahlung bekommen Sie Ihre Tickets mit QR-Code per E-Mail.
+Done! Your tickets are on their way. = Fertig! Ihre Tickets sind unterwegs.
+We sent them to = Wir haben sie geschickt an
+Show the QR code at the door. = Zeigen Sie den QR-Code am Eingang.
+Reserved! Now please pay. = Reserviert! Bitte jetzt bezahlen.
+Pay = Bezahlen Sie
+by = bis
+Tap the PayPal button. = Tippen Sie auf den PayPal-Knopf.
+Write your reservation number in the PayPal note: = Schreiben Sie Ihre Reservierungsnummer in die PayPal-Mitteilung:
+Choose "Goods and services", not "Friends and family". This protects you. = Wählen Sie „Waren und Dienstleistungen“, nicht „Freunde und Familie“. Das schützt Sie.
+Pay with PayPal = Mit PayPal bezahlen
+We also sent this to = Das haben wir auch geschickt an
+When the organiser sees your payment, your tickets come by email. = Sobald der Veranstalter Ihre Zahlung sieht, kommen Ihre Tickets per E-Mail.]]></b:widget-setting>
       </b:widget-settings>
       <b:includable id='main'>
         <div class='dir-lang'><data:content/></div>
@@ -2859,7 +2915,42 @@ Sun = dim
 SKU = Réf.
 Book a time = Prendre rendez-vous
 Can I talk to someone from AfroKauf? = Puis-je parler à quelqu’un d’AfroKauf ?
-for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = pour un échange gratuit : découvrir AfroKauf, créer votre page boutique, une interview dans notre émission en direct ou une journée image dans votre boutique.]]></b:widget-setting>
+for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = pour un échange gratuit : découvrir AfroKauf, créer votre page boutique, une interview dans notre émission en direct ou une journée image dans votre boutique.
+Buy tickets = Acheter des billets
+Tickets = Billets
+Loading tickets… = Chargement des billets…
+Tickets cannot be loaded right now. Please try again later. = Les billets ne peuvent pas être chargés pour le moment. Réessayez plus tard.
+Share on WhatsApp = Partager sur WhatsApp
+Ticket sales start soon. = La vente des billets commence bientôt.
+Ticket sales are paused at the moment. = La vente des billets est en pause pour le moment.
+This event is cancelled. = Cet événement est annulé.
+Online ticket sales are closed. = La vente de billets en ligne est terminée.
+At the door = À l’entrée
+Sale ended = Vente terminée
+only = plus que
+left = restants
+Sold out online. = Complet en ligne.
+Number of tickets = Nombre de billets
+Email (your tickets come here) = E-mail (vos billets arrivent ici)
+I agree that my details go to AfroKauf and the organiser to handle my tickets. = J’accepte que mes données soient transmises à AfroKauf et à l’organisateur pour gérer mes billets.
+Yes, tell me by email about future events of this organiser and AfroKauf (optional, you can stop it at any time). = Oui, informez-moi par e-mail des prochains événements de cet organisateur et d’AfroKauf (facultatif, résiliable à tout moment).
+Get free tickets = Obtenir des billets gratuits
+Reserve tickets = Réserver des billets
+You pay the organiser directly with PayPal. Your tickets are held for = Vous payez l’organisateur directement avec PayPal. Vos billets sont réservés pendant
+hours = heures
+After the payment you get your tickets with a QR code by email. = Après le paiement, vous recevez vos billets avec un QR code par e-mail.
+Done! Your tickets are on their way. = C’est fait ! Vos billets sont en route.
+We sent them to = Nous les avons envoyés à
+Show the QR code at the door. = Montrez le QR code à l’entrée.
+Reserved! Now please pay. = Réservé ! Merci de payer maintenant.
+Pay = Payez
+by = avant le
+Tap the PayPal button. = Appuyez sur le bouton PayPal.
+Write your reservation number in the PayPal note: = Écrivez votre numéro de réservation dans le message PayPal :
+Choose "Goods and services", not "Friends and family". This protects you. = Choisissez « Biens et services », pas « Amis et famille ». Cela vous protège.
+Pay with PayPal = Payer avec PayPal
+We also sent this to = Nous l’avons aussi envoyé à
+When the organiser sees your payment, your tickets come by email. = Dès que l’organisateur voit votre paiement, vos billets arrivent par e-mail.]]></b:widget-setting>
       </b:widget-settings>
       <b:includable id='main'>
         <div class='dir-lang'><data:content/></div>
@@ -3124,7 +3215,42 @@ Sun = Jumapili
 SKU = SKU
 Book a time = Weka miadi
 Can I talk to someone from AfroKauf? = Je, naweza kuzungumza na mtu wa AfroKauf?
-for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = kwa mazungumzo ya bure: kuifahamu AfroKauf, kuandaa ukurasa wa duka lako, mahojiano kwenye kipindi chetu cha moja kwa moja au siku ya chapa dukani kwako.]]></b:widget-setting>
+for a free call: getting to know AfroKauf, setting up your shop page, an interview on our live show or a branding day in your shop. = kwa mazungumzo ya bure: kuifahamu AfroKauf, kuandaa ukurasa wa duka lako, mahojiano kwenye kipindi chetu cha moja kwa moja au siku ya chapa dukani kwako.
+Buy tickets = Nunua tiketi
+Tickets = Tiketi
+Loading tickets… = Inapakia tiketi…
+Tickets cannot be loaded right now. Please try again later. = Tiketi haziwezi kupakiwa sasa. Tafadhali jaribu tena baadaye.
+Share on WhatsApp = Shiriki kwenye WhatsApp
+Ticket sales start soon. = Uuzaji wa tiketi utaanza hivi karibuni.
+Ticket sales are paused at the moment. = Uuzaji wa tiketi umesimamishwa kwa sasa.
+This event is cancelled. = Tukio hili limefutwa.
+Online ticket sales are closed. = Uuzaji wa tiketi mtandaoni umefungwa.
+At the door = Mlangoni
+Sale ended = Mauzo yamekwisha
+only = zimebaki
+left = tu
+Sold out online. = Zimeisha mtandaoni.
+Number of tickets = Idadi ya tiketi
+Email (your tickets come here) = Barua pepe (tiketi zako zitakuja hapa)
+I agree that my details go to AfroKauf and the organiser to handle my tickets. = Ninakubali taarifa zangu zipelekwe kwa AfroKauf na mwandaaji ili kushughulikia tiketi zangu.
+Yes, tell me by email about future events of this organiser and AfroKauf (optional, you can stop it at any time). = Ndiyo, nijulishe kwa barua pepe kuhusu matukio yajayo ya mwandaaji huyu na AfroKauf (si lazima, unaweza kusitisha wakati wowote).
+Get free tickets = Pata tiketi za bure
+Reserve tickets = Hifadhi tiketi
+You pay the organiser directly with PayPal. Your tickets are held for = Unamlipa mwandaaji moja kwa moja kwa PayPal. Tiketi zako zinahifadhiwa kwa
+hours = saa
+After the payment you get your tickets with a QR code by email. = Baada ya malipo utapata tiketi zako zenye msimbo wa QR kwa barua pepe.
+Done! Your tickets are on their way. = Imekamilika! Tiketi zako ziko njiani.
+We sent them to = Tumezituma kwa
+Show the QR code at the door. = Onyesha msimbo wa QR mlangoni.
+Reserved! Now please pay. = Imehifadhiwa! Sasa tafadhali lipa.
+Pay = Lipa
+by = kabla ya
+Tap the PayPal button. = Gusa kitufe cha PayPal.
+Write your reservation number in the PayPal note: = Andika namba yako ya kuhifadhi kwenye ujumbe wa PayPal:
+Choose "Goods and services", not "Friends and family". This protects you. = Chagua "Bidhaa na huduma", si "Marafiki na familia". Hii inakulinda.
+Pay with PayPal = Lipa kwa PayPal
+We also sent this to = Tumetuma hii pia kwa
+When the organiser sees your payment, your tickets come by email. = Mwandaaji akiona malipo yako, tiketi zako zitakuja kwa barua pepe.]]></b:widget-setting>
       </b:widget-settings>
       <b:includable id='main'>
         <div class='dir-lang'><data:content/></div>
@@ -4393,7 +4519,11 @@ for a free call: getting to know AfroKauf, setting up your shop page, an intervi
         place: b.getAttribute('data-place') || '',
         city: b.getAttribute('data-city') || '',
         price: b.getAttribute('data-price') || '',
-        register: safeUrl(b.getAttribute('data-register'))
+        register: safeUrl(b.getAttribute('data-register')),
+        // sold through AfroKauf tickets (the CRM sheet): data-event-id="EV0042" data-tickets="yes"
+        eventId: /^EV\d{4,}$/.test(b.getAttribute('data-event-id') || '') ? b.getAttribute('data-event-id') : '',
+        tickets: /^(yes|ja|oui|1)$/i.test(b.getAttribute('data-tickets') || ''),
+        organiser: b.getAttribute('data-organiser') || ''
       };
     }
     return null;
@@ -4524,6 +4654,7 @@ for a free call: getting to know AfroKauf, setting up your shop page, an intervi
     for (var i = 0; i < item.labels.length; i++) if (norm(item.labels[i]) === norm(SET.featured)) return true;
     return false;
   }
+  function todayStart() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
   function eventDate(info) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(info && info.date || '');
     return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
@@ -4612,6 +4743,12 @@ for a free call: getting to know AfroKauf, setting up your shop page, an intervi
         meta.appendChild(el('span', null, bits.join(' · ')));
       }
       if (extra && info.price) extra.appendChild(el('p', 'dcard-meta', info.price));
+      if (extra && info.eventId && info.tickets && (!d || d >= todayStart())) {
+        var acts = el('div', 'dcard-actions');
+        acts.appendChild(link(t('Buy tickets'), item.url.split('#')[0] + '#tickets', 'btn btn-primary btn-sm'));
+        extra.appendChild(acts);
+        card.classList.add('has-tickets');
+      }
       return;
     }
 
@@ -5169,6 +5306,8 @@ for a free call: getting to know AfroKauf, setting up your shop page, an intervi
     }
     if (actions.children.length) c.appendChild(actions);
     wrap.appendChild(c);
+    var box = info.eventId && info.tickets && SET.crm ? ticketBox(info, name, url) : null;   // shop.js
+    if (box) wrap.appendChild(box);
     panel.appendChild(wrap);
 
     if (d) {
@@ -5182,6 +5321,8 @@ for a free call: getting to know AfroKauf, setting up your shop page, an intervi
       };
       if (times) ld.endDate = ymd + 'T' + times[2].replace('.', ':');
       if (image) ld.image = image;
+      if (info.organiser) ld.organizer = { '@type': 'Organization', name: info.organiser };
+      if (box) ld.offers = { '@type': 'Offer', url: url + '#tickets', priceCurrency: 'EUR', price: (num(info.price) || 0).toFixed(2), availability: 'https://schema.org/InStock' };
       addJsonLd(ld);
     }
   }
@@ -5511,7 +5652,8 @@ for a free call: getting to know AfroKauf, setting up your shop page, an intervi
       var max = parseInt(node.getAttribute('data-max'), 10) || 8;
       fetchFeed(label, kind === 'posts' ? max : 60, 1).then(function (items) {
         items = items.filter(function (it) {
-          if (kind === 'products') return it.info && it.info.type === 'product';
+          if (kind === 'products') return it.info && (it.info.type === 'product' ||   // ticketed events are sold in the shop too
+            (it.info.type === 'event' && it.info.eventId && it.info.tickets && eventDate(it.info) >= todayStart()));
           if (kind === 'shops') return it.info && it.info.type === 'shop';
           return true;
         });
@@ -5974,6 +6116,147 @@ for a free call: getting to know AfroKauf, setting up your shop page, an intervi
       done.appendChild(el('p', null, g.shop + ' ' + t('confirms your order on WhatsApp. You pay when you pick it up.')));
     }
     renderDrawer(done);
+  }
+
+  // ---- event tickets (sold for organisers; the CRM sheet keeps every ticket, see signup/Events.gs)
+  // The event post has <div class="event-info" data-event-id="EV0042" data-tickets="yes" …>.
+  // Buyers reserve here, pay the organiser directly with PayPal, and get tickets with a QR code by email.
+  function ticketSource() {
+    var s = storage('sessionStorage'), m = /[?&]from=([\w-]{1,30})/.exec(location.search);
+    if (m && s) s.setItem('akFrom', m[1].toLowerCase());
+    return (m && m[1].toLowerCase()) || (s && s.getItem('akFrom')) || (doc.referrer && doc.referrer.indexOf(location.host) < 0 && /\w/.test(doc.referrer) ? 'link' : 'website');
+  }
+  function ticketBox(info, name, url) {
+    var box = el('section', 'panel-card ticket-box');
+    box.id = 'tickets';
+    box.appendChild(el('h2', null, t('Tickets')));
+    var body = el('div', 'tix-body');
+    body.appendChild(el('p', 'panel-small', t('Loading tickets…')));
+    box.appendChild(body);
+    var source = ticketSource();
+    postCrm({ kind: 'ev-info', event: info.eventId }).then(function (ev) { drawTickets(body, ev, info, name, url, source); })
+      .catch(function () { body.textContent = ''; body.appendChild(el('p', 'panel-small', t('Tickets cannot be loaded right now. Please try again later.'))); });
+    if (location.hash === '#tickets') setTimeout(function () { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
+    return box;
+  }
+  function drawTickets(body, ev, info, name, url, source) {
+    body.textContent = '';
+    var share = function () {
+      return link(t('Share on WhatsApp'), 'https://wa.me/?text=' + encodeURIComponent(name + '\n' + url + '?from=whatsapp'), 'btn btn-whatsapp', true);
+    };
+    if (ev.state !== 'open') {
+      var why = { soon: 'Ticket sales start soon.', paused: 'Ticket sales are paused at the moment.', cancelled: 'This event is cancelled.' }[ev.state] || 'Online ticket sales are closed.';
+      body.appendChild(el('p', 'tix-state', t(why)));
+      if (ev.door && ev.state === 'closed') body.appendChild(el('p', 'panel-small', t('At the door') + ': ' + ev.door));
+      return;
+    }
+    var f = el('form', 'tix-form');
+    f.noValidate = true;
+    var list = el('div', 'tix-types'), chosen = null, firstOpen = null;
+    ev.types.forEach(function (tp, i) {
+      var row = el('label', 'tix-type' + (tp.available ? '' : ' is-off'));
+      var r = el('input'); r.type = 'radio'; r.name = 'type'; r.value = tp.name; r.disabled = !tp.available;
+      if (tp.available && !firstOpen) { firstOpen = r; r.checked = true; chosen = tp; }
+      r.addEventListener('change', function () { chosen = tp; qtyMax(); sum(); });
+      row.appendChild(r);
+      var txt = el('span', 'tix-name');
+      txt.appendChild(el('b', null, tp.name));
+      var small = [];
+      if (tp.note) small.push(tp.note);
+      if (tp.ended) small.push(t('Sale ended'));
+      else if (tp.soldOut) small.push(t('Sold out'));
+      else {
+        if (tp.until) small.push(t('until') + ' ' + new Date(tp.until + 'T12:00:00').toLocaleDateString(SET.lang, { day: 'numeric', month: 'short' }));
+        if (tp.left <= 10) small.push(t('only') + ' ' + tp.left + ' ' + t('left'));
+      }
+      if (small.length) txt.appendChild(el('small', null, small.join(' · ')));
+      row.appendChild(txt);
+      row.appendChild(el('span', 'tix-price', tp.price ? money(tp.price) : t('Free')));
+      list.appendChild(row);
+    });
+    f.appendChild(list);
+    if (!firstOpen) {
+      body.appendChild(f);
+      body.appendChild(el('p', 'tix-state', t('Sold out online.') + (ev.door ? ' ' + t('At the door') + ': ' + ev.door : '')));
+      return;
+    }
+    var qrow = el('div', 'tix-qty');
+    qrow.appendChild(el('span', null, t('Number of tickets')));
+    var qty = el('div', 'qty');
+    var minus = el('button', 'qty-btn', '−'), plus = el('button', 'qty-btn', '+'), val = el('input', 'qty-val');
+    minus.type = plus.type = 'button'; minus.setAttribute('aria-label', t('Less')); plus.setAttribute('aria-label', t('More'));
+    val.type = 'number'; val.min = '1'; val.value = '1'; val.setAttribute('aria-label', t('Quantity'));
+    var max = function () { return Math.max(1, Math.min(ev.max || 10, chosen ? chosen.left : 1)); };
+    var qtyMax = function () { val.max = String(max()); if ((parseInt(val.value, 10) || 1) > max()) val.value = String(max()); };
+    minus.addEventListener('click', function () { val.value = Math.max(1, (parseInt(val.value, 10) || 1) - 1); sum(); });
+    plus.addEventListener('click', function () { val.value = Math.min(max(), (parseInt(val.value, 10) || 1) + 1); sum(); });
+    val.addEventListener('input', sum);
+    qty.appendChild(minus); qty.appendChild(val); qty.appendChild(plus);
+    qrow.appendChild(qty);
+    var totalEl = el('strong', 'tix-total');
+    qrow.appendChild(totalEl);
+    f.appendChild(qrow);
+    function sum() { var n = Math.max(1, Math.min(max(), parseInt(val.value, 10) || 1)); totalEl.textContent = chosen && chosen.price ? t('Total') + ' ' + money(chosen.price * n) : t('Free'); }
+    qtyMax(); sum();
+    f.appendChild(field('Your name', 'text', 'name', true));
+    f.appendChild(field('Email (your tickets come here)', 'email', 'email', true));
+    f.appendChild(field('Phone', 'tel', 'phone', false));
+    var trap = el('input'); trap.name = 'company2'; trap.className = 'news-trap'; trap.tabIndex = -1; trap.autocomplete = 'off'; trap.setAttribute('aria-hidden', 'true');
+    f.appendChild(trap);
+    var consent = el('label', 'news-consent'), cb = el('input');
+    cb.type = 'checkbox';
+    consent.appendChild(cb);
+    var cs = el('span', null, t('I agree that my details go to AfroKauf and the organiser to handle my tickets.') + ' ');
+    cs.appendChild(link(t('Privacy'), '/p/datenschutz.html'));
+    consent.appendChild(cs);
+    f.appendChild(consent);
+    var mk = el('label', 'news-consent'), mb = el('input');
+    mb.type = 'checkbox';
+    mk.appendChild(mb);
+    mk.appendChild(el('span', null, t('Yes, tell me by email about future events of this organiser and AfroKauf (optional, you can stop it at any time).')));
+    f.appendChild(mk);
+    var msg = el('p', 'cart-msg'); msg.setAttribute('role', 'alert');
+    f.appendChild(msg);
+    var btn = el('button', 'btn btn-primary tix-go', ev.free ? t('Get free tickets') : t('Reserve tickets'));
+    btn.type = 'submit';
+    f.appendChild(btn);
+    if (!ev.free) f.appendChild(el('p', 'panel-small', t('You pay the organiser directly with PayPal. Your tickets are held for') + ' ' + (ev.holdHours || 48) + ' ' + t('hours') + '. ' + t('After the payment you get your tickets with a QR code by email.')));
+    body.appendChild(f);
+    var v = function (n) { return (f.elements[n] && f.elements[n].value || '').trim(); };
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = !v('name') ? t('Please write your name.') : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email')) ? t('Please check the email address.') : !cb.checked ? t('Please tick the box to agree.') : '';
+      if (err) { msg.textContent = err; return; }
+      btn.disabled = true; msg.textContent = ''; btn.textContent = t('Sending...');
+      postCrm({ kind: 'ev-reserve', event: ev.id, type: chosen.name, qty: Math.max(1, Math.min(max(), parseInt(val.value, 10) || 1)), name: v('name'), email: v('email'),
+        phone: v('phone'), consent: true, marketing: mb.checked, company2: trap.value, language: SET.lang || '', source: source, page_url: url })
+        .then(function (res) { body.textContent = ''; body.appendChild(ticketDone(res, v('email'), share)); body.scrollIntoView({ behavior: 'smooth', block: 'start' }); })
+        .catch(function (e2) {
+          btn.disabled = false; btn.textContent = ev.free ? t('Get free tickets') : t('Reserve tickets');
+          msg.textContent = (e2 && e2.message && e2.message !== 'error' && !/fetch/i.test(e2.message) ? e2.message : t('Sorry, that did not work. Please try again later.'));
+        });
+    });
+  }
+  function ticketDone(res, email, share) {
+    var d = el('div', 'cart-done tix-done');
+    if (res.free) {
+      d.appendChild(el('h3', null, t('Done! Your tickets are on their way.')));
+      d.appendChild(el('p', null, t('We sent them to') + ' ' + email + '. ' + t('Show the QR code at the door.')));
+    } else {
+      d.appendChild(el('h3', null, t('Reserved! Now please pay.')));
+      d.appendChild(el('p', 'tix-ref', res.ref));
+      d.appendChild(el('p', null, t('Pay') + ' ' + money(res.total) + ' ' + t('by') + ' ' + res.payBy + '.'));
+      var steps = el('ol', 'tix-steps');
+      [t('Tap the PayPal button.'), t('Write your reservation number in the PayPal note:') + ' ' + res.ref,
+        t('Choose "Goods and services", not "Friends and family". This protects you.')].forEach(function (s) { steps.appendChild(el('li', null, s)); });
+      d.appendChild(steps);
+      if (res.payUrl) d.appendChild(link(t('Pay with PayPal') + ' · ' + money(res.total), res.payUrl, 'btn btn-primary tix-pay', true));
+      d.appendChild(el('p', 'panel-small', t('We also sent this to') + ' ' + email + '. ' + t('When the organiser sees your payment, your tickets come by email.')));
+    }
+    var a = el('div', 'panel-actions'); a.style.marginTop = '12px';
+    a.appendChild(share());
+    d.appendChild(a);
+    return d;
   }
 
   initSlides();

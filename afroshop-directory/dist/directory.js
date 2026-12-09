@@ -431,7 +431,11 @@
         place: b.getAttribute('data-place') || '',
         city: b.getAttribute('data-city') || '',
         price: b.getAttribute('data-price') || '',
-        register: safeUrl(b.getAttribute('data-register'))
+        register: safeUrl(b.getAttribute('data-register')),
+        // sold through AfroKauf tickets (the CRM sheet): data-event-id="EV0042" data-tickets="yes"
+        eventId: /^EV\d{4,}$/.test(b.getAttribute('data-event-id') || '') ? b.getAttribute('data-event-id') : '',
+        tickets: /^(yes|ja|oui|1)$/i.test(b.getAttribute('data-tickets') || ''),
+        organiser: b.getAttribute('data-organiser') || ''
       };
     }
     return null;
@@ -562,6 +566,7 @@
     for (var i = 0; i < item.labels.length; i++) if (norm(item.labels[i]) === norm(SET.featured)) return true;
     return false;
   }
+  function todayStart() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
   function eventDate(info) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(info && info.date || '');
     return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
@@ -650,6 +655,12 @@
         meta.appendChild(el('span', null, bits.join(' · ')));
       }
       if (extra && info.price) extra.appendChild(el('p', 'dcard-meta', info.price));
+      if (extra && info.eventId && info.tickets && (!d || d >= todayStart())) {
+        var acts = el('div', 'dcard-actions');
+        acts.appendChild(link(t('Buy tickets'), item.url.split('#')[0] + '#tickets', 'btn btn-primary btn-sm'));
+        extra.appendChild(acts);
+        card.classList.add('has-tickets');
+      }
       return;
     }
 
@@ -1207,6 +1218,8 @@
     }
     if (actions.children.length) c.appendChild(actions);
     wrap.appendChild(c);
+    var box = info.eventId && info.tickets && SET.crm ? ticketBox(info, name, url) : null;   // shop.js
+    if (box) wrap.appendChild(box);
     panel.appendChild(wrap);
 
     if (d) {
@@ -1220,6 +1233,8 @@
       };
       if (times) ld.endDate = ymd + 'T' + times[2].replace('.', ':');
       if (image) ld.image = image;
+      if (info.organiser) ld.organizer = { '@type': 'Organization', name: info.organiser };
+      if (box) ld.offers = { '@type': 'Offer', url: url + '#tickets', priceCurrency: 'EUR', price: (num(info.price) || 0).toFixed(2), availability: 'https://schema.org/InStock' };
       addJsonLd(ld);
     }
   }
@@ -1549,7 +1564,8 @@
       var max = parseInt(node.getAttribute('data-max'), 10) || 8;
       fetchFeed(label, kind === 'posts' ? max : 60, 1).then(function (items) {
         items = items.filter(function (it) {
-          if (kind === 'products') return it.info && it.info.type === 'product';
+          if (kind === 'products') return it.info && (it.info.type === 'product' ||   // ticketed events are sold in the shop too
+            (it.info.type === 'event' && it.info.eventId && it.info.tickets && eventDate(it.info) >= todayStart()));
           if (kind === 'shops') return it.info && it.info.type === 'shop';
           return true;
         });
@@ -2012,6 +2028,147 @@
       done.appendChild(el('p', null, g.shop + ' ' + t('confirms your order on WhatsApp. You pay when you pick it up.')));
     }
     renderDrawer(done);
+  }
+
+  // ---- event tickets (sold for organisers; the CRM sheet keeps every ticket, see signup/Events.gs)
+  // The event post has <div class="event-info" data-event-id="EV0042" data-tickets="yes" …>.
+  // Buyers reserve here, pay the organiser directly with PayPal, and get tickets with a QR code by email.
+  function ticketSource() {
+    var s = storage('sessionStorage'), m = /[?&]from=([\w-]{1,30})/.exec(location.search);
+    if (m && s) s.setItem('akFrom', m[1].toLowerCase());
+    return (m && m[1].toLowerCase()) || (s && s.getItem('akFrom')) || (doc.referrer && doc.referrer.indexOf(location.host) < 0 && /\w/.test(doc.referrer) ? 'link' : 'website');
+  }
+  function ticketBox(info, name, url) {
+    var box = el('section', 'panel-card ticket-box');
+    box.id = 'tickets';
+    box.appendChild(el('h2', null, t('Tickets')));
+    var body = el('div', 'tix-body');
+    body.appendChild(el('p', 'panel-small', t('Loading tickets…')));
+    box.appendChild(body);
+    var source = ticketSource();
+    postCrm({ kind: 'ev-info', event: info.eventId }).then(function (ev) { drawTickets(body, ev, info, name, url, source); })
+      .catch(function () { body.textContent = ''; body.appendChild(el('p', 'panel-small', t('Tickets cannot be loaded right now. Please try again later.'))); });
+    if (location.hash === '#tickets') setTimeout(function () { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
+    return box;
+  }
+  function drawTickets(body, ev, info, name, url, source) {
+    body.textContent = '';
+    var share = function () {
+      return link(t('Share on WhatsApp'), 'https://wa.me/?text=' + encodeURIComponent(name + '\n' + url + '?from=whatsapp'), 'btn btn-whatsapp', true);
+    };
+    if (ev.state !== 'open') {
+      var why = { soon: 'Ticket sales start soon.', paused: 'Ticket sales are paused at the moment.', cancelled: 'This event is cancelled.' }[ev.state] || 'Online ticket sales are closed.';
+      body.appendChild(el('p', 'tix-state', t(why)));
+      if (ev.door && ev.state === 'closed') body.appendChild(el('p', 'panel-small', t('At the door') + ': ' + ev.door));
+      return;
+    }
+    var f = el('form', 'tix-form');
+    f.noValidate = true;
+    var list = el('div', 'tix-types'), chosen = null, firstOpen = null;
+    ev.types.forEach(function (tp, i) {
+      var row = el('label', 'tix-type' + (tp.available ? '' : ' is-off'));
+      var r = el('input'); r.type = 'radio'; r.name = 'type'; r.value = tp.name; r.disabled = !tp.available;
+      if (tp.available && !firstOpen) { firstOpen = r; r.checked = true; chosen = tp; }
+      r.addEventListener('change', function () { chosen = tp; qtyMax(); sum(); });
+      row.appendChild(r);
+      var txt = el('span', 'tix-name');
+      txt.appendChild(el('b', null, tp.name));
+      var small = [];
+      if (tp.note) small.push(tp.note);
+      if (tp.ended) small.push(t('Sale ended'));
+      else if (tp.soldOut) small.push(t('Sold out'));
+      else {
+        if (tp.until) small.push(t('until') + ' ' + new Date(tp.until + 'T12:00:00').toLocaleDateString(SET.lang, { day: 'numeric', month: 'short' }));
+        if (tp.left <= 10) small.push(t('only') + ' ' + tp.left + ' ' + t('left'));
+      }
+      if (small.length) txt.appendChild(el('small', null, small.join(' · ')));
+      row.appendChild(txt);
+      row.appendChild(el('span', 'tix-price', tp.price ? money(tp.price) : t('Free')));
+      list.appendChild(row);
+    });
+    f.appendChild(list);
+    if (!firstOpen) {
+      body.appendChild(f);
+      body.appendChild(el('p', 'tix-state', t('Sold out online.') + (ev.door ? ' ' + t('At the door') + ': ' + ev.door : '')));
+      return;
+    }
+    var qrow = el('div', 'tix-qty');
+    qrow.appendChild(el('span', null, t('Number of tickets')));
+    var qty = el('div', 'qty');
+    var minus = el('button', 'qty-btn', '−'), plus = el('button', 'qty-btn', '+'), val = el('input', 'qty-val');
+    minus.type = plus.type = 'button'; minus.setAttribute('aria-label', t('Less')); plus.setAttribute('aria-label', t('More'));
+    val.type = 'number'; val.min = '1'; val.value = '1'; val.setAttribute('aria-label', t('Quantity'));
+    var max = function () { return Math.max(1, Math.min(ev.max || 10, chosen ? chosen.left : 1)); };
+    var qtyMax = function () { val.max = String(max()); if ((parseInt(val.value, 10) || 1) > max()) val.value = String(max()); };
+    minus.addEventListener('click', function () { val.value = Math.max(1, (parseInt(val.value, 10) || 1) - 1); sum(); });
+    plus.addEventListener('click', function () { val.value = Math.min(max(), (parseInt(val.value, 10) || 1) + 1); sum(); });
+    val.addEventListener('input', sum);
+    qty.appendChild(minus); qty.appendChild(val); qty.appendChild(plus);
+    qrow.appendChild(qty);
+    var totalEl = el('strong', 'tix-total');
+    qrow.appendChild(totalEl);
+    f.appendChild(qrow);
+    function sum() { var n = Math.max(1, Math.min(max(), parseInt(val.value, 10) || 1)); totalEl.textContent = chosen && chosen.price ? t('Total') + ' ' + money(chosen.price * n) : t('Free'); }
+    qtyMax(); sum();
+    f.appendChild(field('Your name', 'text', 'name', true));
+    f.appendChild(field('Email (your tickets come here)', 'email', 'email', true));
+    f.appendChild(field('Phone', 'tel', 'phone', false));
+    var trap = el('input'); trap.name = 'company2'; trap.className = 'news-trap'; trap.tabIndex = -1; trap.autocomplete = 'off'; trap.setAttribute('aria-hidden', 'true');
+    f.appendChild(trap);
+    var consent = el('label', 'news-consent'), cb = el('input');
+    cb.type = 'checkbox';
+    consent.appendChild(cb);
+    var cs = el('span', null, t('I agree that my details go to AfroKauf and the organiser to handle my tickets.') + ' ');
+    cs.appendChild(link(t('Privacy'), '/p/datenschutz.html'));
+    consent.appendChild(cs);
+    f.appendChild(consent);
+    var mk = el('label', 'news-consent'), mb = el('input');
+    mb.type = 'checkbox';
+    mk.appendChild(mb);
+    mk.appendChild(el('span', null, t('Yes, tell me by email about future events of this organiser and AfroKauf (optional, you can stop it at any time).')));
+    f.appendChild(mk);
+    var msg = el('p', 'cart-msg'); msg.setAttribute('role', 'alert');
+    f.appendChild(msg);
+    var btn = el('button', 'btn btn-primary tix-go', ev.free ? t('Get free tickets') : t('Reserve tickets'));
+    btn.type = 'submit';
+    f.appendChild(btn);
+    if (!ev.free) f.appendChild(el('p', 'panel-small', t('You pay the organiser directly with PayPal. Your tickets are held for') + ' ' + (ev.holdHours || 48) + ' ' + t('hours') + '. ' + t('After the payment you get your tickets with a QR code by email.')));
+    body.appendChild(f);
+    var v = function (n) { return (f.elements[n] && f.elements[n].value || '').trim(); };
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = !v('name') ? t('Please write your name.') : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email')) ? t('Please check the email address.') : !cb.checked ? t('Please tick the box to agree.') : '';
+      if (err) { msg.textContent = err; return; }
+      btn.disabled = true; msg.textContent = ''; btn.textContent = t('Sending...');
+      postCrm({ kind: 'ev-reserve', event: ev.id, type: chosen.name, qty: Math.max(1, Math.min(max(), parseInt(val.value, 10) || 1)), name: v('name'), email: v('email'),
+        phone: v('phone'), consent: true, marketing: mb.checked, company2: trap.value, language: SET.lang || '', source: source, page_url: url })
+        .then(function (res) { body.textContent = ''; body.appendChild(ticketDone(res, v('email'), share)); body.scrollIntoView({ behavior: 'smooth', block: 'start' }); })
+        .catch(function (e2) {
+          btn.disabled = false; btn.textContent = ev.free ? t('Get free tickets') : t('Reserve tickets');
+          msg.textContent = (e2 && e2.message && e2.message !== 'error' && !/fetch/i.test(e2.message) ? e2.message : t('Sorry, that did not work. Please try again later.'));
+        });
+    });
+  }
+  function ticketDone(res, email, share) {
+    var d = el('div', 'cart-done tix-done');
+    if (res.free) {
+      d.appendChild(el('h3', null, t('Done! Your tickets are on their way.')));
+      d.appendChild(el('p', null, t('We sent them to') + ' ' + email + '. ' + t('Show the QR code at the door.')));
+    } else {
+      d.appendChild(el('h3', null, t('Reserved! Now please pay.')));
+      d.appendChild(el('p', 'tix-ref', res.ref));
+      d.appendChild(el('p', null, t('Pay') + ' ' + money(res.total) + ' ' + t('by') + ' ' + res.payBy + '.'));
+      var steps = el('ol', 'tix-steps');
+      [t('Tap the PayPal button.'), t('Write your reservation number in the PayPal note:') + ' ' + res.ref,
+        t('Choose "Goods and services", not "Friends and family". This protects you.')].forEach(function (s) { steps.appendChild(el('li', null, s)); });
+      d.appendChild(steps);
+      if (res.payUrl) d.appendChild(link(t('Pay with PayPal') + ' · ' + money(res.total), res.payUrl, 'btn btn-primary tix-pay', true));
+      d.appendChild(el('p', 'panel-small', t('We also sent this to') + ' ' + email + '. ' + t('When the organiser sees your payment, your tickets come by email.')));
+    }
+    var a = el('div', 'panel-actions'); a.style.marginTop = '12px';
+    a.appendChild(share());
+    d.appendChild(a);
+    return d;
   }
 
   initSlides();

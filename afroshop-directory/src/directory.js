@@ -275,7 +275,11 @@
         place: b.getAttribute('data-place') || '',
         city: b.getAttribute('data-city') || '',
         price: b.getAttribute('data-price') || '',
-        register: safeUrl(b.getAttribute('data-register'))
+        register: safeUrl(b.getAttribute('data-register')),
+        // sold through AfroKauf tickets (the CRM sheet): data-event-id="EV0042" data-tickets="yes"
+        eventId: /^EV\d{4,}$/.test(b.getAttribute('data-event-id') || '') ? b.getAttribute('data-event-id') : '',
+        tickets: /^(yes|ja|oui|1)$/i.test(b.getAttribute('data-tickets') || ''),
+        organiser: b.getAttribute('data-organiser') || ''
       };
     }
     return null;
@@ -406,6 +410,7 @@
     for (var i = 0; i < item.labels.length; i++) if (norm(item.labels[i]) === norm(SET.featured)) return true;
     return false;
   }
+  function todayStart() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
   function eventDate(info) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(info && info.date || '');
     return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
@@ -494,6 +499,12 @@
         meta.appendChild(el('span', null, bits.join(' · ')));
       }
       if (extra && info.price) extra.appendChild(el('p', 'dcard-meta', info.price));
+      if (extra && info.eventId && info.tickets && (!d || d >= todayStart())) {
+        var acts = el('div', 'dcard-actions');
+        acts.appendChild(link(t('Buy tickets'), item.url.split('#')[0] + '#tickets', 'btn btn-primary btn-sm'));
+        extra.appendChild(acts);
+        card.classList.add('has-tickets');
+      }
       return;
     }
 
@@ -1051,6 +1062,8 @@
     }
     if (actions.children.length) c.appendChild(actions);
     wrap.appendChild(c);
+    var box = info.eventId && info.tickets && SET.crm ? ticketBox(info, name, url) : null;   // shop.js
+    if (box) wrap.appendChild(box);
     panel.appendChild(wrap);
 
     if (d) {
@@ -1064,6 +1077,8 @@
       };
       if (times) ld.endDate = ymd + 'T' + times[2].replace('.', ':');
       if (image) ld.image = image;
+      if (info.organiser) ld.organizer = { '@type': 'Organization', name: info.organiser };
+      if (box) ld.offers = { '@type': 'Offer', url: url + '#tickets', priceCurrency: 'EUR', price: (num(info.price) || 0).toFixed(2), availability: 'https://schema.org/InStock' };
       addJsonLd(ld);
     }
   }

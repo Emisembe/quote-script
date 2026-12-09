@@ -1068,3 +1068,24 @@ html.cart-locked { overflow: hidden; }
   .row-scroll .dcard-body { padding: 12px 14px 14px; }
   .row-scroll { grid-auto-columns: 72%; }
 }
+
+/* ---- event tickets (ticket box on event pages) */
+.ticket-box { scroll-margin-top: calc(66px + 16px); border-top: 4px solid #E9A23B; }
+.tix-types { display: grid; gap: 8px; margin: 0 0 14px; }
+.tix-type { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 12px 14px; border: 1px solid #E6DCCB; border-radius: 9px; background: #fff; cursor: pointer; }
+.tix-type:has(input:checked) { border-color: #0E4D3A; box-shadow: 0 0 0 2px #0E4D3A inset; background: #F4F9F6; }
+.tix-type input { width: 18px; height: 18px; accent-color: #0E4D3A; margin: 0; }
+.tix-type.is-off { opacity: .55; cursor: default; }
+.tix-name b { display: block; font-size: 15px; }
+.tix-name small { display: block; font-size: 12px; color: #C4552D; font-weight: 700; margin-top: 2px; }
+.tix-price { font-weight: 800; color: #0E4D3A; white-space: nowrap; }
+.tix-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; font-weight: 700; }
+.tix-total { margin-left: auto; font-size: 18px; color: #0E4D3A; }
+.tix-go { width: 100%; margin-top: 12px; }
+.tix-form .news-consent { color: #646A63; }
+.tix-state { margin: 0; padding: 12px 14px; border-radius: 9px; background: #FFF3CD; color: #7A5800; font-weight: 700; }
+.tix-ref { font-family: Consolas, Menlo, monospace; font-size: 22px; font-weight: 800; color: #0E4D3A; letter-spacing: 1px; }
+.tix-steps { margin: 8px 0 12px; padding-left: 22px; line-height: 1.55; list-style: decimal; }
+.tix-steps li { margin: 0 0 4px; }
+.tix-pay { width: 100%; }
+.dcard.has-tickets .dcard-actions .btn { width: 100%; }

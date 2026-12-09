@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
 
     private fun connect(reply: JavaScriptReplyProxy, id: String, raw: String) {
         val url = raw.trim()
-        if (!SHOP_URL.matches(url)) { answer(reply, id, fail("This is not a Shop Manager address. It starts with https://script.google.com/macros/s/ and ends with /exec.")); return }
+        if (!SHOP_URL.matches(url)) { answer(reply, id, fail("This is not a Shop Manager address or an AfroKauf door-check link. It starts with https://script.google.com/macros/s/.")); return }
         prefs.edit().putString("url", url).apply()
         answer(reply, id, JSONObject().put("ok", true))
         web.post { web.clearHistory(); web.loadUrl(url) }
@@ -208,8 +208,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val LOCAL_HOST = "appassets.androidplatform.net"
         const val LOCAL = "https://$LOCAL_HOST"
-        val SHOP_URL = Regex("^https://script\\.google\\.com/(a/[\\w.-]+/)?macros/s/[\\w-]{20,}/exec$")
+        // the Shop Manager address, or an AfroKauf door-check link for an event (…/exec?a=door&r=EV0042&l=English&s=…)
+        val SHOP_URL = Regex("^https://script\\.google\\.com/(a/[\\w.-]+/)?macros/s/[\\w-]{20,}/exec(\\?a=door&r=EV\\d{4,}&l=[\\w%.-]{2,30}&s=[\\w-]{10,40})?$")
     }
 }
 
-object BuildInfo { const val VERSION = "1.0" }
+object BuildInfo { const val VERSION = "1.1" }

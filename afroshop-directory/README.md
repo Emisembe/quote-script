@@ -118,6 +118,33 @@ A normal post with the labels `Events` (and e.g. `Seminar`) and this block at th
 
 Upcoming events appear on the homepage automatically, nearest date first. Past events disappear from it.
 
+## Sell event tickets for organisers
+
+AfroKauf can sell tickets for other people's events. Buyers pay the organiser's own PayPal link,
+the organiser clicks "Paid", and the buyer gets one QR ticket per person by email. At the door any phone scans
+the QR code; a second scan shows "already used at 21:14". AfroKauf invoices its fee
+(founding organisers 5 %, standard 8 %, at least 0,50 € per paid ticket; free events cost nothing; promotion package 49 €).
+
+The CRM files are `signup/Code.gs` + `signup/QR.gs` + `signup/Events.gs` (one Apps Script project).
+
+1. Paste the three files into the Apps Script project, **Deploy → Manage deployments → New version**, then in the
+   Sheet run **AfroKauf → Set up the sheet** again. It adds the tabs `Organisers`, `Events`, `Reservations`, `Tickets`,
+   `Invoices`, the new Settings rows (fill in the **Invoice:** rows once with your tax adviser) and an hourly trigger.
+2. Blogger: **Pages → New page**, title `Sell tickets`, HTML view, paste `signup/sell-tickets.html`, put your web app
+   address into `ENDPOINT`, Publish → `/p/sell-tickets.html`.
+3. An organiser sends the form → you get an email, the event is in the `Events` tab with status `New`.
+   Check it, select its row, then **Events & tickets → Show website post code** and paste that code into a new post
+   (labels `Events, Tickets, <City>`, the flyer is in Drive › AfroKauf event flyers). Publish.
+4. Paste the post address into the **Event page link** column and set Status to **On sale** (or use **Put the selected event on sale**). The organiser gets the
+   private dashboard and door-check links by email.
+5. The ticket box appears on the event page and the event appears in the shop. Buyers reserve, pay the
+   organiser by PayPal ("Goods and services", with the reservation number) within 48 hours, the organiser or you set **Paid**.
+6. The day after the event the final invoice goes out by itself (PDF, in Drive › AfroKauf invoices).
+
+Links can carry a source, e.g. `…/afrobeats-night.html?from=instagram`; the dashboard counts tickets per source.
+The door page also opens in the AfroKauf Android app (version 1.1), whose scanner is faster than the browser camera.
+Tests: `node tests/events_test.js`.
+
 ## Things you edit in Layout
 
 | Gadget | What it does |

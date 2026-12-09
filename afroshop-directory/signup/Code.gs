@@ -89,6 +89,29 @@ var SETTING_DEFAULTS = [
   ['Contact page', SITE + '/p/contact.html'],
   ['Impressum page', SITE + '/p/impressum.html'],
   ['Datenschutz page', SITE + '/p/datenschutz.html'],
+  ['— EVENTS AND TICKETS (see the guide "Events and tickets") —', ''],
+  ['Events: "Sell tickets" page address', SITE + '/p/sell-tickets.html'],
+  ['Events: standard rate %', 8],
+  ['Events: founding organiser rate %', 5],
+  ['Events: founding places', 5],
+  ['Events: founding offer ends (date)', '2027-06-30'],
+  ['Events: minimum commission per paid ticket (€)', '0,50'],
+  ['Events: promotion package price (€)', 49],
+  ['Events: hours to pay a reservation', 48],
+  ['Events: email the organiser for every reservation?', 'Yes'],
+  ['Events: email me for every reservation?', 'No'],
+  ['Events: send the final invoice the day after the event?', 'Yes'],
+  ['Events: weekly invoices during pre-sale?', 'No'],
+  ['Events: organiser agreement version', '2026-12'],
+  ['— INVOICES (ask your tax adviser once what to put here) —', ''],
+  ['Invoice: your legal name', ''],
+  ['Invoice: your address', ''],
+  ['Invoice: tax number (Steuernummer) or VAT ID', ''],
+  ['Invoice: small business, no VAT (§ 19 UStG)?', 'Yes'],
+  ['Invoice: VAT % (if not small business)', 19],
+  ['Invoice: IBAN', ''],
+  ['Invoice: PayPal link for paying invoices', ''],
+  ['Invoice: days to pay', 14],
   ['— MESSAGES TO SHOPS: {{Tokens}} = any column name without spaces, e.g. {{ShopName}}, {{City}}, {{Reference}}. ' +
    'Format: empty line = new paragraph · **bold** · "- " = list · "## " = small heading · [Button text](https://link) on its own line = button —', ''],
   ['Confirmation subject (English)', 'We received your sign-up: {{ShopName}} ({{Reference}})'],
@@ -233,6 +256,7 @@ function onOpen() {
     .addSeparator()
     .addItem('How many emails can I still send today?', 'showQuota')
     .addToUi();
+  evMenu_(ui);
 }
 
 // Safe to run again: it only adds what is missing. It never deletes or moves your rows, columns or settings.
@@ -299,11 +323,12 @@ function setup() {
   var pr = ensureSheet_(PRODUCTS, PRODUCT_COLS);
   pr.sh.getRange(2, pr.map['Status'], Math.max(pr.sh.getMaxRows() - 1, 1), 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['New', 'Published', 'Rejected'], true).build());
 
+  evSetup_();
   photoFolder_();
   secret_();
   installTriggers_();
   SpreadsheetApp.getUi().alert('Ready',
-    'The tabs Sign-ups, Settings, Campaigns and Send log are set up.\n\n' +
+    'The tabs Sign-ups, Settings, Campaigns, Send log, Orders, Products and the events tabs (Organisers, Events, Reservations, Tickets, Invoices) are set up.\n\n' +
     '1. Check the Settings tab: your email, WhatsApp number, the logo link and the web app address.\n' +
     '2. If not done yet: Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone), copy the address ' +
     'into the page code (ENDPOINT) and into Settings ("Web app address").\n' +
@@ -327,9 +352,10 @@ function colourRules_(sh, map) {
 function installTriggers_() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     var f = t.getHandlerFunction();
-    if (f === 'onStatusEdit' || f === 'sendDailySummary') ScriptApp.deleteTrigger(t);
+    if (f === 'onStatusEdit' || f === 'sendDailySummary' || f === 'evHourly') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('onStatusEdit').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
+  ScriptApp.newTrigger('evHourly').timeBased().everyHours(1).create();   // events: expire unpaid reservations, totals, invoices
   var cfg = config_();
   if (cfgYes_(cfg, 'Send daily summary email?')) {
     var hour = cfgNum_(cfg, 'Daily email time (hour 0-23)', 8);
@@ -350,6 +376,7 @@ function flagFormula_(map, row, cfg) {
 function onStatusEdit(e) {
   try {
     if (!e || !e.range) return;
+    if (evOnEdit_(e)) return;                                // Events and Reservations tabs (Events.gs)
     var sh = e.range.getSheet();
     if (sh.getName() !== SHEET || e.range.getRow() < 2) return;
     var map = headerMap_(sh);
@@ -400,6 +427,7 @@ function newReference_(sh, shopName) { return uniqueId_('AK-' + initials_(shopNa
 function doPost(e) {
   try {
     var d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (/^ev-/.test(String(d.kind || ''))) return json_(evPost_(d));   // events and tickets (Events.gs)
     if (d.kind === 'order') return json_(handleOrder_(d));
     if (d.kind === 'subscribe') return json_(handleSubscribe_(d));
     if (d.kind === 'products') return json_(handleProducts_(d));
@@ -457,6 +485,7 @@ function findRow_(sh, ref) {
 // ------------------------------------------------------------------ web app: links in emails (newsletter yes / unsubscribe)
 function doGet(e) {
   var p = (e && e.parameter) || {};
+  if (EV_GET.indexOf(p.a) > -1) return evGet_(p);         // events: organiser dashboard, door check, ticket page (Events.gs)
   if (!p.a) return ContentService.createTextOutput('AfroKauf sign-up form is connected. Send the form from the website.');
   var cfg = config_();
   var lang = lang_(p.l);

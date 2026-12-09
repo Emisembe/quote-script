@@ -122,7 +122,8 @@
       var max = parseInt(node.getAttribute('data-max'), 10) || 8;
       fetchFeed(label, kind === 'posts' ? max : 60, 1).then(function (items) {
         items = items.filter(function (it) {
-          if (kind === 'products') return it.info && it.info.type === 'product';
+          if (kind === 'products') return it.info && (it.info.type === 'product' ||   // ticketed events are sold in the shop too
+            (it.info.type === 'event' && it.info.eventId && it.info.tickets && eventDate(it.info) >= todayStart()));
           if (kind === 'shops') return it.info && it.info.type === 'shop';
           return true;
         });

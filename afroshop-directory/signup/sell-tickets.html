@@ -1,0 +1,346 @@
+<!--
+  AfroKauf: "Sell tickets" page for event organisers (English, German, French; follows the site's language button).
+  Paste ALL of this into Blogger: Pages > New page (title "Sell tickets") > HTML view (the < > icon) > paste > Publish.
+  Put your Apps Script web app address between the quotes of ENDPOINT below (the same one as on "List your shop").
+  The agreement text comes from signup/Events.gs (EV_AGREEMENT). If you change it there, change it here too.
+-->
+<div class="ak-form" id="akt">
+<div class="akt-hero">
+  <h2 data-t="h1">Sell your event tickets on AfroKauf</h2>
+  <p data-t="lead">Your event in the AfroKauf shop, unique tickets with QR codes, a door check on any phone, and the money goes straight to you.</p>
+  <ul class="akt-points">
+    <li data-h="p1"></li><li data-h="p2"></li><li data-h="p3"></li><li data-h="p4"></li>
+  </ul>
+  <div class="akt-price">
+    <div><b>5 %</b><span data-t="pr1">founding organisers (first 5)</span></div>
+    <div><b>8 %</b><span data-t="pr2">standard, at least 0,50 € per paid ticket</span></div>
+    <div><b>0 €</b><span data-t="pr3">free events</span></div>
+    <div><b>49 €</b><span data-t="pr4">optional promotion package</span></div>
+  </div>
+</div>
+
+<form id="akt-form" novalidate>
+  <fieldset>
+    <legend data-t="s1">1. About you</legend>
+    <div class="ak-grid">
+      <div class="ak-row"><label for="akt-org" data-t="org">Organiser or company name *</label><input id="akt-org" name="org" maxlength="120"></div>
+      <div class="ak-row"><label for="akt-person" data-t="person">Your name *</label><input id="akt-person" name="person" maxlength="80" autocomplete="name"></div>
+      <div class="ak-row"><label for="akt-email" data-t="email">Email *</label><input id="akt-email" name="email" type="email" maxlength="120" autocomplete="email"></div>
+      <div class="ak-row"><label for="akt-phone" data-t="phone">Phone / WhatsApp *</label><input id="akt-phone" name="phone" type="tel" maxlength="30" autocomplete="tel"></div>
+    </div>
+    <div class="ak-row"><label for="akt-ostreet" data-t="ostreet">Your address (for the invoice)</label><input id="akt-ostreet" name="ostreet" maxlength="120" autocomplete="street-address"></div>
+    <div class="ak-grid">
+      <div class="ak-row"><label for="akt-ozip" data-t="zip">Postcode</label><input id="akt-ozip" name="ozip" maxlength="10" inputmode="numeric"></div>
+      <div class="ak-row"><label for="akt-ocity" data-t="city">City</label><input id="akt-ocity" name="ocity" maxlength="60"></div>
+    </div>
+    <div class="ak-row"><label for="akt-lang" data-t="lang">We write to you in</label>
+      <select id="akt-lang" name="language"><option>English</option><option>Deutsch</option><option>Français</option></select></div>
+  </fieldset>
+
+  <fieldset>
+    <legend data-t="s2">2. Your event</legend>
+    <div class="ak-row"><label for="akt-title" data-t="title">Name of the event *</label><input id="akt-title" name="title" maxlength="120" data-ph="titlePh" placeholder="Afrobeats Night Frankfurt"></div>
+    <div class="ak-grid akt-3">
+      <div class="ak-row"><label for="akt-date" data-t="date">Date *</label><input id="akt-date" name="date" type="date"></div>
+      <div class="ak-row"><label for="akt-start" data-t="start">Starts *</label><input id="akt-start" name="start" type="time"></div>
+      <div class="ak-row"><label for="akt-end" data-t="end">Ends</label><input id="akt-end" name="end" type="time"></div>
+    </div>
+    <div class="ak-row"><label for="akt-venue" data-t="venue">Venue *</label><input id="akt-venue" name="venue" maxlength="120" data-ph="venuePh" placeholder="Club, hall or restaurant"></div>
+    <div class="ak-row"><label for="akt-street" data-t="street">Street and number</label><input id="akt-street" name="street" maxlength="120"></div>
+    <div class="ak-grid">
+      <div class="ak-row"><label for="akt-zip" data-t="zip">Postcode</label><input id="akt-zip" name="zip" maxlength="10" inputmode="numeric"></div>
+      <div class="ak-row"><label for="akt-city" data-t="city2">City *</label><input id="akt-city" name="city" maxlength="60"></div>
+    </div>
+    <div class="ak-row"><label for="akt-desc" data-t="desc">Tell people about the event</label>
+      <textarea id="akt-desc" name="description" maxlength="3000" rows="5" data-ph="descPh" placeholder="Artists, music, food, dress code, age limit …"></textarea></div>
+    <div class="ak-row"><label for="akt-flyer" data-t="flyer">Flyer or photo (JPG or PNG)</label><input id="akt-flyer" type="file" accept="image/*">
+      <small data-t="flyerHelp">It becomes the picture of your event in the shop. Only use pictures you are allowed to use.</small>
+      <div class="ak-thumbs" id="akt-thumb"></div></div>
+  </fieldset>
+
+  <fieldset>
+    <legend data-t="s3">3. Tickets</legend>
+    <p class="akt-help" data-h="tHelp"></p>
+    <div id="akt-types"></div>
+    <button type="button" class="akt-add" id="akt-add" data-t="addType">+ Add a ticket type</button>
+    <div class="ak-grid">
+      <div class="ak-row"><label for="akt-cap" data-t="cap">Most people allowed in (all types)</label><input id="akt-cap" name="capacity" type="number" min="1" max="20000" inputmode="numeric"></div>
+      <div class="ak-row"><label for="akt-close" data-t="close">Online sales end on</label><input id="akt-close" name="close" type="date"><small data-t="closeHelp">Empty = when the event starts.</small></div>
+    </div>
+    <div class="ak-row"><label for="akt-door" data-t="door">Price at the door (if any)</label><input id="akt-door" name="door" maxlength="60" placeholder="25 €"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend data-t="s4">4. How buyers pay you</legend>
+    <div class="ak-row"><label for="akt-paypal" data-t="paypal">Your PayPal link * (for paid tickets)</label><input id="akt-paypal" name="paypal" type="url" maxlength="200" placeholder="https://paypal.me/yourname">
+      <small data-h="paypalHelp"></small></div>
+  </fieldset>
+
+  <fieldset>
+    <legend data-t="s5">5. Promotion (optional)</legend>
+    <label class="ak-small akt-promo"><input type="checkbox" name="promotion" value="yes"> <span data-h="promo"></span></label>
+  </fieldset>
+
+  <fieldset>
+    <legend data-t="s6">6. Your OK</legend>
+    <details class="akt-agree"><summary data-t="readAgr">Read the organiser agreement</summary><div id="akt-agr"></div></details>
+    <label class="ak-small"><input type="checkbox" name="agree" value="yes"> <span data-t="agree">I accept the AfroKauf organiser agreement (I also get it as a PDF by email). *</span></label>
+    <label class="ak-small"><input type="checkbox" name="consent" value="yes"> <span data-h="consent"></span></label>
+    <div class="ak-row" style="margin-top:16px"><label for="akt-note" data-t="note">Anything else</label><textarea id="akt-note" name="note" maxlength="500" rows="2"></textarea></div>
+    <div class="ak-trap" aria-hidden="true"><label>Leave empty <input name="company2" tabindex="-1" autocomplete="off"></label></div>
+  </fieldset>
+
+  <p class="ak-error" id="akt-error" role="alert" hidden></p>
+  <button type="submit" class="ak-send" id="akt-send" data-t="send">Send my event</button>
+  <p class="ak-alt"><span data-t="alt">Problems with the form?</span> <a href="#" id="akt-wa" data-t="altLink">Send the details on WhatsApp</a></p>
+</form>
+
+<div class="ak-done" id="akt-done" hidden>
+  <h3 data-t="doneH">Thank you! Your event is with us.</h3>
+  <p><span data-t="doneNo">Your event number:</span> <b id="akt-id"></b> · <span data-t="doneRate">your rate:</span> <b id="akt-rate"></b></p>
+  <p data-t="doneTxt">We check your event and put it on sale, usually within 2 working days. Then you get your private dashboard and door-check links by email. The agreement is already in your inbox.</p>
+</div>
+</div>
+
+<style>
+.ak-form { max-width: 760px; margin: 0 auto; font-size: 16px; }
+.ak-form fieldset { margin: 0 0 18px; padding: 18px; border: 1px solid #E5DCCB; border-radius: 14px; background: #fff; }
+.ak-form legend { padding: 0 8px; font-weight: 800; font-size: 17px; color: #0E4D3A; }
+.ak-form .ak-row { margin: 0 0 14px; }
+.ak-form label { display: block; font-weight: 700; margin: 0 0 6px; }
+.ak-form input:not([type=checkbox]):not([type=radio]):not([type=file]), .ak-form select, .ak-form textarea {
+  width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid #CFC3AE; border-radius: 9px; font: inherit; background: #FBF6EE; color: inherit; }
+.ak-form input:focus, .ak-form select:focus, .ak-form textarea:focus { outline: 2px solid #E9A23B; outline-offset: 1px; background: #fff; }
+.ak-form small { display: block; margin-top: 4px; color: #6B6F68; font-size: 13px; line-height: 1.5; }
+.ak-form .ak-grid { display: grid; grid-template-columns: 1fr; gap: 0 14px; }
+@media (min-width: 600px) { .ak-form .ak-grid { grid-template-columns: 1fr 1fr; } .ak-form .akt-3 { grid-template-columns: 2fr 1fr 1fr; } }
+.ak-form .ak-small { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; margin: 10px 0 0; line-height: 1.5; }
+.ak-form .ak-small input { margin-top: 4px; flex: none; width: 18px; height: 18px; accent-color: #0E4D3A; }
+.ak-form .ak-thumbs img { width: 120px; border-radius: 9px; border: 1px solid #E5DCCB; margin-top: 8px; }
+.ak-form .ak-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.ak-form .ak-send { display: block; width: 100%; padding: 15px; border: 0; border-radius: 999px; background: #E9A23B; color: #1F2420; font: inherit; font-weight: 800; font-size: 17px; cursor: pointer; }
+.ak-form .ak-send[disabled] { opacity: .6; cursor: wait; }
+.ak-form .ak-error { padding: 12px 14px; border-radius: 9px; background: #F7D9CC; color: #7A2615; font-weight: 600; }
+.ak-form .ak-alt { text-align: center; font-size: 14px; } .ak-form .ak-alt a, .ak-form .ak-small a { text-decoration: underline; }
+.ak-form .ak-done { padding: 24px; border-radius: 14px; background: #DCEBE4; }
+.ak-form [hidden] { display: none !important; }
+.akt-hero { margin: 0 0 20px; padding: 22px; border-radius: 16px; background: #0E4D3A; color: #FBF6EE; }
+.akt-hero h2 { margin: 0 0 8px; color: #fff; font-size: 26px; line-height: 1.2; }
+.akt-hero p { margin: 0 0 12px; color: #E5EFE9; }
+.akt-points { margin: 0 0 16px; padding-left: 20px; line-height: 1.6; } .akt-points b { color: #E9A23B; }
+.akt-price { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 600px) { .akt-price { grid-template-columns: repeat(4, 1fr); } }
+.akt-price div { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.1); }
+.akt-price b { display: block; font-size: 24px; color: #E9A23B; } .akt-price span { font-size: 13px; color: #E5EFE9; }
+.akt-help { margin: 0 0 12px; font-size: 14px; color: #4A4F48; line-height: 1.55; }
+.akt-type { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 34px 12px 12px; margin: 0 0 10px; border: 1px solid #E5DCCB; border-radius: 12px; background: #FBF6EE; }
+@media (min-width: 600px) { .akt-type { grid-template-columns: 2fr 1fr 1fr 1.4fr; } }
+.akt-type label { font-size: 12px; margin: 0 0 3px; color: #4A4F48; }
+.akt-type .akt-note { grid-column: 1 / -1; }
+.akt-type input { background: #fff !important; }
+.akt-del { position: absolute; top: 6px; right: 8px; border: 0; background: none; color: #B4491F; font-size: 20px; font-weight: 800; cursor: pointer; }
+.akt-add { padding: 9px 14px; border: 1px dashed #0E4D3A; border-radius: 999px; background: #fff; color: #0E4D3A; font: inherit; font-weight: 700; cursor: pointer; margin: 0 0 14px; }
+.akt-agree { margin: 0 0 6px; padding: 10px 14px; border: 1px solid #E5DCCB; border-radius: 12px; background: #FBF6EE; }
+.akt-agree summary { cursor: pointer; font-weight: 700; color: #0E4D3A; }
+.akt-agree h4 { margin: 14px 0 4px; font-size: 15px; color: #0E4D3A; } .akt-agree p { margin: 0 0 8px; font-size: 14px; line-height: 1.55; }
+.akt-promo { padding: 12px; border-radius: 12px; background: #FFF6E5; border: 1px solid #F3E3C3; }
+</style>
+
+<script>
+(function () {
+  // ---- SETTINGS: change these two lines ----
+  var ENDPOINT = 'PASTE_YOUR_WEB_APP_URL_HERE';   // Apps Script web app address, ends with /exec
+  var WHATSAPP = '';                              // your WhatsApp number for the fallback, e.g. '4915112345678'
+  // -------------------------------------------
+  var AGREEMENT = /*AGREEMENT*/{"English": {"title": "AfroKauf ticket sales: organiser agreement", "intro": "This agreement is between AfroKauf Verbund (\"AfroKauf\") and the organiser named in the sign-up (\"you\"). You accept it when you tick the box on the \"Sell tickets\" form. It applies to every event you sell through AfroKauf.", "sections": [["1. What AfroKauf does", "AfroKauf shows your event on its website and in its shop, takes ticket reservations, sends every buyer unique tickets with a QR code, and gives you a private dashboard and a door-check page. AfroKauf sells the tickets in your name, as your agent. You are the organiser of the event and the seller of the tickets."], ["2. Payments", "Buyers pay you directly, with your own PayPal link (PayPal business account, \"Goods and services\"). AfroKauf never receives or holds ticket money. When a payment arrives, you click \"Paid\" in your dashboard, if possible within 24 hours. Only then are the tickets sent. Reservations that are not paid in time expire and the tickets become free again."], ["3. AfroKauf fee", "For every paid ticket, AfroKauf charges a percentage of the ticket price, with a minimum per paid ticket. The rate is shown in your confirmation email and stays the same for that event. Standard rate: 8 % (at least 0.50 € per paid ticket). Founding organisers: 5 %. Free tickets and free events cost nothing."], ["4. Counting and invoices", "The system counts every ticket. You see the same numbers in your dashboard that AfroKauf sees. AfroKauf may send invoices weekly during the pre-sale and sends a final invoice the day after the event. Invoices are due within 14 days."], ["5. Promotion package (optional)", "For 49 € per event, AfroKauf promotes your event: a slot in the AfroKauf live stream, two social media posts, and a poster in member shops where possible. The package is invoiced in advance and must be paid before the live-stream slot."], ["6. Your duties", "You give true and complete information about the event. You hold the event as described. Venue, permits, safety, music licences (e.g. GEMA), insurance and taxes are your responsibility. You let in every person with a valid ticket. You tell AfroKauf at once about any change of date, time, place or programme."], ["7. Cancellation and refunds", "If the event is cancelled or moved, you refund every buyer in full within 14 days. AfroKauf informs all buyers by email. The fee is not charged for tickets that are refunded before they are invoiced."], ["8. Ticket numbers and other sales", "You decide how many tickets AfroKauf may sell for each ticket type. If you also sell tickets elsewhere, make sure the total does not exceed the capacity of the venue."], ["9. Buyer data", "You receive the name, email and phone of your buyers only for this event: to check payments, to let people in, and to inform them about this event. You may send them advertising only if they ticked the marketing box. You do not pass the data on, and you delete it no later than 3 months after the event unless the law requires you to keep it."], ["10. Unpaid invoices", "While an invoice is overdue, AfroKauf does not list new events for you. After one reminder, AfroKauf may pause ticket sales for your current events."], ["11. Ending the agreement", "Either side can end this agreement at any time by email. Tickets already sold stay valid, and fees for tickets already sold are still due."], ["12. Law", "German law applies. If one part of this agreement is not valid, the rest stays valid."]]}, "Deutsch": {"title": "AfroKauf Ticketverkauf: Vereinbarung für Veranstalter", "intro": "Diese Vereinbarung gilt zwischen AfroKauf Verbund („AfroKauf“) und dem Veranstalter, der sich angemeldet hat („Sie“). Sie stimmen ihr zu, wenn Sie das Kästchen im Formular „Tickets verkaufen“ ankreuzen. Sie gilt für jede Veranstaltung, die Sie über AfroKauf verkaufen.", "sections": [["1. Was AfroKauf macht", "AfroKauf zeigt Ihre Veranstaltung auf der Website und im Shop, nimmt Ticket-Reservierungen an, schickt jedem Käufer eindeutige Tickets mit QR-Code und gibt Ihnen ein privates Dashboard und eine Einlass-Seite. AfroKauf verkauft die Tickets in Ihrem Namen, als Vermittler. Sie sind Veranstalter und Verkäufer der Tickets."], ["2. Zahlungen", "Käufer bezahlen direkt an Sie, über Ihren eigenen PayPal-Link (PayPal-Geschäftskonto, „Waren und Dienstleistungen“). AfroKauf erhält oder verwahrt nie Ticketgeld. Wenn eine Zahlung ankommt, klicken Sie in Ihrem Dashboard auf „Bezahlt“, möglichst innerhalb von 24 Stunden. Erst dann werden die Tickets verschickt. Reservierungen, die nicht rechtzeitig bezahlt werden, verfallen, und die Tickets sind wieder frei."], ["3. AfroKauf-Gebühr", "Für jedes bezahlte Ticket berechnet AfroKauf einen Prozentsatz vom Ticketpreis, mit einem Mindestbetrag pro bezahltem Ticket. Der Satz steht in Ihrer Bestätigungs-E-Mail und bleibt für diese Veranstaltung gleich. Standard: 8 % (mindestens 0,50 € pro bezahltem Ticket). Gründungs-Veranstalter: 5 %. Kostenlose Tickets und kostenlose Veranstaltungen kosten nichts."], ["4. Zählung und Rechnungen", "Das System zählt jedes Ticket. Sie sehen in Ihrem Dashboard dieselben Zahlen wie AfroKauf. AfroKauf kann im Vorverkauf wöchentlich Rechnungen schicken und schickt am Tag nach der Veranstaltung eine Schlussrechnung. Rechnungen sind innerhalb von 14 Tagen zu zahlen."], ["5. Werbepaket (freiwillig)", "Für 49 € pro Veranstaltung bewirbt AfroKauf Ihre Veranstaltung: ein Platz im AfroKauf-Livestream, zwei Beiträge in den sozialen Medien und, wo möglich, ein Plakat in Mitgliedsgeschäften. Das Paket wird im Voraus berechnet und muss vor dem Livestream-Termin bezahlt sein."], ["6. Ihre Pflichten", "Sie machen wahre und vollständige Angaben zur Veranstaltung. Sie führen die Veranstaltung wie beschrieben durch. Ort, Genehmigungen, Sicherheit, Musikrechte (z. B. GEMA), Versicherung und Steuern liegen in Ihrer Verantwortung. Sie lassen jede Person mit gültigem Ticket ein. Sie informieren AfroKauf sofort über jede Änderung von Datum, Uhrzeit, Ort oder Programm."], ["7. Absage und Erstattung", "Wird die Veranstaltung abgesagt oder verlegt, erstatten Sie jedem Käufer den vollen Preis innerhalb von 14 Tagen. AfroKauf informiert alle Käufer per E-Mail. Für Tickets, die vor der Rechnungsstellung erstattet werden, fällt keine Gebühr an."], ["8. Ticketmengen und andere Verkaufswege", "Sie bestimmen, wie viele Tickets AfroKauf je Ticketart verkaufen darf. Wenn Sie auch anderswo Tickets verkaufen, achten Sie darauf, dass die Gesamtzahl die Kapazität des Ortes nicht übersteigt."], ["9. Käuferdaten", "Sie erhalten Name, E-Mail und Telefon Ihrer Käufer nur für diese Veranstaltung: um Zahlungen zu prüfen, für den Einlass und um über diese Veranstaltung zu informieren. Werbung dürfen Sie nur an Käufer schicken, die das Werbe-Kästchen angekreuzt haben. Sie geben die Daten nicht weiter und löschen sie spätestens 3 Monate nach der Veranstaltung, außer das Gesetz verlangt eine längere Aufbewahrung."], ["10. Offene Rechnungen", "Solange eine Rechnung überfällig ist, stellt AfroKauf keine neuen Veranstaltungen für Sie ein. Nach einer Erinnerung kann AfroKauf den Ticketverkauf Ihrer laufenden Veranstaltungen pausieren."], ["11. Ende der Vereinbarung", "Beide Seiten können diese Vereinbarung jederzeit per E-Mail beenden. Bereits verkaufte Tickets bleiben gültig, und die Gebühren für bereits verkaufte Tickets bleiben fällig."], ["12. Recht", "Es gilt deutsches Recht. Ist ein Teil dieser Vereinbarung unwirksam, bleibt der Rest gültig."]]}, "Français": {"title": "Billetterie AfroKauf : accord organisateur", "intro": "Cet accord est conclu entre AfroKauf Verbund (« AfroKauf ») et l’organisateur inscrit (« vous »). Vous l’acceptez en cochant la case du formulaire « Vendre des billets ». Il s’applique à chaque événement que vous vendez via AfroKauf.", "sections": [["1. Ce que fait AfroKauf", "AfroKauf présente votre événement sur son site et dans sa boutique, prend les réservations, envoie à chaque acheteur des billets uniques avec un QR code, et vous donne un tableau de bord privé et une page de contrôle à l’entrée. AfroKauf vend les billets en votre nom, comme intermédiaire. Vous êtes l’organisateur de l’événement et le vendeur des billets."], ["2. Paiements", "Les acheteurs vous paient directement, avec votre propre lien PayPal (compte PayPal professionnel, « Biens et services »). AfroKauf ne reçoit ni ne détient jamais l’argent des billets. Quand un paiement arrive, vous cliquez sur « Payé » dans votre tableau de bord, si possible sous 24 heures. C’est seulement alors que les billets sont envoyés. Les réservations non payées à temps expirent et les billets redeviennent libres."], ["3. Commission AfroKauf", "Pour chaque billet payé, AfroKauf facture un pourcentage du prix du billet, avec un minimum par billet payé. Le taux figure dans votre e-mail de confirmation et reste le même pour cet événement. Taux standard : 8 % (au moins 0,50 € par billet payé). Organisateurs fondateurs : 5 %. Les billets et événements gratuits ne coûtent rien."], ["4. Comptage et factures", "Le système compte chaque billet. Vous voyez dans votre tableau de bord les mêmes chiffres qu’AfroKauf. AfroKauf peut envoyer des factures chaque semaine pendant la prévente et envoie une facture finale le lendemain de l’événement. Les factures sont payables sous 14 jours."], ["5. Pack promotion (facultatif)", "Pour 49 € par événement, AfroKauf fait la promotion de votre événement : un passage dans le live AfroKauf, deux publications sur les réseaux sociaux et, si possible, une affiche dans les boutiques membres. Le pack est facturé à l’avance et doit être payé avant le passage en live."], ["6. Vos obligations", "Vous donnez des informations vraies et complètes sur l’événement. Vous organisez l’événement comme décrit. Le lieu, les autorisations, la sécurité, les droits musicaux (par ex. GEMA), l’assurance et les impôts relèvent de votre responsabilité. Vous laissez entrer toute personne ayant un billet valable. Vous informez AfroKauf immédiatement de tout changement de date, d’heure, de lieu ou de programme."], ["7. Annulation et remboursement", "Si l’événement est annulé ou déplacé, vous remboursez entièrement chaque acheteur sous 14 jours. AfroKauf informe tous les acheteurs par e-mail. Aucune commission n’est due pour les billets remboursés avant d’être facturés."], ["8. Nombre de billets et autres ventes", "Vous décidez combien de billets AfroKauf peut vendre pour chaque type. Si vous vendez aussi des billets ailleurs, veillez à ce que le total ne dépasse pas la capacité du lieu."], ["9. Données des acheteurs", "Vous recevez le nom, l’e-mail et le téléphone de vos acheteurs uniquement pour cet événement : vérifier les paiements, gérer l’entrée et les informer sur cet événement. Vous ne pouvez leur envoyer de publicité que s’ils ont coché la case marketing. Vous ne transmettez pas les données et vous les supprimez au plus tard 3 mois après l’événement, sauf si la loi impose de les garder."], ["10. Factures impayées", "Tant qu’une facture est en retard, AfroKauf ne publie pas de nouvel événement pour vous. Après un rappel, AfroKauf peut suspendre la vente de billets de vos événements en cours."], ["11. Fin de l’accord", "Chaque partie peut mettre fin à cet accord à tout moment par e-mail. Les billets déjà vendus restent valables et les commissions sur ces billets restent dues."], ["12. Droit applicable", "Le droit allemand s’applique. Si une partie de cet accord n’est pas valable, le reste demeure valable."]]}}/*END*/;
+  var TX = {
+    en: { h1: 'Sell your event tickets on AfroKauf', lead: 'Your event in the AfroKauf shop, unique tickets with QR codes, a door check on any phone, and the money goes straight to you.',
+      p1: '<b>Pre-sell early:</b> start selling a month or more before the event and plan with real numbers.',
+      p2: '<b>Your money, at once:</b> buyers pay you with your own PayPal link. AfroKauf never holds your money.',
+      p3: '<b>No fake tickets:</b> every ticket has its own number and QR code and works only once at the door.',
+      p4: '<b>Your dashboard:</b> see every sale live, click "Paid", get the guest list, see where buyers came from.',
+      pr1: 'founding organisers (first 5)', pr2: 'standard, at least 0,50 € per paid ticket', pr3: 'free events', pr4: 'optional promotion package',
+      s1: '1. About you', org: 'Organiser or company name *', person: 'Your name *', email: 'Email *', phone: 'Phone / WhatsApp *', ostreet: 'Your address (for the invoice)',
+      zip: 'Postcode', city: 'City', city2: 'City *', lang: 'We write to you in', s2: '2. Your event', title: 'Name of the event *', titlePh: 'Afrobeats Night Frankfurt',
+      date: 'Date *', start: 'Starts *', end: 'Ends', venue: 'Venue *', venuePh: 'Club, hall or restaurant', street: 'Street and number', desc: 'Tell people about the event',
+      descPh: 'Artists, music, food, dress code, age limit …', flyer: 'Flyer or photo (JPG or PNG)', flyerHelp: 'It becomes the picture of your event in the shop. Only use pictures you are allowed to use.',
+      s3: '3. Tickets', tHelp: 'One line per ticket type. <b>Tip:</b> an "Early bird" type with a lower price and an end date makes people buy early, so you have money to plan the event.',
+      tName: 'Ticket type', tPrice: 'Price in € (0 = free)', tQty: 'How many', tUntil: 'On sale until (optional)', tNote: 'Note (optional), e.g. "with a welcome drink"',
+      eb: 'Early bird', reg: 'Regular', addType: '+ Add a ticket type', cap: 'Most people allowed in (all types)', close: 'Online sales end on', closeHelp: 'Empty = when the event starts.',
+      door: 'Price at the door (if any)', s4: '4. How buyers pay you', paypal: 'Your PayPal link * (for paid tickets)',
+      paypalHelp: 'Best: a <b>PayPal business account</b> and your PayPal.me link (paypal.com › your profile › PayPal.me). Buyers then pay with "Goods and services", which protects them. The link can be changed later.',
+      s5: '5. Promotion (optional)', promo: '<b>Yes, promote my event (49 €):</b> a slot in the AfroKauf live stream, two social media posts and a poster in member shops where possible. Invoiced in advance.',
+      s6: '6. Your OK', readAgr: 'Read the organiser agreement', agree: 'I accept the AfroKauf organiser agreement (I also get it as a PDF by email). *',
+      consent: 'I agree that AfroKauf stores these details to sell my tickets and to contact me. The event details and flyer will be public; my phone and address will not. More in the <a href="/p/datenschutz.html">Datenschutz</a> page. *',
+      note: 'Anything else', send: 'Send my event', sending: 'Sending…', alt: 'Problems with the form?', altLink: 'Send the details on WhatsApp',
+      doneH: 'Thank you! Your event is with us.', doneNo: 'Your event number:', doneRate: 'your rate:',
+      doneTxt: 'We check your event and put it on sale, usually within 2 working days. Then you get your private dashboard and door-check links by email. The agreement is already in your inbox.',
+      e1: 'Please fill in your organiser name, your name, email and phone.', e2: 'Please check the email address.', e3: 'Please fill in the event name, date, start time, venue and city.',
+      e4: 'Please add at least one ticket type with a name and a number of tickets.', e5: 'Please add your PayPal link (it starts with https://).', e6: 'Please tick the two boxes under "Your OK".',
+      e7: 'The form is not connected yet. Please use the WhatsApp link below.', e8: 'Sorry, sending did not work. Please try again, or use the WhatsApp link below.', e9: 'The date is in the past.' },
+    de: { h1: 'Verkaufen Sie Ihre Veranstaltungstickets bei AfroKauf', lead: 'Ihre Veranstaltung im AfroKauf-Shop, eindeutige Tickets mit QR-Code, Einlasskontrolle mit jedem Handy, und das Geld geht direkt an Sie.',
+      p1: '<b>Früh verkaufen:</b> Starten Sie einen Monat oder früher vor der Veranstaltung und planen Sie mit echten Zahlen.',
+      p2: '<b>Ihr Geld, sofort:</b> Käufer bezahlen Sie über Ihren eigenen PayPal-Link. AfroKauf hält nie Ihr Geld.',
+      p3: '<b>Keine falschen Tickets:</b> Jedes Ticket hat eine eigene Nummer und einen QR-Code und gilt am Eingang nur einmal.',
+      p4: '<b>Ihr Dashboard:</b> jeden Verkauf live sehen, „Bezahlt“ klicken, Gästeliste bekommen, sehen, woher die Käufer kommen.',
+      pr1: 'Gründungs-Veranstalter (die ersten 5)', pr2: 'Standard, mindestens 0,50 € pro bezahltem Ticket', pr3: 'kostenlose Veranstaltungen', pr4: 'freiwilliges Werbepaket',
+      s1: '1. Über Sie', org: 'Name des Veranstalters oder der Firma *', person: 'Ihr Name *', email: 'E-Mail *', phone: 'Telefon / WhatsApp *', ostreet: 'Ihre Adresse (für die Rechnung)',
+      zip: 'PLZ', city: 'Ort', city2: 'Ort *', lang: 'Wir schreiben Ihnen auf', s2: '2. Ihre Veranstaltung', title: 'Name der Veranstaltung *', titlePh: 'Afrobeats Night Frankfurt',
+      date: 'Datum *', start: 'Beginn *', end: 'Ende', venue: 'Ort / Location *', venuePh: 'Club, Saal oder Restaurant', street: 'Straße und Hausnummer', desc: 'Beschreiben Sie die Veranstaltung',
+      descPh: 'Künstler, Musik, Essen, Dresscode, Mindestalter …', flyer: 'Flyer oder Foto (JPG oder PNG)', flyerHelp: 'Es wird das Bild Ihrer Veranstaltung im Shop. Nutzen Sie nur Bilder, die Sie verwenden dürfen.',
+      s3: '3. Tickets', tHelp: 'Eine Zeile pro Ticketart. <b>Tipp:</b> Ein „Early Bird“-Ticket mit niedrigerem Preis und Enddatum bringt Leute dazu, früh zu kaufen. So haben Sie Geld für die Planung.',
+      tName: 'Ticketart', tPrice: 'Preis in € (0 = kostenlos)', tQty: 'Wie viele', tUntil: 'Verkauf bis (freiwillig)', tNote: 'Hinweis (freiwillig), z. B. „mit Begrüßungsgetränk“',
+      eb: 'Early Bird', reg: 'Normal', addType: '+ Ticketart hinzufügen', cap: 'Höchstzahl Gäste (alle Ticketarten)', close: 'Online-Verkauf endet am', closeHelp: 'Leer = bei Beginn der Veranstaltung.',
+      door: 'Preis an der Abendkasse (falls es eine gibt)', s4: '4. So bezahlen die Käufer Sie', paypal: 'Ihr PayPal-Link * (für bezahlte Tickets)',
+      paypalHelp: 'Am besten: ein <b>PayPal-Geschäftskonto</b> und Ihr PayPal.me-Link (paypal.com › Ihr Profil › PayPal.me). Käufer zahlen dann mit „Waren und Dienstleistungen“, das schützt sie. Der Link kann später geändert werden.',
+      s5: '5. Werbung (freiwillig)', promo: '<b>Ja, bewerbt meine Veranstaltung (49 €):</b> ein Platz im AfroKauf-Livestream, zwei Beiträge in den sozialen Medien und, wo möglich, ein Plakat in Mitgliedsgeschäften. Rechnung im Voraus.',
+      s6: '6. Ihre Zustimmung', readAgr: 'Vereinbarung für Veranstalter lesen', agree: 'Ich akzeptiere die AfroKauf-Vereinbarung für Veranstalter (ich bekomme sie auch als PDF per E-Mail). *',
+      consent: 'Ich bin einverstanden, dass AfroKauf diese Angaben speichert, um meine Tickets zu verkaufen und mich zu kontaktieren. Veranstaltungsdaten und Flyer werden öffentlich, Telefon und Adresse nicht. Mehr auf der Seite <a href="/p/datenschutz.html">Datenschutz</a>. *',
+      note: 'Sonstiges', send: 'Veranstaltung senden', sending: 'Wird gesendet…', alt: 'Probleme mit dem Formular?', altLink: 'Angaben per WhatsApp schicken',
+      doneH: 'Vielen Dank! Ihre Veranstaltung ist bei uns.', doneNo: 'Ihre Veranstaltungsnummer:', doneRate: 'Ihr Satz:',
+      doneTxt: 'Wir prüfen Ihre Veranstaltung und starten den Verkauf, meist innerhalb von 2 Werktagen. Dann bekommen Sie per E-Mail Ihre privaten Links für Dashboard und Einlass. Die Vereinbarung ist schon in Ihrem Postfach.',
+      e1: 'Bitte füllen Sie Veranstalter, Ihren Namen, E-Mail und Telefon aus.', e2: 'Bitte prüfen Sie die E-Mail-Adresse.', e3: 'Bitte füllen Sie Name, Datum, Beginn, Ort und Stadt der Veranstaltung aus.',
+      e4: 'Bitte geben Sie mindestens eine Ticketart mit Namen und Anzahl an.', e5: 'Bitte geben Sie Ihren PayPal-Link an (er beginnt mit https://).', e6: 'Bitte kreuzen Sie die zwei Kästchen unter „Ihre Zustimmung“ an.',
+      e7: 'Das Formular ist noch nicht verbunden. Bitte nutzen Sie den WhatsApp-Link unten.', e8: 'Das Senden hat leider nicht geklappt. Bitte versuchen Sie es noch einmal oder nutzen Sie den WhatsApp-Link unten.', e9: 'Das Datum liegt in der Vergangenheit.' },
+    fr: { h1: 'Vendez les billets de votre événement sur AfroKauf', lead: 'Votre événement dans la boutique AfroKauf, des billets uniques avec QR code, un contrôle à l’entrée avec n’importe quel téléphone, et l’argent va directement chez vous.',
+      p1: '<b>Vendez tôt :</b> commencez la vente un mois ou plus avant l’événement et planifiez avec de vrais chiffres.',
+      p2: '<b>Votre argent, tout de suite :</b> les acheteurs vous paient avec votre propre lien PayPal. AfroKauf ne détient jamais votre argent.',
+      p3: '<b>Pas de faux billets :</b> chaque billet a son propre numéro et QR code et ne fonctionne qu’une fois à l’entrée.',
+      p4: '<b>Votre tableau de bord :</b> voir chaque vente en direct, cliquer sur « Payé », recevoir la liste des invités, voir d’où viennent les acheteurs.',
+      pr1: 'organisateurs fondateurs (les 5 premiers)', pr2: 'standard, au moins 0,50 € par billet payé', pr3: 'événements gratuits', pr4: 'pack promotion facultatif',
+      s1: '1. Vous', org: 'Nom de l’organisateur ou de la société *', person: 'Votre nom *', email: 'E-mail *', phone: 'Téléphone / WhatsApp *', ostreet: 'Votre adresse (pour la facture)',
+      zip: 'Code postal', city: 'Ville', city2: 'Ville *', lang: 'Nous vous écrivons en', s2: '2. Votre événement', title: 'Nom de l’événement *', titlePh: 'Afrobeats Night Frankfurt',
+      date: 'Date *', start: 'Début *', end: 'Fin', venue: 'Lieu *', venuePh: 'Club, salle ou restaurant', street: 'Rue et numéro', desc: 'Présentez l’événement',
+      descPh: 'Artistes, musique, cuisine, dress code, âge minimum …', flyer: 'Flyer ou photo (JPG ou PNG)', flyerHelp: 'Elle devient l’image de votre événement dans la boutique. N’utilisez que des images que vous avez le droit d’utiliser.',
+      s3: '3. Billets', tHelp: 'Une ligne par type de billet. <b>Conseil :</b> un billet « Early bird » moins cher avec une date de fin pousse les gens à acheter tôt, et vous avez de l’argent pour préparer l’événement.',
+      tName: 'Type de billet', tPrice: 'Prix en € (0 = gratuit)', tQty: 'Combien', tUntil: 'En vente jusqu’au (facultatif)', tNote: 'Remarque (facultatif), ex. « avec une boisson de bienvenue »',
+      eb: 'Early bird', reg: 'Normal', addType: '+ Ajouter un type de billet', cap: 'Nombre maximum d’invités (tous types)', close: 'La vente en ligne se termine le', closeHelp: 'Vide = au début de l’événement.',
+      door: 'Prix à l’entrée (s’il y en a un)', s4: '4. Comment les acheteurs vous paient', paypal: 'Votre lien PayPal * (pour les billets payants)',
+      paypalHelp: 'Le mieux : un <b>compte PayPal professionnel</b> et votre lien PayPal.me (paypal.com › votre profil › PayPal.me). Les acheteurs paient alors en « Biens et services », ce qui les protège. Le lien peut être changé plus tard.',
+      s5: '5. Promotion (facultatif)', promo: '<b>Oui, faites la promotion de mon événement (49 €) :</b> un passage dans le live AfroKauf, deux publications sur les réseaux sociaux et, si possible, une affiche dans les boutiques membres. Facturé à l’avance.',
+      s6: '6. Votre accord', readAgr: 'Lire l’accord organisateur', agree: 'J’accepte l’accord organisateur AfroKauf (je le reçois aussi en PDF par e-mail). *',
+      consent: 'J’accepte qu’AfroKauf enregistre ces données pour vendre mes billets et me contacter. Les informations de l’événement et le flyer seront publics, mon téléphone et mon adresse non. Plus d’infos sur la page <a href="/p/datenschutz.html">Datenschutz</a>. *',
+      note: 'Autre chose', send: 'Envoyer mon événement', sending: 'Envoi…', alt: 'Un problème avec le formulaire ?', altLink: 'Envoyer les informations sur WhatsApp',
+      doneH: 'Merci ! Votre événement est bien arrivé.', doneNo: 'Numéro de votre événement :', doneRate: 'votre taux :',
+      doneTxt: 'Nous vérifions votre événement et lançons la vente, en général sous 2 jours ouvrés. Vous recevez alors par e-mail vos liens privés pour le tableau de bord et le contrôle à l’entrée. L’accord est déjà dans votre boîte mail.',
+      e1: 'Merci de remplir le nom de l’organisateur, votre nom, l’e-mail et le téléphone.', e2: 'Merci de vérifier l’adresse e-mail.', e3: 'Merci de remplir le nom, la date, l’heure de début, le lieu et la ville de l’événement.',
+      e4: 'Merci d’ajouter au moins un type de billet avec un nom et un nombre.', e5: 'Merci d’ajouter votre lien PayPal (il commence par https://).', e6: 'Merci de cocher les deux cases sous « Votre accord ».',
+      e7: 'Le formulaire n’est pas encore connecté. Utilisez le lien WhatsApp ci-dessous.', e8: 'Désolé, l’envoi n’a pas fonctionné. Réessayez ou utilisez le lien WhatsApp ci-dessous.', e9: 'La date est déjà passée.' }
+  };
+  function pickLang() {
+    var c = [], m = /[?&]lang=([a-z]{2})/i.exec(location.search);
+    if (m) c.push(m[1]);
+    try { c.push(localStorage.getItem('ak-lang') || ''); } catch (e) {}
+    c.push(document.documentElement.lang || '', navigator.language || '');
+    for (var i = 0; i < c.length; i++) { var k = String(c[i]).slice(0, 2).toLowerCase(); if (TX[k]) return k; }
+    return 'de';
+  }
+  var L = pickLang(), T = TX[L], root = document.getElementById('akt');
+  if (!root) return;
+  [].forEach.call(root.querySelectorAll('[data-t]'), function (n) { if (T[n.getAttribute('data-t')]) n.textContent = T[n.getAttribute('data-t')]; });
+  [].forEach.call(root.querySelectorAll('[data-h]'), function (n) { n.innerHTML = T[n.getAttribute('data-h')] || ''; });   // fixed texts above, never user input
+  [].forEach.call(root.querySelectorAll('[data-ph]'), function (n) { n.placeholder = T[n.getAttribute('data-ph')] || n.placeholder; });
+  var form = document.getElementById('akt-form');
+  form.elements.language.value = { en: 'English', de: 'Deutsch', fr: 'Français' }[L];
+
+  // the agreement, in the page language
+  var A = AGREEMENT && AGREEMENT[{ en: 'English', de: 'Deutsch', fr: 'Français' }[L]], box = document.getElementById('akt-agr');
+  if (A) {
+    var p = document.createElement('p'); p.textContent = A.intro; box.appendChild(p);
+    A.sections.forEach(function (s) { var h = document.createElement('h4'); h.textContent = s[0]; var q = document.createElement('p'); q.textContent = s[1]; box.appendChild(h); box.appendChild(q); });
+  }
+
+  // ticket types
+  var list = document.getElementById('akt-types');
+  function addType(name, price, qty) {
+    var d = document.createElement('div'); d.className = 'akt-type';
+    function f(key, nm, type, v, cls) {
+      var w = document.createElement('div'); if (cls) w.className = cls;
+      var l = document.createElement('label'); l.textContent = T[key];
+      var i = document.createElement('input'); i.name = nm; i.type = type; if (v != null) i.value = v;
+      if (type === 'number') { i.min = '0'; i.step = nm === 't-price' ? '0.5' : '1'; i.inputMode = nm === 't-price' ? 'decimal' : 'numeric'; }
+      w.appendChild(l); w.appendChild(i); d.appendChild(w);
+    }
+    f('tName', 't-name', 'text', name); f('tPrice', 't-price', 'number', price); f('tQty', 't-qty', 'number', qty); f('tUntil', 't-until', 'date');
+    f('tNote', 't-note', 'text', '', 'akt-note');
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'akt-del'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove');
+    x.addEventListener('click', function () { d.parentNode.removeChild(d); });
+    d.appendChild(x);
+    list.appendChild(d);
+  }
+  addType(T.eb, 15, 50); addType(T.reg, 20, 200);
+  document.getElementById('akt-add').addEventListener('click', function () { addType('', '', ''); });
+
+  // flyer: shrink in the browser so it uploads fast
+  var flyer = null;
+  document.getElementById('akt-flyer').addEventListener('change', function () {
+    var file = (this.files || [])[0], th = document.getElementById('akt-thumb'); th.innerHTML = ''; flyer = null;
+    if (!file) return;
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      var data = c.toDataURL('image/jpeg', 0.85); flyer = { name: 'flyer.jpg', data: data.split(',')[1] };
+      var t = document.createElement('img'); t.src = data; t.alt = ''; th.appendChild(t); URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  });
+
+  function v(n) { var e = form.elements[n]; return e ? String(e.value || '').trim() : ''; }
+  function types() {
+    return [].map.call(list.querySelectorAll('.akt-type'), function (d) {
+      var g = function (n) { return String(d.querySelector('[name="' + n + '"]').value || '').trim(); };
+      return { name: g('t-name'), price: g('t-price') || '0', qty: g('t-qty'), until: g('t-until'), note: g('t-note') };
+    }).filter(function (t) { return t.name || t.qty; });
+  }
+  function collect() {
+    return { kind: 'ev-submit', language: L, agree: form.elements.agree.checked, promotion: form.elements.promotion.checked, company2: v('company2'), page_url: location.href,
+      organiser: { name: v('org'), person: v('person'), email: v('email'), phone: v('phone'), street: v('ostreet'), zip: v('ozip'), city: v('ocity'), paypal: v('paypal'), language: v('language') },
+      event: { title: v('title'), date: v('date'), start: v('start'), end: v('end'), venue: v('venue'), street: v('street'), zip: v('zip'), city: v('city'),
+        description: v('description'), capacity: v('capacity'), close: v('close'), door: v('door'), note: v('note'), types: types(), flyer: flyer } };
+  }
+  function check(d) {
+    var o = d.organiser, e = d.event;
+    if (!o.name || !o.person || !o.email || !o.phone) return T.e1;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) return T.e2;
+    if (!e.title || !e.date || !e.start || !e.venue || !e.city) return T.e3;
+    if (e.date < new Date().toISOString().slice(0, 10)) return T.e9;
+    var ok = e.types.filter(function (t) { return t.name && parseInt(t.qty, 10) > 0; });
+    if (!ok.length || ok.length < e.types.length) return T.e4;
+    if (ok.some(function (t) { return parseFloat(String(t.price).replace(',', '.')) > 0; }) && !/^https:\/\/\S+$/i.test(o.paypal)) return T.e5;
+    if (!d.agree || !form.elements.consent.checked) return T.e6;
+    return '';
+  }
+  function err(m) { var e = document.getElementById('akt-error'); e.textContent = m; e.hidden = !m; if (m) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var d = collect(), m = check(d);
+    if (m) { err(m); return; }
+    if (ENDPOINT.indexOf('https://script.google.com/') !== 0) { err(T.e7); return; }
+    err('');
+    var btn = document.getElementById('akt-send'); btn.disabled = true; btn.textContent = T.sending;
+    fetch(ENDPOINT, { method: 'POST', body: JSON.stringify(d), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error(res && res.error || 'error');
+        document.getElementById('akt-id').textContent = res.id;
+        document.getElementById('akt-rate').textContent = String(res.rate).replace('.', L === 'en' ? '.' : ',') + ' %';
+        form.hidden = true; document.getElementById('akt-done').hidden = false; root.scrollIntoView({ behavior: 'smooth' });
+      })
+      .catch(function (e) {
+        btn.disabled = false; btn.textContent = T.send;
+        err((e && e.message && e.message !== 'error' && e.message.indexOf('fetch') < 0 ? e.message + ' ' : '') + T.e8);
+      });
+  });
+  document.getElementById('akt-wa').addEventListener('click', function (ev) {
+    ev.preventDefault();
+    var d = collect(), o = d.organiser, e = d.event;
+    var txt = ['AfroKauf: sell tickets', 'Organiser: ' + o.name + ' (' + o.person + ')', 'Email: ' + o.email, 'Phone: ' + o.phone,
+      'Event: ' + e.title, 'When: ' + e.date + ' ' + e.start + (e.end ? '-' + e.end : ''), 'Where: ' + e.venue + ', ' + e.street + ', ' + e.zip + ' ' + e.city,
+      'Tickets: ' + e.types.map(function (t) { return t.name + ' ' + t.price + ' € x ' + t.qty + (t.until ? ' until ' + t.until : ''); }).join('; '),
+      'PayPal: ' + o.paypal, 'Promotion: ' + (d.promotion ? 'yes' : 'no'), 'I accept the AfroKauf organiser agreement.'].join('\n');
+    location.href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(txt);
+  });
+})();
+</script>

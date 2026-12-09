@@ -85,7 +85,23 @@ EVENTS = [
     dict(slug='market-day', title='African Market Day', labels=['Events', 'Community'], date='2027-03-06',
          time='11:00-18:00', place='Town square (demo)', city='Berlin', price='Free entry', register='',
          text='Stalls from 30 shops, food, music and a kids corner.'),
+    # sold with AfroKauf tickets (answers come from CRM_MOCK below, like signup/Events.gs would answer)
+    dict(slug='afrobeats-night', title='Afrobeats Night Frankfurt', labels=['Events', 'Tickets', 'Product', 'Frankfurt'], date='2027-01-09',
+         time='21:00-03:00', place='Club Kesselhaus (demo), Hanauer Landstr. 100', city='Frankfurt', price='ab 15,00 €', register='',
+         event_id='EV0042', tickets='yes', organiser='Naija Nights Events (demo)', flyer=True,
+         text='The biggest Afrobeats night of the winter: DJ Kofi, live percussion and Nigerian street food. Early bird tickets until 20 December.'),
 ]
+
+
+def flyer_img():
+    import urllib.parse
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+           '<stop offset="0" stop-color="#0E4D3A"/><stop offset="1" stop-color="#1F2420"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/>'
+           '<circle cx="520" cy="70" r="140" fill="#E9A23B" opacity=".9"/><circle cx="110" cy="330" r="110" fill="#C4552D" opacity=".85"/>'
+           '<text x="40" y="150" font-family="Arial" font-size="64" font-weight="900" fill="#FBF6EE">AFROBEATS</text>'
+           '<text x="40" y="210" font-family="Arial" font-size="44" font-weight="700" fill="#E9A23B">NIGHT · FRANKFURT</text>'
+           '<text x="40" y="262" font-family="Arial" font-size="24" fill="#FBF6EE">SAT 9 JAN · 21:00 · DJ KOFI + LIVE PERCUSSION</text></svg>')
+    return 'data:image/svg+xml;charset=utf-8,' + urllib.parse.quote(svg)
 
 
 def prod_img(name, bg, fg='#FBF6EE'):
@@ -153,9 +169,12 @@ def shop_block(s):
 
 
 def event_block(e):
-    attrs = ' '.join('data-%s="%s"' % (k, html.escape(e[k])) for k in ['date', 'time', 'place', 'city', 'price', 'register'] if e[k])
+    keys = [('date', 'date'), ('time', 'time'), ('place', 'place'), ('city', 'city'), ('price', 'price'), ('register', 'register'),
+            ('event_id', 'event-id'), ('tickets', 'tickets'), ('organiser', 'organiser')]
+    attrs = ' '.join('data-%s="%s"' % (a, html.escape(e[k])) for k, a in keys if e.get(k))
     fallback = '%s, %s · %s, %s · %s' % (e['date'], e['time'], e['place'], e['city'], e['price'])
-    return '<div class="event-info" %s>%s</div>\n<p>%s</p>' % (attrs, html.escape(fallback), html.escape(e['text']))
+    flyer = '\n<img src="%s" alt="Flyer">' % flyer_img() if e.get('flyer') else ''
+    return '<div class="event-info" %s>%s</div>%s\n<p>%s</p>' % (attrs, html.escape(fallback), flyer, html.escape(e['text']))
 
 
 _IDS = {}
@@ -264,6 +283,24 @@ def card(item, body):
 <template class="dcard-src">@@BODY@@</template></article>''') % (item['slug'], item['slug'], labels, item['slug'], html.escape(item['title']))).replace('@@MEDIA@@', media).replace('@@BODY@@', body)
 
 
+# The ticket box talks to the CRM web app; in the preview this answers instead (same JSON as signup/Events.gs).
+CRM_MOCK = '''<script>(function () {
+  var real = window.fetch;
+  window.fetch = function (url, o) {
+    if (String(url).indexOf('/macros/s/PREVIEW/') < 0) return real.apply(this, arguments);
+    var d = JSON.parse(o.body), r = { ok: false, error: 'Preview' };
+    if (d.kind === 'ev-info') r = { ok: true, id: 'EV0042', title: 'Afrobeats Night Frankfurt', state: 'open', free: false, holdHours: 48, max: 10, door: '25 € at the door',
+      types: [{ name: 'Early bird', price: 15, priceText: '15,00 €', left: 4, until: '2026-12-20', note: '', available: true },
+              { name: 'Regular', price: 20, priceText: '20,00 €', left: 180, until: '', note: '', available: true },
+              { name: 'VIP', price: 40, priceText: '40,00 €', left: 0, until: '', note: 'with a welcome drink', available: false, soldOut: true }] };
+    if (d.kind === 'ev-reserve') r = { ok: true, ref: 'RS-0042-K7P2', total: d.type === 'Regular' ? 20 * d.qty : 15 * d.qty, free: false,
+      payUrl: 'https://paypal.me/demo/' + (15 * d.qty).toFixed(2) + 'EUR', payBy: '11.12.2026 21:40', organiser: 'Naija Nights Events (demo)' };
+    if (d.kind === 'order' || d.kind === 'subscribe') r = { ok: true, ref: 'OR-DEMO-1', total: 0 };
+    return new Promise(function (res) { setTimeout(function () { res({ json: function () { return Promise.resolve(r); } }); }, 300); });
+  };
+})();</script>'''
+
+
 def page(name, body_class, main, home=False, path=''):
     home_style = '<style>.home-only { display: block; } .finder-band { margin-top: -64px; padding-top: 0; }</style>' if home else ''
     doc = '''<!DOCTYPE html>
@@ -285,7 +322,7 @@ window.DIR_DEMO_FEED = function (label, max, start) {
 </main>
 %s
 <script src="../dist/theme.js"></script><script src="../dist/directory.js"></script>
-</body></html>''' % (name, home_style, json.dumps(FEED), '', body_class, announce(), header(), main, settings(), footer())
+</body></html>''' % (name, home_style, json.dumps(FEED), CRM_MOCK, body_class, announce(), header(), main, settings(), footer())
     (HERE / (name + '.html')).write_text(doc, encoding='utf-8')
 
 
@@ -340,10 +377,16 @@ def event():
     page('event', 'pt-item', finder() + hidden_home_blocks() + entry(e, event_block(e) + '<h2>What you will learn</h2><ul><li>Taking product photos with your phone</li><li>Posting weekly offers on WhatsApp Status and Instagram</li><li>Getting Google reviews</li></ul>'))
 
 
+def event_tickets():
+    e = EVENTS[3]
+    page('event-tickets', 'pt-item', finder() + hidden_home_blocks() + entry(e, event_block(e) + '<h2>Line-up</h2><ul><li>DJ Kofi (Accra / Frankfurt)</li><li>Live percussion</li><li>Nigerian street food from 20:00</li></ul>'))
+
+
 def shop_list():
     lst = ('<div class="page-main"><div class="container"><div class="main section"><div class="widget Blog" id="Blog1"><div class="block-head list-head">'
-           '<h1 class="block-title js-list-title">Product</h1></div><div class="card-grid">%s</div></div></div></div></div>') % ''.join(
-        card(p, product_block(p, p is OWN)) for p in PRODUCTS + [OWN])
+           '<h1 class="block-title js-list-title">Product</h1></div><div class="card-grid">%s</div></div></div></div></div>') % (
+        card(dict(EVENTS[3], img=None), event_block(EVENTS[3])).replace('<span class="dcard-ph"></span>', '<img alt="" src="%s">' % flyer_img()) +
+        ''.join(card(p, product_block(p, p is OWN)) for p in PRODUCTS + [OWN]))
     page('products', 'pt-index', finder() + hidden_home_blocks() + lst, path='/search/label/Product')
 
 
@@ -357,6 +400,7 @@ home()
 city()
 shop()
 event()
+event_tickets()
 shop_list()
 product()
-print('wrote preview/home.html, city.html, shop.html, event.html, products.html, product.html, product-own.html')
+print('wrote preview/home.html, city.html, shop.html, event.html, event-tickets.html, products.html, product.html, product-own.html')
