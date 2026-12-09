@@ -2,17 +2,21 @@
 // DRAWING THE PAGES
 // =====================================================================================
 
-function renderAll_() {
-  writeAllBanners_();
+// Pages drawn after every calculation, each in its own background step (see recalcSteps_).
+var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS, T.IND, T.START];
+function renderOne_(page) {
+  if (page === 'banners') { writeAllBanners_(); return; }
+  if (page === T.TRENDS) { renderTrends_(); return; }
+  if (page === T.START) { renderStart_(); return; }
   var R = readResults_();
-  renderProfile_(R);
-  renderRanking_(R);
-  renderMap_(R);
-  renderCompare_(R);
-  renderTrends_();
-  renderIndicators_(R);
-  renderStart_();
+  if (page === T.PROFILE) renderProfile_(R);
+  else if (page === T.RANK) renderRanking_(R);
+  else if (page === T.MAP) renderMap_(R);
+  else if (page === T.COMPARE) renderCompare_(R);
+  else if (page === T.IND) renderIndicators_(R);
 }
+/** All pages at once (kept for jobs saved by older versions; new jobs draw one page per step). */
+function renderAll_() { RENDER_PAGES.forEach(renderOne_); }
 
 /** Redraws one page (used by the dropdowns and the "Refresh" menu). Returns false if the tab has no picker. */
 function renderPage_(name) {
@@ -179,7 +183,7 @@ function renderProfile_(R) {
       var cell = cellOf_(R, iso, ind.id);
       var r = C.line([ind.name + ' (' + ind.unit + ')', isNum_(cell.v) ? cell.v : 'no data', (cell.y || '-') + (cell.old ? ' old' : ''),
         isNum_(R.med[ind.id]) ? R.med[ind.id] : '-', rankText_(R, iso, ind.id), isNum_(cell.score) ? cell.score : '-', readingText_(ind, cell), ind.why]);
-      C.merge(r, 8, 1, L.WIDTH - 7); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, ind.why.length > 110 ? 42 : 34);
+      C.merge(r, 8, 1, L.WIDTH - 7); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 42);
       C.fmt(ind.fmt, r, 2); C.fmt(ind.fmt, r, 4); C.fmt('score', r, 6);
       if (isNum_(cell.score)) C.style(scoreBand_(cell.score), r, 6);
       if (cell.old) C.style('amber', r, 3);

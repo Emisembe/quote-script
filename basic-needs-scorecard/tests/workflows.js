@@ -40,7 +40,7 @@ env.menu.items.forEach(([label, fn]) => check(typeof ctx[fn] === 'function', 'me
 ctx.menuBuild();
 check(!env.props.JOB, 'build job finished in one run');
 check(env.ss.getSheets().map(s => s.name).join(',') === ctx.TAB_ORDER.join(','), 'tabs in the right order, Sheet1 removed: ' + env.ss.getSheets().map(s => s.name).join(','));
-check(env.triggers.length === 0, 'no triggers left after the build (' + env.triggers.map(t => t.fn).join(',') + ')');
+check(env.triggers.filter(t => /^job/.test(t.fn)).length === 0 && env.triggers.filter(t => t.fn === 'onEditInstalled').length === 1, 'no job triggers left after the build, one edit trigger (' + env.triggers.map(t => t.fn).join(',') + ')');
 ctx.TAB_ORDER.forEach(n => check(/^SAMPLE DATA/.test(env.val(n, L.BANNER, 1)), n + ' shows the SAMPLE banner'));
 ctx.TAB_ORDER.forEach(n => check(/^WHAT THIS SHOWS/.test(env.val(n, L.BOX, 1)) && /^WATCH OUT FOR/.test(env.val(n, L.BOX + 3, 1)), n + ' has the 4-line explanation box'));
 Object.keys(ctx.PICKERS).forEach(n => nowOk(env, n, 'after build'));
@@ -254,6 +254,7 @@ ctx.menuDownload();
 
 console.log('6. Long jobs continue across runs (6-minute limit)');
 ctx.JOB_BUDGET_MS = -1; // every run stops after one step
+env.autoRun = false;
 ctx.menuDownload();
 check(!!env.props.JOB, 'job saved its place after the first run');
 check(env.triggers.some(t => t.fn === 'jobContinue'), 'a continuation trigger was created');
@@ -262,7 +263,8 @@ ctx.menuProgress();
 check(/Step \d+ of \d+/.test(env.alerts[env.alerts.length - 1]), 'progress message shows the step');
 const runs = env.runTriggers();
 check(!env.props.JOB && runs > 20, 'job finished after ' + runs + ' continued runs');
-check(env.triggers.length === 0, 'all job triggers removed at the end');
+check(!env.triggers.some(t => /^job/.test(t.fn)), 'all job triggers removed at the end');
+check(env.triggers.filter(t => t.fn === 'onEditInstalled').length === 1, 'exactly one installable edit trigger (dropdowns get 6 minutes, not 30 seconds)');
 // safety net: a run killed by Google (no continuation trigger) is restarted
 ctx.menuDownload();
 env.triggers.splice(env.triggers.findIndex(t => t.fn === 'jobContinue'), 1);
@@ -270,12 +272,13 @@ const job = JSON.parse(env.props.JOB); job.beat = Date.now() - 9 * 60000; env.pr
 ctx.jobSafetyNet();
 check(JSON.parse(env.props.JOB || '{"pos":99}').pos >= 2 || !env.props.JOB, 'safety net continued the stuck job');
 ctx.menuStop();
-check(!env.props.JOB && env.triggers.length === 0, 'Stop removes the job and its triggers');
+check(!env.props.JOB && !env.triggers.some(t => /^job/.test(t.fn)), 'Stop removes the job and its triggers');
 ctx.JOB_BUDGET_MS = 270000;
 // a second job cannot start while one runs
 ctx.JOB_BUDGET_MS = -1; ctx.menuDownload(); const n1 = env.alerts.length; ctx.menuDownload();
 check(/still running/.test(env.alerts[env.alerts.length - 1]), 'a second download is refused while one runs');
 env.runTriggers(); ctx.JOB_BUDGET_MS = 270000;
+env.autoRun = true;
 
 // ======================================================================
 console.log('7. Update workbook keeps user data');
@@ -357,5 +360,17 @@ console.log('9. Fresh build again (sample) works on top of an existing workbook'
 ctx.menuBuild();
 check(ctx.dataMode_() === 'SAMPLE' && env.ss.getSheets().length === ctx.TAB_ORDER.length, 'rebuilt with SAMPLE data');
 a = auditCounts(env); check(a && a.fail === 0, 'audit after rebuild has no FAIL');
+
+// ======================================================================
+console.log('10. Time limits in a real Google Sheet (simulated clock, see mock.js)');
+const steps = Object.keys(env.stepTimes).map(k => [k, env.stepTimes[k]]).sort((a, b) => b[1].max - a[1].max);
+steps.forEach(([k, t]) => console.log('     step ' + k.padEnd(20) + ' slowest ' + (t.max / 1000).toFixed(1).padStart(6) + ' s   (' + t.n + ' runs)'));
+const byName = {};
+env.executions.forEach(e => { if (!byName[e.name] || byName[e.name].ms < e.ms) byName[e.name] = e; });
+Object.values(byName).sort((a, b) => b.ms - a.ms).forEach(e => console.log('     ' + e.name.padEnd(20) + ' slowest ' + (e.ms / 1000).toFixed(1).padStart(6) + ' s of ' + e.limit / 1000 + ' s allowed (' + e.calls + ' calls)'));
+check(env.overLimit().length === 0, 'no menu action or trigger runs past Google\'s limit (6 minutes; onEdit 30 seconds): ' +
+  env.overLimit().slice(0, 5).map(e => e.name + ' ' + Math.round(e.ms / 1000) + ' s').join(', '));
+check(steps.every(([k, t]) => t.max < 90000), 'every background step takes under 90 seconds: ' + steps.filter(([k, t]) => t.max >= 90000).map(([k]) => k).join(', '));
+check(env.executions.every(e => e.ms < e.limit * 0.8), 'every run keeps a margin of at least 20% below Google\'s limit, because a real sheet can be slower than this model');
 
 process.exitCode = summary('workflows') ? 1 : 0;

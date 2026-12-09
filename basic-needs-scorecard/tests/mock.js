@@ -48,6 +48,10 @@ class Range {
     }
     this.sheet.merges.push(me); return this;
   }
+  mergeAcross() {
+    for (let i = 0; i < this.nr; i++) new Range(this.sheet, this.r + i, this.c, 1, this.nc).merge();
+    return this;
+  }
   breakApart() {
     const me = [this.r, this.c, this.r + this.nr - 1, this.c + this.nc - 1];
     this.sheet.merges = this.sheet.merges.filter(m => {
@@ -173,6 +177,43 @@ class Spreadsheet {
   checkCells() { const n = this.sheets.reduce((a, s) => a + s.maxRows * s.maxCols, 0); if (n > this.cellsLimit) throw new Error('This action would increase the number of cells in the workbook above the limit of 10000000 cells.'); }
 }
 
+// =====================================================================================
+// SIMULATED GOOGLE CLOCK
+// Real Google Sheets calls are slow; Node is not. Each call below advances a simulated clock by roughly what
+// it costs in a real spreadsheet (milliseconds, measured experience: about 40-80 ms per call, plus a little per
+// cell). The workbook's Date.now() reads this clock, so the job runner's 6-minute logic is tested for real, and
+// the harness records how long every menu action and trigger would take in Google.
+// =====================================================================================
+let CUR = null; // the environment whose clock is running
+const COST = {
+  Range: { getValues: [60, 0.01], getValue: [50, 0], getDisplayValue: [50, 0], getFormula: [50, 0], getDataValidation: [50, 0],
+    setValues: [50, 0.04], setValue: [50, 0], setFormula: [60, 0], clear: [60, 0.002], clearContent: [60, 0.002], clearFormat: [60, 0.002],
+    merge: [70, 0], mergeAcross: [90, 0], breakApart: [70, 0], setNumberFormat: [50, 0.005], setDataValidation: [80, 0], setBackground: [50, 0.005],
+    setFontColor: [50, 0.005], setFontWeight: [50, 0.005], setFontSize: [50, 0.005], setFontStyle: [50, 0.005], setWrap: [50, 0.005],
+    setHorizontalAlignment: [50, 0.005], setVerticalAlignment: [50, 0.005], setBorder: [60, 0.005], setFontFamily: [50, 0.005] },
+  RangeList: { setBackground: [60, 0.005], setFontColor: [60, 0.005], setFontWeight: [60, 0.005], setFontSize: [60, 0.005], setFontStyle: [60, 0.005],
+    setWrap: [60, 0.005], setNumberFormat: [60, 0.005], setHorizontalAlignment: [60, 0.005], setVerticalAlignment: [60, 0.005] },
+  Sheet: { getLastRow: [30, 0], getLastColumn: [30, 0], insertRowsAfter: [200, 0], insertColumnsAfter: [200, 0], deleteRows: [200, 0], deleteColumns: [200, 0],
+    setColumnWidth: [50, 0], setColumnWidths: [50, 0], setRowHeight: [50, 0], setRowHeights: [50, 0], setFrozenRows: [100, 0], setFrozenColumns: [100, 0],
+    setTabColor: [100, 0], clear: [150, 0], getCharts: [150, 0], insertChart: [900, 0], removeChart: [400, 0], updateChart: [700, 0],
+    setConditionalFormatRules: [250, 0], getConditionalFormatRules: [100, 0] },
+  Spreadsheet: { insertSheet: [900, 0], deleteSheet: [700, 0], getSheets: [30, 0], getSheetByName: [15, 0], toast: [80, 0] }
+};
+function cellsOf(x) { if (x instanceof Range) return x.nr * x.nc; if (x instanceof RangeList) return x.ranges.reduce((a, r) => a + r.nr * r.nc, 0); return 0; }
+[[Range, 'Range'], [RangeList, 'RangeList'], [Sheet, 'Sheet'], [Spreadsheet, 'Spreadsheet']].forEach(([K, name]) => {
+  Object.keys(COST[name]).forEach(m => {
+    const orig = K.prototype[m];
+    if (!orig) return;
+    K.prototype[m] = function (...a) {
+      if (CUR && !CUR.internal) { const [base, perCell] = COST[name][m]; CUR.clock += base + perCell * cellsOf(this); CUR.apiCalls++; }
+      if (!CUR) return orig.apply(this, a);
+      const was = CUR.internal; CUR.internal = true; // calls made inside the mock itself are free
+      try { return orig.apply(this, a); } finally { CUR.internal = was; }
+    };
+  });
+});
+function tick(ms) { if (CUR && !CUR.internal) CUR.clock += ms; }
+
 function makeBlob(buf, name) {
   const b = { contentType: null, getBytes: () => buf, getName: () => name, setContentType(t) { b.contentType = t; return b; },
     getDataAsString: (cs) => buf.toString(/utf-?8/i.test(cs || 'UTF-8') ? 'utf8' : 'latin1') };
@@ -200,7 +241,14 @@ function makeEnv(opts) {
   const ss = new Spreadsheet();
   const fixtures = JSON.parse(zlib.gunzipSync(fs.readFileSync(__dirname + '/fixtures/fixtures.json.gz')));
   const props = {}; const triggers = []; const calls = []; const alerts = [];
-  const env = { ss, props, triggers, calls, alerts, fixtures, failUrl: null, bomUrl: null, flakyUrl: null, flakySeen: {}, uiAnswer: 'YES' };
+  const env = { ss, props, triggers, calls, alerts, fixtures, failUrl: null, bomUrl: null, flakyUrl: null, flakySeen: {}, uiAnswer: 'YES',
+    clock: Date.UTC(2026, 11, 9, 12, 0, 0), apiCalls: 0, internal: false, executions: [] };
+  CUR = env;
+  const RealDate = Date;
+  class SimDate extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else super(env.clock); }
+    static now() { return env.clock; }
+  }
 
   function response(code, text, bytes) {
     return { getResponseCode: () => code, getContentText: () => (bytes ? bytes.toString('latin1') : text),
@@ -208,6 +256,8 @@ function makeEnv(opts) {
   }
   function serve(url) {
     calls.push(url);
+    // network time in Google: big files and the UN Comtrade service are slow
+    tick(/bulks-faostat/.test(url) ? 15000 : (/comtrade/.test(url) ? 3000 : (/ourworldindata/.test(url) ? 3000 : 2000)));
     if (env.failUrl && env.failUrl.test(url)) return response(500, 'Internal error');
     if (env.flakyUrl && env.flakyUrl.test(url) && !env.flakySeen[url]) { env.flakySeen[url] = true; return response(503, ''); }
     let key = null, m;
@@ -236,6 +286,7 @@ function makeEnv(opts) {
 
   const g = {
     console,
+    Date: SimDate,
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss, getActive: () => ss,
       getUi: () => ({
@@ -249,26 +300,29 @@ function makeEnv(opts) {
     },
     Charts: { ChartType: { BAR: 'BAR', LINE: 'LINE', COLUMN: 'COLUMN' } },
     PropertiesService: { getDocumentProperties: () => ({
-      getProperty: k => (k in props ? props[k] : null),
-      setProperty: (k, v) => { if (String(v).length > 9000) throw new Error('Property too large: ' + k); props[k] = String(v); },
-      deleteProperty: k => { delete props[k]; }, getProperties: () => Object.assign({}, props) }) },
+      getProperty: k => { tick(30); return (k in props ? props[k] : null); },
+      setProperty: (k, v) => { tick(40); if (String(v).length > 9000) throw new Error('Property too large: ' + k); props[k] = String(v); },
+      deleteProperty: k => { tick(30); delete props[k]; }, getProperties: () => { tick(50); return Object.assign({}, props); } }) },
     ScriptApp: {
       getProjectTriggers: () => triggers.slice(),
       deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
       newTrigger: fn => { const t = { fn, kind: null, getHandlerFunction: () => fn }; const b = {
         timeBased() { return b; }, after(ms) { t.kind = 'after'; t.ms = ms; return b; }, everyMinutes(n) { t.kind = 'every'; t.n = n; return b; },
-        onMonthDay(d) { t.kind = 'month'; t.day = d; return b; }, atHour(h) { t.hour = h; return b; }, create() { triggers.push(t); return t; } }; return b; }
+        onMonthDay(d) { t.kind = 'month'; t.day = d; return b; }, atHour(h) { t.hour = h; return b; },
+        forSpreadsheet() { return b; }, onEdit() { t.kind = 'edit'; return b; }, create() { triggers.push(t); return t; } }; return b; }
     },
     LockService: { getDocumentLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     Session: { getScriptTimeZone: () => 'GMT' },
     Utilities: {
       formatDate: (d, tz, f) => d.toISOString().slice(0, 16).replace('T', ' '),
-      sleep: () => {},
+      sleep: (ms) => tick(ms),
       unzip: (blob) => {
         if (blob.contentType !== 'application/zip') throw new Error('unzip: blob content type must be application/zip');
+        tick(4000);
         return readZip(blob.getBytes());
       },
       parseCsv: (text) => {
+        tick(text.length / 20000); // about 1 second per 20 MB of CSV text
         const rows = []; let row = [], cur = '', q = false;
         for (let i = 0; i < text.length; i++) {
           const ch = text[i];

@@ -33,7 +33,7 @@ Below it, the top 5 supplier countries for each of the 16 businesses (UN Comtrad
 2. Open **Extensions > Apps Script**, delete what is there, paste all of `Code.gs`, click **Save**.
 3. Go back to the sheet and **reload the page**. A menu **Basic Needs Scorecard** appears.
 4. Menu **Basic Needs Scorecard > 1. Build workbook (sample data)**. Google asks for permission the first time: allow it.
-   Wait for the message **"Done"** (1-2 minutes). Everything works now with invented SAMPLE numbers (red banner).
+   Wait for the message **"Done"** (about 3-6 minutes; it works in small steps so Google never stops it). Everything works now with invented SAMPLE numbers (red banner).
 5. Menu **2. Download real data**. It runs in the background for 10-20 minutes, in steps (the supplier countries take the longest). Wait for **"Done"**.
    The banner turns green (REAL DATA).
 6. Menu **Run full audit** and look at the **Health_Check** tab.
@@ -62,6 +62,6 @@ call, so large countries are fetched in several parts; an optional key can be en
 * `tests/run_all.sh` runs the tests against a strict mock of Google Apps Script, using real API answers saved in
   `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp`).
   * `workflows.js`: every menu action, every dropdown value, failed and partial downloads, 6-minute continuation,
-    update path, FAO and supplier downloads. 541 checks.
+    update path, FAO and supplier downloads, and a simulated Google clock that fails the test if any run passes Google's time limit. 545 checks.
   * `verify.js`: recalculates all 864 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow and top suppliers from the raw files. 39 checks.
 * The tests cannot be a real Google Sheet: check the first build in a real sheet.

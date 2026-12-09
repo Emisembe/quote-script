@@ -233,10 +233,54 @@ Canvas_.prototype.flush = function (clearToCol) {
   // number formats first, so text such as years ("2000") stays text where the format is '@'
   Object.keys(this.formats).forEach(function (f) { sh.getRangeList(self.formats[f]).setNumberFormat(f); });
   if (this.rows.length) sh.getRange(this.start, 1, this.rows.length, this.width).setValues(this.rows);
-  this.merges.forEach(function (m) { sh.getRange(m[0], m[1], m[2], m[3]).merge(); });
+  mergeBatched_(sh, this.merges);
   applyStyles_(sh, this.styles);
-  this.heights.forEach(function (h) { sh.setRowHeight(h[0], h[1]); });
+  heightsBatched_(sh, this.heights);
 };
+
+/** Merges cells with as few calls as possible: one-row merges with the same columns on consecutive rows
+ *  become a single mergeAcross() call. (Each Google call costs about 50-100 ms; a page can have hundreds.) */
+function mergeBatched_(sh, merges) {
+  var single = {}, multi = [];
+  merges.forEach(function (m) {
+    if (m[2] === 1) (single[m[1] + ',' + m[3]] = single[m[1] + ',' + m[3]] || []).push(m[0]);
+    else multi.push(m);
+  });
+  Object.keys(single).forEach(function (k) {
+    var c = Number(k.split(',')[0]), nc = Number(k.split(',')[1]);
+    if (nc < 2) return;
+    var rows = single[k].sort(function (a, b) { return a - b; }).filter(function (r, i, a) { return i === 0 || r !== a[i - 1]; });
+    runs_(rows).forEach(function (run) {
+      var rg = sh.getRange(run[0], c, run[1], nc);
+      if (run[1] > 1) rg.mergeAcross(); else rg.merge();
+    });
+  });
+  multi.forEach(function (m) { sh.getRange(m[0], m[1], m[2], m[3]).merge(); });
+}
+
+/** Sets row heights with one call per run of consecutive rows that share a height. */
+function heightsBatched_(sh, heights) {
+  var byRow = {};
+  heights.forEach(function (h) { byRow[h[0]] = h[1]; });
+  var rows = Object.keys(byRow).map(Number).sort(function (a, b) { return a - b; });
+  var i = 0;
+  while (i < rows.length) {
+    var j = i;
+    while (j + 1 < rows.length && rows[j + 1] === rows[j] + 1 && byRow[rows[j + 1]] === byRow[rows[i]]) j++;
+    if (j > i) sh.setRowHeights(rows[i], j - i + 1, byRow[rows[i]]); else sh.setRowHeight(rows[i], byRow[rows[i]]);
+    i = j + 1;
+  }
+}
+
+/** [[firstRow, count], ...] for runs of consecutive numbers in a sorted list. */
+function runs_(rows) {
+  var out = [];
+  rows.forEach(function (r) {
+    var last = out[out.length - 1];
+    if (last && last[0] + last[1] === r) last[1]++; else out.push([r, 1]);
+  });
+  return out;
+}
 
 /** Style names used on every page. */
 function applyStyles_(sh, styles) {

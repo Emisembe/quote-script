@@ -4,7 +4,7 @@
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu(APP.menu)
-    .addItem('1. Build workbook (sample data, 2 minutes)', 'menuBuild')
+    .addItem('1. Build workbook (sample data, about 5 minutes)', 'menuBuild')
     .addItem('2. Download real data (World Bank, UNDP, FAO, UN Comtrade)', 'menuDownload')
     .addItem('3. Recalculate scores and pages (after changing weights)', 'menuRecalculate')
     .addSeparator()
@@ -24,13 +24,8 @@ function onOpen() {
 function menuBuild() {
   if (sh_(T.DATA) && !confirm_('The workbook already exists. Building again replaces all data with SAMPLE data and resets weights. ' +
       'To keep your data use "Update workbook" instead.\n\nBuild again from scratch?')) return;
-  startJob_('build', [
-    { fn: 'stepBuildTabs', arg: { fresh: true } },
-    { fn: 'stepSampleData' },
-    { fn: 'stepCompute' },
-    { fn: 'stepRenderAll' },
-    { fn: 'stepAudit' }
-  ], 'Building the workbook with SAMPLE data. This takes about 1-2 minutes. Wait for the message "Done".');
+  startJob_('build', buildSteps_(true).concat([{ fn: 'stepSampleData' }], recalcSteps_(), [{ fn: 'stepAudit' }]),
+    'Building the workbook with SAMPLE data. This takes about 3-6 minutes, in steps. Wait for the message "Done".');
 }
 
 function menuDownload() {
@@ -42,11 +37,19 @@ function menuDownload() {
 
 function menuRecalculate() {
   if (!sh_(T.DATA)) { alert_('Please run "1. Build workbook" first.'); return; }
-  toast_('Recalculating scores and redrawing all pages...');
-  computeAll_();
-  renderAll_();
-  setWeightsStale_(false);
-  toast_('Done. Scores and pages are up to date.');
+  startJob_('recalculate', recalcSteps_(), 'Recalculating scores and redrawing all pages, in steps (1-3 minutes). Wait for the message "Done".');
+}
+
+/** The build in small steps: each must finish well inside one Google run (6 minutes). */
+function buildSteps_(fresh) {
+  var frames = [];
+  for (var i = 0; i < TAB_ORDER.length; i += 6) frames.push({ fn: 'stepBuildFrames', arg: { tabs: TAB_ORDER.slice(i, i + 6) } });
+  return [{ fn: 'stepBuildTabs', arg: { fresh: fresh } }].concat(frames, [{ fn: 'stepBuildSetup', arg: { fresh: fresh } },
+    { fn: 'stepBuildWeights', arg: { fresh: fresh } }, { fn: 'stepBuildPickers', arg: { fresh: fresh } }, { fn: 'stepBuildTexts' }]);
+}
+/** Scores, then every page drawn in its own step. */
+function recalcSteps_() {
+  return [{ fn: 'stepCompute' }].concat(RENDER_PAGES.map(function (p) { return { fn: 'stepRender', arg: { page: p } }; }), [{ fn: 'stepWeightsApplied' }]);
 }
 
 function menuRefreshPage() {
@@ -69,8 +72,7 @@ function menuProgress() {
 function menuResetWeights() {
   if (!confirm_('Put all weights back to the defaults? Your own weights will be lost.')) return;
   writeWeightsTab_(true);
-  computeAll_(); renderAll_(); setWeightsStale_(false);
-  toast_('Weights reset and scores recalculated.');
+  startJob_('reset weights', recalcSteps_(), 'Weights reset. Recalculating scores and pages in steps (1-3 minutes).');
 }
 
 function menuToggleAuto() {
@@ -89,12 +91,8 @@ function autoUpdate() { if (!getJob_()) startJob_('download', downloadSteps_(), 
 
 function menuUpdate() {
   if (!sh_(T.DATA)) { alert_('There is nothing to update yet. Please run "1. Build workbook".'); return; }
-  startJob_('update', [
-    { fn: 'stepBuildTabs', arg: { fresh: false } },
-    { fn: 'stepCompute' },
-    { fn: 'stepRenderAll' },
-    { fn: 'stepAudit' }
-  ], 'Updating the workbook to version ' + APP.version + '. Your data, weights and country notes are kept.');
+  startJob_('update', buildSteps_(false).concat(recalcSteps_(), [{ fn: 'stepAudit' }]),
+    'Updating the workbook to version ' + APP.version + ' in steps (3-6 minutes). Your data, weights and country notes are kept.');
 }
 
 function menuStop() {
@@ -109,7 +107,28 @@ function menuAbout() {
 }
 
 // ---------- Pickers: redraw a page when its dropdown changes ----------
+/** Simple trigger: Google allows it only 30 seconds. When the installable edit trigger exists (made by Build or
+ *  Update, allowed 6 minutes) this one steps aside so the page is not drawn twice. */
 function onEdit(e) {
+  if (installedEditTrigger_()) return;
+  handleEdit_(e);
+}
+function onEditInstalled(e) { handleEdit_(e); }
+function installedEditTrigger_() {
+  try { return props_().getProperty('EDIT_TRIGGER') === ss_().getId(); } catch (err) { return false; }
+}
+/** Makes the installable edit trigger (needs the permission the user gave when running the menu). */
+function ensureEditTrigger_() {
+  try {
+    var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'onEditInstalled'; });
+    if (!has) ScriptApp.newTrigger('onEditInstalled').forSpreadsheet(ss_()).onEdit().create();
+    props_().setProperty('EDIT_TRIGGER', ss_().getId());
+  } catch (err) {
+    props_().deleteProperty('EDIT_TRIGGER'); // the simple trigger keeps working
+  }
+}
+
+function handleEdit_(e) {
   try {
     if (!e || !e.range) return;
     var sh = e.range.getSheet(), name = sh.getName(), row = e.range.getRow();
@@ -130,9 +149,14 @@ function setWeightsStale_(stale) {
 }
 
 // ---------- Background job runner ----------
-// A job is a list of steps. Each run does as many steps as fit in about 4.5 minutes, saves its place,
-// and asks Google to continue a minute later. A safety-net trigger restarts it if Google kills a run.
-var JOB_BUDGET_MS = 270000;
+// A job is a list of small steps. Each run starts a step only if it expects to finish it within JOB_BUDGET_MS
+// (about 3 minutes, half of Google's 6, because a real sheet can be slower than expected), using the slowest time that kind of step has taken so far. Then it saves
+// its place and asks Google to continue a minute later. A safety-net trigger restarts it if Google kills a run.
+var JOB_BUDGET_MS = 200000;
+// first guess of a step's duration (ms) before it has been timed in this workbook
+var STEP_GUESS_MS = { stepFao: 60000, stepSuppliers: 45000, stepWorldBank: 40000, stepBuildTabs: 60000, stepBuildFrames: 40000, stepBuildWeights: 40000,
+  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepSampleData: 40000, stepAudit: 50000 };
+function stepGuess_(job, fn) { return Math.max((job.est || {})[fn] || 0, STEP_GUESS_MS[fn] || 20000); }
 var AUDIT_INSIDE_JOB = false;
 
 function getJob_() { var j = props_().getProperty('JOB'); return j ? JSON.parse(j) : null; }
@@ -169,13 +193,14 @@ function runJob_() {
     job.runs++;
     var doneThisRun = 0;
     while (job.pos < job.steps.length) {
-      if (doneThisRun > 0 && Date.now() - t0 > JOB_BUDGET_MS) {
+      var step0 = job.steps[job.pos];
+      if (doneThisRun > 0 && Date.now() - t0 + stepGuess_(job, step0.fn) > JOB_BUDGET_MS) {
         job.beat = Date.now(); saveJob_(job);
         scheduleContinue_();
         toast_('Still working: step ' + (job.pos + 1) + ' of ' + job.steps.length + '. It continues by itself in a minute.');
         return;
       }
-      var step = job.steps[job.pos];
+      var step = job.steps[job.pos], ts = Date.now();
       try {
         var fn = STEP_FUNCTIONS[step.fn];
         if (!fn) throw new Error('Unknown step ' + step.fn);
@@ -183,8 +208,10 @@ function runJob_() {
       } catch (err) {
         jobError_(job, describeStep_(step) + ': ' + err.message);
         if (sh_(T.LOG)) log_(job.name, 'Problem in ' + describeStep_(step) + ': ' + err.message);
-        if (step.fn === 'stepBuildTabs') { job.pos = job.steps.length; break; }
+        if (/^stepBuild/.test(step.fn)) { job.pos = job.steps.length; break; }
       }
+      job.est = job.est || {};
+      job.est[step.fn] = Math.max(job.est[step.fn] || 0, Date.now() - ts);
       job.pos++;
       doneThisRun++;
       job.beat = Date.now();
@@ -224,6 +251,13 @@ function describeStep_(step) {
   var a = step.arg || {};
   switch (step.fn) {
     case 'stepBuildTabs': return 'building tabs';
+    case 'stepBuildFrames': return 'page headers: ' + (a.tabs || []).join(', ');
+    case 'stepBuildSetup': return 'settings, country list and data layout';
+    case 'stepBuildWeights': return 'weights tab';
+    case 'stepBuildPickers': return 'dropdowns and charts';
+    case 'stepBuildTexts': return 'guide and checklist';
+    case 'stepRender': return 'drawing ' + a.page;
+    case 'stepWeightsApplied': return 'finishing';
     case 'stepSampleData': return 'creating SAMPLE data';
     case 'stepCompute': return 'calculating scores';
     case 'stepRenderAll': return 'drawing pages';
@@ -242,6 +276,13 @@ function describeStep_(step) {
 
 var STEP_FUNCTIONS = {
   stepBuildTabs: function (arg) { buildTabs_(arg && arg.fresh); },
+  stepBuildFrames: function (arg) { buildFrames_(arg.tabs); },
+  stepBuildSetup: function (arg) { buildSetup_(arg && arg.fresh); },
+  stepBuildWeights: function (arg) { writeWeightsTab_(arg && arg.fresh); },
+  stepBuildPickers: function (arg) { buildPickersAndCharts_(arg && arg.fresh); },
+  stepBuildTexts: function () { buildTexts_(); },
+  stepRender: function (arg) { renderOne_(arg.page); },
+  stepWeightsApplied: function () { setWeightsStale_(false); },
   stepSampleData: function () { writeSampleData_(); },
   stepCompute: function () { computeAll_(); },
   stepRenderAll: function () { renderAll_(); },

@@ -57,22 +57,38 @@ function buildTabs_(fresh) {
   }
   TAB_ORDER.forEach(function (n) { existing[n].setTabColor(TAB_COLORS[n]); });
 
-  BOXES_(); // make sure the texts exist
-  TAB_ORDER.forEach(function (n) { pageFrame_(existing[n], n); });
+}
 
-  buildSettings_(existing[T.SETTINGS], fresh);
-  buildReference_(existing[T.REF], fresh);
-  buildLog_(existing[T.LOG], fresh);
+/** Build step: title, banner and explanation box for a group of tabs. */
+function buildFrames_(tabs) {
+  BOXES_(); // make sure the texts exist
+  tabs.forEach(function (n) { if (sh_(n)) pageFrame_(sh_(n), n); });
+}
+
+/** Build step 2: Settings, Country_Reference, Log, the Data layout and the Suppliers header. */
+function buildSetup_(fresh) {
+  buildSettings_(sh_(T.SETTINGS), fresh);
+  buildReference_(sh_(T.REF), fresh);
+  buildLog_(sh_(T.LOG), fresh);
   ensureDataLayout_();
-  if (fresh || existing[T.SUPPLIERS].getLastRow() <= L.CONTENT) writeTable_(existing[T.SUPPLIERS], SUPPLIER_COLS, []);
-  writeWeightsTab_(fresh);
-  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS].forEach(function (n) { buildPickers_(existing[n], fresh); });
+  var sup = sh_(T.SUPPLIERS);
+  if (fresh || sup.getLastRow() <= L.CONTENT) writeTable_(sup, SUPPLIER_COLS, []);
+  ensureEditTrigger_();
+}
+
+/** Build step 4: dropdowns on the result pages and the charts. */
+function buildPickersAndCharts_(fresh) {
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
   buildCharts_();
+}
+
+/** Build step 5: the guide, the checklist and the version stamp. */
+function buildTexts_() {
   renderStart_();
   renderChecklist_();
   props_().setProperty('VERSION', APP.version);
   writeSetting_('VERSION', APP.version);
-  log_(fresh ? 'build' : 'update', 'Tabs ' + (fresh ? 'built' : 'updated') + ' for version ' + APP.version + '.');
+  log_('build', 'Tabs ready for version ' + APP.version + '.');
 }
 
 /** Title, banner line and the blue explanation box at the top of every tab. */

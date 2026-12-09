@@ -198,7 +198,7 @@ function downloadSteps_() {
   var s = readSettings_();
   var steps = [{ fn: 'stepPrepareDownload' }];
   var wb = INDICATORS.filter(function (i) { return i.src === 'WB' || i.src === 'WGI'; }).map(function (i) { return i.id; });
-  for (var k = 0; k < wb.length; k += 6) steps.push({ fn: 'stepWorldBank', arg: { ids: wb.slice(k, k + 6) } });
+  for (var k = 0; k < wb.length; k += 4) steps.push({ fn: 'stepWorldBank', arg: { ids: wb.slice(k, k + 4) } });
   var slugs = {};
   INDICATORS.forEach(function (i) { if (i.src === 'OWID') slugs[i.code] = true; });
   Object.keys(slugs).forEach(function (sl) { steps.push({ fn: 'stepOwid', arg: { slug: sl } }); });
@@ -212,8 +212,7 @@ function downloadSteps_() {
   // supplier countries: one country at a time (the free service returns at most 500 rows per call)
   for (var k2 = 0; k2 < COUNTRIES.length; k2 += SUPPLIER_BATCH) steps.push({ fn: 'stepSuppliers', arg: { isos: COUNTRIES.slice(k2, k2 + SUPPLIER_BATCH).map(function (c) { return c[0]; }) } });
   steps.push({ fn: 'stepFinishDownload' });
-  steps.push({ fn: 'stepCompute' });
-  steps.push({ fn: 'stepRenderAll' });
+  steps = steps.concat(recalcSteps_());
   steps.push({ fn: 'stepAudit' });
   return steps;
 }

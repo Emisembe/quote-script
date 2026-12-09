@@ -24,7 +24,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.2.0'
+  version: '1.2.1'
 };
 
 // ---------- Tab names ----------
