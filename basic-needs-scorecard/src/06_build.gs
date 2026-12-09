@@ -1,0 +1,255 @@
+// =====================================================================================
+// BUILDING THE TABS
+// =====================================================================================
+
+var ALL_AFRICA = 'All Africa';
+var NONE = '(none)';
+
+// Pickers: [row, column] of the dropdown (merged with the next column), its label and its list.
+var PICKERS = {};
+PICKERS[T.PROFILE] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' }];
+PICKERS[T.RANK] = [{ col: 2, label: 'Choose a business:', list: 'businesses', def: BUSINESSES[0].name },
+  { col: 5, label: 'Region:', list: 'regions', def: ALL_AFRICA }];
+PICKERS[T.MAP] = [{ col: 2, label: 'Region:', list: 'regions', def: ALL_AFRICA }];
+PICKERS[T.COMPARE] = [{ col: 2, label: 'Country 1:', list: 'countries', def: 'Kenya' },
+  { col: 5, label: 'Country 2:', list: 'countries', def: 'Nigeria' },
+  { col: 8, label: 'Country 3:', list: 'countries+none', def: 'Libya' }];
+PICKERS[T.TRENDS] = [{ col: 2, label: 'Indicator:', list: 'indicators', def: 'Human Development Index (HDI)' },
+  { col: 5, label: 'Country 1:', list: 'countries', def: 'Libya' },
+  { col: 8, label: 'Country 2:', list: 'countries+none', def: 'Kenya' },
+  { col: 11, label: 'Country 3:', list: 'countries+none', def: 'Tunisia' }];
+
+function pickerList_(kind) {
+  var names = COUNTRIES.map(function (c) { return c[1]; });
+  try { names = countries_().map(function (c) { return c.name; }); } catch (e) { /* tab not ready */ }
+  switch (kind) {
+    case 'countries': return names.slice().sort();
+    case 'countries+none': return [NONE].concat(names.slice().sort());
+    case 'businesses': return BUSINESSES.map(function (b) { return b.name; });
+    case 'regions': return [ALL_AFRICA].concat(REGIONS);
+    case 'indicators': return INDICATORS.map(function (i) { return i.name; });
+  }
+  return [];
+}
+
+/** Reads the current picker values of a page. */
+function pickerValues_(sh) {
+  return (PICKERS[sh.getName()] || []).map(function (p) { return String(sh.getRange(L.PICK, p.col).getValue()); });
+}
+
+function buildTabs_(fresh) {
+  var ss = ss_();
+  var existing = {};
+  ss.getSheets().forEach(function (s) { existing[s.getName()] = s; });
+  if (fresh) {
+    // make the new tabs first (a spreadsheet must always keep one tab), then remove the old ones
+    var temp = ss.insertSheet('_building_' + Date.now());
+    TAB_ORDER.forEach(function (n) { if (existing[n]) ss.deleteSheet(existing[n]); });
+    setStatus_({});
+    existing = {};
+    TAB_ORDER.forEach(function (n, i) { existing[n] = ss.insertSheet(n, i); });
+    ss.deleteSheet(temp);
+    ss.getSheets().forEach(function (s) {
+      if (TAB_ORDER.indexOf(s.getName()) < 0 && /^(Sheet|Tabelle|Feuille|Hoja|Foglio)\d*$/.test(s.getName()) && s.getLastRow() === 0) ss.deleteSheet(s);
+    });
+  } else {
+    TAB_ORDER.forEach(function (n, i) { if (!existing[n]) existing[n] = ss.insertSheet(n, i); });
+  }
+  TAB_ORDER.forEach(function (n) { existing[n].setTabColor(TAB_COLORS[n]); });
+
+  BOXES_(); // make sure the texts exist
+  TAB_ORDER.forEach(function (n) { pageFrame_(existing[n], n); });
+
+  buildSettings_(existing[T.SETTINGS], fresh);
+  buildReference_(existing[T.REF], fresh);
+  buildLog_(existing[T.LOG], fresh);
+  ensureDataLayout_();
+  writeWeightsTab_(fresh);
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.TRENDS].forEach(function (n) { buildPickers_(existing[n], fresh); });
+  buildCharts_();
+  renderStart_();
+  renderChecklist_();
+  props_().setProperty('VERSION', APP.version);
+  writeSetting_('VERSION', APP.version);
+  log_(fresh ? 'build' : 'update', 'Tabs ' + (fresh ? 'built' : 'updated') + ' for version ' + APP.version + '.');
+}
+
+/** Title, banner line and the blue explanation box at the top of every tab. */
+function pageFrame_(sh, name) {
+  var box = BOXES_()[name];
+  ensureSize_(sh, Math.max(sh.getMaxRows(), 60), L.KEY_COL);
+  var top = sh.getRange(1, 1, L.CONTENT - 1, L.WIDTH);
+  top.breakApart();
+  // keep picker values: only clear rows that are not the picker row
+  sh.getRange(1, 1, L.PICK - 1, L.WIDTH).clear();
+  sh.getRange(L.NOW, 1, L.CONTENT - L.NOW, L.WIDTH).clear();
+  sh.getRange(L.TITLE, 1).setValue(box.title).setFontSize(18).setFontWeight('bold').setFontColor(COLORS.title);
+  var lines = [['WHAT THIS SHOWS:  ' + box.what], ['HOW TO READ IT:  ' + box.how], ['SAY THIS WHEN PRESENTING:  ' + box.say], ['WATCH OUT FOR:  ' + box.watch]];
+  for (var i = 0; i < L.BOX_ROWS; i++) {
+    var r = sh.getRange(L.BOX + i, 1, 1, L.WIDTH);
+    r.merge();
+    r.getCell(1, 1).setValue(lines[i][0]);
+    var len = lines[i][0].length;
+    sh.setRowHeight(L.BOX + i, Math.min(120, 21 * Math.max(1, Math.ceil(len / 190))));
+  }
+  sh.getRange(L.BOX, 1, L.BOX_ROWS, L.WIDTH).setBackground(COLORS.box).setFontColor(COLORS.boxText).setWrap(true).setVerticalAlignment('top');
+  sh.setColumnWidth(1, 250);
+  for (var c = 2; c <= L.WIDTH; c++) sh.setColumnWidth(c, 105);
+  sh.setFrozenRows(0);
+  writeBanner_(sh);
+}
+
+function writeBanner_(sh) {
+  var mode = dataMode_();
+  var c = sh.getRange(L.BANNER, 1, 1, L.WIDTH);
+  c.breakApart();
+  c.merge();
+  if (mode === 'SAMPLE') {
+    c.getCell(1, 1).setValue('SAMPLE DATA - invented practice numbers. Do not use them for decisions. Use menu "' + APP.menu + '" > 2. Download real data.');
+    c.setBackground(COLORS.sample).setFontColor('#ffffff').setFontWeight('bold');
+  } else {
+    var last = props_().getProperty('LAST_DOWNLOAD_TEXT') || '';
+    c.getCell(1, 1).setValue('REAL DATA from the World Bank, UNDP, FAO and UN Comtrade' + (last ? ', downloaded ' + last : '') +
+      '. Gaps and failed downloads are listed on Health_Check.');
+    c.setBackground(COLORS.real).setFontColor('#ffffff').setFontWeight('bold');
+  }
+}
+function writeAllBanners_() { TAB_ORDER.forEach(function (n) { var s = sh_(n); if (s) writeBanner_(s); }); }
+
+function buildPickers_(sh, fresh) {
+  var name = sh.getName();
+  var cfg = PICKERS[name] || [];
+  var old = fresh ? [] : pickerValues_(sh);
+  sh.getRange(L.PICK, 1, 1, L.WIDTH).breakApart().clear();
+  var refs = [];
+  cfg.forEach(function (p, i) {
+    var list = pickerList_(p.list);
+    sh.getRange(L.PICK, p.col - 1).setValue(p.label).setFontWeight('bold').setHorizontalAlignment('right');
+    var cell = sh.getRange(L.PICK, p.col, 1, 2);
+    cell.merge();
+    var rule = SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false)
+      .setHelpText('Choose from the list. The page redraws by itself.').build();
+    var value = old[i] && list.indexOf(old[i]) >= 0 ? old[i] : p.def;
+    cell.getCell(1, 1).setDataValidation(rule).setValue(value);
+    cell.setBackground(COLORS.input).setFontWeight('bold').setBorder(true, true, true, true, false, false, '#f6b26b', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+    refs.push(a1_(L.PICK, p.col));
+  });
+  if (name === T.PROFILE) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  // The CHECK line: shows a warning if the dropdown changed but the page was not redrawn
+  var key = a1_(L.PICK, L.KEY_COL);
+  sh.getRange(L.CHECK, 1).setFormula('=IF(' + refs.join('&"|"&') + '=' + key + ',"","The dropdown changed but the page below was not redrawn yet. Wait 5 seconds, or use menu ' +
+    APP.menu + ' > Refresh the page I am looking at.")').setFontColor(COLORS.warn).setFontWeight('bold');
+  sh.getRange(L.PICK, L.KEY_COL).setFontColor('#ffffff');
+}
+
+// ---------- Charts (created once; pages update their data and titles) ----------
+function chartTitleOptions_(b, title) {
+  return b.setOption('title', title).setOption('titleTextStyle', COLORS.chartTitle).setOption('legend', { position: 'bottom' });
+}
+function buildCharts_() {
+  var years = dataYears_().length;
+  var p = sh_(T.PROFILE);
+  p.getCharts().forEach(function (c) { p.removeChart(c); });
+  p.insertChart(chartTitleOptions_(p.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(p.getRange(L.CONTENT, L.CHART_COL, BUSINESSES.length + 1, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 320)
+    .setOption('hAxis', { minValue: 0, maxValue: 100 }), 'Opportunity score by business').build());
+  p.insertChart(chartTitleOptions_(p.newChart().setChartType(Charts.ChartType.LINE)
+    .addRange(p.getRange(L.CONTENT, L.CHART_COL + 3, years + 1, 3)).setNumHeaders(1)
+    .setPosition(L.CONTENT + 17, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 320), 'Human Development Index over time').build());
+
+  var r = sh_(T.RANK);
+  r.getCharts().forEach(function (c) { r.removeChart(c); });
+  r.insertChart(chartTitleOptions_(r.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(r.getRange(L.CONTENT, L.CHART_COL, 16, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 480)
+    .setOption('hAxis', { minValue: 0, maxValue: 100 }), 'Top 15 countries').build());
+
+  var t = sh_(T.TRENDS);
+  t.getCharts().forEach(function (c) { t.removeChart(c); });
+  t.insertChart(chartTitleOptions_(t.newChart().setChartType(Charts.ChartType.LINE)
+    .addRange(t.getRange(L.CONTENT + 2, 1, years + 1, 5)).setNumHeaders(1)
+    .setPosition(L.CONTENT, 7, 0, 0).setOption('width', 760).setOption('height', 440), 'Trend').build());
+}
+
+/** Changes a chart title (and keeps the rest). */
+function setChartTitle_(sh, index, title) {
+  var charts = sh.getCharts();
+  if (!charts[index]) return;
+  sh.updateChart(charts[index].modify().setOption('title', title).build());
+}
+
+// ---------- Settings, Reference, Log ----------
+function buildSettings_(sh, fresh) {
+  var keep = {};
+  if (!fresh && sh.getLastRow() > L.CONTENT) {
+    sh.getRange(L.CONTENT + 1, 1, sh.getLastRow() - L.CONTENT, 2).getValues().forEach(function (r) { keep[r[0]] = r[1]; });
+  }
+  var rows = SETTINGS_DEFAULTS.map(function (s) { return [s[0], s[0] in keep ? keep[s[0]] : s[1], s[2]]; });
+  rows.push(['LAST_DOWNLOAD', keep.LAST_DOWNLOAD || '', 'Filled in automatically: when real data was last downloaded.']);
+  rows.push(['VERSION', APP.version, 'Filled in automatically: version of the code that built this workbook.']);
+  writeTable_(sh, ['Setting', 'Value (you may change the yellow cells)', 'What it means'], rows);
+  sh.getRange(L.CONTENT + 1, 2, SETTINGS_DEFAULTS.length - 1, 1).setBackground(COLORS.input);
+  sh.setColumnWidth(2, 220); sh.setColumnWidth(3, 700);
+  sh.getRange(L.CONTENT + 1, 3, rows.length, 1).setWrap(true);
+}
+
+function buildReference_(sh, fresh) {
+  var keep = {};
+  if (!fresh && sh.getLastRow() > L.CONTENT) {
+    sh.getRange(L.CONTENT + 1, 1, sh.getLastRow() - L.CONTENT, 9).getValues().forEach(function (r) { if (r[0]) keep[r[0]] = r; });
+  }
+  var rows = COUNTRIES.map(function (c) {
+    if (keep[c[0]]) return keep[c[0]];
+    return [c[0], c[1], c[3], c[4] ? 'Yes' : 'No', c[5], c[6], c[7], c[8], ''];
+  });
+  writeTable_(sh, ['ISO3', 'Country', 'Sub-region', 'Landlocked', 'Regional groups (check current status)', 'Currency',
+    'Investment promotion agency (verify)', 'Food / standards regulator (verify)', 'Your notes'], rows);
+  sh.getRange(L.CONTENT + 1, 2, rows.length, 8).setBackground(COLORS.input);
+  sh.getRange(L.CONTENT + 1, 1, rows.length, 9).setWrap(true).setVerticalAlignment('top');
+  [70, 170, 90, 90, 230, 80, 280, 280, 250].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+}
+
+function buildLog_(sh, fresh) {
+  if (fresh || sh.getLastRow() < L.CONTENT || sh.getRange(L.CONTENT, 1).getValue() !== 'Time') {
+    writeTable_(sh, ['Time', 'Job', 'Message'], []);
+    sh.setColumnWidth(1, 140); sh.setColumnWidth(2, 90); sh.setColumnWidth(3, 900);
+  }
+}
+
+/** Weights tab. reset = true writes the defaults; otherwise keeps the user's numbers and adds anything new. */
+function writeWeightsTab_(reset) {
+  var sh = sh_(T.WEIGHTS);
+  var old = reset ? null : readWeights_();
+  var width = 5 + BUSINESSES.length;
+  ensureSize_(sh, sh.getMaxRows(), Math.max(width, L.KEY_COL));
+  var C = new Canvas_(sh, L.CONTENT, width);
+  C.text('PART A - PILLAR WEIGHTS: how much each of the five questions counts for each business (percent; they do not need to add up to 100, the sheet rescales them).', 'h2', 260);
+  var hr = C.line(['Business ID', 'Business'].concat(PILLARS.map(function (p) { return p.name; })).concat(['Sum']), 'head');
+  BUSINESSES.forEach(function (b) {
+    var w = old ? old.pillar[b.id] : DEFAULT_PILLAR_WEIGHTS[b.id];
+    var r = C.line([b.id, b.name].concat(PILLARS.map(function (p) { return w[p.id]; })));
+    C.style('input', r, 3, 1, 5);
+  });
+  C.blank();
+  C.text('PART B - INDICATOR WEIGHTS: 0 = not used, 1 = minor, 3 = important, 5 = very important. Direction tells whether a higher number helps or hurts the business case.', 'h2', 260);
+  C.line(['Indicator ID', 'Indicator', 'Pillar', 'Direction'].concat(BUSINESSES.map(function (b) { return b.short; })).concat(['What it measures']), 'head');
+  PILLARS.forEach(function (p) {
+    scoredIndicators_().forEach(function (ind) {
+      if (ind.pillar !== p.id) return;
+      var w = old && old.ind[ind.id] ? old.ind[ind.id] : BUSINESSES.map(function (b, bi) { return defaultWeight_(ind, b, bi); });
+      var r = C.line([ind.id, ind.name, p.name, ind.dir > 0 ? 'Higher = better' : 'Lower = better'].concat(w).concat([ind.meaning]));
+      C.style('input', r, 5, 1, BUSINESSES.length);
+    });
+  });
+  C.flush(width);
+  sh.setColumnWidth(1, 90); sh.setColumnWidth(2, 260); sh.setColumnWidth(3, 150); sh.setColumnWidth(4, 110);
+  for (var c = 5; c < width; c++) sh.setColumnWidth(c, 78);
+  sh.setColumnWidth(width, 420);
+  // a live Sum column for the pillar table
+  for (var k = 0; k < BUSINESSES.length; k++) {
+    var row = hr + 1 + k;
+    sh.getRange(row, 8).setFormula('=SUM(C' + row + ':G' + row + ')');
+  }
+  setWeightsStale_(false);
+}

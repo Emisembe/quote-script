@@ -1,0 +1,290 @@
+// Runs every menu action and every dropdown value against the mock, and checks what the user would see.
+'use strict';
+const { load, check, summary } = require('./harness');
+
+function allCells(env, fn) {
+  env.ss.getSheets().forEach(s => { for (const [k, x] of s.cells) fn(s, k, x); });
+}
+function noJunk(env, label) {
+  let bad = [];
+  allCells(env, (s, k, x) => { if (typeof x.v === 'string' && /undefined|NaN|\[object|Infinity/.test(x.v)) bad.push(s.name + '!' + k + ' "' + x.v.slice(0, 60) + '"'); });
+  check(bad.length === 0, label + ': no undefined/NaN/[object] text in any cell. ' + bad.slice(0, 5).join(' | '));
+}
+function nowOk(env, tab, label) {
+  const L = env.ctx.L;
+  const now = String(env.val(tab, L.NOW, 1));
+  const key = String(env.val(tab, L.PICK, L.KEY_COL));
+  const picks = env.ctx.pickerValues_(env.sheet(tab)).join('|');
+  check(now.indexOf('NOW SHOWING') === 0, `${label}: ${tab} NOW line ok ("${now.slice(0, 90)}")`);
+  check(key === picks, `${label}: ${tab} redrawn for the current selection (${key} vs ${picks})`);
+}
+function auditCounts(env) {
+  const v = env.props.LAST_AUDIT || '';
+  const m = /(\d+) PASS, (\d+) WARN, (\d+) FAIL/.exec(v);
+  return m ? { pass: +m[1], warn: +m[2], fail: +m[3] } : null;
+}
+function auditRows(env) {
+  const sh = env.sheet(env.ctx.T.HEALTH), L = env.ctx.L, out = [];
+  for (let r = L.CONTENT + 2; r < L.CONTENT + 60; r++) { const a = sh.getRange(r, 1).getValue(), b = sh.getRange(r, 2).getValue(); if (b === 'PASS' || b === 'WARN' || b === 'FAIL') out.push([a, b, sh.getRange(r, 3).getValue()]); }
+  return out;
+}
+
+// ======================================================================
+console.log('1. Build with SAMPLE data');
+let env = load();
+let { ctx } = env;
+const T = ctx.T, L = ctx.L;
+ctx.onOpen();
+check(env.menu && env.menu.items.length >= 10, 'menu created');
+env.menu.items.forEach(([label, fn]) => check(typeof ctx[fn] === 'function', 'menu item "' + label + '" calls an existing function ' + fn));
+ctx.menuBuild();
+check(!env.props.JOB, 'build job finished in one run');
+check(env.ss.getSheets().map(s => s.name).join(',') === ctx.TAB_ORDER.join(','), 'tabs in the right order, Sheet1 removed: ' + env.ss.getSheets().map(s => s.name).join(','));
+check(env.triggers.length === 0, 'no triggers left after the build (' + env.triggers.map(t => t.fn).join(',') + ')');
+ctx.TAB_ORDER.forEach(n => check(/^SAMPLE DATA/.test(env.val(n, L.BANNER, 1)), n + ' shows the SAMPLE banner'));
+ctx.TAB_ORDER.forEach(n => check(/^WHAT THIS SHOWS/.test(env.val(n, L.BOX, 1)) && /^WATCH OUT FOR/.test(env.val(n, L.BOX + 3, 1)), n + ' has the 4-line explanation box'));
+Object.keys(ctx.PICKERS).forEach(n => nowOk(env, n, 'after build'));
+let a = auditCounts(env);
+check(a && a.fail === 0, 'audit after build has no FAIL: ' + env.props.LAST_AUDIT);
+auditRows(env).filter(r => r[1] !== 'PASS').forEach(r => console.log('     audit ' + r[1] + ': ' + r[0] + ' - ' + String(r[2]).slice(0, 160)));
+check(env.sheet(T.SCORES).getLastRow() === L.CONTENT + 54 * ctx.BUSINESSES.length, 'Scores has 54 x ' + ctx.BUSINESSES.length + ' rows');
+check(env.sheet(T.DETAIL).getLastRow() === L.CONTENT + 54 * ctx.INDICATORS.length, 'Scores_Detail has 54 x indicators rows');
+check(env.sheet(T.PROFILE).getCharts().length === 2 && env.sheet(T.RANK).getCharts().length === 1 && env.sheet(T.TRENDS).getCharts().length === 1, 'charts present');
+check(/Kenya/.test(env.sheet(T.PROFILE).getCharts()[0].spec.options.title), 'profile chart title names the country');
+// Trends year labels stay text (so the chart uses them as the x-axis)
+const yearCell = env.val(T.TRENDS, L.CONTENT + 3, 1);
+check(typeof yearCell === 'string' && /^\d{4}$/.test(yearCell), 'Trends year labels are text, got ' + typeof yearCell + ' ' + yearCell);
+const hdYear = env.val(T.PROFILE, L.CONTENT + 1, L.CHART_COL + 3);
+check(typeof hdYear === 'string', 'Profile HDI chart years are text');
+noJunk(env, 'after build');
+const cells = env.ss.getSheets().reduce((s, x) => s + x.maxRows * x.maxCols, 0);
+check(cells < 3000000, 'workbook size ' + cells + ' cells (Google limit 10,000,000)');
+
+// ======================================================================
+console.log('2. Every dropdown value');
+const names = ctx.pickerList_('countries');
+check(names.length === 54, '54 countries in the country dropdown');
+names.forEach(n => { env.edit(T.PROFILE, L.PICK, 2, n); });
+nowOk(env, T.PROFILE, 'profile last country');
+// check a few profiles in detail
+['Kenya', 'Libya', 'Nigeria', 'Seychelles', 'South Sudan'].forEach(n => {
+  env.edit(T.PROFILE, L.PICK, 2, n);
+  const now = String(env.val(T.PROFILE, L.NOW, 1));
+  check(now.indexOf('NOW SHOWING: ' + n) === 0, 'profile NOW line names ' + n);
+  const sh = env.sheet(T.PROFILE);
+  const txt = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, 1).getValues().map(r => String(r[0])).join('\n');
+  ['A. KEY FACTS', 'B. OPPORTUNITY SCORES', 'C. VERDICT', 'D. RED, AMBER', 'E. EVERY INDICATOR', 'F. COUNTRY FACTS', 'G. NEXT STEPS'].forEach(s => check(txt.indexOf(s) >= 0, n + ' profile has section ' + s));
+  check(/Best fits in /.test(txt), n + ' profile has a verdict sentence');
+  check(/Why /.test(txt), n + ' profile explains why');
+});
+nowOk(env, T.PROFILE, 'profile');
+ctx.BUSINESSES.forEach(b => ['All Africa'].concat(ctx.REGIONS).forEach(r => {
+  env.edit(T.RANK, L.PICK, 2, b.name); env.edit(T.RANK, L.PICK, 5, r);
+  const now = String(env.val(T.RANK, L.NOW, 1));
+  check(now.indexOf('NOW SHOWING: ' + b.name + ' in ' + r) === 0, 'ranking shows ' + b.short + ' / ' + r);
+}));
+nowOk(env, T.RANK, 'ranking');
+['All Africa'].concat(ctx.REGIONS).forEach(r => { env.edit(T.MAP, L.PICK, 2, r); check(String(env.val(T.MAP, L.NOW, 1)).indexOf('NOW SHOWING: ' + r) === 0, 'map shows ' + r); });
+nowOk(env, T.MAP, 'map');
+check(env.sheet(T.MAP).getConditionalFormatRules().length === 1, 'map has the colour scale');
+[['Kenya', 'Nigeria', '(none)'], ['Egypt', 'Morocco', 'Tunisia'], ['Libya', 'Chad', 'Ghana']].forEach(([x, y, z]) => {
+  env.edit(T.COMPARE, L.PICK, 2, x); env.edit(T.COMPARE, L.PICK, 5, y); env.edit(T.COMPARE, L.PICK, 8, z);
+  check(String(env.val(T.COMPARE, L.NOW, 1)).indexOf('NOW SHOWING: ' + x + ' vs ' + y) === 0, 'compare ' + x + '/' + y + '/' + z);
+});
+nowOk(env, T.COMPARE, 'compare');
+ctx.pickerList_('indicators').forEach(i => {
+  env.edit(T.TRENDS, L.PICK, 2, i);
+  const now = String(env.val(T.TRENDS, L.NOW, 1));
+  const isRef = i === 'Has a sea coast';
+  check(now.indexOf('NOW SHOWING: ' + i) === 0 || isRef, 'trends shows ' + i + ' (' + now.slice(0, 60) + ')');
+});
+env.edit(T.TRENDS, L.PICK, 2, 'Human Development Index (HDI)');
+env.edit(T.TRENDS, L.PICK, 8, '(none)');
+nowOk(env, T.TRENDS, 'trends');
+let threw = false;
+try { env.edit(T.PROFILE, L.PICK, 2, 'Atlantis'); } catch (e) { threw = true; }
+check(threw, 'dropdown refuses a value not in the list');
+noJunk(env, 'after all dropdowns');
+
+// ======================================================================
+console.log('3. Weights: edit, bad input, recalculate, reset');
+const wsh = env.sheet(T.WEIGHTS);
+let wRow = null, pRow = null;
+for (let r = L.CONTENT; r <= wsh.getLastRow(); r++) { const id = wsh.getRange(r, 1).getValue(); if (id === 'PV') wRow = r; if (id === 'WAT') pRow = r; }
+check(wRow && pRow, 'Weights tab has the PV indicator row and the WAT pillar row');
+const before = env.val(T.SCORES, L.CONTENT + 1, 6);
+env.edit(T.WEIGHTS, pRow, 3 + 3, 90); // WAT stability weight 15 -> 90
+check(/^NOT YET APPLIED/.test(env.val(T.WEIGHTS, L.NOW, 1)), 'weights edit shows NOT YET APPLIED');
+ctx.menuAudit();
+check(auditRows(env).some(r => r[0] === 'Weights applied' && r[1] === 'WARN'), 'audit warns that weights are not applied');
+env.edit(T.WEIGHTS, wRow, 5, 'abc');
+ctx.menuRecalculate();
+check(/^Weights in use/.test(env.val(T.WEIGHTS, L.NOW, 1)), 'recalculate clears the warning');
+const after = env.val(T.SCORES, L.CONTENT + 1, 6);
+check(before !== after, 'changing weights changed the score (' + before + ' -> ' + after + ')');
+ctx.menuAudit();
+check(auditRows(env).some(r => r[0] === 'Weights' && r[1] === 'WARN' && /abc/.test(r[2])), 'audit lists the bad weight "abc"');
+ctx.menuResetWeights();
+check(env.val(T.WEIGHTS, pRow, 6) === 15 && env.val(T.WEIGHTS, wRow, 5) === 4, 'reset brings back default weights');
+check(env.val(T.SCORES, L.CONTENT + 1, 6) === before, 'scores return to the original after reset');
+
+// settings
+const ssh = env.sheet(T.SETTINGS);
+let gateRow = null;
+for (let r = L.CONTENT; r <= ssh.getLastRow(); r++) if (ssh.getRange(r, 1).getValue() === 'RISK_GATE') gateRow = r;
+ssh.getRange(gateRow, 2).setValue('lots');
+ctx.menuRecalculate(); ctx.menuAudit();
+check(auditRows(env).some(r => r[0] === 'Settings' && r[1] === 'WARN'), 'audit warns about the invalid setting');
+ssh.getRange(gateRow, 2).setValue(25);
+
+// ======================================================================
+console.log('4. Download real data (fixtures of real API answers)');
+env.bomUrl = /SP\.POP\.TOTL/;           // World Bank sometimes adds an invisible BOM
+env.flakyUrl = /EG\.ELC\.ACCS\.ZS/;     // first try fails, retry works
+env.failUrl = /SH\.STA\.BFED\.ZS/;      // this one always fails
+ctx.menuDownload();
+check(!env.props.JOB, 'download finished');
+const st = ctx.getStatus_();
+const notReal = ctx.INDICATORS.filter(i => i.src !== 'CALC' && i.src !== 'REF' && st[i.id].s !== 'REAL').map(i => i.id + ':' + st[i.id].s);
+check(notReal.length === 1 && notReal[0] === 'BFED:FAILED', 'all indicators REAL except the one made to fail: ' + notReal.join(', '));
+check(ctx.dataMode_() === 'REAL', 'data mode REAL');
+ctx.TAB_ORDER.forEach(n => check(/^REAL DATA/.test(env.val(n, L.BANNER, 1)), n + ' shows the REAL banner'));
+// spot checks against the raw fixture
+const fx = env.fixtures;
+const wbVal = (code, iso, year) => { const j = JSON.parse(fx['WB|' + code]); const r = j[1].find(x => x.countryiso3code === iso && x.date === String(year)); return r ? r.value : null; };
+const D = ctx.readData_();
+const ser = (id, iso) => ctx.series_(D, id, iso);
+check(ser('POP', 'KEN')[2025] === wbVal('SP.POP.TOTL', 'KEN', 2025), 'Kenya population 2025 matches the World Bank (' + ser('POP', 'KEN')[2025] + ')');
+check(ser('ELEC', 'NGA')[2024] === wbVal('EG.ELC.ACCS.ZS', 'NGA', 2024), 'Nigeria electricity 2024 loaded after one failed try');
+check(Object.keys(ser('BFED', 'KEN')).length === 0, 'failed indicator has no leftover SAMPLE numbers');
+check(ser('HDI', 'LBY')[2010] === 0.755 && ser('HDI', 'LBY')[2011] === 0.718, 'Libya HDI 2010 0.755, 2011 0.718 (UNDP via Our World in Data)');
+check(Math.abs(ser('PV', 'KEN')[2025] - wbVal('GOV_WGI_PV.EST', 'KEN', 2025)) < 1e-9, 'Kenya political stability from the governance source');
+const ct = JSON.parse(fx['CT|2024|' + 404] || 'null');
+const ctKen = JSON.parse(fx['CT|2024|' + ctx.COUNTRIES[ctx.COUNTRIES.findIndex(c => c[0] === 'KEN') - (ctx.COUNTRIES.findIndex(c => c[0] === 'KEN') % 9)][2]]);
+const kenDairy = ctKen.data.filter(r => r.reporterCode === 404 && /^040[1-6]$/.test(r.cmdCode)).reduce((s, r) => s + r.primaryValue, 0);
+check(Math.abs(ser('CT_DAI', 'KEN')[2024] - Math.round(kenDairy)) < 1, 'Kenya dairy imports 2024 = sum of HS 0401-0406 (' + Math.round(kenDairy) + ')');
+const imp = ser('IMP_DAI', 'KEN')[2024], pop24 = ser('POP', 'KEN')[2024];
+check(Math.abs(imp - ser('CT_DAI', 'KEN')[2024] / pop24) < 0.001, 'dairy imports per person = total / population');
+const births = ser('BIRTHS', 'NGA')[2024];
+check(Math.abs(births - Math.round(ser('CBRT', 'NGA')[2024] * ser('POP', 'NGA')[2024] / 1000)) <= 1, 'births per year calculated');
+const fxK = ser('FX', 'NGA');
+check(Math.abs(ser('FXDEP5', 'NGA')[2024] - (1 - fxK[2019] / fxK[2024]) * 100) < 0.01, 'Nigeria currency loss over 5 years calculated (' + ser('FXDEP5', 'NGA')[2024] + '%)');
+check(ser('SEA', 'UGA')[2026] === 0 && ser('SEA', 'KEN')[2026] === 1, 'sea coast flag from Country_Reference');
+let calls = env.calls.length;
+check(env.calls.filter(u => /comtrade/.test(u)).length === 24, 'UN Comtrade called 24 times (4 years x 6 groups)');
+a = auditCounts(env);
+check(a && a.fail === 0, 'audit after download has no FAIL: ' + env.props.LAST_AUDIT);
+auditRows(env).filter(r => r[1] !== 'PASS').forEach(r => console.log('     audit ' + r[1] + ': ' + r[0] + ' - ' + String(r[2]).slice(0, 200)));
+Object.keys(ctx.PICKERS).forEach(n => nowOk(env, n, 'after download'));
+noJunk(env, 'after download');
+// Libya profile: the case the user asked about
+env.edit(T.PROFILE, L.PICK, 2, 'Libya');
+const lsh = env.sheet(T.PROFILE);
+const ltxt = lsh.getRange(L.CONTENT, 1, lsh.getLastRow() - L.CONTENT + 1, 1).getValues().map(r => String(r[0])).join('\n');
+console.log('     Libya verdict: ' + (ltxt.split('\n').find(l => /^Best fits/.test(l)) || '').slice(0, 220));
+console.log('     Libya: ' + (ltxt.split('\n').find(l => /^(HIGH RISK|Stability score)/.test(l)) || '').slice(0, 220));
+env.edit(T.PROFILE, L.PICK, 2, 'Kenya');
+const ktxt = lsh.getRange(L.CONTENT, 1, lsh.getLastRow() - L.CONTENT + 1, 1).getValues().map(r => String(r[0])).join('\n');
+console.log('     Kenya verdict: ' + (ktxt.split('\n').find(l => /^Best fits/.test(l)) || '').slice(0, 260));
+
+// ======================================================================
+console.log('5. Refresh where a source fails: older real data is kept');
+env.failUrl = /SP\.URB\.TOTL\.IN\.ZS/;
+env.flakyUrl = null; env.bomUrl = null;
+const urbBefore = ser('URB', 'KEN')[2025];
+ctx.menuDownload();
+const D2 = ctx.readData_();
+check(ctx.series_(D2, 'URB', 'KEN')[2025] === urbBefore, 'urban population kept from the last download');
+check(ctx.getStatus_().URB.s === 'REAL', 'its status stays REAL with a note');
+check(/older real data kept/.test(ctx.getStatus_().URB.msg), 'note says older data was kept');
+env.failUrl = null;
+
+// ======================================================================
+console.log('5b. Total network failure: job survives, real data kept, errors capped');
+env.failUrl = /./;
+const kenPopBefore = ctx.series_(ctx.readData_(), 'POP', 'KEN')[2025];
+ctx.menuDownload();
+check(!env.props.JOB, 'download with every source failing still finishes');
+check(ctx.series_(ctx.readData_(), 'POP', 'KEN')[2025] === kenPopBefore, 'older real data kept when everything fails');
+check(JSON.parse(env.props.LAST_JOB_ERRORS).length <= 25 && /problems/.test(env.props.LAST_JOB), 'errors capped: ' + env.props.LAST_JOB);
+check(Object.keys(env.props).every(k => env.props[k].length < 9000), 'every saved property is under 9 KB');
+env.failUrl = null;
+ctx.menuDownload();
+
+console.log('6. Long jobs continue across runs (6-minute limit)');
+ctx.JOB_BUDGET_MS = -1; // every run stops after one step
+ctx.menuDownload();
+check(!!env.props.JOB, 'job saved its place after the first run');
+check(env.triggers.some(t => t.fn === 'jobContinue'), 'a continuation trigger was created');
+check(env.triggers.some(t => t.fn === 'jobSafetyNet'), 'a safety-net trigger was created');
+ctx.menuProgress();
+check(/Step \d+ of \d+/.test(env.alerts[env.alerts.length - 1]), 'progress message shows the step');
+const runs = env.runTriggers();
+check(!env.props.JOB && runs > 20, 'job finished after ' + runs + ' continued runs');
+check(env.triggers.length === 0, 'all job triggers removed at the end');
+// safety net: a run killed by Google (no continuation trigger) is restarted
+ctx.menuDownload();
+env.triggers.splice(env.triggers.findIndex(t => t.fn === 'jobContinue'), 1);
+const job = JSON.parse(env.props.JOB); job.beat = Date.now() - 9 * 60000; env.props.JOB = JSON.stringify(job);
+ctx.jobSafetyNet();
+check(JSON.parse(env.props.JOB || '{"pos":99}').pos >= 2 || !env.props.JOB, 'safety net continued the stuck job');
+ctx.menuStop();
+check(!env.props.JOB && env.triggers.length === 0, 'Stop removes the job and its triggers');
+ctx.JOB_BUDGET_MS = 270000;
+// a second job cannot start while one runs
+ctx.JOB_BUDGET_MS = -1; ctx.menuDownload(); const n1 = env.alerts.length; ctx.menuDownload();
+check(/still running/.test(env.alerts[env.alerts.length - 1]), 'a second download is refused while one runs');
+env.runTriggers(); ctx.JOB_BUDGET_MS = 270000;
+
+// ======================================================================
+console.log('7. Update workbook keeps user data');
+const notesSh = env.sheet(T.REF);
+notesSh.getRange(L.CONTENT + 26, 9).setValue('Met KenInvest on 3 March');  // Kenya row
+notesSh.getRange(L.CONTENT + 26, 7).setValue('KenInvest (checked)');
+env.edit(T.WEIGHTS, pRow, 3, 44);
+ctx.menuRecalculate();
+const chk = env.sheet(T.CHECKLIST);
+let chkRow = null; for (let r = L.CONTENT; r <= chk.getLastRow(); r++) if (chk.getRange(r, 1).getValue() === 'Electricity price and outages') chkRow = r;
+chk.getRange(chkRow, 12).setValue('yes'); chk.getRange(chkRow, 13).setValue('KPLC tariff saved');
+env.edit(T.PROFILE, L.PICK, 2, 'Ghana');
+// simulate an older workbook that lacks a newer indicator block
+const dsh = env.sheet(T.DATA);
+let firstCal = null; for (let r = L.CONTENT + 1; r <= dsh.getLastRow(); r++) if (dsh.getRange(r, 3).getValue() === 'CALORIES') { firstCal = r; break; }
+dsh.deleteRows(firstCal, 54);
+env.props.VERSION = '0.9.0';
+const kenPop = ctx.series_(ctx.readData_(), 'POP', 'KEN')[2025];
+ctx.menuUpdate();
+check(!env.props.JOB, 'update finished');
+check(env.val(T.REF, L.CONTENT + 26, 9) === 'Met KenInvest on 3 March' && env.val(T.REF, L.CONTENT + 26, 7) === 'KenInvest (checked)', 'country notes kept');
+check(env.val(T.WEIGHTS, pRow, 3) === 44, 'user weight kept');
+check(chk.getRange(chkRow, 12).getValue() === 'yes' && chk.getRange(chkRow, 13).getValue() === 'KPLC tariff saved', 'checklist ticks kept');
+check(env.val(T.PROFILE, L.PICK, 2) === 'Ghana', 'dropdown choice kept');
+check(ctx.series_(ctx.readData_(), 'POP', 'KEN')[2025] === kenPop, 'downloaded data kept');
+check(ctx.readData_().index.CALORIES && Object.keys(ctx.readData_().index.CALORIES).length === 54, 'missing indicator block added back');
+check(env.props.VERSION === ctx.APP.version, 'version recorded');
+a = auditCounts(env);
+check(a && a.fail === 0, 'audit after update has no FAIL: ' + env.props.LAST_AUDIT);
+Object.keys(ctx.PICKERS).forEach(n => nowOk(env, n, 'after update'));
+check(ctx.dataMode_() === 'REAL', 'still REAL data after update');
+
+// ======================================================================
+console.log('8. Monthly update switch, About, refresh, rebuild protection');
+ctx.menuToggleAuto();
+check(env.triggers.some(t => t.fn === 'autoUpdate' && t.kind === 'month'), 'monthly trigger created');
+check(ctx.readSettings_().AUTO_UPDATE === 'ON', 'setting shows ON');
+ctx.menuToggleAuto();
+check(!env.triggers.some(t => t.fn === 'autoUpdate') && ctx.readSettings_().AUTO_UPDATE === 'OFF', 'monthly trigger removed');
+ctx.menuAbout(); check(/16 basic-needs businesses/.test(env.alerts[env.alerts.length - 1]), 'About names 16 businesses');
+env.ss.setActiveSheet(env.sheet(T.RANK)); ctx.menuRefreshPage(); nowOk(env, T.RANK, 'refresh');
+env.ss.setActiveSheet(env.sheet(T.START)); ctx.menuRefreshPage(); check(/no picker/.test(env.ss.toasts[env.ss.toasts.length - 1]), 'refresh on a tab without picker explains');
+env.uiAnswer = 'NO'; ctx.menuBuild(); env.uiAnswer = 'YES';
+check(ctx.dataMode_() === 'REAL', 'answering No to "build again" keeps the real data');
+noJunk(env, 'end');
+
+// ======================================================================
+console.log('9. Fresh build again (sample) works on top of an existing workbook');
+ctx.menuBuild();
+check(ctx.dataMode_() === 'SAMPLE' && env.ss.getSheets().length === ctx.TAB_ORDER.length, 'rebuilt with SAMPLE data');
+a = auditCounts(env); check(a && a.fail === 0, 'audit after rebuild has no FAIL');
+
+process.exitCode = summary('workflows') ? 1 : 0;

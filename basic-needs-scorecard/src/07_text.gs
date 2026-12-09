@@ -1,0 +1,225 @@
+// =====================================================================================
+// TEXTS: explanation boxes, the Start_Here guide and the Investor_Checklist
+// =====================================================================================
+
+function BOXES_() {
+  var b = {};
+  b[T.START] = { title: 'Start here - ' + APP.name,
+    what: 'A guide to this workbook: what it measures, the five questions behind every score, how to use each tab, and where the data comes from.',
+    how: 'Read the "How to use it in 5 steps" part first. Green tabs are results, orange tabs are things you can change, grey tabs hold the data, red is the audit.',
+    say: '"For each African country we score ' + BUSINESSES.length + ' basic-needs businesses on need, unmet gap, ability to pay, stability and ease of operating, using public data from the World Bank, the UN and FAO."',
+    watch: 'This is a screening tool. It tells you where to look closer, not where to invest. Always finish with on-the-ground research (Investor_Checklist).' };
+  b[T.PROFILE] = { title: 'Country profile - everything about one country',
+    what: 'For the country you choose: key facts, a score for each of the ' + BUSINESSES.length + ' businesses, a plain-language verdict, red and green flags, every indicator with its Africa rank, a 20-year trend, and the local contacts to research next.',
+    how: 'Scores run 0-100. 50 = typical for Africa, 67+ = strong (green), under 34 = weak (red). Rank 1 = most favourable of the 54 countries. Confidence shows how much of the data exists. Charts are to the right of the page.',
+    say: '"In this country, the strongest case is the business at the top of section B. The suggested model column tells us whether to go premium or mass market, and section D lists the risks we must check."',
+    watch: 'National averages hide big differences between the capital and rural areas. Old data (marked "old") and low Confidence mean you must verify locally. HIGH RISK means stability is very poor (war, inflation, currency).' };
+  b[T.RANK] = { title: 'Business ranking - best countries for one business',
+    what: 'All 54 countries ranked for the business you choose, with the five pillar scores, confidence, risk flag, suggested business model and the size of the current import bill.',
+    how: 'Read from the top. Compare pillars: a country can rank high because of need and imports but be weak in stability. The chart to the right shows the top 15. Use the Region filter to focus on one part of Africa.',
+    say: '"For this business, these are the 3 countries we should research on the ground first, and this is why."',
+    watch: 'A high import bill can also mean the government lets cheap imports in on purpose. Check import duties and bans before planning to replace imports.' };
+  b[T.MAP] = { title: 'Opportunity map - all countries and all businesses at once',
+    what: 'A colour grid: one row per country, one column per business. Green = strong opportunity, red = weak. The last columns show the best business for each country and its risk flag.',
+    how: 'Look for green cells in rows without flags (HIGH RISK, CONFLICT, SMALL MARKET). Then open the Country_Profile for those countries.',
+    say: '"This map shows at a glance which basic-needs business fits which country."',
+    watch: 'Scores are relative to other African countries, not absolute. A 70 means "better than most African countries", not "guaranteed profit".' };
+  b[T.COMPARE] = { title: 'Compare - three countries side by side',
+    what: 'The business scores and every indicator for up to three countries next to each other, with the Africa median for reference.',
+    how: 'Green cells are favourable for business (score 67+), red cells unfavourable (under 34). Compare the lines that matter most for your business.',
+    say: '"Country 1 has more need, but Country 2 is more stable and has better logistics."',
+    watch: 'Years can differ between countries; check the year columns. Missing data shows as "-".' };
+  b[T.TRENDS] = { title: 'Trends - how a country changed over time',
+    what: 'Any indicator for up to three countries from ' + SETTINGS_DEFAULTS[0][1] + ' until today, with the Africa median. Default: the Human Development Index (HDI) for Libya, Kenya and Tunisia.',
+    how: 'A rising line is improving or growing; a falling line is getting worse. Libya shows what war does: HDI fell after 2011 while Kenya kept rising.',
+    say: '"The level tells us where a country is; the trend tells us where it is going."',
+    watch: 'Some indicators are only measured every few years (gaps in the line). Currency and inflation can change very fast; check the latest news.' };
+  b[T.CHECKLIST] = { title: 'Investor checklist - what the data cannot tell you',
+    what: 'The questions a business person must answer before investing, beyond this workbook: costs, currency, competition, rules, partners, risks and exit.',
+    how: 'Use it after the scorecard has narrowed your list to 2-3 countries. Each line says what to check, why it matters and where to find it.',
+    say: '"The scorecard tells us where to look; this checklist is our due diligence plan."',
+    watch: 'Rules change often (import bans, currency controls, taxes). Always confirm with a local lawyer and accountant.' };
+  b[T.WEIGHTS] = { title: 'Weights - decide what matters most to you',
+    what: 'How much each pillar counts for each business (Part A), and how much each indicator counts inside its pillar (Part B).',
+    how: 'Change the yellow numbers, then use menu > 3. Recalculate scores and pages. Set an indicator to 0 to ignore it. "Reset weights" brings back the defaults.',
+    say: '"We gave stability extra weight because we cannot afford currency losses."',
+    watch: 'Weights are your judgement, not facts. Different investors (risk-taking or careful) should use different weights.' };
+  b[T.IND] = { title: 'Indicators - the dictionary of every number used',
+    what: 'Every indicator: what it measures, why a business person cares, which pillar and businesses use it, its source and code, and whether its data loaded.',
+    how: 'Status REAL = downloaded, SAMPLE = invented practice data, FAILED = could not be downloaded (left out of the scores).',
+    say: '"Every score can be traced back to a public source listed here."',
+    watch: 'Some indicators cover few countries or are old (see "Countries with data" and "Typical year").' };
+  b[T.REF] = { title: 'Country reference - facts and contacts per country',
+    what: 'Sub-region, landlocked or not, regional trade groups, currency, and the investment agency and product regulator to contact.',
+    how: 'You may edit yellow cells (for example add agency names or your own notes). Changes are used the next time scores are recalculated.',
+    say: '"Kenya is in the EAC and COMESA, so a factory there can also sell to neighbouring markets."',
+    watch: 'Agency names and trade-group membership change (for example Mali, Burkina Faso and Niger left ECOWAS in 2025). Verify before relying on them.' };
+  b[T.SETTINGS] = { title: 'Settings',
+    what: 'Numbers that control the workbook: years of data, the risk rule, the line between high and low scores, and the optional UN Comtrade key.',
+    how: 'Change yellow cells only. Then use menu > 3. Recalculate (or 2. Download for data settings).',
+    say: '"A country with a stability score under 25 loses 15 points and is marked HIGH RISK."',
+    watch: 'Invalid values are replaced by the default and listed on Health_Check.' };
+  b[T.HEALTH] = { title: 'Health check - can you trust what you see?',
+    what: 'An audit of the workbook: data coverage per indicator and per country, failed downloads, invalid weights or settings, and whether every page is working.',
+    how: 'PASS = fine, WARN = usable but check it, FAIL = something must be fixed. Use menu > Run full audit at any time.',
+    say: '"The audit shows 50 of 52 indicators loaded; two are missing and were left out of the scores."',
+    watch: 'The audit checks the workbook, not the truth of the data. Official statistics can be estimates or old.' };
+  b[T.DATA] = { title: 'Data - all downloaded numbers (do not edit)',
+    what: 'One block of 54 rows per indicator, one column per year, plus the latest value used for scoring.',
+    how: 'Use a filter on "Indicator ID" to see one indicator. "Latest value" is the newest number within the allowed age (Settings).',
+    say: '"All numbers are stored here exactly as downloaded."',
+    watch: 'Do not type here: the next download overwrites it. Use the Weights and Settings tabs instead.' };
+  b[T.SCORES] = { title: 'Scores - every country and business (calculated, do not edit)',
+    what: 'Total, rank, five pillar scores, confidence, risk and suggested model for each of the 54 countries x ' + BUSINESSES.length + ' businesses.',
+    how: 'Filter or sort freely to explore; the pages read from this tab.', say: '"These are the raw results behind every page."',
+    watch: 'Recalculated each time you change weights and use menu > 3.' };
+  b[T.DETAIL] = { title: 'Scores detail - every indicator for every country (calculated)',
+    what: 'For each country and indicator: value, year, Africa median, rank, number of countries with data and the 0-100 score.',
+    how: 'Score 100 = most favourable for business among African countries with data; 50 = middle.', say: '"This is the evidence behind every pillar score."',
+    watch: 'Scores compare African countries with each other only.' };
+  b[T.LOG] = { title: 'Log - what the workbook did and when',
+    what: 'Builds, downloads, problems and fixes, newest first.', how: 'Look here when a download reports problems.',
+    say: '"The log shows the data was refreshed on the 1st of the month."', watch: 'Only the newest 400 lines are kept.' };
+  return b;
+}
+
+// ---------- Start_Here ----------
+function renderStart_() {
+  var sh = sh_(T.START);
+  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  C.text('THE IDEA IN ONE SENTENCE', 'h2');
+  C.text('A basic-needs business (water, baby food, dairy, poultry, meat, fish, flour, rice, cooking oil, feed, hygiene products, cooking gas, solar power, building materials, medicines, fertiliser) succeeds where people NEED it, the need is NOT MET locally, enough customers CAN PAY, the country is STABLE enough to keep your profit, and you CAN OPERATE a factory or farm there. This workbook scores those five things for 54 African countries.');
+  C.blank();
+  C.text('HOW TO USE IT IN 5 STEPS', 'h2');
+  [
+    '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (3-6 minutes, no key needed). Wait for the message "Done".',
+    '2. Opportunity_Map: see all countries and businesses at once. Note the green cells without HIGH RISK.',
+    '3. Business_Ranking: choose your business and see the 54 countries in order, with the reasons (pillar scores) and the import bill you could replace.',
+    '4. Country_Profile: choose a country for the full story: verdict, flags, every number, trend, and who to contact. Use Compare to put 2-3 finalists side by side, and Trends to see direction over time.',
+    '5. Investor_Checklist: before any decision, answer the questions the data cannot (costs, currency, competition, rules, partners). Change Weights if your priorities differ, then menu > 3. Recalculate.'
+  ].forEach(function (t) { C.text(t); });
+  C.blank();
+  C.text('THE FIVE QUESTIONS (PILLARS) BEHIND EVERY SCORE', 'h2');
+  C.line(['Pillar', 'The question it answers', '', '', '', '', 'Examples of indicators used'], 'head');
+  PILLARS.forEach(function (p) {
+    var ex = scoredIndicators_().filter(function (i) { return i.pillar === p.id; }).slice(0, 5).map(function (i) { return i.name; }).join('; ');
+    var r = C.line([p.name, p.q, '', '', '', '', ex], 'wrap');
+    C.merge(r, 2, 1, 5); C.merge(r, 7, 1, 8); C.height(r, 42);
+  });
+  C.blank();
+  C.text('THE ' + BUSINESSES.length + ' BUSINESSES', 'h2');
+  C.line(['Business', 'Imports counted (HS code)', '', '', 'What to watch', '', '', '', '', '', '', '', '', ''], 'head');
+  BUSINESSES.forEach(function (b) {
+    var r = C.line([b.name, b.hs, '', '', b.watch], 'wrap');
+    C.merge(r, 2, 1, 3); C.merge(r, 5, 1, 10); C.height(r, 48);
+  });
+  C.blank();
+  C.text('HOW THE SCORES WORK', 'h2');
+  [
+    'Each indicator is ranked across the African countries that have data and turned into a score from 0 (least favourable for the business) to 100 (most favourable). 50 is the middle. Example: low inflation scores high; many deaths from unsafe water score high for the water business because they prove the need.',
+    'Each pillar score is the weighted average of its indicators. The total score is the weighted average of the five pillars (weights on the Weights tab), minus points for three warning flags (all adjustable on Settings): HIGH RISK (Stability score under 25, minus 15 points), CONFLICT (political stability score of -1.5 or worse, minus 10) and SMALL MARKET (under 5 million people, minus 10, because a factory there must export to fill its capacity).',
+    'Suggested model: if Need and Market-and-pay are both high (55+), go premium/branded. High need but low ability to pay: mass-market, low-price formats (refills, sachets, small packs, institutional buyers). Low need but high pay: a competitive branded market. Both low: weak case.',
+    'Confidence: the share of the scoring weight that has real data for that country. Under 60% means many numbers are missing; treat the score with care.',
+    'Why HDI is not enough on its own: HDI combines health, education and income, so a low HDI shows big needs but also little money to spend. It also misses risk: Libya\'s HDI is still among the highest in Africa, yet war made it a very risky place to invest. That is why Stability is a separate pillar and the 10-year HDI change is tracked.'
+  ].forEach(function (t) { C.text(t); });
+  C.blank();
+  C.text('WHERE THE DATA COMES FROM (all free, no account needed)', 'h2');
+  [
+    ['World Bank Open Data (api.worldbank.org)', 'Population, income, poverty, water and sanitation (WHO/UNICEF Joint Monitoring Programme), child nutrition, inflation, exchange rates, electricity, logistics, fisheries, farming. Governance scores come from the Worldwide Governance Indicators.'],
+    ['Our World in Data (ourworldindata.org)', 'Human Development Index from the UN Development Programme (UNDP), and food supply per person (milk, meat, chicken, beef, eggs, fish, protein) from the FAO food balance sheets.'],
+    ['UN Comtrade (comtradeplus.un.org)', 'Imports of water, infant food, dairy, poultry, red meat and fish, as reported by each country. Some countries report late or not at all.'],
+    ['Country_Reference tab', 'Landlocked status, trade groups, currencies and agencies, typed into this workbook. Check them before relying on them.']
+  ].forEach(function (x) { var r = C.line([x[0], x[1]], 'wrap'); C.merge(r, 2, 1, L.WIDTH - 1); C.style('bold', r, 1); C.height(r, 42); });
+  C.blank();
+  C.text('ABBREVIATIONS', 'h2');
+  ABBREVIATIONS.forEach(function (x) { var r = C.line([x[0], x[1]]); C.merge(r, 2, 1, L.WIDTH - 1); C.style('bold', r, 1); });
+  C.blank();
+  C.text('KEEPING IT UP TO DATE', 'h2');
+  [
+    'Menu > 2. Download real data refreshes everything. Or switch on menu > Turn monthly automatic update ON / OFF.',
+    'When you receive a new version of the code: open Extensions > Apps Script, replace all the code, save, reload the sheet, then menu > Update workbook to this code version. Your data, weights, settings and notes are kept.',
+    'Menu > Run full audit checks that everything works. Version: ' + APP.version + '.'
+  ].forEach(function (t) { C.text(t); });
+  C.flush();
+}
+
+var ABBREVIATIONS = [
+  ['AES', 'Alliance of Sahel States (Mali, Burkina Faso, Niger)'], ['AfCFTA', 'African Continental Free Trade Area'],
+  ['AMU', 'Arab Maghreb Union'], ['CEMAC', 'Economic and Monetary Community of Central Africa (CFA franc XAF)'],
+  ['COMESA', 'Common Market for Eastern and Southern Africa'], ['EAC', 'East African Community'],
+  ['ECCAS', 'Economic Community of Central African States'], ['ECOWAS', 'Economic Community of West African States'],
+  ['FAO', 'Food and Agriculture Organization of the United Nations'], ['FX', 'Foreign exchange (currency)'],
+  ['GDP', 'Gross domestic product: the value of everything a country produces in a year'], ['HDI', 'Human Development Index (UNDP)'],
+  ['HS', 'Harmonized System: the world-wide code list for traded products'], ['IGAD', 'Intergovernmental Authority on Development (Horn of Africa)'],
+  ['JMP', 'WHO/UNICEF Joint Monitoring Programme for water and sanitation'], ['LPI', 'Logistics Performance Index (World Bank)'],
+  ['PET', 'Polyethylene terephthalate: the plastic used for water bottles'], ['PPP', 'Purchasing power parity: incomes adjusted for local prices'],
+  ['SACU', 'Southern African Customs Union'], ['SADC', 'Southern African Development Community'],
+  ['UHT', 'Ultra-high temperature (long-life) milk'], ['UNDP', 'United Nations Development Programme'],
+  ['WAEMU', 'West African Economic and Monetary Union (CFA franc XOF), also called UEMOA'], ['WASH', 'Water, sanitation and hygiene'],
+  ['WGI', 'Worldwide Governance Indicators (World Bank)'], ['WHO', 'World Health Organization'],
+  ['DFC', 'US International Development Finance Corporation (finance and political risk insurance for US investors)'],
+  ['MIGA', 'Multilateral Investment Guarantee Agency (World Bank political risk insurance)'],
+  ['IFC', 'International Finance Corporation (World Bank lending to private companies)'], ['AfDB', 'African Development Bank']
+];
+
+// ---------- Investor_Checklist ----------
+var CHECKLIST = [
+  ['1. Your costs (unit economics)', [
+    ['Electricity price and outages', 'Power is a big cost for water plants, cold rooms and feed mills; outages mean diesel generators or solar.', 'Utility tariff sheets; ask 3 factories nearby how many hours of outage per week.'],
+    ['Packaging and inputs', 'PET bottles, caps, cartons, feed (maize, soya) and fingerlings are often imported and priced in dollars.', 'Quotes from 3 suppliers; customs tariff on packaging; local feed mills.'],
+    ['Wages and skills', 'You need machine operators, vets, food technologists, drivers.', 'Labour law, minimum wage, local universities and technical colleges.'],
+    ['Cost of borrowing', 'Local loans can cost 15-30% a year; dollar loans carry currency risk.', 'Local banks; development lenders (IFC, AfDB, DFC) for cheaper long-term money.']]],
+  ['2. Currency and getting money out', [
+    ['Can you buy dollars when you need them?', 'Several countries have had dollar shortages that stopped imports of spare parts and packaging.', 'Central bank rules; ask other foreign companies how long it takes to get foreign currency.'],
+    ['Can you send profit home?', 'Some countries limit or delay sending dividends abroad.', 'Investment law, double taxation treaty with your home country, a local accountant.'],
+    ['How fast does the currency fall?', 'See "Currency loss (5 years)" in this workbook. Price in local money but cost in dollars squeezes margins.', 'IMF country reports; central bank data.']]],
+  ['3. Competition and customers', [
+    ['Who already sells this, and at what price?', 'Large local brands, cheap imports and the informal sector (unpackaged milk, street water, backyard chickens) set the price you must beat.', 'Visit 20-30 shops, markets and supermarkets; photograph shelves and prices.'],
+    ['How do products reach customers?', 'Most food is sold through small kiosks and open markets that need credit and frequent delivery.', 'Talk to wholesalers and distributors; check mobile money use.'],
+    ['Who are the big buyers?', 'Hospitals, schools, hotels, mines, aid agencies and the army buy in bulk and pay more reliably.', 'Government tenders; aid agency procurement (UNICEF, World Food Programme).']]],
+  ['4. Rules, licences and protection', [
+    ['Product registration and standards', 'Food and water need certification (for example KEBS in Kenya, NAFDAC in Nigeria); it can take 3-18 months.', 'Food and standards regulator (Country_Reference tab).'],
+    ['Import duties, bans and local content', 'Some countries ban or heavily tax imports of frozen chicken, fish or milk powder to protect local farms. That helps a local producer but can change.', 'Customs tariff (HS code); AfCFTA tariff schedules; ministry of trade.'],
+    ['Incentives', 'Tax holidays, duty-free machinery, special economic zones.', 'National investment promotion agency (Country_Reference tab).'],
+    ['Special product rules', 'Baby formula marketing is restricted (WHO Code); halal certification for meat in Muslim markets; plastic and packaging laws for bottles; veterinary rules for meat and dairy.', 'Ministry of Health; veterinary department; environment agency.']]],
+  ['5. Land, water and nature', [
+    ['Land and title', 'Secure title is needed for a factory or farm and for bank loans; customary land can be disputed.', 'Land registry; a local lawyer; industrial parks with serviced plots.'],
+    ['Water source and permits', 'A water plant needs a borehole permit and stable groundwater; livestock and fish farms need water too.', 'Water resources authority; hydrogeological survey; laboratory tests.'],
+    ['Climate risk', 'Droughts kill cattle and dry up milk; floods cut roads.', 'National meteorological service; history of droughts in the region.']]],
+  ['6. Safety and politics', [
+    ['Conflict areas inside the country', 'A stable capital can sit next to unsafe regions (the national score hides this).', 'Your embassy travel advice; local security firms.'],
+    ['Elections and policy changes', 'Elections can bring unrest, new taxes or currency moves.', 'Election calendar; recent policy news.'],
+    ['Political risk insurance', 'Covers expropriation, war and inability to convert currency.', 'MIGA (World Bank), DFC (for US investors), private insurers.']]],
+  ['7. Partners and exit', [
+    ['Local partner', 'A trusted local partner knows suppliers, officials and customers; check them carefully.', 'References, court records, other foreign investors.'],
+    ['Regional market', 'A factory in one country can serve neighbours duty-free inside a trade group (EAC, ECOWAS, SADC, COMESA).', 'Country_Reference tab; AfCFTA rules of origin.'],
+    ['Exit', 'Who could buy your business later (a larger food group, an investment fund)?', 'Recent food and beverage deals in the region.']]],
+  ['8. Proof on the ground (from the Market Entry guide, Part 1)', [
+    ['Clinics and pharmacies', 'Ask nurses about the most common illnesses (diarrhoea, typhoid) and pharmacists about weekly sales of oral rehydration salts.', '5-10 interviews in the target city.'],
+    ['Laboratory tests', 'Test tap, well and river water for E. coli, heavy metals and dissolved solids.', 'A university or private laboratory.'],
+    ['Shopkeeper interviews', 'Which brands sell out? What do customers complain about? Are deliveries reliable?', '20-30 shops, kiosks and wholesalers.']]]
+];
+
+function renderChecklist_() {
+  var sh = sh_(T.CHECKLIST);
+  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  C.text('Tick the "Done" column as you go. A business person usually checks all of these before signing anything.', 'note');
+  CHECKLIST.forEach(function (sec) {
+    C.blank();
+    C.text(sec[0], 'h2');
+    var h = C.line(['What to check', 'Why it matters', '', '', '', '', 'Where to find out', '', '', '', '', 'Done?', 'Notes'], 'head');
+    C.merge(h, 2, 1, 5); C.merge(h, 7, 1, 5);
+    sec[1].forEach(function (it) {
+      var r = C.line([it[0], it[1], '', '', '', '', it[2], '', '', '', '', '', ''], 'wrap');
+      C.merge(r, 2, 1, 5); C.merge(r, 7, 1, 5); C.style('bold', r, 1); C.style('input', r, 12, 1, 2);
+      C.height(r, Math.min(110, 21 * Math.max(2, Math.ceil(Math.max(it[1].length, it[2].length) / 70))));
+    });
+  });
+  // keep the user's ticks and notes if the checklist is redrawn
+  var keep = {};
+  if (sh.getLastRow() > L.CONTENT) {
+    sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, 13).getValues().forEach(function (r) { if (r[0] && (r[11] || r[12])) keep[r[0]] = [r[11], r[12]]; });
+  }
+  C.rows.forEach(function (row) { if (keep[row[0]]) { row[11] = keep[row[0]][0]; row[12] = keep[row[0]][1]; } });
+  C.flush();
+}
