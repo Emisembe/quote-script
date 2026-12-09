@@ -24,7 +24,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.1.0'
+  version: '1.2.0'
 };
 
 // ---------- Tab names ----------
@@ -327,6 +327,9 @@ var INDICATORS = [
     why: 'Low protein supply means people need more milk, eggs, meat or fish.' },
 
   // ===== GAP: imports that local production could replace =====
+  { id: 'TARIFF', name: 'Import duty (average tariff)', unit: '% of import value', src: 'WB', code: 'TM.TAX.MRCH.WM.AR.ZS', pillar: 'GAP', dir: 1, w: [0, 0, 0, 0, 0, 0], fmt: 'dec1',
+    meaning: 'Average duty charged on imports (applied rate, weighted by what is imported, all products; World Bank WITS). Your exact product can be much higher or lower: check the customs tariff.', s: [12, 8, 0.4, 0],
+    why: 'High duties protect a local producer from cheap imports, but also make imported machines and inputs dearer. Not scored by default; give it a weight if protection matters to you.' },
   { id: 'FOODIMP', name: 'Food share of all imports', unit: '% of goods imported', src: 'WB', code: 'TM.VAL.FOOD.ZS.UN', pillar: 'GAP', dir: 1, w: [1, 2, 2, 2, 2, 2], fmt: 'dec1',
     meaning: 'Food as a share of everything the country imports.', s: [20, 15, 0.3, 0],
     why: 'A country that spends a big share of its foreign currency on food is a candidate for import substitution, and governments often support it.' },
@@ -379,6 +382,9 @@ var INDICATORS = [
   { id: 'NET', name: 'Internet users', unit: '% of people', src: 'WB', code: 'IT.NET.USER.ZS', pillar: 'OPERATE', dir: 1, w: [1, 1, 1, 1, 1, 1], fmt: 'dec1',
     meaning: 'Share of people who use the internet.', s: [15, 75, 0.3, 0.04],
     why: 'Online marketing, e-commerce and digital ordering for distributors.' },
+  { id: 'ACCT', name: 'People with a bank or mobile-money account', unit: '% of adults', src: 'WB', code: 'FX.OWN.TOTL.ZS', pillar: 'OPERATE', dir: 1, w: [0, 0, 0, 0, 0, 0], fmt: 'dec1',
+    meaning: 'Adults with an account at a bank or another financial institution, or with a mobile-money service (World Bank Global Findex survey, every 3-4 years).', s: [20, 75, 0.3, 0.02],
+    why: 'Customers and shops who can pay by mobile money are easier to sell to on credit, to collect from, and to reach outside cash markets. Not scored by default.' },
   { id: 'LEND', name: 'Bank lending interest rate', unit: '% per year', src: 'WB', code: 'FR.INR.LEND', pillar: 'OPERATE', dir: -1, w: [3, 3, 3, 3, 3, 3], fmt: 'dec1',
     meaning: 'Interest rate banks charge businesses for loans. Many countries do not report it.', s: [16, 9, 0.35, 0],
     why: 'Expensive loans make machines, working capital and credit to distributors costly.' },
@@ -1665,7 +1671,7 @@ function parseFao_(text) {
 // =====================================================================================
 var SUPPLIER_BATCH = 2;     // countries per background step
 var SUPPLIER_TOP = 5;       // suppliers kept per country and business
-var SUPPLIER_COLS = ['ISO3', 'Country', 'Business ID', 'Business', 'Year', 'Rank', 'Supplier country', 'Supplier code', 'Imports (US$)', 'Share of imports %', 'Tonnes', 'Downloaded'];
+var SUPPLIER_COLS = ['ISO3', 'Country', 'Business ID', 'Business', 'Year', 'Rank', 'Supplier country', 'Supplier code', 'Imports (US$)', 'Share of imports %', 'Tonnes', 'Downloaded', 'US$ per kg'];
 
 function supplierUrl_(cCode, year, codes, key) {
   var base = key ? 'https://comtradeapi.un.org/data/v1/get/C/A/HS' : 'https://comtradeapi.un.org/public/v1/preview/C/A/HS';
@@ -1713,12 +1719,13 @@ function topSuppliers_(c, year, rows) {
     if (r.partner2Code !== undefined && Number(r.partner2Code) !== 0) return;
     var id = CT_CODES[String(r.cmdCode)];
     if (!id) return;
-    var b = by[id] = by[id] || { world: 0, partners: {} };
+    var b = by[id] = by[id] || { world: 0, worldT: 0, worldTV: 0, partners: {} };
     var v = Number(r.primaryValue || 0), t = Number(r.netWgt || 0) / 1000;
-    if (Number(r.partnerCode) === 0) { b.world += v; return; }
+    if (Number(r.partnerCode) === 0) { b.world += v; if (t > 0) { b.worldT += t; b.worldTV += v; } return; }
     var key = r.partnerDesc || ('code ' + r.partnerCode);
-    var p = b.partners[key] = b.partners[key] || { name: key, iso: r.partnerISO || '', v: 0, t: 0 };
-    p.v += v; p.t += t;
+    var p = b.partners[key] = b.partners[key] || { name: key, iso: r.partnerISO || '', v: 0, t: 0, tv: 0 };
+    p.v += v;
+    if (t > 0) { p.t += t; p.tv += v; } // price per kg only from rows that report a weight
   });
   var out = [], when = nowText_();
   BUSINESSES.forEach(function (biz) {
@@ -1729,13 +1736,16 @@ function topSuppliers_(c, year, rows) {
     var world = b.world > 0 ? b.world : sum;
     if (world <= 0) return;
     list.sort(function (x, y) { return y.v - x.v; });
-    out.push([c[0], c[1], biz.id, biz.short, year, 0, 'All countries', 'WORLD', round_(world, 0), 100, '', when]);
+    out.push([c[0], c[1], biz.id, biz.short, year, 0, 'All countries', 'WORLD', round_(world, 0), 100, b.worldT > 0 ? round_(b.worldT, 1) : '', when, perKgValue_(b.worldTV, b.worldT)]);
     list.slice(0, SUPPLIER_TOP).forEach(function (p, i) {
-      out.push([c[0], c[1], biz.id, biz.short, year, i + 1, p.name, p.iso, round_(p.v, 0), round_(100 * p.v / world, 1), p.t > 0 ? round_(p.t, 1) : '', when]);
+      out.push([c[0], c[1], biz.id, biz.short, year, i + 1, p.name, p.iso, round_(p.v, 0), round_(100 * p.v / world, 1), p.t > 0 ? round_(p.t, 1) : '', when, perKgValue_(p.tv, p.t)]);
     });
   });
   return out;
 }
+
+/** US$ per kg from value and tonnes; '' when the weight is missing or too small to trust. */
+function perKgValue_(v, t) { return t >= 0.1 && v > 0 ? round_(v / (t * 1000), 3) : ''; }
 
 function downloadSuppliers_(arg, job) {
   var S = readSettings_(), D = readData_();
@@ -1776,7 +1786,9 @@ function writeSuppliers_(done, add) {
 function readSuppliers_() {
   var sh = sh_(T.SUPPLIERS);
   if (!sh || sh.getLastRow() <= L.CONTENT) return [];
-  return sh.getRange(L.CONTENT + 1, 1, sh.getLastRow() - L.CONTENT, SUPPLIER_COLS.length).getValues().filter(function (r) { return r[0] !== ''; });
+  var w = Math.min(SUPPLIER_COLS.length, sh.getMaxColumns());
+  return sh.getRange(L.CONTENT + 1, 1, sh.getLastRow() - L.CONTENT, w).getValues().filter(function (r) { return r[0] !== ''; })
+    .map(function (r) { while (r.length < SUPPLIER_COLS.length) r.push(''); return r; }); // rows saved by version 1.1.0 have no price column
 }
 // =====================================================================================
 // SCORING
@@ -2390,7 +2402,7 @@ function BOXES_() {
     say: '"All numbers are stored here exactly as downloaded."',
     watch: 'Do not type here: the next download overwrites it. Use the Weights and Settings tabs instead.' };
   b[T.SUPPLIERS] = { title: 'Suppliers - which countries sell each product to each African country (do not edit)',
-    what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports and tonnes, for the newest year that country reported to UN Comtrade.',
+    what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports, tonnes and price per kg, for the newest year that country reported to UN Comtrade.',
     how: 'Rank 0 is the total from all countries. Filter on "Country" or "Business ID". Country_Profile section F shows the same list for the chosen country.',
     say: '"Kenya buys most of its imported milk powder from Uganda and the Netherlands: those are the suppliers we would compete with, or replace."',
     watch: 'Filled by menu > 2. Download real data. Countries that do not report to UN Comtrade have no rows. Values are what the importing country reported.' };
@@ -2641,7 +2653,7 @@ function drivers_(R, iso, x) {
 // =====================================================================================
 // COUNTRY PROFILE
 // =====================================================================================
-var PROFILE_FACTS = ['POP', 'URB', 'URBG', 'GDPPC', 'HHC', 'POV', 'HDI', 'HDICHG', 'LIFE', 'INFL3', 'FXDEP5', 'PV', 'RL', 'ELEC', 'LPI', 'MOB'];
+var PROFILE_FACTS = ['POP', 'URB', 'URBG', 'GDPPC', 'HHC', 'POV', 'REMIT', 'HDI', 'HDICHG', 'LIFE', 'INFL3', 'FXDEP5', 'PV', 'RL', 'FDI', 'TARIFF', 'ELEC', 'LPI', 'MOB', 'NET', 'ACCT'];
 
 function renderProfile_(R) {
   var sh = sh_(T.PROFILE);
@@ -2857,19 +2869,23 @@ function renderFoodSources_(C, R, c) {
       c.name + ' has not reported its imports by supplier country to UN Comtrade in recent years (or the download failed: see Health_Check).', 'note');
     return;
   }
-  h = C.line(['Business', 'Year', 'Total imports (US$)', 'Top supplier countries (share of imports, US$)']);
-  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 4, 1, L.WIDTH - 3);
+  h = C.line(['Business', 'Year', 'Total imports (US$)', 'Average import price (US$ per kg)', 'Top supplier countries (share of imports, value, price per kg)']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 5, 1, L.WIDTH - 4); C.height(h, 34);
   BUSINESSES.forEach(function (b) {
     var rows = sup.filter(function (x) { return x[2] === b.id; }).sort(function (x, y) { return x[5] - y[5]; });
     if (!rows.length) return;
     var tot = rows[0][5] === 0 ? rows[0] : null;
-    var list = rows.filter(function (x) { return x[5] > 0; }).map(function (x) { return x[6] + ' ' + (x[9] < 1 ? 'under 1' : Math.round(x[9])) + '% (' + money_(x[8]) + ')'; });
-    var r = C.line([b.name, String(rows[0][4]), tot ? tot[8] : '', list.join('; ') || 'no partner detail']);
-    C.merge(r, 4, 1, L.WIDTH - 3); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34); C.fmt('usd', r, 3); C.fmt('text', r, 2);
+    var list = rows.filter(function (x) { return x[5] > 0; }).map(function (x) {
+      return x[6] + ' ' + (x[9] < 1 ? 'under 1' : Math.round(x[9])) + '% (' + money_(x[8]) + (isNum_(x[12]) ? ', $' + perKg_(x[12]) + '/kg' : '') + ')';
+    });
+    var r = C.line([b.name, String(rows[0][4]), tot ? tot[8] : '', tot && isNum_(tot[12]) ? tot[12] : '-', list.join('; ') || 'no partner detail']);
+    C.merge(r, 5, 1, L.WIDTH - 4); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 42); C.fmt('usd', r, 3); C.fmt('dec2', r, 4); C.fmt('text', r, 2);
   });
+  C.text('Price per kg = import value / weight, as the importing country reported it (cost at the border before duty and local transport). It is the price a local producer must beat; a supplier far cheaper than the rest may be sending lower quality. Weight is missing for some products and countries.', 'note');
   C.text('One supplier with a big share = a market you can win by matching its price and quality, or a risk if that supplier is a neighbour inside a trade bloc with no import duty. Check import duties for each supplier.', 'note');
 }
 
+function perKg_(v) { return v >= 100 ? Math.round(v).toLocaleString('en-US') : (v >= 10 ? v.toFixed(1) : v.toFixed(2)); }
 function num_(v) { return isNum_(v) ? v : '-'; }
 function money_(v) {
   v = Number(v) || 0;

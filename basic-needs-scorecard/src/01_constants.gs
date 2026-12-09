@@ -24,7 +24,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.1.0'
+  version: '1.2.0'
 };
 
 // ---------- Tab names ----------
@@ -327,6 +327,9 @@ var INDICATORS = [
     why: 'Low protein supply means people need more milk, eggs, meat or fish.' },
 
   // ===== GAP: imports that local production could replace =====
+  { id: 'TARIFF', name: 'Import duty (average tariff)', unit: '% of import value', src: 'WB', code: 'TM.TAX.MRCH.WM.AR.ZS', pillar: 'GAP', dir: 1, w: [0, 0, 0, 0, 0, 0], fmt: 'dec1',
+    meaning: 'Average duty charged on imports (applied rate, weighted by what is imported, all products; World Bank WITS). Your exact product can be much higher or lower: check the customs tariff.', s: [12, 8, 0.4, 0],
+    why: 'High duties protect a local producer from cheap imports, but also make imported machines and inputs dearer. Not scored by default; give it a weight if protection matters to you.' },
   { id: 'FOODIMP', name: 'Food share of all imports', unit: '% of goods imported', src: 'WB', code: 'TM.VAL.FOOD.ZS.UN', pillar: 'GAP', dir: 1, w: [1, 2, 2, 2, 2, 2], fmt: 'dec1',
     meaning: 'Food as a share of everything the country imports.', s: [20, 15, 0.3, 0],
     why: 'A country that spends a big share of its foreign currency on food is a candidate for import substitution, and governments often support it.' },
@@ -379,6 +382,9 @@ var INDICATORS = [
   { id: 'NET', name: 'Internet users', unit: '% of people', src: 'WB', code: 'IT.NET.USER.ZS', pillar: 'OPERATE', dir: 1, w: [1, 1, 1, 1, 1, 1], fmt: 'dec1',
     meaning: 'Share of people who use the internet.', s: [15, 75, 0.3, 0.04],
     why: 'Online marketing, e-commerce and digital ordering for distributors.' },
+  { id: 'ACCT', name: 'People with a bank or mobile-money account', unit: '% of adults', src: 'WB', code: 'FX.OWN.TOTL.ZS', pillar: 'OPERATE', dir: 1, w: [0, 0, 0, 0, 0, 0], fmt: 'dec1',
+    meaning: 'Adults with an account at a bank or another financial institution, or with a mobile-money service (World Bank Global Findex survey, every 3-4 years).', s: [20, 75, 0.3, 0.02],
+    why: 'Customers and shops who can pay by mobile money are easier to sell to on credit, to collect from, and to reach outside cash markets. Not scored by default.' },
   { id: 'LEND', name: 'Bank lending interest rate', unit: '% per year', src: 'WB', code: 'FR.INR.LEND', pillar: 'OPERATE', dir: -1, w: [3, 3, 3, 3, 3, 3], fmt: 'dec1',
     meaning: 'Interest rate banks charge businesses for loans. Many countries do not report it.', s: [16, 9, 0.35, 0],
     why: 'Expensive loans make machines, working capital and credit to distributors costly.' },

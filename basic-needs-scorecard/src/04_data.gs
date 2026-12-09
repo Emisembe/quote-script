@@ -525,7 +525,7 @@ function parseFao_(text) {
 // =====================================================================================
 var SUPPLIER_BATCH = 2;     // countries per background step
 var SUPPLIER_TOP = 5;       // suppliers kept per country and business
-var SUPPLIER_COLS = ['ISO3', 'Country', 'Business ID', 'Business', 'Year', 'Rank', 'Supplier country', 'Supplier code', 'Imports (US$)', 'Share of imports %', 'Tonnes', 'Downloaded'];
+var SUPPLIER_COLS = ['ISO3', 'Country', 'Business ID', 'Business', 'Year', 'Rank', 'Supplier country', 'Supplier code', 'Imports (US$)', 'Share of imports %', 'Tonnes', 'Downloaded', 'US$ per kg'];
 
 function supplierUrl_(cCode, year, codes, key) {
   var base = key ? 'https://comtradeapi.un.org/data/v1/get/C/A/HS' : 'https://comtradeapi.un.org/public/v1/preview/C/A/HS';
@@ -573,12 +573,13 @@ function topSuppliers_(c, year, rows) {
     if (r.partner2Code !== undefined && Number(r.partner2Code) !== 0) return;
     var id = CT_CODES[String(r.cmdCode)];
     if (!id) return;
-    var b = by[id] = by[id] || { world: 0, partners: {} };
+    var b = by[id] = by[id] || { world: 0, worldT: 0, worldTV: 0, partners: {} };
     var v = Number(r.primaryValue || 0), t = Number(r.netWgt || 0) / 1000;
-    if (Number(r.partnerCode) === 0) { b.world += v; return; }
+    if (Number(r.partnerCode) === 0) { b.world += v; if (t > 0) { b.worldT += t; b.worldTV += v; } return; }
     var key = r.partnerDesc || ('code ' + r.partnerCode);
-    var p = b.partners[key] = b.partners[key] || { name: key, iso: r.partnerISO || '', v: 0, t: 0 };
-    p.v += v; p.t += t;
+    var p = b.partners[key] = b.partners[key] || { name: key, iso: r.partnerISO || '', v: 0, t: 0, tv: 0 };
+    p.v += v;
+    if (t > 0) { p.t += t; p.tv += v; } // price per kg only from rows that report a weight
   });
   var out = [], when = nowText_();
   BUSINESSES.forEach(function (biz) {
@@ -589,13 +590,16 @@ function topSuppliers_(c, year, rows) {
     var world = b.world > 0 ? b.world : sum;
     if (world <= 0) return;
     list.sort(function (x, y) { return y.v - x.v; });
-    out.push([c[0], c[1], biz.id, biz.short, year, 0, 'All countries', 'WORLD', round_(world, 0), 100, '', when]);
+    out.push([c[0], c[1], biz.id, biz.short, year, 0, 'All countries', 'WORLD', round_(world, 0), 100, b.worldT > 0 ? round_(b.worldT, 1) : '', when, perKgValue_(b.worldTV, b.worldT)]);
     list.slice(0, SUPPLIER_TOP).forEach(function (p, i) {
-      out.push([c[0], c[1], biz.id, biz.short, year, i + 1, p.name, p.iso, round_(p.v, 0), round_(100 * p.v / world, 1), p.t > 0 ? round_(p.t, 1) : '', when]);
+      out.push([c[0], c[1], biz.id, biz.short, year, i + 1, p.name, p.iso, round_(p.v, 0), round_(100 * p.v / world, 1), p.t > 0 ? round_(p.t, 1) : '', when, perKgValue_(p.tv, p.t)]);
     });
   });
   return out;
 }
+
+/** US$ per kg from value and tonnes; '' when the weight is missing or too small to trust. */
+function perKgValue_(v, t) { return t >= 0.1 && v > 0 ? round_(v / (t * 1000), 3) : ''; }
 
 function downloadSuppliers_(arg, job) {
   var S = readSettings_(), D = readData_();
@@ -636,5 +640,7 @@ function writeSuppliers_(done, add) {
 function readSuppliers_() {
   var sh = sh_(T.SUPPLIERS);
   if (!sh || sh.getLastRow() <= L.CONTENT) return [];
-  return sh.getRange(L.CONTENT + 1, 1, sh.getLastRow() - L.CONTENT, SUPPLIER_COLS.length).getValues().filter(function (r) { return r[0] !== ''; });
+  var w = Math.min(SUPPLIER_COLS.length, sh.getMaxColumns());
+  return sh.getRange(L.CONTENT + 1, 1, sh.getLastRow() - L.CONTENT, w).getValues().filter(function (r) { return r[0] !== ''; })
+    .map(function (r) { while (r.length < SUPPLIER_COLS.length) r.push(''); return r; }); // rows saved by version 1.1.0 have no price column
 }

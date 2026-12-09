@@ -11,9 +11,9 @@ const only = process.argv.slice(2);
 const want = (k) => !only.length || only.includes(k);
 const FIX = __dirname + '/fixtures/fixtures.json.gz';
 const out = only.length && fs.existsSync(FIX) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(FIX))) : {};
-if (want('wb') || want('owid') || want('ct')) {
+if (want('wb') || want('wbnew') || want('owid') || want('ct')) {
 const isos = ctx.C.map(c => c[0]).join(';');
-for (const ind of ctx.I.filter(i => i.src === 'WB' || i.src === 'WGI')) {
+for (const ind of ctx.I.filter(i => (i.src === 'WB' || i.src === 'WGI') && (!only.length || only.includes('wb') || (only.includes('wbnew') && !out['WB|' + i.code])))) {
   const url = `https://api.worldbank.org/v2/country/${isos}/indicator/${ind.code}?format=json&per_page=5000&date=2000:2026` + (ind.src === 'WGI' ? '&source=3' : '');
   let t = '';
   for (let k = 0; k < 4 && !t; k++) { t = get(url).replace(/^﻿/, ''); try { const j = JSON.parse(t); if (!Array.isArray(j) || !j[1]) t = ''; } catch (e) { t = ''; } }
@@ -25,7 +25,7 @@ for (const ind of ctx.I.filter(i => i.src === 'WB' || i.src === 'WGI')) {
 }
 const slugs = [...new Set(ctx.I.filter(i => i.src === 'OWID').map(i => i.code))];
 const af = new Set(ctx.C.map(c => c[0]));
-for (const s of slugs) {
+for (const s of (want('owid') ? slugs : [])) {
   const t = get(`https://ourworldindata.org/grapher/${s}.csv?v=1&csvType=full&useColumnShortNames=true`);
   const lines = t.split('\n');
   const keep = [lines[0]].concat(lines.slice(1).filter(l => { const p = l.split(','); return af.has(p[1]) && Number(p[2]) >= 1995 || p[0] === 'France'; }));
@@ -33,7 +33,7 @@ for (const s of slugs) {
   console.log(s, keep.length);
 }
 const codes = Object.keys(ctx.CT).join(',');
-for (let y = 2025; y >= 2022; y--) {
+for (let y = 2025; y >= (want('ct') ? 2022 : 2026); y--) {
   for (let g = 0; g < 6; g++) {
     const list = ctx.C.slice(g * 9, (g + 1) * 9);
     const url = `https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=${list.map(c => c[2]).join(',')}&period=${y}&partnerCode=0&partner2Code=0&cmdCode=${codes}&flowCode=M&customsCode=C00&motCode=0&includeDesc=false`;

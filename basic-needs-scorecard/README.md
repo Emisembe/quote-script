@@ -62,6 +62,6 @@ call, so large countries are fetched in several parts; an optional key can be en
 * `tests/run_all.sh` runs the tests against a strict mock of Google Apps Script, using real API answers saved in
   `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp`).
   * `workflows.js`: every menu action, every dropdown value, failed and partial downloads, 6-minute continuation,
-    update path, FAO and supplier downloads. 535 checks.
+    update path, FAO and supplier downloads. 541 checks.
   * `verify.js`: recalculates all 864 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow and top suppliers from the raw files. 39 checks.
 * The tests cannot be a real Google Sheet: check the first build in a real sheet.
