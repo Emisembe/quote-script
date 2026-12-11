@@ -124,6 +124,10 @@ Same widgets, sections and settings as before (nothing removed, so Restore keeps
 - Brand guard extended: Amber `#F2B33D` and Red `#E5484D` added (red only in rules naming `live`), Poppins allowed, no `border-radius` in the skin, gradients only as navy fades. The old blue gradient and the green/red market colours are gone (data tables now use teal ▲ / amber ▼).
 - Browser-tested (Chromium, reduced motion and normal): homepage, post and 404 at 320, 360, 390, 768, 1024, 1280 and 1440px: no sideways scrolling, no JavaScript errors, header on one line at every width, phone menu and language menu open, three headline lines, LIVE badge, a band hidden with `-`, footer handle.
 
+### Page templates in the Bold look
+
+The 7 page templates (Downloads, About/Team, Be a Guest, Contact, Events, FAQ, Partners) were restyled to match: square corners, no soft shadows or gradients, amber Bebas tags (eyebrows, file types, "Tickets", "Most popular"), big uppercase headlines with a highlighted second part, Bebas buttons and card titles, Poppins 600 for small labels, slanted covers with a teal line (Downloads, About picture), offset teal block shadows on navy panels and on card hover, a teal left bar on open FAQ answers. "Free" events are teal and "Sold out" is navy. The motion respects reduced motion. Content and EDIT markers are unchanged. Tested inside the theme's page layout at 320, 390, 768 and 1440px: no sideways scrolling, nothing outside the column, no errors; the brand audit passes.
+
 ## Browser checks (preview pages, Chromium)
 
 Homepage and post, at 1440px, 820px and 390px wide:

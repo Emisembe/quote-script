@@ -23,24 +23,24 @@
 .rmf .rmf-heading { margin: 0 0 10px; font-family: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif; font-weight: 400; font-size: 38px; letter-spacing: 2px; line-height: 1.05; color: var(--rmf-navy); }
 .rmf .rmf-intro p { margin: 0; font-size: 17px; }
 .rmf .rmf-group { margin: 0 0 34px; }
-.rmf .rmf-group-title { display: inline-block; margin: 0 0 14px; padding-bottom: 6px; font-family: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif; font-weight: 400; font-size: 28px; letter-spacing: 2px; line-height: 1.1; color: var(--rmf-navy); border-bottom: 3px solid var(--rmf-teal); }
-.rmf .rmf-item { margin: 0 0 10px; background: #fff; border: 1px solid var(--rmf-line); border-radius: 10px; transition: border-color .2s, box-shadow .2s; }
-.rmf .rmf-item[open] { border-color: var(--rmf-teal); box-shadow: 0 8px 22px rgba(13,28,46,.08); }
+.rmf .rmf-group-title { display: inline-block; margin: 0 0 14px; padding-bottom: 6px; font-family: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif; font-weight: 400; font-size: 28px; letter-spacing: 2px; line-height: 1.1; color: var(--rmf-navy); border-bottom: 6px solid var(--rmf-teal); }
+.rmf .rmf-item { margin: 0 0 10px; background: #fff; border: 1px solid var(--rmf-line); transition: border-color .2s, box-shadow .2s; }
+.rmf .rmf-item[open] { border-color: var(--rmf-teal); }
 .rmf .rmf-item summary { position: relative; display: block; padding: 16px 56px 16px 18px; font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--rmf-navy); cursor: pointer; list-style: none; }
 .rmf .rmf-item summary::-webkit-details-marker { display: none; }
 .rmf .rmf-item summary::marker { content: ""; }
-.rmf .rmf-item summary::after { content: "+"; position: absolute; top: 50%; right: 16px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%; background: var(--rmf-navy); color: var(--rmf-teal); font-size: 20px; font-weight: 400; line-height: 1; transition: transform .2s; }
+.rmf .rmf-item summary::after { content: "+"; position: absolute; top: 50%; right: 16px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-top: -14px; background: var(--rmf-navy); color: var(--rmf-teal); font-size: 20px; font-weight: 400; line-height: 1; transition: transform .2s; }
 .rmf .rmf-item[open] summary::after { content: "−"; background: var(--rmf-teal); color: var(--rmf-navy); }
 .rmf .rmf-item summary:hover { color: var(--rmf-teal); }
-.rmf .rmf-item summary:focus-visible { outline: 3px solid var(--rmf-teal); outline-offset: 2px; border-radius: 10px; }
+.rmf .rmf-item summary:focus-visible { outline: 3px solid var(--rmf-teal); outline-offset: 2px; }
 .rmf .rmf-answer { padding: 0 18px 18px; font-size: 15.5px; line-height: 1.7; }
 .rmf .rmf-answer p { margin: 0 0 10px; }
 .rmf .rmf-answer p:last-child { margin-bottom: 0; }
 .rmf .rmf-answer a { color: var(--rmf-navy); text-decoration: underline; text-decoration-color: var(--rmf-teal); text-decoration-thickness: 2px; text-underline-offset: 3px; }
-.rmf .rmf-more { padding: 26px; text-align: center; background: var(--rmf-navy); border-top: 4px solid var(--rmf-teal); border-radius: 10px; color: #C9D2E0; }
+.rmf .rmf-more { padding: 26px; text-align: center; background: var(--rmf-navy); color: #C9D2E0; }
 .rmf .rmf-more-title { margin: 0 0 6px; font-family: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif; font-weight: 400; font-size: 30px; letter-spacing: 2px; color: #fff; }
 .rmf .rmf-more p { margin: 0 0 16px; font-size: 15.5px; }
-.rmf a.rmf-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 11px 22px; border: 2px solid var(--rmf-teal); border-radius: 8px; background: var(--rmf-teal); color: var(--rmf-navy); font-size: 15px; font-weight: 700; line-height: 1.2; text-decoration: none; transition: background .2s, border-color .2s; }
+.rmf a.rmf-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 11px 22px; border: 2px solid var(--rmf-teal); background: var(--rmf-teal); color: var(--rmf-navy); font-size: 15px; font-weight: 700; line-height: 1.2; text-decoration: none; transition: background .2s, border-color .2s; }
 .rmf a.rmf-btn:hover { background: var(--rmf-teal-light); border-color: var(--rmf-teal-light); color: var(--rmf-navy); }
 @media (max-width: 600px) {
   .rmf .rmf-intro, .rmf .rmf-group { text-align: center; }
@@ -56,6 +56,27 @@
   .rmf .rmf-item summary::after { display: none; }
   .rmf .rmf-more { display: none; }
 }
+
+/* ---------- River Musa Bold: square corners, flat colours, Bebas labels, amber tags ---------- */
+.rmf { --rmf-amber: #F2B33D; }
+.rmf .rmf-eyebrow { display: inline-block; margin: 0 0 14px; padding: 5px 10px 3px; background: var(--rmf-amber); font-family: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif; font-size: 17px; font-weight: 400; letter-spacing: 3px; line-height: 1; color: var(--rmf-navy); }
+.rmf .rmf-heading { margin-bottom: 16px; font-size: clamp(40px, 7vw, 64px); letter-spacing: 2px; line-height: 0.95; text-transform: uppercase; animation: rmf-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rmf [class$="-title"], .rmf [class*="-title "] { text-transform: uppercase; }
+.rmf .rmf-section-title, .rmf .rmf-category-title, .rmf .rmf-group-title { font-size: 34px; letter-spacing: 3px; line-height: 1; }
+.rmf a.rmf-btn { font-family: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif; font-size: 20px; font-weight: 400; letter-spacing: 2px; line-height: 1; text-transform: uppercase; padding-top: 12px; }
+@keyframes rmf-in { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .rmf *, .rmf *:hover { animation: none !important; transition: none !important; transform: none !important; }
+}
+.rmf .rmf-heading span { padding: 0 0.12em; background: var(--rmf-teal); color: var(--rmf-navy); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.rmf .rmf-more { margin-right: 12px; box-shadow: 12px 12px 0 var(--rmf-teal); }
+@media (max-width: 600px) { .rmf .rmf-more { margin-right: 8px; box-shadow: 8px 8px 0 var(--rmf-teal); } }
+.rmf .rmf-item { border-left: 6px solid var(--rmf-line); }
+.rmf .rmf-item[open] { border-color: var(--rmf-line); border-left-color: var(--rmf-teal); }
+.rmf .rmf-item summary { font-family: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif; font-size: 23px; font-weight: 400; letter-spacing: 1.5px; line-height: 1.1; text-transform: uppercase; padding-top: 18px; }
+.rmf .rmf-item summary:hover { color: var(--rmf-navy); }
+.rmf .rmf-item summary::after { font-family: Arial, Helvetica, sans-serif; }
+@media (max-width: 600px) { .rmf .rmf-item summary { font-size: 21px; } }
 </style>
 
 <div class="rmf">
@@ -63,7 +84,7 @@
   <!-- ================= INTRO (EDIT) ================= -->
   <div class="rmf-intro">
     <p class="rmf-eyebrow">Help</p>
-    <h2 class="rmf-heading">Frequently asked questions</h2>
+    <h2 class="rmf-heading">Frequently asked <span>questions</span></h2>
     <p>Quick answers about the show, our content and how to get involved. Tap a question to see the answer.</p>
   </div>
 
