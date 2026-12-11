@@ -191,16 +191,17 @@ check(len(text.encode('utf-8')) < 900_000, 'theme file is well under Blogger siz
 BRAND_HEX = {
     '0D1C2E': 'Deep Navy', '00C0A8': 'Signal Teal', '33D4C0': 'Teal Light', '5A6273': 'Broadcast Slate',
     'F5F7FA': 'Page background', 'FFFFFF': 'Card / white', 'DDE2EA': 'Border', '1C2B3A': 'Body text',
-    '6B7A8D': 'Muted text', '1A7BC4': 'Brand gradient start', 'C9D2E0': 'Text on navy',
+    '6B7A8D': 'Muted text', 'C9D2E0': 'Text on navy / muted on dark',
+    'F2B33D': 'Amber: small tags and highlights only', 'E5484D': 'Red: LIVE badge only',
     'F7F9FB': 'Table zebra row', 'FFF3CD': 'Status amber background', '7A5800': 'Status amber text',
     '17263A': 'Panels on navy (Theme Designer "primary.soft")',
-    '15803D': 'Data tables: up (green)', 'DC2626': 'Data tables: down (red)',
     '000000': 'Video letterbox and print ink', '555555': 'Print only: grey link addresses',
 }
 BRAND_RGB = {'0, 192, 168', '13, 28, 46', '255, 255, 255', '0, 0, 0'}
 BRAND_VARS = {'primary.color': '#0D1C2E', 'accent.color': '#00C0A8', 'accent.hover.color': '#33D4C0',
               'page.background.color': '#F5F7FA', 'text.color': '#1C2B3A', 'muted.color': '#6B7A8D',
-              'border.color': '#DDE2EA', 'primary.soft.color': '#17263A'}
+              'border.color': '#DDE2EA', 'primary.soft.color': '#17263A',
+              'amber.color': '#F2B33D', 'live.color': '#E5484D'}
 
 
 def off_brand(source):
@@ -209,12 +210,20 @@ def off_brand(source):
              for h in re.findall(r'(?<![&\w])#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b', source)}
     rgbs = {re.sub(r',\s*', ', ', m) for m in re.findall(r'rgba?\((\d+,\s*\d+,\s*\d+)', source)}
     fonts = {f.strip() for f in re.findall(r'font-family\s*:\s*([^;}"\n]+)', source)}
-    bad_fonts = {f for f in fonts if not re.match(r"(var\(--[\w-]+\)|'Bebas Neue'|Arial\b|Consolas\b)", f)}
+    bad_fonts = {f for f in fonts if not re.match(r"(var\(--[\w-]+\)|'Bebas Neue'|'Poppins'|Arial\b|Consolas\b)", f)}
     return sorted('#' + h for h in hexes - BRAND_HEX.keys()) + sorted(rgbs - BRAND_RGB) + sorted(bad_fonts)
 
 
-check(not off_brand(text), 'theme uses only brand colours and fonts (Navy #0D1C2E, Teal #00C0A8, Bebas Neue, Arial)',
+check(not off_brand(text), 'theme uses only brand colours and fonts (Navy #0D1C2E, Teal #00C0A8, Amber, Bebas Neue, Poppins, Arial)',
       str(off_brand(text)))
+# River Musa Bold design language: hard shapes and flat colour
+check('border-radius' not in skin, 'Bold style: square corners (no border-radius in the skin)')
+grads = re.findall(r'(?:linear|radial|conic)-gradient\(((?:[^()]|\([^()]*\))*)\)', skin)
+soft = [g for g in grads if re.findall(r'#[0-9a-fA-F]{3,6}|rgba?\((\d+, \d+, \d+)', g) and
+        any(c not in ('13, 28, 46',) for c in re.findall(r'rgba?\((\d+, \d+, \d+)', g)) or re.search(r'#[0-9a-fA-F]{3,6}', g)]
+check(not soft, 'Bold style: no gradients except a soft navy fade over photos', str(soft)[:300])
+red_rules = [m.group(1).strip() for m in re.finditer(r'([^{}]+)\{[^{}]*#E5484D', skin, flags=re.I)]
+check(all('live' in r for r in red_rules), 'Bold style: red only on the LIVE badge', str(red_rules))
 var_defaults = dict(re.findall(r'<Variable name="([^"]+)"[^>]*default="([^"]+)"', skin))
 var_values = dict(re.findall(r'<Variable name="([^"]+)"[^>]*value="([^"]+)"', skin))
 wrong_vars = {k: (var_defaults.get(k), var_values.get(k)) for k, v in BRAND_VARS.items()

@@ -132,6 +132,10 @@ Typical in Sora/"premium" Blogger templates from around 2015–2019:
 - **Dates**: `data:post.timestamp` follows the blog's *timestamp* setting (often a time like "9:00 AM"). Output `<time datetime="{timestampISO8601}">` and format it with `toLocaleDateString` in JS.
 - Keep JS dependency-free and guarded (`if (!el) return`). Put it at the end of `<body>` inside `//<![CDATA[ … //]]>`.
 - Brand initials, two-colour titles and similar touches: build them with DOM nodes, never `innerHTML` with blog text.
+- **Slanted panels with a coloured line along the slant** (a "bold" redesign): give the frame the accent background and a `clip-path: polygon(...)`, and give the image inside the same polygon shifted by the line width (e.g. `polygon(calc(24% + 14px) 0, 100% 0, 100% 100%, 14px 100%)`). A border can't follow a diagonal; an `::after` with a rotated bar drifts at other widths. Keep one CSS variable for the line width.
+- **Tilted full-width bands**: rotate a strip wider than the page (≈116%) inside a box with `overflow: hidden`, or the rotated corners cause sideways scrolling on phones. Make them `aria-hidden` (decorative), put the words in an HTML gadget (one per line, `-` to hide a band; don't rely on blank lines, gadget-line parsers drop them), and keep them out of print.
+- **Big stacked headlines**: put the lines in an HTML gadget and split them with DOM nodes; keep the blog title inside the h1 as `sr-only` text so search engines and screen readers still get the name. Use `white-space: nowrap` per line with a `clamp()` size tested at 320px.
+- **Slide-in animations break screenshot tests**: run browser checks with `reducedMotion: 'reduce'` (and honour `prefers-reduced-motion` in the CSS), or wait for the animation to end before measuring.
 
 ## 6. SEO and markup
 

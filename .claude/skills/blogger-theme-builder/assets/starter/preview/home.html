@@ -8,7 +8,7 @@
 <title>Preview: homepage</title>
 <link href="../dist/theme.css" rel="stylesheet">
 <!-- Blogger adds this rule on the homepage only -->
-<style>.hero, .topics, .showcase.has-slides, .downloads.has-items, .worldclock.has-items, .featured.has-items, .numbers.has-items, .label-sections.has-items, .insights.has-items { display: block; }</style>
+<style>.hero, .topics, .showcase.has-slides, .downloads.has-items, .worldclock.has-items, .featured.has-items, .numbers.has-items, .label-sections.has-items, .insights.has-items, .band { display: block; }</style>
 </head>
 <body class="rm pt-index">
 <a class="skip-link" href="#content">Skip to content</a>
@@ -56,10 +56,16 @@
     <div class="container hero-inner">
       <div class="hero-grid">
       <div class="hero-main section" id="hero-main">
+        <div class="widget HTML" id="HTML16">
+          <div class="hero-head">
+            <p class="hero-tag tag-amber">New episode</p>
+            <h1 class="hero-title"><span class="sr-only notranslate" translate="no">The River Musa Show: </span><span class="hero-lines">Culture.
+Conversation.
+Connection.</span></h1>
+          </div>
+        </div>
         <div class="widget HTML" id="HTML3">
           <div class="hero-copy">
-            <p class="hero-eyebrow">Culture. Conversation. Connection.</p>
-            <h1 class="hero-title notranslate" translate="no">The River Musa Show</h1>
             <div class="hero-text"><p>The River Musa Show explores governance, identity, and the lived experience of moving between African and European worlds. Hosted by Efic &mdash; governance professional, storyteller, and bridge-builder between two worlds.</p></div>
           </div>
         </div>
@@ -73,10 +79,12 @@
       <div class="hero-side section" id="hero-side">
         <div class="widget HTML" id="HTML5">
           <div class="host-card">
-            <div class="host-avatar"><svg aria-hidden="true" fill="none" height="44" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="44"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="23"/><line x1="8" x2="16" y1="23" y2="23"/></svg></div>
-            <p class="host-name">Murdock Emisembe</p>
-            <div class="host-role"><p>Host &amp; Creator</p>
+            <div class="host-media"><div class="host-avatar"><svg aria-hidden="true" fill="none" height="72" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="72"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="23"/><line x1="8" x2="16" y1="23" y2="23"/></svg></div></div>
+            <div class="name-tag">
+              <div class="name-role host-role"><p>Host</p>
 https://youtu.be/dQw4w9WgXcQ</div>
+              <p class="name-text host-name notranslate" translate="no">Murdock Emisembe</p>
+            </div>
           </div>
         </div>
       </div>
@@ -94,6 +102,14 @@ https://youtu.be/dQw4w9WgXcQ</div>
       </div></div>
     </div>
   </section>
+
+  <div aria-hidden="true" class="band band-from-dark" data-band="1"><div class="band-strip"><span class="band-word">In conversation</span></div></div>
+  <div class="band-words"><div class="band-words-section section" id="band-words"><div class="widget HTML" id="HTML17">
+    <h2 class="title">Band words</h2>
+    <div class="widget-content">In conversation
+Culture
+Connection</div>
+  </div></div></div>
 
   <!-- Slideshow: Blogger renders a Link List; the theme script turns it into slides -->
   <section aria-label="Slideshow" class="showcase" id="showcase">
@@ -149,6 +165,7 @@ https://youtu.be/dQw4w9WgXcQ</div>
     </div>
   </section>
 
+  <div aria-hidden="true" class="band band-light" data-band="2"><div class="band-strip"><span class="band-word">Culture</span></div></div>
   <section class="label-sections" id="label-sections">
     <div class="container">
       <div class="label-sections-section section" id="label-sections-widgets"><div class="widget LinkList" id="LinkList9">
@@ -196,6 +213,7 @@ Note: Sample figures for the preview.
       </ul></div></div></div>
     </div>
   </section>
+  <div aria-hidden="true" class="band band-light" data-band="3"><div class="band-strip"><span class="band-word">Connection</span></div></div>
   <section class="topics" id="topics">
     <div class="container">
       <div class="topics-section section" id="topics-widgets"><div class="widget Label" id="Label1">
@@ -220,6 +238,11 @@ Note: Sample figures for the preview.
 
 <footer class="site-footer" id="connect">
   <div class="container">
+    <div class="footer-brand">
+      <p class="label-head"><span aria-hidden="true" class="label-bar"></span><span class="notranslate" translate="no">The River Musa Show</span></p>
+      <p class="footer-tagline">Culture. Conversation. Connection.</p>
+      <p class="footer-handle notranslate" hidden translate="no"></p>
+    </div>
     <div class="footer-grid">
       <div class="footer-col section" id="footer-about"><div class="widget HTML" id="HTML6">
         <h2 class="title">About the Show</h2>
@@ -266,7 +289,9 @@ Note: Sample figures for the preview.
     return '<article class="post-card"><a aria-hidden="true" class="post-card-media" href="' + href + '" tabindex="-1">' + media + '</a>' +
       '<div class="post-card-body"><div class="post-card-labels"><a class="badge" href="#">' + p[0] + '</a></div>' +
       '<h3 class="post-card-title"><a href="' + href + '">' + p[1] + '</a></h3>' +
-            '<div class="post-card-meta"><time class="js-date" datetime="2026-10-12T09:00:00+02:00">9:00 AM</time><span class="post-card-comments">3 comments</span></div></div></article>';
+      '<p class="post-card-excerpt">A conversation about ' + p[1].toLowerCase() + ', with guests who have lived it on both sides. https://youtu.be/dQw4w9WgXcQ</p>' +
+            '<div class="post-card-meta"><time class="js-date" datetime="2026-10-12T09:00:00+02:00">9:00 AM</time><span class="post-card-comments">3 comments</span></div>' +
+      '<a class="read-more" href="' + href + '">Read more<span class="sr-only">: ' + p[1] + '</span></a></div></article>';
   }).join('');
 })();
 </script>

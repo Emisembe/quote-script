@@ -44,10 +44,10 @@ Page not found - <data:blog.title/>
 </b:if>
 <b:skin><![CDATA[@@SKIN_CSS@@]]></b:skin>
 <b:if cond='data:blog.url == data:blog.homepageUrl'>
-<style type='text/css'>.hero, .topics, .showcase.has-slides, .downloads.has-items, .worldclock.has-items, .featured.has-items, .numbers.has-items, .label-sections.has-items, .insights.has-items { display: block; }</style>
+<style type='text/css'>.hero, .topics, .showcase.has-slides, .downloads.has-items, .worldclock.has-items, .featured.has-items, .numbers.has-items, .label-sections.has-items, .insights.has-items, .band { display: block; }</style>
 </b:if>
 <b:if cond='data:blog.canonicalUrl == data:blog.homepageUrl'>
-<style type='text/css'>.hero, .topics, .showcase.has-slides, .downloads.has-items, .worldclock.has-items, .featured.has-items, .numbers.has-items, .label-sections.has-items, .insights.has-items { display: block; }</style>
+<style type='text/css'>.hero, .topics, .showcase.has-slides, .downloads.has-items, .worldclock.has-items, .featured.has-items, .numbers.has-items, .label-sections.has-items, .insights.has-items, .band { display: block; }</style>
 </b:if>
 </head>
 <body expr:class='&quot;rm pt-&quot; + data:blog.pageType'>
@@ -147,7 +147,23 @@ Page not found - <data:blog.title/>
   <div class='container hero-inner'>
     <div class='hero-grid'>
       <b:section class='hero-main' id='hero-main' showaddelement='yes'>
-        <b:widget id='HTML3' locked='false' title='Culture. Conversation. Connection.' type='HTML'>
+        <b:widget id='HTML16' locked='false' title='New episode' type='HTML'>
+          <b:widget-settings>
+            <b:widget-setting name='content'><![CDATA[Culture.
+Conversation.
+Connection.]]></b:widget-setting>
+          </b:widget-settings>
+          <b:includable id='main'>
+            <div class='hero-head'>
+              <b:if cond='data:title != &quot;&quot;'>
+                <p class='hero-tag tag-amber'><data:title/></p>
+              </b:if>
+              <h1 class='hero-title'><span class='sr-only notranslate' translate='no'><data:blog.title/>: </span><span class='hero-lines'><data:content/></span></h1>
+            </div>
+            <b:include name='quickedit'/>
+          </b:includable>
+        </b:widget>
+        <b:widget id='HTML3' locked='false' title='' type='HTML'>
           <b:widget-settings>
             <b:widget-setting name='content'><![CDATA[<p>The River Musa Show explores governance, identity, and the lived experience of moving between African and European worlds. Hosted by Efic &mdash; governance professional, storyteller, and bridge-builder between two worlds.</p>]]></b:widget-setting>
           </b:widget-settings>
@@ -156,7 +172,6 @@ Page not found - <data:blog.title/>
               <b:if cond='data:title != &quot;&quot;'>
                 <p class='hero-eyebrow'><data:title/></p>
               </b:if>
-              <h1 class='hero-title notranslate' translate='no'><data:blog.title/></h1>
               <div class='hero-text'><data:content/></div>
             </div>
             <b:include name='quickedit'/>
@@ -182,17 +197,21 @@ Page not found - <data:blog.title/>
       <b:section class='hero-side' id='hero-side' showaddelement='yes'>
         <b:widget id='HTML5' locked='false' title='Murdock Emisembe' type='HTML'>
           <b:widget-settings>
-            <b:widget-setting name='content'><![CDATA[<p>Host &amp; Creator</p>]]></b:widget-setting>
+            <b:widget-setting name='content'><![CDATA[<p>Host</p>]]></b:widget-setting>
           </b:widget-settings>
           <b:includable id='main'>
             <div class='host-card'>
-              <div class='host-avatar'>
-                <svg aria-hidden='true' fill='none' height='44' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' viewBox='0 0 24 24' width='44'><path d='M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z'/><path d='M19 10v2a7 7 0 0 1-14 0v-2'/><line x1='12' x2='12' y1='19' y2='23'/><line x1='8' x2='16' y1='23' y2='23'/></svg>
+              <div class='host-media'>
+                <div class='host-avatar'>
+                  <svg aria-hidden='true' fill='none' height='72' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' viewBox='0 0 24 24' width='72'><path d='M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z'/><path d='M19 10v2a7 7 0 0 1-14 0v-2'/><line x1='12' x2='12' y1='19' y2='23'/><line x1='8' x2='16' y1='23' y2='23'/></svg>
+                </div>
               </div>
-              <b:if cond='data:title != &quot;&quot;'>
-                <p class='host-name'><data:title/></p>
-              </b:if>
-              <div class='host-role'><data:content/></div>
+              <div class='name-tag'>
+                <div class='name-role host-role'><data:content/></div>
+                <b:if cond='data:title != &quot;&quot;'>
+                  <p class='name-text host-name notranslate' translate='no'><data:title/></p>
+                </b:if>
+              </div>
             </div>
             <b:include name='quickedit'/>
           </b:includable>
@@ -215,6 +234,21 @@ Page not found - <data:blog.title/>
     </b:section>
   </div>
 </section>
+
+<!-- ================= Tilted teal band 1 (homepage): words from the Band words gadget ================= -->
+<div aria-hidden='true' class='band band-from-dark' data-band='1'><div class='band-strip'><span class='band-word'>In conversation</span></div></div>
+<div class='band-words'>
+  <b:section class='band-words-section' id='band-words' maxwidgets='1' showaddelement='no'>
+    <b:widget id='HTML17' locked='false' title='Band words' type='HTML'>
+      <b:widget-settings>
+        <b:widget-setting name='content'><![CDATA[In conversation
+Culture
+Connection]]></b:widget-setting>
+      </b:widget-settings>
+      @@HTML_MAIN@@
+    </b:widget>
+  </b:section>
+</div>
 
 <!-- ================= Slideshow (homepage, shown once it has slides) ================= -->
 <section aria-label='Slideshow' class='showcase' id='showcase'>
@@ -364,6 +398,9 @@ Page not found - <data:blog.title/>
                 <h3 class='post-card-title'>
                   <a expr:href='data:post.url'><b:if cond='data:post.title'><data:post.title/><b:else/>Untitled post</b:if></a>
                 </h3>
+                <b:if cond='data:post.snippet'>
+                  <p class='post-card-excerpt'><data:post.snippet/></p>
+                </b:if>
                 <div class='post-card-meta'>
                   <time class='js-date' expr:datetime='data:post.timestampISO8601'><data:post.timestamp/></time>
                   <b:if cond='data:post.allowComments'>
@@ -372,6 +409,7 @@ Page not found - <data:blog.title/>
                     </b:if>
                   </b:if>
                 </div>
+                <a class='read-more' expr:href='data:post.url'>Read more<span class='sr-only'>: <data:post.title/></span></a>
               </div>
             </article>
           </b:includable>
@@ -392,12 +430,14 @@ Page not found - <data:blog.title/>
                 </b:if>
                 <b:if cond='data:blog.pageType == &quot;item&quot;'>
                   <div class='post-meta'>
-                    <b:if cond='data:post.authorProfileUrl'>
-                      <a class='post-author' expr:href='data:post.authorProfileUrl' rel='author'><data:post.author/></a>
-                    <b:else/>
-                      <span class='post-author'><data:post.author/></span>
-                    </b:if>
-                    <span aria-hidden='true' class='sep'/>
+                    <span class='name-tag'>
+                      <span class='name-role'>By</span>
+                      <b:if cond='data:post.authorProfileUrl'>
+                        <a class='name-text post-author notranslate' expr:href='data:post.authorProfileUrl' rel='author' translate='no'><data:post.author/></a>
+                      <b:else/>
+                        <span class='name-text post-author notranslate' translate='no'><data:post.author/></span>
+                      </b:if>
+                    </span>
                     <time class='published js-date' expr:datetime='data:post.timestampISO8601'><data:post.timestamp/></time>
                     <b:include data='post' name='postQuickEdit'/>
                   </div>
@@ -534,6 +574,9 @@ Page not found - <data:blog.title/>
   </div>
 </section>
 
+<!-- ================= Tilted teal band 2 ================= -->
+<div aria-hidden='true' class='band band-light' data-band='2'><div class='band-strip'><span class='band-word'>Culture</span></div></div>
+
 <!-- ================= Sections from labels (homepage): heading + label, e.g. Latest News -> News ================= -->
 <section class='label-sections' id='label-sections'>
   <div class='container'>
@@ -595,6 +638,9 @@ Page not found - <data:blog.title/>
   </div>
 </section>
 
+<!-- ================= Tilted teal band 3 ================= -->
+<div aria-hidden='true' class='band band-light' data-band='3'><div class='band-strip'><span class='band-word'>Connection</span></div></div>
+
 <!-- ================= Topics (shown on the homepage) ================= -->
 <section class='topics' id='topics'>
   <div class='container'>
@@ -632,6 +678,11 @@ Page not found - <data:blog.title/>
 <!-- ================= Footer ================= -->
 <footer class='site-footer' id='connect'>
   <div class='container'>
+    <div class='footer-brand'>
+      <p class='label-head'><span aria-hidden='true' class='label-bar'/><span class='notranslate' translate='no'><data:blog.title/></span></p>
+      <p class='footer-tagline'>Culture. Conversation. Connection.</p>
+      <p class='footer-handle notranslate' hidden='hidden' translate='no'/>
+    </div>
     <div class='footer-grid'>
       <b:section class='footer-col' id='footer-about' preferred='yes'>
         <b:widget id='HTML6' locked='false' title='About the Show' type='HTML'>

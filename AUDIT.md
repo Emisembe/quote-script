@@ -18,7 +18,7 @@ The theme was rebuilt on the foundation of the blog's **original theme**, which 
 | Gadget code | HTML, Labels and Popular Posts use the original's code verbatim, apart from opening popular posts in the same tab |
 | Stylesheet | Plain CSS with Blogger `$(variables)`, like the original's. CSS custom properties are resolved at build time. |
 
-## Automated audit (`python3 scripts/check.py`), 78 checks, all passing
+## Automated audit (`python3 scripts/check.py`), 107 checks, all passing
 
 **Proven-only rules** (from `reference/proven.json`, extracted from the original theme):
 - Only Blogger tags the original used (`b:if`, `b:loop`, `b:include`, ...): no `b:eval`, no `b:template-skin`.
@@ -44,7 +44,7 @@ The theme was rebuilt on the foundation of the blog's **original theme**, which 
 
 Each of these checks was confirmed to fail on a deliberately broken copy of the theme, so they really do catch the problem.
 
-Run against the version Blogger rejected, the audit reports 23 failures, including the Image gadget. The current theme passes all 78 checks.
+Run against the version Blogger rejected, the audit reports 23 failures, including the Image gadget. The current theme passes all 107 checks.
 
 ## Link List gadgets (menu and footer social links)
 
@@ -112,13 +112,25 @@ Every colour, `rgba()` tint and `font-family` in the built theme, the 7 page tem
 - Deliberate extras, listed in `check.py` with their reason: `#17263A` (panels on navy, a Theme Designer variable), `#15803D` / `#DC2626` (market up/down in data tables), `#000` (video letterbox, print) and `#555` (print only).
 - Re-tested after the changes: no sideways scrolling at 320–768px, centring on phones, all homepage boxes, no JS errors.
 
+## River Musa Bold redesign
+
+Same widgets, sections and settings as before (nothing removed, so Restore keeps working); two new HTML gadgets with proven settings and non-blank defaults: `HTML16` "Hero headline" (the stacked h1, the blog title stays in the h1 for screen readers and search) and `HTML17` "Band words". The three bands are decorative (`aria-hidden`), homepage-only (both homepage checks) and hidden by `-` or a missing line.
+
+- Slanted panels: a teal block and the image share one `clip-path` polygon, the image's polygon shifted by 14px, so the teal line follows the slant exactly (host card, post cards, featured card, post header).
+- Bands: a 116% wide strip rotated −4° inside a box with `overflow: hidden`, so it never causes sideways scrolling.
+- Cards: excerpt from the post snippet (addresses removed), Bebas title, Poppins meta, READ MORE link with the post title for screen readers; amber "New episode" on the newest card and "Today" on posts from today (first homepage page only).
+- Single post: navy header with slanted teal edge, author name tag, 720px text column, teal pull quotes.
+- Footer: header label, teal tagline (copied from the blog description), handle taken from the first YouTube/TikTok/Instagram/X/Threads link in Connect.
+- Brand guard extended: Amber `#F2B33D` and Red `#E5484D` added (red only in rules naming `live`), Poppins allowed, no `border-radius` in the skin, gradients only as navy fades. The old blue gradient and the green/red market colours are gone (data tables now use teal ▲ / amber ▼).
+- Browser-tested (Chromium, reduced motion and normal): homepage, post and 404 at 320, 360, 390, 768, 1024, 1280 and 1440px: no sideways scrolling, no JavaScript errors, header on one line at every width, phone menu and language menu open, three headline lines, LIVE badge, a band hidden with `-`, footer handle.
+
 ## Browser checks (preview pages, Chromium)
 
 Homepage and post, at 1440px, 820px and 390px wide:
 - No horizontal scrolling, and no JavaScript errors.
 - Hamburger menu: opens and closes, `aria-expanded` updates, and it closes on Escape, on choosing a link, and when widened to desktop.
 - The hero fills the screen under the sticky header. The episode grid steps 3 → 2 → 1 columns.
-- Brand initials ("RM") and the two-colour hero title are generated correctly.
+- The three-colour hero headline is split into lines correctly.
 
 ## Still to confirm on Blogger itself
 

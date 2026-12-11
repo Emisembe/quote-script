@@ -729,27 +729,22 @@
     onScroll();
   }
 
-  // Initials in the round brand mark when no logo image is set ("The River Musa Show" -> "RM")
-  var mark = doc.querySelector('.brand-mark');
-  var name = doc.querySelector('.brand-name');
-  if (mark && name && !mark.querySelector('img')) {
-    var skip = { the: 1, a: 1, an: 1 };
-    var words = name.textContent.trim().split(/\s+/).filter(function (w) {
-      return w && !skip[w.toLowerCase()];
-    });
-    mark.textContent = words.slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
-  }
-
-  // Hero title: first word white, the rest in the accent colour
-  var title = doc.querySelector('.hero-title');
-  if (title && title.children.length === 0) {
-    var parts = title.textContent.trim().split(/\s+/);
-    if (parts.length > 1) {
-      title.textContent = parts[0] + ' ';
-      var accent = doc.createElement('span');
-      accent.className = 'accent';
-      accent.textContent = parts.slice(1).join(' ');
-      title.appendChild(accent);
+  // Hero headline (River Musa Bold): one short line per row of the gadget,
+  // coloured white / teal / amber. Without the script the lines stay white.
+  var heroLines = doc.querySelector('.hero-lines');
+  if (heroLines) {
+    var lineText = htmlText(heroLines.innerHTML.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div)>/gi, '\n'))
+      .split(/\n/).map(function (l) { return l.replace(/\u00a0/g, ' ').trim(); }).filter(Boolean).slice(0, 3);
+    if (lineText.length) {
+      heroLines.textContent = '';
+      for (var hl = 0; hl < lineText.length; hl++) {
+        var lineEl = doc.createElement('span');
+        lineEl.className = 'hero-line hero-line-' + (hl + 1);
+        lineEl.textContent = lineText[hl];
+        heroLines.appendChild(lineEl);
+        if (hl < lineText.length - 1) heroLines.appendChild(doc.createTextNode(' '));
+      }
+      heroLines.classList.add('is-split');
     }
   }
 
@@ -952,6 +947,12 @@
     a.textContent = post.title;
     h.appendChild(a);
     body.appendChild(h);
+    if (post.text) {
+      var ex = doc.createElement('p');
+      ex.className = 'post-card-excerpt';
+      ex.textContent = post.text.length > 150 ? post.text.slice(0, 150).replace(/\s+\S*$/, '') + '\u2026' : post.text;
+      body.appendChild(ex);
+    }
     if (post.date) {
       var meta = doc.createElement('div');
       meta.className = 'post-card-meta';
@@ -961,6 +962,13 @@
       meta.appendChild(t);
       body.appendChild(meta);
     }
+    var more = doc.createElement('a');
+    more.className = 'read-more';
+    more.href = post.url;
+    more.textContent = 'Read more';
+    more.insertAdjacentHTML('beforeend', '<span class="sr-only">: </span>');
+    more.lastChild.appendChild(doc.createTextNode(post.title));
+    body.appendChild(more);
     card.appendChild(body);
     return card;
   }
@@ -989,6 +997,65 @@
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
+  }
+
+  // ---------- River Musa Bold touches ----------
+  // Tilted teal bands: one pillar word per line of the "Band words" gadget (band 1, 2, 3);
+  // a line with just "-" (or a missing line) hides that band.
+  var bandBox = doc.querySelector('#band-words .widget-content');
+  if (bandBox) {
+    var bandWords = gadgetLines(bandBox);
+    [].forEach.call(doc.querySelectorAll('.band[data-band]'), function (band) {
+      var word = bandWords[parseInt(band.getAttribute('data-band'), 10) - 1];
+      var wordEl = band.querySelector('.band-word');
+      word = word ? word.split('|')[0].trim() : '';
+      if (word && !/^[-–—]+$/.test(word) && wordEl) wordEl.textContent = word;
+      else band.hidden = true;
+    });
+  }
+  // Excerpts on cards: drop pasted video and web addresses
+  [].forEach.call(doc.querySelectorAll('.post-card-excerpt'), function (ex) {
+    var clean = ex.textContent.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+    if (clean) ex.textContent = clean; else ex.parentNode.removeChild(ex);
+  });
+  // Amber tags on the homepage's first page: "Today" on posts published today,
+  // "New episode" on the newest post
+  if (isHome && !/updated-(max|min)=|[?&]start=/.test(location.search)) {
+    var firstCards = doc.querySelectorAll('#episodes .post-grid > .post-card');
+    var todayKey = new Date().toDateString();
+    [].forEach.call(firstCards, function (card, idx) {
+      var when = card.querySelector('time[datetime]');
+      var isToday = when && new Date(when.getAttribute('datetime')).toDateString() === todayKey;
+      if (!isToday && idx > 0) return;
+      var media = card.querySelector('.post-card-media');
+      if (media) media.appendChild(el('span', 'tag-amber card-flag', isToday ? 'Today' : 'New episode'));
+    });
+    // The hero's amber tag links to the newest post when it says "new episode" or "latest"
+    var heroTag = doc.querySelector('.hero-tag');
+    var newest = firstCards[0] && firstCards[0].querySelector('.post-card-title a');
+    if (heroTag && newest && /new|latest|neu/i.test(heroTag.textContent) && !heroTag.querySelector('a')) {
+      var tagLink = el('a', null, heroTag.textContent);
+      tagLink.href = newest.href;
+      heroTag.textContent = '';
+      heroTag.appendChild(tagLink);
+    }
+  }
+  // Footer: the header's tagline in teal, and the show's handle from the first social link
+  var footTag = doc.querySelector('.footer-tagline');
+  var headTag = doc.querySelector('.brand-tagline');
+  if (footTag && headTag && headTag.textContent.trim()) footTag.textContent = headTag.textContent.trim();
+  var footHandle = doc.querySelector('.footer-handle');
+  if (footHandle) {
+    var socialLinks = doc.querySelectorAll('#footer-connect a[href]');
+    for (var sh = 0; sh < socialLinks.length; sh++) {
+      var hm = /(?:youtube\.com|tiktok\.com|threads\.net)\/@([\w.\-]+)|(?:instagram\.com|x\.com|twitter\.com)\/([\w.]+)\/?$/i.exec(socialLinks[sh].getAttribute('href'));
+      var handle = hm && (hm[1] || hm[2]);
+      if (handle && !/^(p|reel|explore|channel|c|user|share|intent|home)$/i.test(handle)) {
+        footHandle.textContent = '@' + handle;
+        footHandle.hidden = false;
+        break;
+      }
+    }
   }
   function labelFromUrl(href) {
     // "/search/label/News", a full blog address with it, or just "News" (Blogger may save it as "http://News")
@@ -1523,8 +1590,13 @@
           item.rel = 'noopener';
         }
       }
-      var startsWithEmoji = false;
-      try { startsWithEmoji = new RegExp('^\\p{Extended_Pictographic}', 'u').test(aText); } catch (err) {}
+      var liveMatch = /^\s*live\b[\s:|\-\u2013\u2014]*/i.exec(aText);
+      if (liveMatch) {
+        aText = aText.slice(liveMatch[0].length) || 'Live now';
+        item.insertAdjacentHTML('beforeend', '<span class="live-badge">Live</span>');
+      }
+      var startsWithEmoji = !!liveMatch;
+      if (!liveMatch) { try { startsWithEmoji = new RegExp('^\\p{Extended_Pictographic}', 'u').test(aText); } catch (err) {} }
       if (!startsWithEmoji) {
         item.insertAdjacentHTML('beforeend', '<svg aria-hidden="true" class="announce-icon" fill="none" height="15" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24" width="15">' + annIcons[annIcon(aText, aHref)] + '</svg>');
       }
