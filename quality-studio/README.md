@@ -57,6 +57,31 @@ what to do next, key terms), every chart has a one-line reading tip, and every r
 The Overview page starts with "Pick the question you want answered": each question opens the tool
 that answers it. When you print a single tool, the interpretation rules are printed with it.
 
+The use cards can be tapped: each one opens a longer explanation of how to set the tool up in that kind
+of work and what the result tells you. A third worked example shows a service business (for example a
+cafe, a garage, a gym or a travel agency).
+
+**Theories, methods and common mistakes**: a third box under each tool lists the theories behind it
+(79 in total, such as the 80/20 rule, Cp and Cpk, Six Sigma, correlation versus causation, the Simpson
+paradox, the Kano model, systems thinking, FMEA, the critical path method, PERT, Lean, the theory of
+constraints), the four most common mistakes, how much data you need, and buttons that open the
+logical next tools.
+
+**What to do about this result**: below the "What this means" box, every tool shows advice that
+changes with your own data. It warns when there is too little data to trust the result, points out what
+stands out (for example a single point outside the control limits, a flat Pareto chart, a group in the
+stratification that differs by more than 1 sigma, or a deadline with a low chance of being met), and
+says what to do and which tool to use next. The advice and the common mistakes are printed in the report.
+
+**Learning centre** (tab next to Module 3): a five-step problem-solving roadmap (DMAIC, matched to
+Plan-Do-Check-Act) with the questions to ask, the tools for each step, a chicken-farm example and a
+"you are done when" check; a searchable library of all theories and methods; and a searchable glossary
+of the key terms from all tools.
+
+**Phones and tablets**: the layout was checked at seven screen sizes from 320 px wide phones to
+landscape tablets, with normal and enlarged text. Nothing scrolls sideways, and on touch screens every
+button, field and tab is at least 44 px tall so it is easy to tap.
+
 **Languages**: English, German (Deutsch), French (Francais) and Spanish (Espanol), chosen in the header.
 The whole interface, the guides, results, charts and reports switch language; numbers and dates follow
 the language too. Your own text and the example data stay as typed. To add a language, add it to
