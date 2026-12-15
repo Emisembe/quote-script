@@ -44,6 +44,8 @@ Open `index.html` in a browser. It needs no internet connection and no other fil
 
 ## Streaming it
 
+- **Stage window (recommended).** Press **Stage window** in the controls. The stage moves into its own window with nothing else in it: no buttons, menus or mouse pointer. Capture that window ("Reading Room · Stage") in OBS, Streamlabs or TikTok Live Studio, and run the show from the main window, where every control stays, including the Say box and host settings. It is the same live stage moved across, so voices, lip sync and captions stay in sync. Keyboard shortcuts work in both windows; press F11 in the stage window for full screen. Close it, or press "Bring the stage back here", to return the stage. If nothing opens, allow pop-ups for the page. Keep the stage window visible on a screen (not minimised) so the browser keeps animating it.
+
 - Use **Microsoft Edge** for the best free voices (the "Natural" online voices, including the African English ones).
 - Capture the browser **window** (OBS: Window Capture, or Display Capture) and the **desktop audio**. Press `H` for clean view, or crop to the stage.
 - OBS's own Browser Source does not support browser speech voices; use window capture for sound, or turn on "Captions only" in the Show tab if you only need visuals there.

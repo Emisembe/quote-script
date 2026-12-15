@@ -553,15 +553,24 @@
     h.m.teeth.setAttribute('d', mp.teeth); h.m.tongue.setAttribute('d', mp.tongue); h.m.shine.setAttribute('d', mp.shine);
   }
 
-  let running = false;
-  function loop(now) {
-    hosts.forEach(h => { if (h.container.isConnected) draw(h, now); });
-    requestAnimationFrame(loop);
+  // One animation loop for every host. When the stage is shown in its own window, the loop runs
+  // on that window's frames (the window viewers see), timed with this page's clock.
+  let running = false, clockWin = root, loopId = 0;
+  function frame(id) {
+    const w = clockWin && !clockWin.closed ? clockWin : root;
+    w.requestAnimationFrame(() => loop(id));
   }
-  function start() { if (!running) { running = true; requestAnimationFrame(loop); } }
+  function loop(id) {
+    if (id !== loopId) return;
+    const now = performance.now();
+    hosts.forEach(h => { if (h.container.isConnected) draw(h, now); });
+    frame(id);
+  }
+  function start() { if (!running) { running = true; frame(loopId); } }
+  function setClock(win) { clockWin = win || root; if (running) frame(++loopId); }
 
   function destroy(container) { const i = hosts.findIndex(h => h.container === container); if (i >= 0) hosts.splice(i, 1); }
   // The cast, for menus: id, default name, description, gender.
   const CAST = Object.entries(CHARACTERS).map(([id, c]) => ({ id, name: c.name, label: c.label, gender: c.gender }));
-  root.KIHosts = { create, destroy, start, visemes, CAST };
+  root.KIHosts = { create, destroy, start, setClock, visemes, CAST };
 })(typeof window !== 'undefined' ? window : globalThis);

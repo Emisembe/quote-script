@@ -5,7 +5,8 @@
 (function () {
   'use strict';
   const V = window.KIVoice, H = window.KIHosts, R = window.KIReadings, KC = window.KICards, E = window.ChartEngine, CN = window.ChartConnect, CITY = window.ChartCities;
-  const $ = s => document.querySelector(s);
+  let stageWin = null;
+  const $ = s => document.querySelector(s) || (stageWin && !stageWin.closed ? stageWin.document.querySelector(s) : null);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---------- storage ----------
@@ -146,7 +147,7 @@
     $('#lt-section').textContent = rd && rd.sections[active] ? rd.sections[active].label : rd && active >= rd.sections.length ? 'Complete' : '';
   }
   function renderUpNext() {
-    const next = queue.filter(q => q.status === 'waiting').slice(0, 4).map(q => q.label.split(' · ')[0]);
+    const next = queue.filter(q => q.status === 'waiting').slice(0, 4).map(q => q.entry.type === 'card' && q.entry.name ? q.entry.name : q.label.split(' · ')[0]);
     $('#upnext').innerHTML = next.length ? `<b>Up next</b>${esc(next.join('  ·  '))}` : '';
   }
 
@@ -598,7 +599,7 @@
   ['mousemove', 'mousedown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
   $('#clean-exit').addEventListener('click', () => { if (isClean()) toggleClean(); });
   $('#stage').addEventListener('dblclick', () => { if (document.body.classList.contains('clean')) toggleClean(); });
-  const ACT = { next: readNext, pause: togglePause, skip, stop, hold: () => oneLiner('hold', { name: currentName() }), call: () => oneLiner('next'), open: () => oneLiner('open'), close: () => oneLiner('close'), clean: toggleClean };
+  const ACT = { next: readNext, pause: togglePause, skip, stop, hold: () => oneLiner('hold', { name: currentName() }), call: () => oneLiner('next'), open: () => oneLiner('open'), close: () => oneLiner('close'), clean: toggleClean, popout: () => (stageWin && !stageWin.closed ? stageWin.focus() : openStageWindow()) };
   const currentName = () => (queue.find(q => q.status === 'reading') || queue.find(q => q.status === 'waiting') || { label: 'our next guest' }).label.split(' · ')[0];
   $('#transport').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](); });
   $('#talk').addEventListener('click', e => { const b = e.target.closest('[data-talk]'); if (b) interrupt({ key: b.dataset.talk }); });
@@ -608,19 +609,60 @@
     interrupt({ key: 'say', text, host: $('#say-who').value });
     $('#say-text').value = '';
   });
-  document.addEventListener('keydown', e => {
-    if (e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+  function onKey(e) {
+    if (e.target.closest && e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'j' || k === 'b') { e.preventDefault(); interrupt({ key: k === 'j' ? 'join' : 'brb' }); return; }
     const map = { n: 'next', p: 'pause', s: 'skip', escape: 'stop', w: 'hold', c: 'call', h: 'clean' };
     if (k === 'escape' && isClean()) { e.preventDefault(); toggleClean(); return; }
     if (map[k]) { e.preventDefault(); ACT[map[k]](); }
-  });
+  }
+  document.addEventListener('keydown', onKey);
   $('#copy-script').addEventListener('click', () => {
     const text = $('#script').innerText;
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Script copied'), () => toast('Select the text to copy it'));
   });
-  window.addEventListener('beforeunload', () => V.cancel());
+  window.addEventListener('beforeunload', () => { V.cancel(); if (stageWin && !stageWin.closed) stageWin.close(); });
+
+  // ---------- stage window ----------
+  // The stage moves into its own window with nothing else in it, for capture in OBS or another
+  // streaming app; every control stays here. It is the same live stage, moved, not a copy, so
+  // voices, lip sync and captions stay in sync. Closing that window brings the stage back.
+  function openStageWindow() {
+    if (stageWin && !stageWin.closed) { stageWin.focus(); return; }
+    if (isClean()) toggleClean();
+    const w = window.open('', 'reading-room-stage', 'width=1280,height=720');
+    if (!w) { toast('The browser blocked the stage window. Allow pop-ups for this page, then try again.'); return; }
+    const d = w.document;
+    d.open(); d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(S.title)} · Stage</title></head><body class="stage-window"></body></html>`); d.close();
+    document.querySelectorAll('style, link[rel=stylesheet]').forEach(st => d.head.appendChild(d.importNode(st, true)));
+    const stage = document.querySelector('#stage');
+    const holder = document.createElement('div');
+    holder.className = 'stage-holder'; holder.id = 'stage-holder';
+    holder.innerHTML = `<div><b>The stage is in its own window</b><p>Capture the window called <em>${esc(S.title)} · Stage</em> in your streaming app. Viewers see only the stage; every control stays here.</p><p class="hint">In the stage window, press F11 for full screen. Keyboard shortcuts work in both windows.</p><div class="form-actions"><button class="btn" type="button" id="stage-focus">Show stage window</button><button class="btn primary" type="button" id="stage-back">Bring the stage back here</button></div></div>`;
+    stage.replaceWith(holder);
+    d.body.appendChild(d.adoptNode(stage));
+    stageWin = w;
+    H.setClock(w);
+    d.addEventListener('keydown', onKey);
+    holder.querySelector('#stage-back').addEventListener('click', closeStageWindow);
+    holder.querySelector('#stage-focus').addEventListener('click', () => stageWin && stageWin.focus());
+    w.addEventListener('pagehide', () => returnStage(w));
+    document.body.classList.add('stage-out');
+    $('[data-act=popout]').textContent = 'Stage window: open';
+    toast('Stage window opened. Capture it in your streaming app.');
+  }
+  function returnStage(w) {
+    const holder = document.querySelector('#stage-holder');
+    const stage = w.document.querySelector('#stage');
+    if (holder && stage) holder.replaceWith(document.adoptNode(stage));
+    stageWin = null; H.setClock(window);
+    document.body.classList.remove('stage-out');
+    const b = document.querySelector('[data-act=popout]'); if (b) b.textContent = 'Stage window';
+  }
+  function closeStageWindow() { if (stageWin && !stageWin.closed) { const w = stageWin; returnStage(w); w.close(); } }
+  // If the stage window is closed in a way that skips its page-hide event, still bring the stage back.
+  setInterval(() => { if (stageWin && stageWin.closed) returnStage(stageWin); }, 1000);
 
   // ---------- start ----------
   queue.forEach(q => { if (q.status === 'reading') q.status = 'waiting'; });
