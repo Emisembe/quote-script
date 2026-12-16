@@ -109,13 +109,26 @@ const SHIM = `
   await s.waitForSelector('#mainMsg.show.ok');
   const pin = /PIN: (\d{6})/.exec(T.sent[T.sent.length - 1].body)[1];
 
+  // ---- staff: exchange rates ----
+  await s.click('#tab-rates');
+  await s.waitForSelector('#ratesNow .empty');
+  await s.fill('#rCur', 'usd'); await s.fill('#rRate', '3700'); await s.fill('#rFrom', '2026-01-01'); await s.fill('#rNote', 'Bank rate');
+  await s.click('#btnRate'); await s.waitForSelector('#mainMsg.show.ok');
+  assert.strictEqual(await s.inputValue('#rFrom'), new Date().toISOString().slice(0, 10), 'date resets to today after saving');
+  await s.fill('#rCur', 'EUR'); await s.fill('#rRate', '4050.5'); await s.click('#btnRate');
+  await s.waitForFunction(() => document.querySelectorAll('#ratesHist tr').length === 3);
+  assert.ok((await s.textContent('#ratesNow')).indexOf('3,700 UGX') !== -1, 'current USD rate listed');
+  assert.ok((await s.textContent('#ratesHist')).indexOf('Grace Manager') !== -1, 'history shows who set the rate');
+  await shot(s, '10-staff-rates.png', true);
+
   // ---- member: account and calculator ----
   const m = G.findMember_(ref);
   const joined = new Date(); joined.setMonth(joined.getMonth() - 7);
   G.update_('Members', m._row, { 'Joined Date': joined });
   G.append_('Contributions', { 'Txn ID': 'TXN-1', 'Member ID': ref, 'Payment Date': new Date(), 'Amount': 100000, 'Type': 'Saving',
     'Status': 'Verified', 'Receipt No': '7F3A-91C2' });
-  G.append_('Contributions', { 'Txn ID': 'TXN-2', 'Member ID': ref, 'Payment Date': new Date(), 'Amount': 50000, 'Type': 'Saving', 'Status': 'Pending' });
+  G.append_('Contributions', Object.assign({ 'Txn ID': 'TXN-2', 'Member ID': ref, 'Payment Date': new Date(), 'Type': 'Saving', 'Status': 'Pending' },
+    G.convertPayment_(20, 'USD', new Date())));
   const a = await open({}, 2);
   await a.fill('#loginId', ref); await a.fill('#loginPin', pin); await a.click('#btnLogin');
   await a.waitForSelector('#v-account:not(.hidden)');
@@ -123,6 +136,11 @@ const SHIM = `
   await a.waitForSelector('#calcOut table');
   assert.ok((await a.textContent('#calcOut')).indexOf('150,000.00') !== -1, 'guarantors needed shown');
   await shot(a, '07-account.png', true);
+  assert.ok(await a.isVisible('#showInBox'), 'currency picker shown when rates exist');
+  assert.ok((await a.textContent('#payments')).indexOf('paid USD 20.00 at 3,700') !== -1, 'foreign payment shows its locked rate');
+  await a.selectOption('#showIn', 'USD');
+  assert.strictEqual((await a.textContent('#tSavings')).trim(), '27.03', '100,000 UGX shown as USD');
+  await a.locator('#v-account').screenshot({ path: path.join(OUT, '11-account-in-usd.png') });
 
   // icons render as SVG (no emoji, no missing glyphs)
   const iconCount = await a.locator('svg.icon use').count();

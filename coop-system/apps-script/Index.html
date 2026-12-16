@@ -116,6 +116,11 @@
   <section id="v-account" class="hidden">
     <h1 id="accName"></h1>
     <p class="muted small" id="accMeta"></p>
+    <div id="showInBox" class="hidden" style="margin:0 0 12px">
+      <label for="showIn" style="margin-top:0"><svg class="icon"><use href="#i-exchange"></use></svg> Show amounts in</label>
+      <select id="showIn" onchange="renderTiles()"></select>
+      <p class="small muted" id="showInNote" style="margin:4px 0 0"></p>
+    </div>
     <div class="grid four" style="margin-bottom:16px">
       <div class="tile"><div class="label"><svg class="icon"><use href="#i-coins"></use></svg>My savings <span class="cur"></span></div><div class="value" id="tSavings"></div></div>
       <div class="tile"><div class="label"><svg class="icon"><use href="#i-wallet"></use></svg>Free savings <span class="cur"></span></div><div class="value" id="tFree"></div></div>
@@ -159,9 +164,13 @@
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function num(n) { return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function money(n) { return (CFG.currency ? CFG.currency + ' ' : '') + Number(n || 0).toLocaleString(undefined,
-    { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(n, dp) { dp = dp === undefined ? CFG.decimals : dp;
+    return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp }); }
+  function money(n) { return (CFG.currency ? CFG.currency + ' ' : '') + num(n); }
+  function fmtRate(r) { var t = String(Number(Number(r).toPrecision(6)));
+    if (/e/i.test(t)) t = Number(r).toFixed(12).replace(/0+$/, '');
+    var p = t.split('.'); return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (p[1] ? '.' + p[1] : ''); }
+  var ACC = null;
   function icon(name, cls) { return '<svg class="icon ' + (cls || '') + '"><use href="#i-' + name + '"></use></svg>'; }
   function say(id, text, kind) { var el = $(id); if (!text) { el.className = 'msg'; el.innerHTML = ''; return; }
     el.className = 'msg show ' + (kind || 'bad'); el.innerHTML = icon(kind === 'ok' ? 'check-circle' : kind === 'info' ? 'mail' : 'alert') + '<span>' + esc(text) + '</span>'; }
@@ -221,10 +230,13 @@
     $('accName').textContent = a.name;
     $('accMeta').innerHTML = 'Member ID <b>' + esc(a.id) + '</b> &middot; Payment code <b>' + esc(a.paymentCode) +
       '</b> &middot; Member since ' + esc(a.joined) + ' (' + a.monthsIn + ' months)';
-    $('tSavings').textContent = num(a.savings);
-    $('tFree').textContent = num(a.freeSavings);
-    $('tLimit').textContent = num(a.limit);
-    $('tOwed').textContent = num(a.owed);
+    ACC = a;
+    var sel = $('showIn'), keep = sel.value;
+    sel.innerHTML = '<option value="">' + esc(CFG.currency) + ' (home currency)</option>' + (a.rates || []).map(function (r) {
+      return '<option value="' + esc(r.currency) + '">' + esc(r.currency) + '</option>'; }).join('');
+    sel.value = (a.rates || []).some(function (r) { return r.currency === keep; }) ? keep : '';
+    $('showInBox').classList.toggle('hidden', !(a.rates || []).length);
+    renderTiles();
     if (a.canBorrow) {
       $('eligCard').innerHTML = '<h2 style="color:var(--ok)">' + icon('check-circle', 'lg') + 'You can apply for a loan</h2>' +
         '<p>Up to <b>' + money(a.limit) + '</b>. Use the calculator below to see your monthly instalment and how much you need from guarantors.</p>';
@@ -236,7 +248,8 @@
     $('payments').innerHTML = a.payments.length ? '<table class="list"><tr><th>Date</th><th>Type</th><th class="num">' + esc(CFG.currency) + '</th><th>Status</th></tr>' +
       a.payments.map(function (p) {
         var cls = p.status === 'Verified' ? 'ok' : p.status === 'Rejected' ? 'bad' : 'warn';
-        return '<tr><td class="nowrap">' + esc(p.date) + '</td><td>' + esc(p.type) + '</td><td class="num nowrap">' + num(p.amount) + '</td><td><span class="pill ' + cls + '">' +
+        return '<tr><td class="nowrap">' + esc(p.date) + '</td><td>' + esc(p.type) + '</td><td class="num nowrap">' + num(p.amount) +
+          (p.paidIn ? '<div class="small muted">paid ' + esc(p.paidIn) + ' ' + num(p.original, 2) + ' at ' + fmtRate(p.fx) + '</div>' : '') + '</td><td><span class="pill ' + cls + '">' +
           esc(p.status) + '</span>' + (p.receipt ? '<div class="small muted nowrap">Receipt ' + esc(p.receipt) + '</div>' : '') + '</td></tr>'; }).join('') + '</table>'
       : '<div class="empty">No payments yet. Use your payment code <b>' + esc(a.paymentCode) + '</b> as the reference when you pay.</div>';
     $('pledges').innerHTML = a.pledges.length ? '<table class="list"><tr><th>Loan</th><th class="num">My pledge (' + esc(CFG.currency) + ')</th><th>Status</th></tr>' +
@@ -244,6 +257,18 @@
         esc(g.status) + '</span></td></tr>'; }).join('') + '</table>'
       : '<div class="empty">You are not guaranteeing any loans.</div>';
     $('helpCardAcc').innerHTML = helpHtml();
+  }
+
+  // Tiles in the home currency, or converted at today's rate for display only.
+  function renderTiles() {
+    var a = ACC, cur = $('showIn').value, rate = 1;
+    if (cur) rate = (a.rates.filter(function (r) { return r.currency === cur; })[0] || { rate: 1 }).rate;
+    var dp = cur ? 2 : CFG.decimals, show = function (v) { return num(v / rate, dp); };
+    document.querySelectorAll('.tile .cur').forEach(function (el) { el.textContent = cur || CFG.currency; });
+    $('tSavings').textContent = show(a.savings); $('tFree').textContent = show(a.freeSavings);
+    $('tLimit').textContent = show(a.limit); $('tOwed').textContent = show(a.owed);
+    $('showInNote').textContent = cur ? 'Approximate, at today\'s rate: 1 ' + cur + ' = ' + fmtRate(rate) + ' ' + CFG.currency +
+      '. Your savings and loans are kept in ' + CFG.currency + '.' : '';
   }
 
   function calc() {

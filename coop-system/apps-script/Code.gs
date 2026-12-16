@@ -3,7 +3,7 @@
 // application with e-signature, staff approval, member login and account,
 // loan calculator. See docs/DATA-DESIGN.md for every tab and rule.
 
-var APP_VERSION = '0.1.0';
+var APP_VERSION = '0.1.1';
 
 // ---- tabs (columns are only ever appended at the end) -----------------------
 var TABS = {
@@ -13,14 +13,17 @@ var TABS = {
     'Approved By', 'Payment Code', 'Recruited By', 'Agreement ID', 'Credentials Sent', 'Notes'],
   Staff: ['Staff ID', 'Full Name', 'Email', 'PIN Hash', 'Role', 'Status', 'Created At'],
   Contributions: ['Txn ID', 'Member ID', 'Payment Date', 'Amount', 'Type', 'Method', 'Reference', 'Proof File',
-    'Recorded By', 'Recorded At', 'Status', 'Verified By', 'Verified At', 'Receipt No', 'Notes'],
+    'Recorded By', 'Recorded At', 'Status', 'Verified By', 'Verified At', 'Receipt No', 'Notes',
+    'Currency', 'Original Amount', 'Exchange Rate'],
   Loans: ['Loan ID', 'Member ID', 'Applied At', 'Amount', 'Months', 'Monthly Rate', 'Monthly Instalment',
     'Total Repayable', 'Purpose', 'Self Cover', 'Guarantee Required', 'Status', 'Approved By', 'Approved At',
     'Disbursed At', 'Balance', 'Agreement ID', 'Notes'],
   Guarantors: ['Guarantee ID', 'Loan ID', 'Borrower ID', 'Guarantor ID', 'Amount Pledged', 'Status', 'Requested At',
     'Responded At', 'Agreement ID', 'Amount Recovered'],
   Repayments: ['Repayment ID', 'Loan ID', 'Member ID', 'Payment Date', 'Amount', 'Interest Part', 'Principal Part',
-    'Method', 'Reference', 'Proof File', 'Recorded By', 'Recorded At', 'Status', 'Verified By', 'Verified At', 'Receipt No'],
+    'Method', 'Reference', 'Proof File', 'Recorded By', 'Recorded At', 'Status', 'Verified By', 'Verified At', 'Receipt No',
+    'Currency', 'Original Amount', 'Exchange Rate'],
+  ExchangeRates: ['Currency', 'Rate', 'Effective From', 'Set By', 'Set At', 'Notes'],
   Agreements: ['Agreement ID', 'Type', 'Member ID', 'Related ID', 'Version', 'Signed Name', 'Signed At',
     'Email Verified', 'PDF File', 'Signature File', 'Consents'],
   FollowUps: ['Follow-up ID', 'Loan ID', 'Member ID', 'Step', 'Due Date', 'Done At', 'Action', 'By', 'Notes'],
@@ -33,7 +36,8 @@ var DEFAULT_SETTINGS = [
   ['COOP_NAME', '', 'Name shown on pages, receipts and agreements'],
   ['COOP_ADDRESS', '', 'Registered address, printed on agreements'],
   ['COOP_REG_NO', '', 'Registration number of the cooperative'],
-  ['CURRENCY', '', 'Currency code, for example UGX, KES, NGN, EUR'],
+  ['CURRENCY', '', 'Home currency code (UGX, KES, NGN, EUR ...). All balances are kept in it. Set it once, before the first payment'],
+  ['CURRENCY_DECIMALS', 2, 'Decimals shown on amounts: 0 (for example UGX) or 2 (for example EUR)'],
   ['MEMBER_ID_PREFIX', 'MEM', 'Start of every member ID'],
   ['PAYMENT_CODE_PREFIX', 'C', 'Start of every payment code'],
   ['MIN_MEMBERSHIP_MONTHS', 6, 'Months of membership before a member can borrow'],
@@ -55,7 +59,7 @@ var DEFAULT_SETTINGS = [
   ['AGREEMENT_VERSION', '2026-12', 'Version printed on every signed agreement']
 ];
 
-var MONEY_TABS = ['Contributions', 'Loans', 'Guarantors', 'Repayments', 'AuditLog', 'Agreements'];
+var MONEY_TABS = ['Contributions', 'Loans', 'Guarantors', 'Repayments', 'AuditLog', 'Agreements', 'ExchangeRates'];
 
 // ---- sheet helpers ------------------------------------------------------------------
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
@@ -288,7 +292,7 @@ function publicConfig_(page) {
     phone: s.SUPPORT_PHONE || '', whatsapp: String(s.SUPPORT_WHATSAPP || '').replace(/\D/g, ''),
     email: s.SUPPORT_EMAIL || '', page: page || '', version: APP_VERSION,
     minMonths: Number(s.MIN_MEMBERSHIP_MONTHS) || 0, multiplier: Number(s.LOAN_MULTIPLIER) || 0,
-    rate: Number(s.MONTHLY_INTEREST_RATE) || 0, maxMonths: Number(s.MAX_LOAN_MONTHS) || 0
+    rate: Number(s.MONTHLY_INTEREST_RATE) || 0, maxMonths: Number(s.MAX_LOAN_MONTHS) || 0, decimals: decimals_()
   };
 }
 // JSON that is safe inside a <script> tag.
@@ -322,7 +326,8 @@ function memberProfile_(m) {
     goodRecord: false,   // Sprint 4
     contributions: rows_('Contributions').filter(function (c) { return c['Member ID'] === id; }).map(function (c) {
       return { status: c['Status'], type: c['Type'], amount: Number(c['Amount']) || 0, date: c['Payment Date'],
-        receipt: c['Receipt No'], method: c['Method'], ref: c['Reference'], txn: c['Txn ID'] }; }),
+        receipt: c['Receipt No'], method: c['Method'], ref: c['Reference'], txn: c['Txn ID'],
+        currency: c['Currency'] || '', original: Number(c['Original Amount']) || 0, fx: Number(c['Exchange Rate']) || 0 }; }),
     loans: loansAll.filter(function (l) { return l['Member ID'] === id; }).map(function (l) {
       return { id: l['Loan ID'], status: l['Status'], amount: Number(l['Amount']) || 0, balance: Number(l['Balance']) || 0,
         selfCover: Number(l['Self Cover']) || 0, instalment: Number(l['Monthly Instalment']) || 0, months: l['Months'] }; }),
@@ -384,10 +389,21 @@ function phone_(v) {
   return (plus ? '+' : '') + t.replace(/^[\-\s]+/, '');
 }
 
-// 1200000 -> "1,200,000.00"
-function money_(n) {
-  var parts = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.');
-  return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + parts[1];
+// Exchange rates keep 6 significant digits: 3,712.5 or 0.000269
+function fmtRate_(r) {
+  var t = String(Number(Number(r).toPrecision(6)));
+  if (/e/i.test(t)) t = Number(r).toFixed(12).replace(/0+$/, '');
+  var parts = t.split('.');
+  return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (parts[1] ? '.' + parts[1] : '');
+}
+
+function decimals_() { return Number(getSettings_().CURRENCY_DECIMALS) === 0 ? 0 : 2; }
+
+// 1200000 -> "1,200,000.00" (or "1,200,000" when CURRENCY_DECIMALS is 0)
+function money_(n, decimals) {
+  var dp = decimals === undefined ? decimals_() : decimals;
+  var parts = (Math.round((Number(n) || 0) * 100) / 100).toFixed(dp).split('.');
+  return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (parts[1] ? '.' + parts[1] : '');
 }
 
 function agreementData_(app, extra) {
@@ -497,7 +513,10 @@ function accountView_(m) {
     loans: p.loans.map(function (l) { return { id: l.id, status: l.status, amount: l.amount, balance: l.balance, instalment: l.instalment }; }),
     pledges: p.pledges.map(function (g) { return { loanId: g.loanId, status: g.status, amount: g.amount, loanStatus: g.loanStatus }; }),
     payments: p.contributions.slice(-20).reverse().map(function (c) {
-      return { date: fmtDate_(c.date), type: c.type, amount: c.amount, status: c.status, receipt: c.receipt || '' }; })
+      var foreign = c.currency && String(c.currency).toUpperCase() !== String(s.CURRENCY).toUpperCase();
+      return { date: fmtDate_(c.date), type: c.type, amount: c.amount, status: c.status, receipt: c.receipt || '',
+        paidIn: foreign ? c.currency : '', original: foreign ? c.original : 0, fx: foreign ? c.fx : 0 }; }),
+    rates: currentRates_(ratesList_(), s.CURRENCY).map(function (r) { return { currency: r.currency, rate: r.rate }; })
   };
 }
 
@@ -507,6 +526,60 @@ function apiCheckLoan(id, pin, amount, months) {
     if (!v.ok) return v;
     var r = checkLoan_(memberProfile_(v.person), Number(amount), Number(months), getSettings_());
     return { ok: true, result: r };
+  } catch (e) { return { ok: false, message: e.message }; }
+}
+
+// ---- exchange rates ------------------------------------------------------------------------
+function ratesList_() {
+  return rows_('ExchangeRates').map(function (r) {
+    return { currency: String(r['Currency']).toUpperCase(), rate: Number(r['Rate']) || 0, from: r['Effective From'],
+      setBy: r['Set By'], setAt: r['Set At'], notes: r['Notes'] };
+  });
+}
+
+// Converts a payment made in any currency to the home currency at the rate of
+// its payment date. Sprint 2 stores the result on the payment, so the rate is
+// locked: later rate changes never alter old payments or receipts.
+function convertPayment_(amount, currency, paymentDate) {
+  var s = getSettings_(), home = String(s.CURRENCY).toUpperCase();
+  currency = String(currency || home).trim().toUpperCase();
+  var c = toHome_(amount, currency, ratesList_(), paymentDate || new Date(), home);
+  return { 'Amount': c.amount, 'Currency': currency, 'Original Amount': round2_(amount), 'Exchange Rate': c.rate };
+}
+
+function apiRates(staffId, pin) {
+  try {
+    var st = requireStaff_(staffId, pin), s = getSettings_(), all = ratesList_(), names = {};
+    rows_('Staff').forEach(function (x) { names[x['Staff ID']] = x['Full Name']; });
+    return { ok: true, home: s.CURRENCY, canEdit: st['Role'] === 'Manager',
+      current: currentRates_(all, s.CURRENCY).map(function (r) { return { currency: r.currency, rate: r.rate, from: fmtDate_(r.from) }; }),
+      history: all.slice(-50).reverse().map(function (r) { return { currency: r.currency, rate: r.rate, from: fmtDate_(r.from),
+        setBy: names[r.setBy] || r.setBy, setAt: fmtDate_(r.setAt, true), notes: r.notes }; }) };
+  } catch (e) { return { ok: false, message: e.message }; }
+}
+
+// Managers set a rate as often as they like. Each change is a new row (history
+// is kept) and is written to the audit log. effectiveFrom: 'yyyy-mm-dd', empty for today.
+function apiSetRate(staffId, pin, currency, rate, effectiveFrom, notes) {
+  try {
+    var st = requireStaff_(staffId, pin, ['Manager']), s = getSettings_();
+    var code = String(currency || '').trim().toUpperCase(), home = String(s.CURRENCY).toUpperCase();
+    rate = Number(String(rate).replace(/[^\d.]/g, ''));
+    if (!/^[A-Z]{3}$/.test(code)) throw new Error('Use a 3-letter currency code, for example USD, EUR or KES.');
+    if (code === home) throw new Error(home + ' is the home currency. Its rate is always 1.');
+    if (!(rate > 0) || rate > 1e9) throw new Error('Enter a rate above 0.');
+    var from;
+    if (effectiveFrom) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(effectiveFrom));
+      if (!m) throw new Error('Enter the date as a date.');
+      from = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    } else { var now = new Date(); from = new Date(now.getFullYear(), now.getMonth(), now.getDate()); }
+    withLock_(function () {
+      append_('ExchangeRates', { 'Currency': code, 'Rate': rate, 'Effective From': from, 'Set By': st['Staff ID'],
+        'Set At': new Date(), 'Notes': plainText_(notes, 200) });
+      audit_(st['Staff ID'], 'Exchange rate set', 'ExchangeRates', code, { rate: rate, from: fmtDate_(from) });
+    });
+    return { ok: true, message: '1 ' + code + ' = ' + fmtRate_(rate) + ' ' + home + ' from ' + fmtDate_(from) + '.' };
   } catch (e) { return { ok: false, message: e.message }; }
 }
 

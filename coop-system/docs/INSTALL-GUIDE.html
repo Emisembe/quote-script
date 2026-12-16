@@ -1,0 +1,177 @@
+<html><head><meta charset="utf-8"></head><body>
+<h1>Coop System: Install and User Guide</h1>
+<p>Version 0.1.1 (Sprint 1 and exchange rates), December 2026</p>
+
+<p>This guide sets up the Coop System for one cooperative in about 30 minutes, using only a Google account. When you finish, you have three web pages: one where people apply to join and sign on their phone, one where staff approve members, and one where members see their savings and loan limit.</p>
+
+<h2>1. What the system does in this version</h2>
+<ul>
+<li>People apply to join on their phone. They read the membership agreement with their own details filled in, tick five consents, type their name, draw their signature and confirm a code sent to their email.</li>
+<li>Each signed application is saved as a PDF in a private Google Drive folder and emailed to the applicant and the office.</li>
+<li>A manager approves or rejects each application. On approval, the member receives a member ID, a PIN and a personal payment code by email.</li>
+<li>Members log in to see their savings, free savings, loan limit and what they owe, whether they can borrow and why not, and a loan calculator that shows the monthly instalment and how much they need from guarantors.</li>
+<li>Members can call, WhatsApp or email a teller from a button.</li>
+<li>Staff can search for a member and send a new PIN.</li>
+</ul>
+<p>Recording payments, loan applications and guarantor signing come in the next versions (see section 10).</p>
+
+<h2>2. What you need</h2>
+<ul>
+<li>A Google account for the cooperative, for example a new Gmail address used only for this. Do not use a personal account: the data and the emails belong to the cooperative.</li>
+<li>A computer with a web browser for the installation. After that, everything works on phones.</li>
+<li>The code: the 8 files (plus an optional manifest) in the folder <b>coop-system/apps-script</b> of the GitHub repository, at github.com/emisembe/quote-script on the branch claude/adoring-heisenberg-y87cmk.</li>
+<li>The cooperative's name, currency code (for example UGX, KES, NGN, GHS or EUR), phone and WhatsApp numbers for support, and the name and email of the first manager.</li>
+</ul>
+
+<h2>3. Create the Sheet and the script project</h2>
+<ol>
+<li>Sign in to the cooperative's Google account and go to sheets.google.com.</li>
+<li>Create a blank spreadsheet and name it, for example "Harvest Coop - System". This Sheet is the cooperative's database. Do not share it with members.</li>
+<li>In the Sheet, open the menu <b>Extensions</b>, then <b>Apps Script</b>. A new tab opens with a project containing one file, Code.gs.</li>
+<li>Click the project name at the top (it says "Untitled project") and rename it, for example "Coop System".</li>
+<li>Click the gear icon (<b>Project Settings</b>) on the left. Under <b>Time zone</b>, choose the cooperative's time zone. Dates on receipts and agreements use it.</li>
+</ol>
+
+<h2>4. Add the 8 code files</h2>
+<p>In the Apps Script editor, the plus sign next to <b>Files</b> adds a file. Choose <b>Script</b> for files ending in .gs and <b>HTML</b> for files ending in .html. Type the name without the ending: the editor adds it. The names must match exactly, including capital letters.</p>
+<table border="1" cellpadding="6" style="border-collapse:collapse">
+<tr><th>File in GitHub</th><th>In the editor</th><th>Type</th></tr>
+<tr><td>Code.gs</td><td>Replace everything in the existing Code.gs</td><td>Script</td></tr>
+<tr><td>Access.gs</td><td>Add a file named Access</td><td>Script</td></tr>
+<tr><td>Rules.gs</td><td>Add a file named Rules</td><td>Script</td></tr>
+<tr><td>Index.html</td><td>Add a file named Index</td><td>HTML</td></tr>
+<tr><td>Staff.html</td><td>Add a file named Staff</td><td>HTML</td></tr>
+<tr><td>Styles.html</td><td>Add a file named Styles</td><td>HTML</td></tr>
+<tr><td>Icons.html</td><td>Add a file named Icons</td><td>HTML</td></tr>
+<tr><td>AgreementMembership.html</td><td>Add a file named AgreementMembership</td><td>HTML</td></tr>
+</table>
+<p>For each file, open it in GitHub, click <b>Raw</b>, select all the text (Ctrl+A, or Cmd+A on a Mac), copy it, and paste it into the matching file in the editor, replacing anything already there. When all 8 files are in, click the save icon.</p>
+<p>The file appsscript.json in GitHub is optional and can be skipped. The settings it holds are chosen in steps 3 and 6.</p>
+
+<h2>5. Run the setup</h2>
+<ol>
+<li>Go back to the Sheet tab and reload the page. After a few seconds a new menu, <b>Coop</b>, appears next to Help.</li>
+<li>Click <b>Coop</b>, then <b>Set up the system</b>.</li>
+<li>Google asks for permission. Click <b>Continue</b>, choose the cooperative's account, then <b>Advanced</b> and <b>Go to Coop System (unsafe)</b>, then <b>Allow</b>. The warning appears because the script is your own and has not been reviewed by Google. It needs access to the Sheet, Drive (to save signatures and PDFs) and email.</li>
+<li>Click <b>Coop</b>, then <b>Set up the system</b> again. Enter the cooperative's name and currency code when asked.</li>
+<li>Enter the first manager's full name and email. A box shows the manager's <b>Staff ID</b> and <b>PIN</b>. Write them down and give them to the manager in person. The PIN is shown only once.</li>
+</ol>
+<p>The Sheet now has 12 tabs, a Settings tab with the default rules, and a private Drive folder named after the cooperative with "Records (private)" at the end.</p>
+
+<h2>6. Publish the web pages</h2>
+<ol>
+<li>In the Apps Script editor, click <b>Deploy</b>, then <b>New deployment</b>.</li>
+<li>Click the gear next to "Select type" and choose <b>Web app</b>.</li>
+<li>Description: "Version 1". Execute as: <b>Me</b>. Who has access: <b>Anyone</b>.</li>
+<li>Click <b>Deploy</b> and copy the <b>Web app URL</b>. It ends in /exec.</li>
+<li>In the Sheet, open the Settings tab and paste the address into the Value column of the row <b>APP_URL</b>.</li>
+</ol>
+<p>"Anyone" means anyone with the link can open the pages, which members need. They still see only their own data, after logging in with their ID and PIN. The Sheet itself stays private.</p>
+<p>The three links, built from the web app address:</p>
+<table border="1" cellpadding="6" style="border-collapse:collapse">
+<tr><th>Page</th><th>Address</th><th>Who uses it</th></tr>
+<tr><td>Member login</td><td>the web app address</td><td>Members</td></tr>
+<tr><td>Apply to join</td><td>the web app address followed by ?page=apply</td><td>New members</td></tr>
+<tr><td>Staff</td><td>the web app address followed by ?page=staff</td><td>Tellers, verifiers, managers</td></tr>
+<tr><td>Recruiter link</td><td>the web app address followed by ?page=apply&amp;ref= and the recruiter's member ID</td><td>Members who bring in others; the form fills in "Introduced by"</td></tr>
+</table>
+<p>The menu <b>Coop</b>, <b>Show web app links</b> shows them at any time.</p>
+
+<h2>7. Fill in the Settings</h2>
+<p>Change only the Value column. The rules apply immediately.</p>
+<table border="1" cellpadding="6" style="border-collapse:collapse">
+<tr><th>Setting</th><th>Default</th><th>Meaning</th></tr>
+<tr><td>CURRENCY</td><td>asked at setup</td><td>Home currency. All balances and loans are kept in it. Set it once, before the first payment: changing it later does not convert amounts.</td></tr>
+<tr><td>CURRENCY_DECIMALS</td><td>2</td><td>0 to show whole amounts (for example UGX 100,000), 2 to show cents (for example EUR 100.00)</td></tr>
+<tr><td>COOP_ADDRESS, COOP_REG_NO</td><td>empty</td><td>Printed on every agreement</td></tr>
+<tr><td>MIN_MEMBERSHIP_MONTHS</td><td>6</td><td>Months before a member can borrow</td></tr>
+<tr><td>MIN_MONTHLY_CONTRIBUTION</td><td>0</td><td>Smallest monthly saving</td></tr>
+<tr><td>ENTRANCE_FEE</td><td>0</td><td>One-time joining fee</td></tr>
+<tr><td>LOAN_MULTIPLIER</td><td>3</td><td>Loan limit is savings times this number, minus what is still owed</td></tr>
+<tr><td>MONTHLY_INTEREST_RATE</td><td>0.01</td><td>1% per month on the reducing balance</td></tr>
+<tr><td>MAX_LOAN_MONTHS</td><td>24</td><td>Longest repayment period</td></tr>
+<tr><td>MAX_GUARANTORS</td><td>3</td><td>Most guarantors on one loan</td></tr>
+<tr><td>MAX_INSTALLMENT_INCOME_RATIO</td><td>0.333</td><td>Instalment may not exceed a third of monthly income</td></tr>
+<tr><td>BRAND_COLOR</td><td>#0F766E</td><td>Main colour of the pages</td></tr>
+<tr><td>SUPPORT_PHONE</td><td>empty</td><td>Number behind the "Call a teller" button, for example +256700000000</td></tr>
+<tr><td>SUPPORT_WHATSAPP</td><td>empty</td><td>WhatsApp number, digits only with country code, for example 256700000000</td></tr>
+<tr><td>SUPPORT_EMAIL</td><td>the setup account</td><td>Receives a copy of every signed application</td></tr>
+</table>
+<p>Leave RECORDS_FOLDER_ID and the PIN Hash columns alone. Changing them breaks the system.</p>
+
+<h2>8. Test it before inviting members</h2>
+<ol>
+<li>On your phone, open the Apply link. Fill in the form with a test person and an email address you can read.</li>
+<li>Read the agreement, tick every box, type the name exactly as in step 1, draw a signature, press <b>Send me the code</b>, enter the code from the email and press <b>Sign and submit</b>.</li>
+<li>Check the email: it has the signed application attached as a PDF. Check the Drive folder: the PDF and the signature are in Members, then the reference number.</li>
+<li>Open the Staff link and log in with the manager's Staff ID and PIN. The application is listed. Press <b>Approve</b>.</li>
+<li>The test person receives their member ID, PIN and payment code. Open the member link and log in with them.</li>
+<li>When everything works, change the test member's Status in the Members tab to Exited.</li>
+</ol>
+
+<h2>9. Daily use</h2>
+<h3>Adding staff</h3>
+<p>In the Sheet: <b>Coop</b>, <b>Add a staff member</b>. Enter the name, email and role. The role decides what each person may do:</p>
+<table border="1" cellpadding="6" style="border-collapse:collapse">
+<tr><th>Role</th><th>Can do</th></tr>
+<tr><td>Teller</td><td>See applications, find members, send a new PIN. In version 2: record payments.</td></tr>
+<tr><td>Verifier</td><td>Everything a teller can, plus (from version 2) verify payments recorded by someone else.</td></tr>
+<tr><td>Manager</td><td>Everything, including approving and rejecting members and, from version 3, loans.</td></tr>
+</table>
+<p>If a staff member forgets their PIN: <b>Coop</b>, <b>Reset a staff PIN</b>.</p>
+<h3>Approving members</h3>
+<p>Managers open the Staff page, check each application against the person's ID, and press Approve or Reject. A rejection needs a reason, which is sent to the applicant.</p>
+<h3>A member lost their PIN</h3>
+<p>On the Staff page, open <b>Find a member</b>, search by name, phone or payment code, and press <b>New PIN</b>. The new PIN is emailed to the member and the old one stops working. PINs are stored only in coded form, so nobody, not even the manager, can look one up.</p>
+<h3>What members see</h3>
+<p>After logging in: savings, free savings (not locked for loans or guarantees), loan limit, what they owe, whether they can borrow and the exact reason if not, a loan calculator, their payments with receipt numbers, the loans they guarantee, and buttons to call, WhatsApp or email a teller.</p>
+<h3>Exchange rates</h3>
+<p>The cooperative keeps its books in one home currency, but members can pay in any other currency that has a rate. On the Staff page, open <b>Exchange rates</b>. A manager enters the currency code, how many units of the home currency one unit of it is worth, and the date it starts. Rates can be changed as often as needed.</p>
+<ul>
+<li>Every change is kept in the history with who made it, and in the audit log. Nothing is overwritten.</li>
+<li>A payment uses the rate in force on its payment date, and that rate is then locked on the payment. Changing a rate later never changes old payments or receipts.</li>
+<li>A payment in a currency without a rate is refused until a manager sets one.</li>
+<li>Members can choose another currency on their account page to see an approximate value at today's rate. Their savings and loans stay in the home currency.</li>
+</ul>
+<h3>Rules that keep the money safe</h3>
+<ul>
+<li>Never edit the money tabs (Contributions, Loans, Guarantors, Repayments, Agreements, ExchangeRates, AuditLog) by hand. They are protected, and every change through the app is recorded in AuditLog.</li>
+<li>Keep the Sheet and the Records folder private. Share the web links, never the Sheet.</li>
+<li>A free Gmail account can send about 100 emails a day. For a large cooperative, use Google Workspace, which allows about 1,500.</li>
+</ul>
+
+<h2>10. Updating to a new version</h2>
+<ol>
+<li>Paste the new code into the files, as in step 4, and save.</li>
+<li>In the Sheet, run <b>Coop</b>, <b>Set up the system</b> again. It only adds what is missing and never deletes data.</li>
+<li>In the editor: <b>Deploy</b>, <b>Manage deployments</b>, the pencil icon, Version: <b>New version</b>, <b>Deploy</b>. The links stay the same.</li>
+</ol>
+<p>Planned versions:</p>
+<table border="1" cellpadding="6" style="border-collapse:collapse">
+<tr><th>Version</th><th>Adds</th></tr>
+<tr><td>2</td><td>Recording payments, proof-of-payment upload by members, verification by a second person, PDF receipts</td></tr>
+<tr><td>3</td><td>Loan applications, guarantor requests and signing, loan approval, repayment schedule</td></tr>
+<tr><td>4</td><td>Repayments, automatic reminders, the follow-up steps for late payments, monthly statements, bank matching</td></tr>
+<tr><td>5</td><td>Teller work queue, help tickets and booked calls, committee dashboard</td></tr>
+</table>
+
+<h2>11. Problems and fixes</h2>
+<table border="1" cellpadding="6" style="border-collapse:collapse">
+<tr><th>Problem</th><th>Fix</th></tr>
+<tr><td>The Coop menu does not appear</td><td>Reload the Sheet and wait 10 seconds. Check that the code in Code.gs was saved.</td></tr>
+<tr><td>"The tab ... is missing"</td><td>Run Coop, Set up the system.</td></tr>
+<tr><td>The page says "Script function not found: doGet"</td><td>Code.gs was not saved before deploying. Save, then deploy a new version (section 10, step 3).</td></tr>
+<tr><td>Changes to the code do not show on the pages</td><td>Deploy a new version (section 10, step 3).</td></tr>
+<tr><td>"Too many failed attempts"</td><td>Wait 10 minutes. After 5 wrong PINs an ID is locked for 10 minutes.</td></tr>
+<tr><td>The email code does not arrive</td><td>Check the spam folder. Only 3 codes can be requested in 10 minutes. Check the daily email limit in section 9.</td></tr>
+<tr><td>"An application or membership already exists for this email"</td><td>Each person needs their own email address. If an earlier application was rejected, they can apply again.</td></tr>
+</table>
+
+<h2>12. Before going live</h2>
+<ol>
+<li>Have a lawyer in your country review the three agreements: membership, guarantor and loan. The drafts are in coop-system/docs/agreements in GitHub. Some countries require a stricter signature for loan contracts.</li>
+<li>Register the cooperative as your country's law requires. The system keeps the records; it does not replace registration or a licence.</li>
+<li>Agree the rules for defaults, dividends and members leaving, and write them in the by-laws.</li>
+<li>Run a pilot with 10 to 20 trusted members for 2 to 3 months before opening to everyone.</li>
+</ol>
+</body></html>

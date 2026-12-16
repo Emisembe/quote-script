@@ -2,7 +2,7 @@
 
 A savings and loans system for cooperatives, built on Google Sheets and Google Apps Script. Any group can make its own copy and run it: members apply and sign on their phone, staff approve them, and every member can see their savings and loan limit at any time.
 
-Version 0.1.0, Sprint 1 of 5.
+Version 0.1.1, Sprint 1 of 5, plus exchange rates.
 
 ## What Sprint 1 does
 
@@ -11,6 +11,7 @@ Version 0.1.0, Sprint 1 of 5.
 - **Signed records:** each application is saved as a PDF with the drawn signature, stored in the member's own Drive folder, and emailed to the applicant and the office.
 - **Staff page:** staff log in with their own ID and PIN. Managers approve or reject applications. Approval issues a member ID, a PIN and a personal payment code by email. Any staff member can search members and send a new PIN.
 - **Member account:** savings, free savings, loan limit and amount owed, whether they can borrow and why not, a loan calculator that shows the instalment and how much is needed from guarantors, payments and guarantees, and buttons to call, WhatsApp or email a teller.
+- **Any currency:** the home currency and the number of decimals are set in Settings. Managers can add exchange rates for any other currency, as often as they like, from the staff page. Every change is kept as history and audited, each payment locks the rate of its own date, and members can view their balances in another currency.
 - **Safety:** PINs are stored only as salted hashes; logins lock after 5 wrong tries; every action is in an audit log; money tabs are protected against hand edits; text that would become a formula is cleaned.
 
 The icons are SVG drawings (`apps-script/Icons.html`). No emoji are used anywhere.
@@ -31,8 +32,8 @@ Follow the install guide (Google Doc). In short: create a Google Sheet, open Ext
 ## Tests
 
 ```
-npm test        # 35 tests: loan rules, security, full flow from setup to PIN reset
-npm run e2e     # browser test with Playwright: apply, sign, approve, log in, calculate
+npm test        # 43 tests: loan rules, exchange rates, security, full flow from setup to PIN reset
+npm run e2e     # browser test with Playwright: apply, sign, approve, set rates, log in, calculate, view in USD
 ```
 
 ## Before going live

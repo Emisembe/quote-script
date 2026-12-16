@@ -40,6 +40,7 @@
     <div class="tabs">
       <button id="tab-apps" class="on" onclick="tab('apps')"><svg class="icon"><use href="#i-file"></use></svg>Applications <span class="count" id="appCount">0</span></button>
       <button id="tab-find" onclick="tab('find')"><svg class="icon"><use href="#i-search"></use></svg>Find a member</button>
+      <button id="tab-rates" onclick="tab('rates')"><svg class="icon"><use href="#i-exchange"></use></svg>Exchange rates</button>
     </div>
     <div class="msg" id="mainMsg"></div>
 
@@ -56,6 +57,32 @@
       </div>
       <div id="found"></div>
     </div>
+
+    <div id="p-rates" class="hidden">
+      <div class="card">
+        <h2><svg class="icon lg"><use href="#i-exchange"></use></svg>Rates in force today</h2>
+        <p class="small muted">All balances and loans are kept in the home currency, <b class="home"></b>. A payment in another currency is
+          converted at the rate in force on its payment date, and that rate is then locked on the payment.</p>
+        <div id="ratesNow"></div>
+      </div>
+      <div class="card" id="rateForm">
+        <h2><svg class="icon lg"><use href="#i-pen"></use></svg>Set a rate</h2>
+        <p class="small muted">Change rates as often as you need. Every change is kept in the history below and in the audit log.</p>
+        <div class="row2">
+          <div><label for="rCur">Currency code</label><input id="rCur" maxlength="3" autocapitalize="characters" placeholder="USD"></div>
+          <div><label for="rRate">1 unit of it equals ... <span class="home"></span></label><input id="rRate" inputmode="decimal" placeholder="3700"></div>
+        </div>
+        <div class="row2">
+          <div><label for="rFrom">Valid from</label><input id="rFrom" type="date"></div>
+          <div><label for="rNote">Note (optional)</label><input id="rNote" placeholder="Bank rate, 16 Dec"></div>
+        </div>
+        <div class="actions"><button id="btnRate" onclick="setRate()"><svg class="icon"><use href="#i-check"></use></svg>Save rate</button></div>
+      </div>
+      <div class="card">
+        <h2><svg class="icon lg"><use href="#i-clock"></use></svg>History</h2>
+        <div id="ratesHist"></div>
+      </div>
+    </div>
   </section>
 </main>
 <footer class="foot" id="foot"></footer>
@@ -68,7 +95,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(n) { return '<svg class="icon"><use href="#i-' + n + '"></use></svg>'; }
-  function money(n) { return (CFG.currency ? CFG.currency + ' ' : '') + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function money(n) { return (CFG.currency ? CFG.currency + ' ' : '') + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: CFG.decimals, maximumFractionDigits: CFG.decimals }); }
   function say(id, text, kind) { var el = $(id); if (!text) { el.className = 'msg'; el.innerHTML = ''; return; }
     el.className = 'msg show ' + (kind || 'bad'); el.innerHTML = icon(kind === 'ok' ? 'check-circle' : 'alert') + '<span>' + esc(text) + '</span>'; }
   function call(fn) {
@@ -102,8 +129,9 @@
   function logout() { SID = SPIN = ''; ME = null; location.reload(); }
 
   function tab(name) {
-    ['apps', 'find'].forEach(function (t) { $('tab-' + t).classList.toggle('on', t === name); $('p-' + t).classList.toggle('hidden', t !== name); });
+    ['apps', 'find', 'rates'].forEach(function (t) { $('tab-' + t).classList.toggle('on', t === name); $('p-' + t).classList.toggle('hidden', t !== name); });
     say('mainMsg', '');
+    if (name === 'rates') loadRates();
   }
 
   function loadApps() {
@@ -155,6 +183,35 @@
             '</td></tr>'; }).join('') + '</table></div>';
     });
   }
+  function fmtRate(r) { var t = String(Number(Number(r).toPrecision(6)));
+    if (/e/i.test(t)) t = Number(r).toFixed(12).replace(/0+$/, '');
+    var p = t.split('.'); return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (p[1] ? '.' + p[1] : ''); }
+
+  function loadRates() {
+    $('ratesNow').innerHTML = '<div class="empty">Loading...</div>';
+    call('apiRates', SID, SPIN).then(function (r) {
+      if (!r.ok) { say('mainMsg', r.message); return; }
+      document.querySelectorAll('.home').forEach(function (el) { el.textContent = r.home; });
+      $('rateForm').classList.toggle('hidden', !r.canEdit);
+      if (!$('rFrom').value) $('rFrom').value = new Date().toISOString().slice(0, 10);
+      $('ratesNow').innerHTML = r.current.length ? '<table class="list"><tr><th>Currency</th><th class="num">1 unit =</th><th>Since</th></tr>' +
+        r.current.map(function (x) { return '<tr><td><b>' + esc(x.currency) + '</b></td><td class="num">' + fmtRate(x.rate) + ' ' + esc(r.home) +
+          '</td><td>' + esc(x.from) + '</td></tr>'; }).join('') + '</table>'
+        : '<div class="empty">No other currencies yet. Only ' + esc(r.home) + ' is accepted.</div>';
+      $('ratesHist').innerHTML = r.history.length ? '<table class="list"><tr><th>Currency</th><th class="num">Rate</th><th>Valid from</th><th>Set by</th></tr>' +
+        r.history.map(function (x) { return '<tr><td>' + esc(x.currency) + '</td><td class="num">' + fmtRate(x.rate) + '</td><td>' + esc(x.from) +
+          '</td><td>' + esc(x.setBy) + '<div class="small muted">' + esc(x.setAt) + (x.notes ? ' \u00b7 ' + esc(x.notes) : '') + '</div></td></tr>'; }).join('') + '</table>'
+        : '<div class="empty">No changes yet.</div>';
+    });
+  }
+  function setRate() {
+    $('btnRate').disabled = true;
+    call('apiSetRate', SID, SPIN, $('rCur').value, $('rRate').value, $('rFrom').value, $('rNote').value).then(function (r) {
+      $('btnRate').disabled = false; say('mainMsg', r.message, r.ok ? 'ok' : 'bad');
+      if (r.ok) { $('rCur').value = ''; $('rRate').value = ''; $('rNote').value = ''; $('rFrom').value = new Date().toISOString().slice(0, 10); loadRates(); }
+    });
+  }
+
   function resetPin(btn) {
     if (!confirm('Send a new PIN to ' + btn.dataset.name + '? Their old PIN will stop working.')) return;
     btn.disabled = true;

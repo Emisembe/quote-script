@@ -1,6 +1,6 @@
 # Coop System: Data Design
 
-Version 0.1 (Sprint 1). Status: draft for review.
+Version 0.1.1 (Sprint 1 and exchange rates). Status: draft for review.
 
 This document fixes the structure of the Google Sheet behind the system: every tab, every column, the status values, and the loan rules. It is the part that is hardest to change later, so please review it before more code is built on top of it.
 
@@ -20,7 +20,8 @@ One row per setting. Every cooperative that copies the system changes these valu
 | COOP_NAME | (asked at setup) | Name shown on pages, receipts and agreements |
 | COOP_ADDRESS | | Registered address, printed on agreements |
 | COOP_REG_NO | | Registration number of the cooperative |
-| CURRENCY | (asked at setup) | Currency code, for example UGX, KES, NGN, EUR |
+| CURRENCY | (asked at setup) | Home currency code, for example UGX, KES, NGN, EUR. All balances and loans are kept in it. Set it once, before the first payment |
+| CURRENCY_DECIMALS | 2 | Decimals shown on amounts: 0 (for example UGX) or 2 (for example EUR) |
 | MEMBER_ID_PREFIX | MEM | Start of every member ID, for example MEM-20261216-101500 |
 | PAYMENT_CODE_PREFIX | C | Start of every payment code, for example C0042 |
 | MIN_MEMBERSHIP_MONTHS | 6 | Months a member must have been active before borrowing |
@@ -122,8 +123,11 @@ Every saving, fee or share payment.
 | 13 | Verified At | |
 | 14 | Receipt No | XXXX-XXXX, issued on verification |
 | 15 | Notes | |
+| 16 | Currency | Currency the member paid in; empty or the home currency for most payments |
+| 17 | Original Amount | Amount in that currency |
+| 18 | Exchange Rate | Rate used, locked when the payment is recorded (see 10.9) |
 
-Only Verified rows count towards a member's savings. A Withdrawal reduces savings.
+Amount (column 4) is always in the home currency. Only Verified rows count towards a member's savings. A Withdrawal reduces savings.
 
 ---
 
@@ -198,6 +202,24 @@ Accepted pledges are locked. They are Released when the loan is Repaid, and Call
 | 14 | Verified By | |
 | 15 | Verified At | |
 | 16 | Receipt No | |
+| 17 | Currency | As in Contributions |
+| 18 | Original Amount | |
+| 19 | Exchange Rate | |
+
+---
+
+## 7a. ExchangeRates
+
+One row per rate change. Rows are never edited or deleted, so the full history is kept. Only managers add rows, through the staff page, and each change is also written to the Audit Log.
+
+| # | Column | Notes |
+|---|---|---|
+| 1 | Currency | 3-letter code, for example USD, EUR, KES |
+| 2 | Rate | 1 unit of this currency = Rate units of the home currency |
+| 3 | Effective From | Date the rate starts to apply |
+| 4 | Set By | Staff ID |
+| 5 | Set At | When it was entered |
+| 6 | Notes | For example the source of the rate |
 
 ---
 
@@ -300,6 +322,14 @@ P is the amount, r the monthly rate, n the months. With r = 0, instalment = P / 
 
 Every step is logged in FollowUps. The ladder is set out in the membership application, the loan agreement and the guarantor agreement, and each signer consents to it.
 
+### 10.9 Exchange rates
+
+1. The books are kept in one home currency (CURRENCY). Savings, loan limits, loans, guarantees and repayments are all in it, so a change in a rate never changes a member's balance or limit.
+2. Managers can add a rate for any currency, as often as they like, with a start date. The rate in force on a date is the latest row for that currency whose Effective From is on or before that date. If two rows start on the same date, the one entered last wins.
+3. A payment in another currency is converted at the rate in force on its payment date. The currency, the original amount and the rate are stored on the payment, so later rate changes never alter that payment or its receipt.
+4. A payment in a currency with no rate in force is refused until a manager sets one.
+5. Members can view their balances in another currency. That view uses today's rate, is labelled approximate, and is for display only.
+
 ---
 
 ## 11. Build sprints
@@ -307,6 +337,7 @@ Every step is logged in FollowUps. The ladder is set out in the membership appli
 | Sprint | Scope | Status |
 |---|---|---|
 | 1 | Sheet setup, Settings, membership application with e-signature and email code, staff login, approval, member ID and PIN, member account page, loan calculator | Built |
+| 1.1 | Exchange rates (any currency, any number of changes, history kept), decimals setting, member view in another currency | Built |
 | 2 | Contributions, payment codes, proof upload, verification queue, PDF receipts | Next |
 | 3 | Loan application, guarantor requests and signing, approval, schedule | |
 | 4 | Repayments, reminders, follow-up ladder, monthly statements, bank matching, good record | |

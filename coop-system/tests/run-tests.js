@@ -90,6 +90,72 @@ console.log('\nLoan rules');
 }
 
 // =====================================================================
+console.log('\nExchange rates and currency');
+{
+  const G = makeContext(SRC).ctx;
+  const d = s => new Date(s + 'T00:00:00Z');
+  const R = [{ currency: 'USD', rate: 3700, from: d('2026-01-01') }, { currency: 'USD', rate: 3800, from: d('2026-06-01') },
+    { currency: 'USD', rate: 3750, from: d('2026-06-01') }, { currency: 'EUR', rate: 4100, from: d('2026-03-01') }];
+  test('the rate in force on a date is the latest one that started on or before it', () => {
+    assert.strictEqual(G.rateOn_(R, 'USD', d('2026-05-31'), 'UGX'), 3700);
+    assert.strictEqual(G.rateOn_(R, 'usd', d('2026-06-01'), 'UGX'), 3750, 'a later row on the same date wins');
+    assert.strictEqual(G.rateOn_(R, 'EUR', d('2026-02-01'), 'UGX'), null, 'no rate before its first date');
+    assert.strictEqual(G.rateOn_(R, 'UGX', d('2026-02-01'), 'UGX'), 1, 'home currency is always 1');
+  });
+  test('payments convert at the rate of their own date, and a missing rate is refused', () => {
+    const c = G.toHome_(100, 'USD', R, d('2026-04-10'), 'UGX');
+    assert.strictEqual(c.amount, 370000); assert.strictEqual(c.rate, 3700);
+    assert.throws(() => G.toHome_(100, 'KES', R, d('2026-04-10'), 'UGX'), /no exchange rate for KES/);
+    assert.strictEqual(G.fromHome_(375000, 'USD', R, d('2026-07-01'), 'UGX'), 100);
+  });
+  test('the current rates list has one line per currency', () => {
+    const cur = G.currentRates_(R, 'UGX', d('2026-12-01'));
+    assert.deepStrictEqual(cur.map(x => x.currency + '=' + x.rate), ['EUR=4100', 'USD=3750']);
+  });
+  test('rates are shown with 6 significant digits, small rates too', () => {
+    assert.strictEqual(G.fmtRate_(3712.5), '3,712.5'); assert.strictEqual(G.fmtRate_(0.000269), '0.000269');
+    assert.strictEqual(G.fmtRate_(0.00000027), '0.00000027');
+  });
+}
+{
+  const T = makeContext(SRC, { prompts: ['Rate Test Coop', 'UGX', 'Mia Manager', 'mia@example.org'] }), G = T.ctx;
+  G.setupSystem();
+  const alert = T.uiAlerts.find(a => a.indexOf('Staff ID:') !== -1);
+  const mgr = { id: /Staff ID:\s+(\S+)/.exec(alert)[1], pin: /PIN:\s+(\d{6})/.exec(alert)[1] };
+  const tel = G.addStaff_('Tia Teller', 'tia@example.org', 'Teller');
+  test('only a manager can set a rate; codes, the home currency and the amount are checked', () => {
+    assert.ok(/cannot do this/.test(G.apiSetRate(tel.id, tel.pin, 'USD', '3700', '', '').message));
+    assert.ok(/3-letter/.test(G.apiSetRate(mgr.id, mgr.pin, 'DOLLAR', '3700', '', '').message));
+    assert.ok(/home currency/.test(G.apiSetRate(mgr.id, mgr.pin, 'ugx', '1', '', '').message));
+    assert.ok(/above 0/.test(G.apiSetRate(mgr.id, mgr.pin, 'USD', '0', '', '').message));
+    const r = G.apiSetRate(mgr.id, mgr.pin, 'usd', '3,700', '2026-01-01', 'Bank rate');
+    assert.ok(r.ok, r.message); assert.ok(/1 USD = 3,700 UGX/.test(r.message));
+  });
+  test('rates can be changed as often as needed; every change is kept and audited', () => {
+    assert.ok(G.apiSetRate(mgr.id, mgr.pin, 'USD', '3800', '2026-06-01', '').ok);
+    assert.ok(G.apiSetRate(mgr.id, mgr.pin, 'EUR', '4100', '', '').ok);
+    assert.ok(G.apiSetRate(mgr.id, mgr.pin, 'USD', '3650', '', 'today').ok);
+    const r = G.apiRates(tel.id, tel.pin);
+    assert.ok(r.ok); assert.strictEqual(r.canEdit, false); assert.strictEqual(r.history.length, 4);
+    assert.deepStrictEqual(r.current.map(x => x.currency + '=' + x.rate), ['EUR=4100', 'USD=3650']);
+    assert.strictEqual(G.rows_('AuditLog').filter(a => a['Action'] === 'Exchange rate set').length, 4);
+    assert.ok(T.sheet('ExchangeRates').protections.length === 1, 'rates tab protected');
+  });
+  test('a payment keeps the rate of its own date after the rate changes', () => {
+    const old = G.convertPayment_(100, 'USD', new Date(2026, 2, 15));
+    assert.strictEqual(old['Amount'], 370000); assert.strictEqual(old['Exchange Rate'], 3700);
+    assert.strictEqual(G.convertPayment_(100, 'USD', new Date())['Exchange Rate'], 3650);
+    assert.strictEqual(G.convertPayment_(5000, '', new Date())['Amount'], 5000, 'no currency means home currency');
+  });
+  test('CURRENCY_DECIMALS 0 shows whole amounts everywhere; 2 shows cents', () => {
+    assert.strictEqual(G.money_(1200000.4), '1,200,000.40');
+    G.setSetting_('CURRENCY_DECIMALS', 0);
+    assert.strictEqual(G.money_(1200000.4), '1,200,000'); assert.strictEqual(G.publicConfig_('').decimals, 0);
+    G.setSetting_('CURRENCY_DECIMALS', 2);
+  });
+}
+
+// =====================================================================
 console.log('\nAccess and security');
 {
   const T = makeContext(SRC), G = T.ctx;
@@ -241,6 +307,7 @@ console.log('\nFull flow: setup, apply, approve, log in');
     G.append_('Contributions', { 'Txn ID': 'TXN-2', 'Member ID': member.id, 'Amount': 50000, 'Type': 'Saving', 'Status': 'Pending' });
     const acc = G.apiLogin(member.id, member.pin).account;
     assert.ok(acc.canBorrow); near(acc.savings, 100000); near(acc.limit, 300000); assert.strictEqual(acc.payments.length, 2);
+    assert.deepStrictEqual(acc.rates, []);
     const c = G.apiCheckLoan(member.id, member.pin, 250000, 12).result;
     assert.ok(c.ok, c.reasons.join(' / ')); near(c.guaranteeRequired, 150000);
   });

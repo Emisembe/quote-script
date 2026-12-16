@@ -140,3 +140,53 @@ function checkPledge_(guarantor, borrowerId, amount) {
   else if (amount > free) reasons.push('The pledge is more than the free savings of ' + free.toFixed(2) + '.');
   return { ok: reasons.length === 0, reasons: reasons, freeSavings: free };
 }
+
+// ===== EXCHANGE RATES =====
+// The cooperative keeps its books in one home currency (Settings: CURRENCY).
+// rates: rows of the ExchangeRates tab as { currency, rate, from }, where
+// 1 unit of `currency` = `rate` units of the home currency, valid from `from`.
+// Rows are never overwritten: a new rate is a new row, so history is kept.
+
+// The rate row in force for a currency at a moment, or null.
+function rateRowOn_(rates, currency, when) {
+  currency = String(currency || '').trim().toUpperCase();
+  var t = new Date(when || new Date()).getTime(), best = null, bestT = -Infinity;
+  (rates || []).forEach(function (r) {
+    if (String(r.currency).toUpperCase() !== currency || !(Number(r.rate) > 0)) return;
+    var f = new Date(r.from).getTime();
+    if (f <= t && f >= bestT) { best = r; bestT = f; }   // the latest row wins on the same date
+  });
+  return best;
+}
+
+function rateOn_(rates, currency, when, home) {
+  currency = String(currency || '').trim().toUpperCase(); home = String(home || '').trim().toUpperCase();
+  if (!currency || currency === home) return 1;
+  var row = rateRowOn_(rates, currency, when);
+  return row ? Number(row.rate) : null;
+}
+
+// A payment in another currency, converted to the home currency at the rate of
+// its payment date. The rate used is returned so it can be locked on the record.
+function toHome_(amount, currency, rates, when, home) {
+  var r = rateOn_(rates, currency, when, home);
+  if (r === null) throw new Error('There is no exchange rate for ' + String(currency).toUpperCase() +
+    ' on this date. A manager must set one first.');
+  return { amount: round2_(Number(amount) * r), rate: r };
+}
+
+// A home-currency amount shown in another currency (for display only).
+function fromHome_(amount, currency, rates, when, home) {
+  var r = rateOn_(rates, currency, when, home);
+  return r ? round2_(Number(amount) / r) : null;
+}
+
+// The rate in force now for each currency, sorted by code.
+function currentRates_(rates, home, when) {
+  var seen = {};
+  (rates || []).forEach(function (r) { seen[String(r.currency).toUpperCase()] = true; });
+  return Object.keys(seen).sort().map(function (c) {
+    var row = rateRowOn_(rates, c, when);
+    return row ? { currency: c, rate: Number(row.rate), from: row.from } : null;
+  }).filter(function (x) { return x && x.currency !== String(home || '').toUpperCase(); });
+}
