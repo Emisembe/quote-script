@@ -116,7 +116,17 @@ def code(text):
     doc.add_paragraph()
 
 
+FIG = [0]
+
+
+def numbered(text):
+    """Captions are numbered in order: 'Figure 7. ...'."""
+    FIG[0] += 1
+    return 'Figure %d. %s' % (FIG[0], text)
+
+
 def caption(text):
+    text = numbered(text)
     para = doc.add_paragraph()
     para.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = para.add_run(text)
@@ -141,7 +151,7 @@ def phones(pairs):
         c.paragraphs[0].add_run().add_picture(jpeg(name, 560), width=Inches(2.5))
         cp = t.rows[1].cells[i].paragraphs[0]
         cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        r = cp.add_run(text)
+        r = cp.add_run(numbered(text))
         r.italic = True
         r.font.size = Pt(9)
     doc.add_paragraph()
@@ -167,21 +177,23 @@ def table(head, rows, widths=None):
 
 # =====================================================================================
 doc.add_heading('Cooperative Manager: Setup and User Guide', level=0)
-p('A farm cooperative system built on Google Sheets, Google Apps Script and an Android phone app that works offline.', italic=True)
-p('Version 1.1 · December 2026', size=9)
+p('A cooperative system for any farm product, built on Google Sheets, Google Apps Script and an Android phone app that works offline.', italic=True)
+p('Version 2.0 · December 2026', size=9)
 
 h1('1. What this system does')
 p('Many small farmers can supply together what one farm cannot. This system lets a cooperative run that '
-  'from a Google Sheet and the members’ own Android phones:')
+  'from a Google Sheet and the members’ own Android phones. It works the same for animals, crops, mushrooms, eggs, milk or honey:')
 bullets([
-    'Farmers record their batches (for example 300 organic chickens), daily data (deaths, feed, weight, health) and harvests on the phone, even without signal.',
-    'Farmers request inputs (chicks, feed, vaccines). The office approves and delivers them, and the cost is charged to the farmer’s account.',
-    'When a buyer orders more than one farm can supply (for example 1,500 kg of organic chicken), the office shares the order fairly among the farmers who will have animals ready in time. Farmers confirm or decline their share in the app.',
+    'Farmers record their batches (300 broiler chickens, 12 pigs, a field of 1,500 cabbages, 200 mushroom bags, 500 laying hens), daily data and harvests on the phone, even without signal.',
+    'Farmers request inputs (chicks, seedlings, feed, spawn, vaccines). The office approves and delivers them, and the cost is charged to the farmer’s account.',
+    'When a buyer orders more than one farm can supply (for example 1,500 kg of chicken or 800 cabbages), the office shares the order fairly among the farmers: first from produce already harvested and in store, then from what will be ready on farms in time. Farmers confirm or decline their share in the app.',
     'On delivery, each farmer is credited for their share, minus the cooperative’s commission. Statements and invoices are made as PDF files; the invoice lists which farms supplied the order (traceability).',
-    'A live Dashboard shows animals on farms, what will be ready in the next 30 days, death rates, feed used, and how much of the open orders is still to be shared.',
-    'It works for chicken, pigs, goats and beef cattle from the start, and for any other product you add as a row in the Sheet, without changing code.'
+    'Other money (membership fees, share capital, bonuses, loans) is recorded in the same member account.',
+    'A live Dashboard shows, per product, what is on farms, what will be ready in 30 days, losses, what was harvested, what is in store, and how much of the open orders is still to be shared.',
+    'Seven products are set up as examples (broiler chicken, pigs, goats, beef cattle, cabbages, oyster mushrooms, eggs). You add any other product as a row in the Sheet, with its own questions, units and quality grades, without changing code.',
+    'Every word the phone shows can be changed or translated in the Sheet (App Texts tab), so members can use the app in their own language.',
 ])
-picture('00-system-diagram.png', 'Figure 1. How the parts fit together.')
+picture('00-system-diagram.png', 'How the parts fit together.')
 
 h2('Cost')
 p('Everything runs on free services: a Google account (Sheets + Apps Script), and GitHub Pages (or Netlify / Cloudflare Pages) to host the phone app. '
@@ -197,7 +209,7 @@ p('The phone pictures are real screenshots of the app, taken while it ran agains
 h1('2. What you need before you start')
 table(['Item', 'Why', 'Notes'], [
     ['A Google account', 'Owns the Sheet and runs the server script', 'Best: a separate account for the cooperative (e.g. coop.office@gmail.com), not a personal one'],
-    ['The code files', 'Server script and phone app', 'In the repository: folder apps-script/ (5 .gs files + appsscript.json) and folder docs/ (the phone app)'],
+    ['The code files', 'Server script and phone app', 'In the repository: folder apps-script/ (7 .gs files + appsscript.json) and folder docs/ (the phone app)'],
     ['A GitHub account (free)', 'Hosts the phone app on the internet', 'Or Netlify / Cloudflare Pages: drag and drop the docs folder'],
     ['Android phones with Chrome', 'For the members', 'Android 8 or newer. iPhones also work in Safari.'],
     ['About 1 hour', 'First setup', 'Later changes take minutes'],
@@ -216,7 +228,7 @@ steps([
     'Click "Untitled project" at the top and name it "Cooperative Manager".',
     [('Rename ', ''), ('Code.gs', 'c'), (' to ', ''), ('Config', 'c'), (' (three dots next to the file > Rename). Delete everything in it and paste the whole content of ', ''), ('apps-script/Config.gs', 'c'), ('.', '')],
     [('Click the ', ''), ('+', 'b'), (' next to "Files" > Script, name it ', ''), ('Util', 'c'), (' and paste ', ''), ('apps-script/Util.gs', 'c'), ('. Do the same for ', ''),
-     ('Auth', 'c'), (', ', ''), ('Api', 'c'), (' and ', ''), ('Admin', 'c'), ('. You now have 5 files.', '')],
+     ('Auth', 'c'), (', ', ''), ('Api', 'c'), (', ', ''), ('Admin', 'c'), (', ', ''), ('Production', 'c'), (' and ', ''), ('Texts', 'c'), ('. You now have 7 files.', '')],
     [('Click the gear icon (', ''), ('Project Settings', 'b'), (') on the left. Tick ', ''), ('Show "appsscript.json" manifest file in editor', 'b'),
      ('. Set the ', ''), ('Time zone', 'b'), (' to your country (for example Africa/Nairobi or Europe/Berlin). Use the same time zone in the Sheet: ', ''),
      ('File > Settings > Time zone', 'b'), ('. Setup warns you if they differ, because dates could shift by a day.', '')],
@@ -233,36 +245,37 @@ steps([
     'Google asks for permission the first time: click Continue, choose the cooperative account. Because this is your own script and not an app from the Google store, Google shows "Google hasn’t verified this app". Click Advanced > Go to Cooperative Manager (unsafe) > Allow. This is normal for your own scripts.',
     'Click Set up / repair sheets again if it stopped at the permission step. A message lists the tabs it created.',
 ])
-picture('20-cooperative-menu.png', 'Figure 2. The Cooperative menu that the script adds to the Sheet (illustration).', 6.0)
+picture('20-cooperative-menu.png', 'The Cooperative menu that the script adds to the Sheet (illustration).', 6.0)
 p('You now have these tabs:')
 table(['Tab', 'What it holds', 'Who fills it'], [
-    ['Dashboard', 'Live key figures and the supply / demand table', 'Automatic (formulas)'],
+    ['Dashboard', 'Live key figures and the supply / demand table per product', 'Automatic (formulas)'],
     ['Members', 'Member list, IDs, PINs, products, capacity', 'Office types names; script makes IDs + PINs'],
-    ['Batches', 'Every batch of animals with live totals', 'Phones (new batch) + script'],
+    ['Batches', 'Every batch (a flock, a pen, a field, a set of mushroom bags) with live totals', 'Phones (new batch) + script'],
     ['Daily Records', 'One row per answer from the phones', 'Phones'],
-    ['Input Requests', 'Requests for chicks, feed, vaccines ...', 'Phones; office approves / delivers'],
-    ['Harvests', 'Animals taken out of batches', 'Phones and order deliveries'],
+    ['Input Requests', 'Requests for chicks, seedlings, feed, vaccines ...', 'Phones; office approves / delivers'],
+    ['Harvests', 'What was harvested: units taken out, amount, grade, for sale or not', 'Phones and order deliveries'],
     ['Buyers, Orders', 'Customers and their orders', 'Office'],
-    ['Allocations', 'Each farmer’s share of each order', 'Script; farmers confirm in the app'],
-    ['Ledger', 'Money: sales, commission, input charges, payouts', 'Script (and office payouts)'],
+    ['Allocations', 'Each farmer’s share of each order, from store or from the farm', 'Script; farmers confirm in the app'],
+    ['Ledger', 'Money: sales, commission, input charges, payouts, other entries', 'Script and office'],
     ['Product Types, Record Fields, Input Catalog', 'What the cooperative produces, what farmers record, what inputs exist', 'Office (starter rows included)'],
     ['Settings', 'Name, currency, commission %, app link ...', 'Office'],
+    ['App Texts', 'Every text of the phone app, with a column for your own wording or language', 'Office (optional)'],
     ['Devices (hidden)', 'Logged-in phones (only a fingerprint of each login, no PINs)', 'Automatic'],
 ], widths=[1.6, 2.9, 2.1])
 
 h2('Step 3.4: Fill in the Settings tab')
 table(['Key', 'What to write'], [
-    ['Cooperative Name', 'Your name, e.g. "Hill Farmers Organic Cooperative"'],
-    ['Currency', 'Any code or symbol, e.g. KES, UGX, NGN, GHS, ZAR, EUR, GBP, USD, \u20ac'],
+    ['Cooperative Name', 'Your name, e.g. "Hill Farmers Cooperative"'],
+    ['Currency', 'Any code or symbol, e.g. KES, UGX, NGN, GHS, ZAR, EUR, GBP, USD, €'],
     ['Currency Decimals', '2 for currencies with cents; 0 for currencies without (e.g. UGX, RWF)'],
     ['Commission %', 'Share of each sale kept by the cooperative, e.g. 5'],
     ['App URL', 'Fill in after step 5 (the address of the phone app)'],
     ['Login Days', 'How long a phone stays logged in (default 180)'],
-    ['Ready Window Days', 'A batch ready up to this many days after an order’s delivery date can still get a share (default 7)'],
+    ['Ready Window Days', 'Animals or crops ready up to this many days after an order’s delivery date can still get a share (default 7)'],
     ['Contact Phone', 'Office number shown in the app'],
-    ['Harvest Grades', 'Quality grades farmers can pick, separated by | (default A|B|C)'],
 ], widths=[1.8, 4.8])
-box('Practise first:', 'Cooperative > Demo data > Load demo data adds 3 demo farmers (IDs DEMO-1, DEMO-2, DEMO-3 with PINs 111111, 222222, 333333), 4 batches and an open order. '
+box('Practise first:', 'Cooperative > Demo data > Load demo data adds 5 demo farmers (IDs DEMO-1 to DEMO-5 with PINs 111111, 222222, 333333, 444444, 555555) '
+    'with chicken, pigs, cabbages and mushrooms, 46 kg of mushrooms already in store, and 3 open orders (chicken by kg, mushrooms by kg, cabbages by head). '
     'Use them to try everything in this guide, then remove them with Cooperative > Demo data > Remove demo data before you start for real.', 'E8F5E9')
 
 # -------------------------------------------------------------------------------------
@@ -283,7 +296,7 @@ box('Important when you change the code later:', 'Use Deploy > Manage deployment
 
 # -------------------------------------------------------------------------------------
 h1('5. Put the phone app online')
-p('The app is a set of small files in the docs folder (index.html, app.js, styles.css, sw.js, manifest.webmanifest, config.js, icons). '
+p('The app is a set of small files in the docs folder (index.html, app.js, texts.js, styles.css, sw.js, manifest.webmanifest, config.js, icons). '
   'They must be on a website with https so phones can install them.')
 h2('Step 5.1: Connect the app to your server')
 p('Open docs/config.js in a text editor and paste your Web app URL between the quotes:')
@@ -305,13 +318,13 @@ p('Write the app address in the Settings tab, key "App URL". It goes into the PI
 h1('6. Add members and give them their PIN')
 steps([
     [('In the ', ''), ('Members', 'b'), (' tab, type one row per farmer, leaving ID and PIN empty: Full Name, Email (optional), Phone, Location, ', ''),
-     ('Products', 'b'), (' (codes from the Product Types tab, e.g. ', ''), ('CHICKEN', 'c'), (' or ', ''), ('CHICKEN,PIGS', 'c'),
-     ('; leave empty to allow all), Capacity per Cycle (animals per cycle).', '')],
+     ('Products', 'b'), (' (codes from the Product Types tab, e.g. ', ''), ('CHICKEN', 'c'), (' or ', ''), ('CABBAGE,MUSHROOM', 'c'),
+     ('; leave empty to allow all), Capacity per Cycle (how many units they can manage per cycle).', '')],
     [('Click ', ''), ('Cooperative > Members > Create IDs and PINs for new members', 'b'), ('. Every new row gets an ID like ', ''), ('MEM-20261208-143005', 'c'), (' and a 6-digit PIN.', '')],
     [('Click ', ''), ('Cooperative > Members > Email login PINs (not yet sent)', 'b'), ('. Each member with an email gets one email with the app link, ID and PIN. Run it again any time: people already emailed are skipped.', '')],
     'Members without email: give them the ID and PIN on a small card or by SMS, in person.',
 ])
-picture('21-sheet-members.png', 'Figure 3. Members tab: the script fills the ID and PIN (highlighted). Illustration from demo data.')
+picture('21-sheet-members.png', 'Members tab: the script fills the ID and PIN (highlighted). Illustration from demo data.')
 bullets([
     'Two members sharing one email address (a household): write "Shared email" in their Notes; they get one email with both logins. Without that note, a second member with the same email is refused, so nobody is registered twice.',
     'Lost or leaked PIN: select the member’s row > Cooperative > Members > Reset PIN of selected member. The old PIN and every phone logged in with it stop working at once.',
@@ -327,14 +340,16 @@ steps([
     'Install: tap Chrome’s menu (three dots) > "Add to Home screen" or "Install app". An icon appears like any other app. (If the app shows a green "Install this app on the phone" button, tap that.)',
     'From now on the app opens without internet. The phone stays logged in (180 days by default) until the member taps Log out or the office resets the PIN.',
 ])
-phones([('01-login.png', 'Figure 4. Login with member ID and PIN.'), ('02-home.png', 'Figure 5. Home screen with big buttons and active batches.')])
+phones([('01-login.png', 'Login with member ID and PIN.'), ('02-home.png', 'Home screen of a chicken farmer: big buttons and active batches.')])
 
 # -------------------------------------------------------------------------------------
 h1('8. Daily use by farmers')
+p('The app shows each farmer only their own products, with that product’s own words: "birds" and "Deaths" for chicken, '
+  '"plants" and "Plants lost" for cabbages, "bags" and "Bags spoiled" for mushrooms.')
 h2('Record today')
 p('Tap Record today, choose the batch, answer the questions and tap Save record. The questions come from the Record Fields tab, so each product has its own. '
-  'Deaths and feed are required; weight only when the animals were weighed.')
-phones([('03-record-form.png', 'Figure 6. Daily record for a chicken batch.'), ('04-offline-saved.png', 'Figure 7. No signal: the record is saved on the phone ("Offline (1 saved)", "Waiting to send").')])
+  'A chicken farmer records deaths, feed, weight and health; a cabbage farmer the work done, pests and rain; a mushroom grower the kilos picked, spoiled bags, humidity and temperature.')
+phones([('03-record-form.png', 'Daily record for a chicken batch.'), ('04-offline-saved.png', 'No signal: the record is saved on the phone ("Offline (1 saved)", "Waiting to send").')])
 h2('Working without signal')
 p('Everything a farmer saves is kept on the phone first. The pill at the top right shows the state:')
 table(['Pill', 'Meaning'], [
@@ -345,92 +360,141 @@ table(['Pill', 'Meaning'], [
 ], widths=[2.0, 4.6])
 p('When signal comes back the app sends by itself (also every 5 minutes and each time it is opened). Tapping the pill sends at once. '
   'Each record has its own code, so even if a record is sent twice it is saved only once. '
-  'If the server refuses a record (for example more deaths than animals left), it appears under "Needs your attention" with the reason, and the farmer can delete it and enter it again.')
-phones([('05-synced.png', 'Figure 8. Back online: "All sent"; the batch now shows the new weight.'), ('10-batches.png', 'Figure 9. All my batches with live totals.')])
+  'If the server refuses a record (for example more losses than units left), it appears under "Needs your attention" with the reason, and the farmer can delete it and enter it again.')
+phones([('05-synced.png', 'Back online: "All sent"; the batch now shows the new weight.'), ('10-batches.png', 'All my batches with live totals.')])
 h2('Start a new batch')
-p('When new animals arrive: New batch > product, start date, number of animals. The app shows when the batch should be ready (from Cycle Days in Product Types).')
+p('When a new cycle starts (chicks arrive, a field is planted, mushroom bags are spawned): New batch > product, start date, how many units. '
+  'The app shows when the batch should be ready (from Cycle Days in Product Types).')
 h2('Request inputs')
 p('Request inputs > choose the item, the quantity and (optionally) the batch. The app shows the estimated cost. '
-  'The request status (Requested, Approved, Delivered, Rejected) is shown under "My recent requests".')
-phones([('06-new-batch.png', 'Figure 10. New batch with expected ready date.'), ('07-request-inputs.png', 'Figure 11. Input request with estimated cost and status list.')])
+  'The request status (Requested, Approved, Delivered, Rejected) is shown under "My recent requests". '
+  'If the batch is organic and the item is not organic-approved, the app asks the farmer to confirm, and the request reaches the office with a warning in its Notes.')
+phones([('06-new-batch.png', 'New batch with expected ready date.'), ('07-request-inputs.png', 'Input request with estimated cost and status list.')])
 h2('Order shares')
-p('When the office shares a buyer’s order, the farmer sees their part: quantity, estimated number of animals, value, and the delivery date. '
+p('When the office shares a buyer’s order, the farmer sees their part: quantity, value, delivery date, and either the estimated number of units to take from the farm or "From your harvested stock". '
   'They tap "I can deliver" or "I cannot". If they cannot, the office shares that part with other farmers.')
 h2('My account')
-p('Shows what the cooperative owes the farmer (sales minus commission minus inputs received minus payouts), with the latest entries.')
-phones([('08-order-share.png', 'Figure 12. A proposed share of a 1,500 kg order, and an earlier delivered one.'), ('09-account.png', 'Figure 13. Account balance and entries.')])
+p('Shows what the cooperative owes the farmer (sales minus commission, inputs received, payouts and other entries), with the latest entries.')
+phones([('08-order-share.png', 'A proposed share of a 1,500 kg chicken order, and an earlier delivered one.'), ('09-account.png', 'Account balance and entries.')])
 h2('Harvest')
-p('Use Harvest only for animals taken out outside a cooperative order (own sale, home use) or to close a batch. Animals delivered for an order are subtracted automatically when the office marks the order delivered.')
-phones([('11-harvest.png', 'Figure 14. Harvest form.')])
+p('Harvest records what was harvested: the amount in the product’s sale unit (kg, heads, trays ...), how many units were taken out of the batch, the quality grade, '
+  'and whether it goes to the cooperative store for sale. For animals and crops the app suggests the amount from the number taken out (for example 20 birds × 2.2 kg). '
+  'Produce marked "For sale through the cooperative" can then be shared to buyers. What is delivered straight from the farm for an order is counted by the office automatically.')
+phones([('11-harvest.png', 'Harvest of 20 birds: the app suggests 44 kg.'), ('14-mushroom-harvest.png', 'Harvest for a mushroom grower: the bags stay in the batch.')])
+
+h2('The same app for a mushroom grower')
+p('Products that keep producing (mushroom bags, laying hens, dairy cows, beehives) are of kind "Yield": the units stay in the batch and their output is harvested again and again. '
+  'Here the kilos picked are part of the daily record and go straight into the cooperative store for sale. The farmer sees what is in store, and order shares can come from that store.')
+phones([('12-mushroom-home.png', 'Home of a mushroom grower: bags, spoiled bags, kg harvested and in store.'), ('13-mushroom-record.png', 'Daily record: kg picked, bags spoiled, humidity, temperature.')])
+phones([('15-mushroom-order.png', 'An order share filled from harvested stock.'), ('16-own-wording.png', 'The same app with the office’s own wording (example in Swahili, set in the App Texts tab).')])
 
 # -------------------------------------------------------------------------------------
 h1('9. Office work in the Sheet')
 p('Most office actions follow the same pattern: open the tab, click the row (or select several rows), then choose the action in the Cooperative menu.')
 h2('9.1 Input requests')
 steps([
-    'Open Input Requests. New requests have Status "Requested".',
+    'Open Input Requests. New requests have Status "Requested". Check the Notes for an organic warning.',
     'Select the rows > Cooperative > Input requests > Approve selected (or Reject selected).',
     'When the farmer receives the goods: select > Mark selected as delivered. The cost is charged to the farmer in the Ledger (once only).',
 ])
-h2('9.2 Batches and daily records')
-p('The Batches tab is updated automatically by every record from the phones: Current Qty = Start Qty − Deaths − Harvested. '
-  'If you correct a number by hand in Daily Records or Harvests, run Cooperative > Recalculate batch totals.')
-picture('22-sheet-batches.png', 'Figure 15. Batches tab with live totals (illustration from test data).')
-picture('23-sheet-records.png', 'Figure 16. Daily Records: one row per answer, easy to filter and total (illustration).')
+h2('9.2 Batches, daily records and harvests')
+p('The Batches tab is updated automatically by every record from the phones:')
+table(['Column', 'Meaning'], [
+    ['Current Qty', 'Units still in the batch = Start Qty − Losses − Units Removed'],
+    ['Losses', 'Units lost (dead animals, failed plants, spoiled bags), from the daily records'],
+    ['Units Removed', 'Units taken out by harvests and deliveries'],
+    ['Output Harvested', 'Everything harvested, in the sale unit (kg, heads, trays ...)'],
+    ['Output For Sale', 'The part of it put into the cooperative store'],
+    ['Output Sold', 'What was delivered to buyers through the cooperative. In store = For Sale − Sold'],
+], widths=[1.8, 4.8])
+p('If you correct a number by hand in Daily Records, Harvests or Allocations, run Cooperative > Recalculate batch totals.')
+picture('22-sheet-batches.png', 'Batches tab with live totals for chicken, pigs, cabbages and mushrooms (illustration from test data).')
+picture('23-sheet-records.png', 'Daily Records: one row per answer, easy to filter and total (illustration).')
+picture('31-sheet-harvests.png', 'Harvests: pickings from daily records, harvests for sale, and deliveries straight from farms (illustration).')
 h2('9.3 Selling: from a buyer’s order to paying the farmers')
 steps([
     [('Add the buyer in ', ''), ('Buyers', 'b'), (' (Name, contact, address). Leave Buyer ID empty.', '')],
     [('Add the order in ', ''), ('Orders', 'b'), (': Buyer Name, Product code, Quantity, Price per Unit, Delivery Date. Leave the other columns empty.', '')],
-    [('Cooperative > Orders > Create IDs for new orders and buyers', 'b'), ('. The script fills IDs, Sale Unit, Order Value and Status "Open".', '')],
+    [('Cooperative > Orders > Create IDs for new orders and buyers', 'b'), ('. The script fills IDs, Sale Unit (from the product), Order Value and Status "Open".', '')],
     [('Click the order row > ', ''), ('Cooperative > Orders > Share selected order among farmers', 'b'),
-     ('. The script finds every active batch of that product that is ready by the delivery date (plus the Ready Window Days) and gives each farmer a share in proportion to what they have available. '
-      'Animals already promised to other orders are not counted twice. If there is not enough, it tells you the shortfall.', '')],
-    'Farmers confirm or decline in the app (Allocations tab, Status column). If someone declines, run Share selected order again: the rest is shared among the other farmers.',
+     ('. The script first uses produce already harvested for sale and still fresh (within the product’s Shelf Life Days), so it is sold before it spoils. '
+      'Then, for animals and crops, it uses batches that will be ready by the delivery date (plus the Ready Window Days). '
+      'Within each, every farmer gets a share in proportion to what they have. Nothing is promised twice. If there is not enough, it tells you the shortfall.', '')],
+    'Farmers confirm or decline in the app (Allocations tab, Status column; Source says "Harvested" or "Live"). If someone declines, run Share selected order again: the rest is shared among the other farmers.',
     'Before delivery, correct the Qty in Allocations if a farmer delivers more or less.',
     [('After delivery: ', ''), ('Cooperative > Orders > Mark selected order delivered (pay farmers)', 'b'),
-     ('. Each farmer is credited in the Ledger (sale minus commission), the animals are subtracted from their batches, and the order becomes "Delivered".', '')],
+     ('. Each farmer is credited in the Ledger (sale minus commission). Shares from the farm take the units out of the batch; shares from the store count as sold. The order becomes "Delivered".', '')],
     [('Cooperative > Orders > Make invoice PDF for selected order', 'b'), (' saves the invoice in a Drive folder and puts the link in the Orders tab. The invoice lists the batches and farms (traceability).', '')],
     'When the buyer pays: Mark selected order paid by buyer.',
 ])
-picture('24-sheet-orders.png', 'Figure 17. Orders tab (illustration).')
-picture('25-sheet-allocations.png', 'Figure 18. Allocations: each farmer’s share; Status shows the farmer’s answer (illustration).')
-h2('9.4 Money: payouts and statements')
+picture('24-sheet-orders.png', 'Orders tab: chicken by kg, mushrooms by kg, cabbages by head (illustration).')
+picture('25-sheet-allocations.png', 'Allocations: each farmer’s share; Source shows store or farm, Status the farmer’s answer (illustration).')
+h2('9.4 Money: payouts, other entries and statements')
 bullets([
     'Pay a farmer: Members tab > click their row > Cooperative > Money > Record payout to selected member. It shows the balance owed, you type the amount paid.',
+    'Other entries: Cooperative > Money > Record other entry for selected member. Type the kind (Share capital, Membership fee, Bonus, Loan, Loan repayment, Transport, Adjustment ...) and a signed amount: positive adds to what the cooperative owes the member, negative is what the member owes.',
     'Statement: Cooperative > Money > Make statement PDF for selected member. Saved in Drive, and emailed if the member has an email and you agree.',
-    'The Ledger tab is the cooperative’s book of all member money: Sale (+), Commission (−), Input charge (−), Payout (−).',
+    'The Ledger tab is the cooperative’s book of all member money: Sale (+), Commission (−), Input charge (−), Payout (−), and your other entries.',
 ])
-picture('26-sheet-ledger.png', 'Figure 19. Ledger (illustration).')
+picture('26-sheet-ledger.png', 'Ledger (illustration).')
 h2('9.5 Dashboard')
-p('The Dashboard updates by itself. "Still to share" above zero means buyers want more than has been shared out. '
-  'If you add a product, run Cooperative > Rebuild dashboard.')
-picture('27-sheet-dashboard.png', 'Figure 20. Dashboard product table (illustration; the real tab also has key figures above it).')
+p('The Dashboard updates by itself. "Units" are what batches are counted in (birds, plants, bags); harvested and store figures are in the sale unit. '
+  '"Still to share" above zero means buyers want more than has been shared out. If you add a product, run Cooperative > Rebuild dashboard.')
+picture('27-sheet-dashboard.png', 'Dashboard product table (illustration; the real tab also has key figures above it).')
 
 # -------------------------------------------------------------------------------------
-h1('10. Adapting it: chicken, pigs, beef, goats, eggs ...')
-p('Nothing in the code is specific to one animal. Three tabs decide what the cooperative does:')
-table(['Tab', 'What to change'], [
-    ['Product Types', 'One row per product: Code (e.g. LAYERS), Name, Unit (birds, pigs ...), Sale Unit (head or kg), Cycle Days, Target Weight (kg), Organic, Active (Yes/No).'],
-    ['Record Fields', 'The questions farmers answer daily, per product. Type is number, select (choices in Options separated by |) or text. Required Yes/No. Order sets the order on screen.'],
-    ['Input Catalog', 'Items farmers can request, with Unit Price and the Product Codes they apply to.'],
+h1('10. Adapting it to any cooperative')
+p('Nothing in the code is specific to one animal or crop. Four tabs decide what the cooperative does, and phones pick up every change at their next sync.')
+h2('10.1 Products: Stock or Yield')
+p('Each row of Product Types is one product. The most important column is Kind:')
+table(['Kind', 'Meaning', 'Examples'], [
+    ['Stock', 'The units are what is sold. Harvesting takes units out of the batch.', 'Broilers, pigs, goats, beef cattle, fish, cabbages, maize, onions, tomatoes for one picking'],
+    ['Yield', 'The units stay and keep producing. Each harvest adds output; units only go down by losses or when removed.', 'Mushroom bags, laying hens (eggs), dairy cows (milk), beehives (honey), fruit trees'],
+], widths=[0.8, 3.0, 2.8])
+table(['Column', 'What to write'], [
+    ['Unit', 'What a batch is counted in: birds, pigs, plants, bags, hens, cows, hives'],
+    ['Sale Unit', 'What buyers order: any word, e.g. kg, head, tray, litre, crate, bunch, jar, bag. Orders must use the same word.'],
+    ['Sale Units per Unit', 'Stock: sale units one unit gives when sold (2.2 kg per bird, 1 head per pig, 0.9 heads per cabbage plant, because some plants fail). For kg sales the latest weighed average is used when it is higher. Yield: what one unit gives over the cycle (for your planning).'],
+    ['Cycle Days', 'Start to ready (Stock) or productive life (Yield). Empty = no ready date.'],
+    ['Shelf Life Days', 'Harvested produce older than this is no longer offered to buyers (4 for mushrooms, 21 for eggs). Empty = keeps (grain, live animals).'],
+    ['Loss Label', 'The word for losses on the phone: Deaths, Plants lost, Bags spoiled, Hives lost'],
+    ['Grades', 'Quality grades separated by |, e.g. Premium|Standard. Empty = no grade question.'],
+    ['Organic', 'Yes: the app warns when a non-organic input is requested for this product'],
 ], widths=[1.6, 5.0])
-picture('28-sheet-fields.png', 'Figure 21. Record Fields: the questions on the phone come from here (illustration).')
-box('Three field keys are special:', 'deaths, feed_kg and avg_weight_kg are added up into the Batches tab. Keep these keys (you may change their labels). '
-    'Any other field you add is simply stored in Daily Records.', 'E3F2FD')
-p('Phones pick up changes at their next sync. Example for egg production: add product LAYERS (Sale Unit head or a new unit), add a field "eggs_collected" (number, Unit: eggs). The eggs are then in Daily Records for reports.')
+picture('29-sheet-products.png', 'Product Types: the seven example products (illustration).')
+h2('10.2 Daily questions')
+p('Record Fields holds the questions farmers answer daily, per product. Type is number, select (choices in Options separated by |) or text. Required Yes/No. Order sets the order on screen.')
+picture('28-sheet-fields.png', 'Record Fields: the questions on the phone come from here (illustration).')
+box('Four field keys are special:', 'loss (or deaths): units lost, lowers Current Qty.  feed_kg: added up into Total Feed.  '
+    'avg_weight_kg: latest value kept, used to plan kg sales.  output: produce collected today (eggs, milk, mushrooms, honey); it becomes a harvest for sale. '
+    'Keep these keys (you may change their labels). Any other field you add is simply stored in Daily Records.', 'E3F2FD')
+h2('10.3 Example: adding honey')
+steps([
+    'Product Types: Code HONEY, Name Forest honey, Kind Yield, Unit hives, Sale Unit jar, Sale Units per Unit 20, Cycle Days empty, Shelf Life Days 365, Loss Label Hives lost, Organic No, Active Yes.',
+    'Record Fields: HONEY / output / Jars filled today / number / jars; HONEY / loss / Hives lost or absconded / number / hives; HONEY / bees / Bee activity / select / Strong|Weak.',
+    'Input Catalog: add items such as "Hive frames" with Product Codes HONEY.',
+    'Members: add HONEY to the Products of the beekeepers. Run Cooperative > Rebuild dashboard.',
+])
+p('That is all: the beekeepers see honey in New batch, their questions in Record today, and orders for jars are shared from their jars in store. This exact example is part of the automatic tests.')
+h2('10.4 Your own wording and language')
+p('The App Texts tab lists every text the phone shows and every message the server sends to the phone. Type your own wording or a translation in the "Your Text" column; '
+  'leave it empty to keep the English. Keep words in {braces} as they are: the app fills them in (for example {name} or {unit}). Phones show the new texts at their next sync, '
+  'and keep them for the login screen too. Set up / repair sheets adds new texts after an update and never changes your column.')
+picture('30-sheet-texts.png', 'App Texts: the office’s own wording in the "Your Text" column (example translation, to be checked by a native speaker).')
 
-# -------------------------------------------------------------------------------------
 h2('What you can change, and where')
 table(['You want to change ...', 'Where', 'Code?'], [
     ['Currency, decimals, commission %, cooperative name, office phone', 'Settings tab', 'No'],
-    ['Products (chicken, pigs, fish, eggs, crops ...), cycle length, target weight, sale unit (head / kg)', 'Product Types tab', 'No'],
+    ['Products, kind, units, sale unit (any word), cycle, shelf life, loss word, grades', 'Product Types tab', 'No'],
     ['The daily questions farmers answer, their order, required or not, choices', 'Record Fields tab', 'No'],
     ['Inputs farmers can request and their prices', 'Input Catalog tab', 'No'],
     ['Which member may record which products; capacity', 'Members tab (Products column)', 'No'],
-    ['Harvest quality grades; how long phones stay logged in; ready window for orders', 'Settings tab', 'No'],
-    ['Prices of a buyer\u2019s order, or a farmer\u2019s delivered quantity, before delivery', 'Orders / Allocations tabs (used at delivery)', 'No'],
+    ['Every word in the phone app, or its language', 'App Texts tab ("Your Text")', 'No'],
+    ['How long phones stay logged in; ready window for orders', 'Settings tab', 'No'],
+    ['Prices of a buyer’s order, or a farmer’s delivered quantity, before delivery', 'Orders / Allocations tabs (used at delivery)', 'No'],
+    ['Fees, share capital, bonuses, loans', 'Cooperative > Money > Record other entry', 'No'],
     ['Your own extra columns for notes or reports', 'Any tab, at the far right', 'No'],
-    ['App texts and language, colours, app name and icon', 'docs/app.js, docs/styles.css, docs/manifest.webmanifest, docs/icons', 'Small edit'],
+    ['Colours, app name and icon', 'docs/styles.css, docs/manifest.webmanifest, docs/icons', 'Small edit'],
     ['Menu wording, invoice and statement layout, email wording', 'apps-script/Admin.gs and Auth.gs', 'Small edit'],
     ['New kinds of records (e.g. a vet visit form with its own tab)', 'apps-script/Api.gs + docs/app.js', 'Developer'],
 ], widths=[3.2, 2.4, 1.0])
@@ -438,20 +502,23 @@ table(['You want to change ...', 'Where', 'Code?'], [
 h1('11. Rules that keep it healthy')
 bullets([
     'Never move, rename or delete columns. You may add your own columns at the far right of a tab.',
-    'Do not type in the ID, PIN, Op ID, Current Qty or Ledger columns by hand unless you know why.',
+    'Do not type in the ID, PIN, Op ID, Current Qty, Output or Ledger columns by hand unless you know why. After hand corrections run Recalculate batch totals.',
+    'Do not change a product’s Code once it is used; change its Name instead. To stop a product, set Active to No.',
     'Keep the Sheet private. Share it only with office staff, as Editor, and never with members.',
     'Make a copy every month: File > Make a copy (the copy includes the script).',
-    'Size: a Sheet holds up to 10 million cells. Daily Records grows fastest (about 6 rows per record). Around 100 farmers recording daily is roughly 200,000 rows a year, which is fine. When it gets slow, move last year’s Daily Records to an archive Sheet.',
+    'Size: a Sheet holds up to 10 million cells. Daily Records grows fastest (about 5 rows per record). Around 100 farmers recording daily is roughly 200,000 rows a year, which is fine. When it gets slow, move last year’s Daily Records to an archive Sheet.',
     'Many farmers syncing at the same moment queue up for a few seconds (the script handles one save at a time so nothing is overwritten). If a phone shows "The server is busy", its records stay on the phone and are sent again.',
 ])
 
 h1('12. Troubleshooting')
 table(['Problem', 'What to do'], [
-    ['No "Cooperative" menu', 'Reload the Sheet. Check that all 5 script files are saved. Open the script editor > Executions to see errors.'],
+    ['No "Cooperative" menu', 'Reload the Sheet. Check that all 7 script files are saved. Open the script editor > Executions to see errors.'],
     ['App says "not connected to the server yet (config.js)"', 'Paste the Web app URL into docs/config.js and upload it again.'],
     ['"Could not reach the server"', 'No internet, or the URL in config.js is wrong. Open the URL in a browser: it should show {"ok":true ...}.'],
     ['Login: "Member ID or PIN is incorrect"', 'Check the ID in the Members tab (copy it exactly). After 5 wrong tries the ID is blocked for 10 minutes.'],
     ['"Please log in again"', 'The PIN was reset, the member was suspended, or the login expired (Login Days). Log in with the PIN.'],
+    ['Sharing an order: "is in kg but ... is sold in jar"', 'The order’s Sale Unit must be the product’s Sale Unit. Correct the order (or the product).'],
+    ['Sharing finds nothing although produce was harvested', 'Check that the harvest was marked For Sale and is not older than the product’s Shelf Life Days, and that the member is Active.'],
     ['Changes to the code do nothing', 'Deploy > Manage deployments > edit > Version: New version > Deploy.'],
     ['A record shows "Not saved" in the app', 'Read the reason under "Needs your attention", delete it and enter it again correctly.'],
     ['Numbers in Batches look wrong after manual edits', 'Cooperative > Recalculate batch totals.'],
@@ -465,30 +532,43 @@ bullets([
     'The phone keeps the member’s own data and unsent records. Anyone holding an unlocked phone can use the app: members should lock their phones.',
     'Text typed in the app cannot become a formula in the Sheet (leading = + - @ are removed).',
     'Personal data: you store names, phone numbers, locations and money records. Tell members what is stored and why, get their agreement, and follow your country’s data protection law (for example GDPR in the EU).',
-    'Organic: the system records feed, inputs and treatments, which helps an inspection, but it does not certify anything. Selling as "organic" needs certification under your country’s rules; in the EU, small farmers can be certified together as a "group of operators".',
+    'Organic: the system records feed, inputs and treatments and flags non-organic inputs for organic batches, which helps an inspection, but it does not certify anything. Selling as "organic" needs certification under your country’s rules; in the EU, small farmers can be certified together as a "group of operators".',
 ])
 
-h1('14. What can be added next')
+h1('14. What it does not do yet')
+p('These are known gaps, in rough order of how often cooperatives ask for them:')
+bullets([
+    'Field officers recording for members without a smartphone: today each member logs in with their own ID; an officer would need each member’s PIN.',
+    'Photos (of produce, sick animals, deliveries) and GPS location of a record.',
+    'Buyers paying in parts or on credit: an order is either delivered or paid.',
+    'Paying members by mobile money (M-Pesa, MTN MoMo): payouts are recorded by hand after paying.',
+    'Planning future output of Yield products for orders: today only produce already harvested is shared for them.',
+    'Different office roles (for example a clerk who may not record payouts): everyone with access to the Sheet can do everything.',
+    'An archiving tool for old years; the office menu, PDFs and emails are still in English (only the phone app follows the App Texts tab).',
+])
+h2('Ideas for later')
 bullets([
     'A public shop page where buyers see what the cooperative will have ready and place orders straight into the Orders tab.',
     'A map of member farms (from Latitude / Longitude in Members) for collection routes.',
     'QR codes on delivery notes that open the traceability list for that order.',
-    'The app in local languages (all texts are in one file, docs/app.js).',
     'A Play Store version of the same app (wrapped as a "Trusted Web Activity"), if members prefer installing from the store.',
 ])
 
 h1('Appendix: files and tests')
 table(['Path', 'What it is'], [
-    ['apps-script/Config.gs', 'Tabs, columns, statuses, starter data'],
-    ['apps-script/Util.gs', 'Reading/writing tabs in blocks, settings, dates'],
+    ['apps-script/Config.gs', 'Tabs, columns, statuses, starter products, questions and inputs'],
+    ['apps-script/Util.gs', 'Reading/writing tabs in blocks, settings, dates, app texts'],
     ['apps-script/Auth.gs', 'Member IDs, PINs, login tokens, PIN emails'],
     ['apps-script/Api.gs', 'The web app the phones talk to (login, data, sync)'],
+    ['apps-script/Production.gs', 'Product kinds, batch totals, what is available to sell (store and farms)'],
     ['apps-script/Admin.gs', 'The Cooperative menu: setup, requests, orders, money, dashboard, demo'],
+    ['apps-script/Texts.gs', 'English app texts for the App Texts tab (made from docs/texts.js; do not edit)'],
     ['apps-script/appsscript.json', 'Manifest (time zone, web app settings)'],
-    ['docs/', 'The phone app (upload to GitHub Pages); docs/config.js holds the server URL'],
-    ['tests/', 'Automatic tests: npm test (server, 15 tests) and npm run e2e (phone app in a browser)'],
+    ['docs/', 'The phone app (upload to GitHub Pages); docs/config.js holds the server URL, docs/texts.js the English texts'],
+    ['tools/sync-texts.js', 'After editing docs/texts.js: npm run texts (makes apps-script/Texts.gs)'],
+    ['tests/', 'Automatic tests: npm test (server, 25 tests) and npm run e2e (phone app in a browser, chicken and mushroom farmers)'],
 ], widths=[2.2, 4.4])
 p('For developers: "npm run dev" starts the app on http://localhost:8787 with the demo data and the real server code on a simulated Sheet.', size=9)
 
 doc.save(OUT)
-print('Saved', OUT, round(os.path.getsize(OUT) / 1024), 'KB')
+print('Saved', OUT, round(os.path.getsize(OUT) / 1024), 'KB', FIG[0], 'figures')

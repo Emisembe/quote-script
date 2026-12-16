@@ -43,5 +43,5 @@ function startServer(port, prepare) {
 
 module.exports = { startServer };
 if (require.main === module) {
-  startServer(8787).then(() => console.log('Member app on http://localhost:8787  (demo logins: DEMO-1 / 111111, DEMO-2 / 222222, DEMO-3 / 333333)'));
+  startServer(8787).then(() => console.log('Member app on http://localhost:8787  (demo logins DEMO-1 to DEMO-5, PINs 111111 to 555555: chicken, pigs, goats, cabbages, mushrooms)'));
 }
