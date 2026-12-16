@@ -6,6 +6,7 @@
   "scripts": {
     "test": "TZ=UTC node --test tests/*.test.js",
     "dev": "node tests/dev-server.js",
-    "e2e": "node tests/e2e.js"
+    "e2e": "node tests/e2e.js",
+    "texts": "node tools/sync-texts.js"
   }
 }

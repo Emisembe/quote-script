@@ -143,3 +143,30 @@ function escHtml_(s) {
 }
 
 function yes_(v) { return /^(y|yes|true|1|ja)$/i.test(String(v).trim()); }
+
+// ---- app texts (wording the office can change in the "App Texts" tab) ---------------
+var TEXTS_CACHE_ = null;
+/** Your Text overrides from the App Texts tab: {key: text}. Empty when the tab is missing. */
+function textOverrides_() {
+  if (TEXTS_CACHE_) return TEXTS_CACHE_;
+  var out = {};
+  try {
+    readTable_(TABS.TEXTS).forEach(function (r) {
+      var k = String(r['Key']).trim(), t = String(r['Your Text'] === null || r['Your Text'] === undefined ? '' : r['Your Text']).trim();
+      if (k && t) out[k] = t;
+    });
+  } catch (e) { /* tab not set up yet: English defaults */ }
+  TEXTS_CACHE_ = out;
+  return out;
+}
+/** Text for a key with {placeholders} filled: Your Text, else the English default, else the key. */
+function tr_(key, vars) {
+  var t = textOverrides_()[key] || (typeof DEFAULT_APP_TEXTS !== 'undefined' && DEFAULT_APP_TEXTS[key]) || key;
+  return String(t).replace(/\{(\w+)\}/g, function (m, k) {
+    return vars && vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m;
+  });
+}
+/** Error with a translated message. */
+function trErr_(key, vars) { return new Error(tr_(key, vars)); }
+
+function isKgUnit_(u) { return /^(kg|kgs|kilo|kilos|kilogram|kilograms|kilogramme|kilogrammes)$/i.test(String(u || '').trim()); }

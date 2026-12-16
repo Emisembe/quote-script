@@ -1,7 +1,7 @@
 // Offline support: keeps the app itself on the phone so it opens without signal.
 // Farm records are kept in the phone's storage by app.js and sent when online.
-const CACHE = 'coop-app-v1';
-const SHELL = ['./', './index.html', './app.js', './styles.css', './config.js', './manifest.webmanifest',
+const CACHE = 'coop-app-v2';
+const SHELL = ['./', './index.html', './app.js', './styles.css', './config.js', './texts.js', './manifest.webmanifest',
                './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -53,23 +53,8 @@ function login_(req) {
 // ---- what a member sees ------------------------------------------------------------
 function catalog_() {
   var fields = readTable_(TABS.FIELDS);
-  var products = readTable_(TABS.PRODUCTS).filter(function (p) { return yes_(p['Active']); }).map(function (p) {
-    var code = String(p['Code']).trim().toUpperCase();
-    return {
-      code: code, name: String(p['Name']), unit: String(p['Unit'] || 'animals'),
-      saleUnit: String(p['Sale Unit'] || 'head').toLowerCase() === 'kg' ? 'kg' : 'head',
-      cycleDays: num_(p['Cycle Days']), targetWeight: num_(p['Target Weight (kg)']), organic: yes_(p['Organic']),
-      fields: fields.filter(function (f) { return String(f['Product Code']).trim().toUpperCase() === code; })
-        .sort(function (a, b) { return num_(a['Order']) - num_(b['Order']); })
-        .map(function (f) {
-          return {
-            key: String(f['Field Key']).trim(), label: String(f['Label']), type: String(f['Type'] || 'number').toLowerCase(),
-            unit: String(f['Unit'] || ''), required: yes_(f['Required']),
-            options: String(f['Options'] || '').split('|').map(function (s) { return s.trim(); }).filter(String)
-          };
-        })
-    };
-  });
+  var products = readTable_(TABS.PRODUCTS).filter(function (p) { return yes_(p['Active']); })
+    .map(function (p) { return productView_(p, fields); });
   var inputs = readTable_(TABS.INPUTS).filter(function (i) { return yes_(i['Active']); }).map(function (i) {
     return {
       code: String(i['Code']).trim().toUpperCase(), name: String(i['Name']), unit: String(i['Unit']),
@@ -85,7 +70,8 @@ function batchView_(b) {
     id: String(b['Batch ID']), product: String(b['Product']), startDate: fmtDate_(b['Start Date']), startQty: num_(b['Start Qty']),
     expectedReady: fmtDate_(b['Expected Ready']), status: String(b['Status']), currentQty: num_(b['Current Qty']),
     avgWeight: num_(b['Latest Avg Weight (kg)']), weightDate: fmtDate_(b['Weight Date']), feedKg: num_(b['Total Feed (kg)']),
-    deaths: num_(b['Deaths']), harvested: num_(b['Harvested Qty']), notes: String(b['Notes'] || '')
+    losses: num_(b['Losses']), unitsRemoved: num_(b['Units Removed']), outputHarvested: num_(b['Output Harvested']),
+    outputForSale: num_(b['Output For Sale']), outputSold: num_(b['Output Sold']), notes: String(b['Notes'] || '')
   };
 }
 
@@ -103,8 +89,8 @@ function memberData_(person) {
   var allocations = readTable_(TABS.ALLOCATIONS).filter(mine).filter(function (a) { return a['Status'] !== 'Cancelled'; })
     .slice(-50).reverse().map(function (a) {
       return { id: String(a['Allocation ID']), orderId: String(a['Order ID']), batchId: String(a['Batch ID']), product: String(a['Product']),
-        qty: num_(a['Qty']), saleUnit: String(a['Sale Unit']), heads: num_(a['Est. Heads']), price: num_(a['Price per Unit']),
-        value: num_(a['Value']), status: String(a['Status']), deliveryDate: fmtDate_(a['Delivery Date']) };
+        source: sourceOf_(a), qty: num_(a['Qty']), saleUnit: String(a['Sale Unit']), estUnits: num_(a['Est. Units']),
+        price: num_(a['Price per Unit']), value: num_(a['Value']), status: String(a['Status']), deliveryDate: fmtDate_(a['Delivery Date']) };
     });
   var ledger = readTable_(TABS.LEDGER).filter(mine);
   var balance = round_(ledger.reduce(function (s, l) { return s + num_(l['Amount']); }, 0), 2);
@@ -112,8 +98,8 @@ function memberData_(person) {
     member: { id: person.id, name: person.name, location: person.location, products: codes },
     coop: { name: getSetting_('Cooperative Name', 'Cooperative'), currency: getSetting_('Currency', ''),
             phone: String(getSetting_('Contact Phone', '')), commission: num_(getSetting_('Commission %', 0)),
-            decimals: decimals_(),
-            grades: String(getSetting_('Harvest Grades', 'A|B|C')).split('|').map(function (g) { return g.trim(); }).filter(String) },
+            decimals: decimals_() },
+    texts: textOverrides_(),
     products: allowed,
     inputs: cat.inputs.filter(function (i) { return !i.products.length || i.products.some(function (c) { return codes.indexOf(c) !== -1; }); }),
     batches: batches, requests: requests, allocations: allocations,
@@ -130,7 +116,7 @@ function sync_(req) {
   if (!v.ok) return v;
   var ops = Array.isArray(req.ops) ? req.ops.slice(0, 100) : [];
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(30000); } catch (e) { return { ok: false, message: 'The server is busy. Your records are safe on the phone; they will be sent again.' }; }
+  try { lock.waitLock(30000); } catch (e) { return { ok: false, message: tr_('srv_busy') }; }
   var results = [];
   try {
     var ctx = new SyncContext_(v.person);
@@ -185,13 +171,12 @@ SyncContext_.prototype.add = function (tab, row) {
 SyncContext_.prototype.myBatch = function (batchId) {
   var me = this.person.id.toUpperCase(), id = String(batchId || '').toUpperCase();
   var b = this.batches.filter(function (x) { return String(x['Batch ID']).toUpperCase() === id; })[0];
-  if (!b || String(b['Member ID']).toUpperCase() !== me) throw new Error('Batch ' + batchId + ' was not found in your account.');
+  if (!b || String(b['Member ID']).toUpperCase() !== me) throw trErr_('srv_batch_not_found', { id: batchId });
   return b;
 };
 SyncContext_.prototype.product = function (code) {
-  code = String(code || '').toUpperCase();
-  var p = this.cat.products.filter(function (x) { return x.code === code; })[0];
-  if (!p) throw new Error('Unknown product: ' + code);
+  var p = findProduct_(this.cat.products, code);
+  if (!p) throw trErr_('srv_unknown_product', { code: code });
   return p;
 };
 SyncContext_.prototype.flush = function () {
@@ -204,26 +189,23 @@ SyncContext_.prototype.flush = function () {
   Object.keys(this.newRows).forEach(function (k) { appendRows_(TABS[k], self.newRows[k]); });
 };
 
-function recalcBatch_(b) {
-  b['Current Qty'] = Math.max(0, num_(b['Start Qty']) - num_(b['Deaths']) - num_(b['Harvested Qty']));
-}
-
 function applyOp_(ctx, type, opId, d) {
   var p = ctx.person, now = new Date(), ref;
   switch (type) {
     case 'createBatch': {
       var prod = ctx.product(d.product);
-      if (p.products.length && p.products.indexOf(prod.code) === -1) throw new Error('You are not registered for ' + prod.name + '.');
+      if (p.products.length && p.products.indexOf(prod.code) === -1) throw trErr_('srv_not_registered', { product: prod.name });
       var id = plainText_(d.batchId).toUpperCase();
-      if (!/^[A-Z0-9-]{6,40}$/.test(id)) throw new Error('Invalid batch ID.');
-      if (ctx.batches.some(function (x) { return String(x['Batch ID']).toUpperCase() === id; })) throw new Error('Batch ID ' + id + ' already exists.');
+      if (!/^[A-Z0-9-]{6,40}$/.test(id)) throw trErr_('srv_bad_batch_id');
+      if (ctx.batches.some(function (x) { return String(x['Batch ID']).toUpperCase() === id; })) throw trErr_('srv_batch_exists', { id: id });
       var qty = Math.round(num_(d.startQty));
-      if (qty < 1 || qty > 1000000) throw new Error('Number of animals must be between 1 and 1,000,000.');
+      if (qty < 1 || qty > 1000000) throw trErr_('srv_start_qty');
       var start = toDate_(d.startDate) || today_();
       var b = {
         'Batch ID': id, 'Member ID': p.id, 'Member Name': p.name, 'Product': prod.code, 'Start Date': start, 'Start Qty': qty,
-        'Expected Ready': addDays_(start, prod.cycleDays || 0), 'Status': 'Active', 'Current Qty': qty, 'Latest Avg Weight (kg)': '',
-        'Weight Date': '', 'Total Feed (kg)': 0, 'Deaths': 0, 'Harvested Qty': 0, 'Notes': plainText_(d.notes).slice(0, 500),
+        'Expected Ready': prod.cycleDays > 0 ? addDays_(start, prod.cycleDays) : '', 'Status': 'Active', 'Current Qty': qty,
+        'Latest Avg Weight (kg)': '', 'Weight Date': '', 'Total Feed (kg)': 0, 'Losses': 0, 'Units Removed': 0,
+        'Output Harvested': 0, 'Output For Sale': 0, 'Output Sold': 0, 'Notes': plainText_(d.notes).slice(0, 500),
         'Created': now, 'Op ID': opId
       };
       ctx.batches.push(b);
@@ -233,22 +215,24 @@ function applyOp_(ctx, type, opId, d) {
     }
     case 'dailyRecord': {
       var batch = ctx.myBatch(d.batchId);
-      if (batch['Status'] !== 'Active') throw new Error('Batch ' + batch['Batch ID'] + ' is ' + batch['Status'] + '; records are closed.');
+      if (batch['Status'] !== 'Active') throw trErr_('srv_batch_closed', { id: batch['Batch ID'], status: tr_('status_' + batch['Status']) });
       var pr = ctx.product(batch['Product']);
       var date = toDate_(d.date) || today_();
-      if (date.getTime() > addDays_(today_(), 1).getTime()) throw new Error('The record date is in the future.');
-      var values = d.values || {}, rows = [];
+      if (date.getTime() > addDays_(today_(), 1).getTime()) throw trErr_('srv_future_date');
+      var values = d.values || {}, rows = [], loss = 0, output = 0;
       pr.fields.forEach(function (f) {
         var raw = values[f.key];
         var empty = raw === undefined || raw === null || String(raw).trim() === '';
-        if (empty) { if (f.required) throw new Error('"' + f.label + '" is required.'); return; }
+        if (empty) { if (f.required) throw trErr_('srv_required', { field: f.label }); return; }
         var val;
         if (f.type === 'number') {
           val = num_(raw);
-          if (val < 0 || !isFinite(val)) throw new Error('"' + f.label + '" must be zero or more.');
+          if (val < 0 || !isFinite(val)) throw trErr_('srv_not_negative', { field: f.label });
+          if (isLossField_(f.key)) loss += Math.round(val);
+          if (f.key === SPECIAL_FIELDS.OUTPUT) output += val;
         } else if (f.type === 'select') {
           val = plainText_(raw);
-          if (f.options.length && f.options.indexOf(val) === -1) throw new Error('"' + f.label + '" has an unknown choice.');
+          if (f.options.length && f.options.indexOf(val) === -1) throw trErr_('srv_bad_choice', { field: f.label });
         } else {
           val = plainText_(raw).slice(0, 500);
         }
@@ -256,14 +240,19 @@ function applyOp_(ctx, type, opId, d) {
       });
       var note = plainText_(d.notes).slice(0, 500);
       if (note) rows.push([now, date, batch['Batch ID'], p.id, pr.code, 'notes', 'Notes', note, '', opId]);
-      if (!rows.length) throw new Error('The record is empty.');
-      var deaths = Math.round(num_(values[SPECIAL_FIELDS.DEATHS]));
-      if (deaths > num_(batch['Current Qty'])) throw new Error('Deaths (' + deaths + ') are more than the animals left in the batch (' + batch['Current Qty'] + ').');
-      batch['Deaths'] = num_(batch['Deaths']) + deaths;
+      if (!rows.length) throw trErr_('srv_empty_record');
+      if (loss > num_(batch['Current Qty']))
+        throw trErr_('srv_loss_too_many', { loss: pr.lossLabel, n: loss, id: batch['Batch ID'], left: batch['Current Qty'] });
+      batch['Losses'] = num_(batch['Losses']) + loss;
       batch['Total Feed (kg)'] = round_(num_(batch['Total Feed (kg)']) + num_(values[SPECIAL_FIELDS.FEED]), 2);
       var w = num_(values[SPECIAL_FIELDS.WEIGHT]);
       var wd = toDate_(batch['Weight Date']);
       if (w > 0 && (!wd || date.getTime() >= wd.getTime())) { batch['Latest Avg Weight (kg)'] = w; batch['Weight Date'] = date; }
+      if (output > 0) {                // eggs, milk, mushrooms collected today go to the cooperative store
+        output = round_(output, 2);
+        ctx.add(TABS.HARVESTS, harvestRow_(newId_('HAR'), date, batch, 0, output, pr.saleUnit, '', true, tr_('from_daily_record'), opId + '-OUT'));
+        addHarvestToBatch_(batch, 0, output, true);
+      }
       recalcBatch_(batch);
       ctx.dirty[batch['Batch ID']] = batch;
       rows.forEach(function (r) { ctx.add(TABS.RECORDS, r); });
@@ -273,29 +262,45 @@ function applyOp_(ctx, type, opId, d) {
     case 'inputRequest': {
       var code = String(d.inputCode || '').toUpperCase();
       var item = ctx.cat.inputs.filter(function (i) { return i.code === code; })[0];
-      if (!item) throw new Error('Unknown input: ' + d.inputCode);
+      if (!item) throw trErr_('srv_unknown_input', { code: d.inputCode });
       var q = num_(d.qty);
-      if (q <= 0 || q > 1000000) throw new Error('Quantity must be more than zero.');
-      var bId = '';
-      if (d.batchId) bId = ctx.myBatch(d.batchId)['Batch ID'];
+      if (q <= 0 || q > 1000000) throw trErr_('srv_qty_positive');
+      var bId = '', notes = plainText_(d.notes).slice(0, 500);
+      if (d.batchId) {
+        var rb = ctx.myBatch(d.batchId);
+        bId = rb['Batch ID'];
+        var rp = findProduct_(ctx.cat.products, rb['Product']);
+        // Accepted (a vet may need to treat sick animals) but flagged for the office.
+        if (rp && rp.organic && !item.organic) notes = (tr_('srv_not_organic', { input: item.name, id: bId }) + ' ' + notes).trim();
+      }
       ref = newId_('REQ');
       ctx.add(TABS.REQUESTS, [ref, now, p.id, p.name, item.code, item.name, q, item.unit, item.price, round_(q * item.price, 2),
-        bId, 'Requested', now, plainText_(d.notes).slice(0, 500), opId]);
+        bId, 'Requested', now, notes, opId]);
       break;
     }
     case 'harvest': {
       var hb = ctx.myBatch(d.batchId);
-      if (hb['Status'] !== 'Active') throw new Error('Batch ' + hb['Batch ID'] + ' is already ' + hb['Status'] + '.');
-      var hq = Math.round(num_(d.qty));
-      if (hq < 0) throw new Error('Quantity cannot be negative.');
-      if (hq === 0 && !d.final) throw new Error('Enter how many animals were harvested.');
-      if (hq > num_(hb['Current Qty'])) throw new Error('You only have ' + hb['Current Qty'] + ' left in batch ' + hb['Batch ID'] + '.');
+      if (hb['Status'] !== 'Active') throw trErr_('srv_batch_closed', { id: hb['Batch ID'], status: tr_('status_' + hb['Status']) });
+      var hp = ctx.product(hb['Product']);
+      // Older phones sent {qty, weightKg}: qty = units taken out, weightKg = output.
+      var units = Math.round(num_(d.units !== undefined ? d.units : d.qty));
+      var hasOut = d.output !== undefined && d.output !== null && String(d.output).trim() !== '';
+      var out = round_(num_(hasOut ? d.output : d.weightKg), 2);
+      if (units < 0 || out < 0) throw trErr_('srv_not_negative', { field: tr_('output_qty', { saleUnit: hp.saleUnit }) });
+      if (!hasOut && !d.weightKg && hp.kind === 'Stock' && units > 0) out = round_(units * saleFactor_(hp, hb), 2);
+      if (units === 0 && out === 0 && !d.final) throw trErr_('srv_harvest_empty');
+      if (units > num_(hb['Current Qty'])) throw trErr_('srv_units_left', { n: hb['Current Qty'], id: hb['Batch ID'] });
       var hd = toDate_(d.date) || today_();
+      if (hd.getTime() > addDays_(today_(), 1).getTime()) throw trErr_('srv_future_date');
+      var forSale = d.forSale === undefined ? false : !!d.forSale;
       ref = newId_('HAR');
-      ctx.add(TABS.HARVESTS, [ref, hd, hb['Batch ID'], p.id, p.name, hb['Product'], hq, round_(num_(d.weightKg), 2),
-        plainText_(d.grade).slice(0, 40), plainText_(d.notes).slice(0, 500), now, opId]);
-      hb['Harvested Qty'] = num_(hb['Harvested Qty']) + hq;
-      recalcBatch_(hb);
+      if (units || out) {
+        ctx.add(TABS.HARVESTS, harvestRow_(ref, hd, hb, units, out, hp.saleUnit, plainText_(d.grade).slice(0, 40), forSale,
+          plainText_(d.notes).slice(0, 500), opId));
+        addHarvestToBatch_(hb, units, out, forSale);
+      } else {
+        ctx.add(TABS.HARVESTS, harvestRow_(ref, hd, hb, 0, 0, hp.saleUnit, '', false, (tr_('closes_batch') + ' ' + plainText_(d.notes)).trim().slice(0, 500), opId));
+      }
       if (d.final || num_(hb['Current Qty']) === 0) hb['Status'] = 'Harvested';
       ctx.dirty[hb['Batch ID']] = hb;
       break;
@@ -306,7 +311,7 @@ function applyOp_(ctx, type, opId, d) {
       break;
     }
     default:
-      throw new Error('Unknown record type: ' + type);
+      throw trErr_('srv_unknown_type', { type: type });
   }
   ctx.mark(type, opId);
   return ref;
@@ -316,11 +321,11 @@ function applyOp_(ctx, type, opId, d) {
 function respondAllocation_(person, allocationId, accept) {
   var id = String(allocationId || '').toUpperCase();
   var a = readTable_(TABS.ALLOCATIONS).filter(function (x) { return String(x['Allocation ID']).toUpperCase() === id; })[0];
-  if (!a || String(a['Member ID']).toUpperCase() !== person.id.toUpperCase()) throw new Error('This order share was not found in your account.');
+  if (!a || String(a['Member ID']).toUpperCase() !== person.id.toUpperCase()) throw trErr_('srv_share_not_found');
   var want = accept ? 'Confirmed' : 'Declined';
   if (a['Status'] === want) return;                       // sent twice: nothing to do
   if (a['Status'] !== 'Proposed' && !(a['Status'] === 'Confirmed' && !accept))
-    throw new Error('This order share is already ' + a['Status'] + '.');
+    throw trErr_('srv_share_already', { status: tr_('status_' + a['Status']) });
   setCell_(TABS.ALLOCATIONS, a._row, 'Status', want);
   if (!accept) refreshOrderAllocation_(String(a['Order ID']));
 }

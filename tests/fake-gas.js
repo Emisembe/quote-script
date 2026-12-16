@@ -97,11 +97,15 @@ function createGas() {
   const ss = makeSpreadsheet();
   const mail = [], alerts = [], files = [];
   const cache = new Map(), props = new Map();
-  let promptAnswer = { button: 'OK', text: '' }, confirmAnswer = 'YES';
+  let promptAnswer = { button: 'OK', text: '' }, confirmAnswer = 'YES', promptQueue = [];
   const ui = {
     ButtonSet: { OK: 'OK', YES_NO: 'YES_NO', OK_CANCEL: 'OK_CANCEL' }, Button: { OK: 'OK', YES: 'YES', NO: 'NO', CANCEL: 'CANCEL' },
     alert(title, msg, buttons) { alerts.push(msg === undefined ? title : msg); return buttons === 'YES_NO' ? confirmAnswer : 'OK'; },
-    prompt(title, msg) { alerts.push(msg); return { getSelectedButton: () => promptAnswer.button, getResponseText: () => promptAnswer.text }; },
+    prompt(title, msg) {
+      alerts.push(msg);
+      const a = promptQueue.length ? promptQueue.shift() : promptAnswer;
+      return { getSelectedButton: () => a.button, getResponseText: () => a.text };
+    },
     createMenu() { const m = { addItem: () => m, addSeparator: () => m, addSubMenu: () => m, addToUi: () => m }; return m; }
   };
   const blob = (content, type, name) => {
@@ -136,16 +140,19 @@ function createGas() {
   };
   const ctx = vm.createContext(gas);
   const dir = path.join(__dirname, '..', 'apps-script');
-  ['Config.gs', 'Util.gs', 'Auth.gs', 'Api.gs', 'Admin.gs'].forEach((f) => {
+  // Config.gs first (other files use its values at load time), then the rest, like an Apps Script project.
+  const gsFiles = fs.readdirSync(dir).filter((f) => f.endsWith('.gs')).sort((a, b) => (a === 'Config.gs' ? -1 : b === 'Config.gs' ? 1 : a.localeCompare(b)));
+  gsFiles.forEach((f) => {
     vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
   });
   // helpers for tests
   ctx.__ss = ss; ctx.__mail = mail; ctx.__alerts = alerts; ctx.__files = files; ctx.__cache = cache;
   ctx.__select = (tabName, rows) => { const sh = ss.getSheetByName(tabName); sh.selection = rows.map((r) => [r, 1]); ss.active = sh; };
   ctx.__prompt = (button, text) => { promptAnswer = { button, text }; };
+  ctx.__prompts = (list) => { promptQueue = list.map(([button, text]) => ({ button, text })); };
   ctx.__confirm = (ans) => { confirmAnswer = ans; };
   ctx.__post = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).content);
-  ctx.__clearSettingsCache = () => { vm.runInContext('SETTINGS_CACHE_ = null;', ctx); };
+  ctx.__clearSettingsCache = () => { vm.runInContext('SETTINGS_CACHE_ = null; TEXTS_CACHE_ = null;', ctx); };
   return ctx;
 }
 

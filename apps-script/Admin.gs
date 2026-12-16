@@ -25,6 +25,7 @@ function onOpen() {
       .addItem('Make invoice PDF for selected order', 'menuInvoice'))
     .addSubMenu(ui.createMenu('Money')
       .addItem('Record payout to selected member', 'menuPayout')
+      .addItem('Record other entry for selected member (fee, share capital, bonus, loan...)', 'menuOtherEntry')
       .addItem('Make statement PDF for selected member', 'menuStatement'))
     .addSeparator()
     .addItem('Recalculate batch totals', 'menuRecalcBatches')
@@ -81,6 +82,7 @@ function setupSheets_() {
   seedIfEmpty_(TABS.PRODUCTS, DEFAULT_PRODUCTS, notes);
   seedIfEmpty_(TABS.FIELDS, DEFAULT_FIELDS, notes);
   seedIfEmpty_(TABS.INPUTS, DEFAULT_INPUTS, notes);
+  syncTextsTab_(notes);
   addValidation_();
   var pin = sheet_(TABS.MEMBERS).getRange(1, col_(TABS.MEMBERS, 'PIN'));
   pin.setNote('Made automatically. Keep this Sheet private: never share it with members.');
@@ -103,6 +105,23 @@ function addMissingSettings_(notes) {
   SETTINGS_CACHE_ = null;
 }
 
+/** Adds every app text key to the App Texts tab. English is refreshed; "Your Text" is never touched. */
+function syncTextsTab_(notes) {
+  var sh = sheet_(TABS.TEXTS), have = {}, n = sh.getLastRow() - 1;
+  var data = n > 0 ? sh.getRange(2, 1, n, 3).getValues() : [];
+  data.forEach(function (r, i) { if (r[0]) have[String(r[0]).trim()] = i; });
+  var changed = false, add = [];
+  Object.keys(DEFAULT_APP_TEXTS).forEach(function (k) {
+    if (have[k] === undefined) add.push([k, DEFAULT_APP_TEXTS[k], '']);
+    else if (data[have[k]][1] !== DEFAULT_APP_TEXTS[k]) { data[have[k]][1] = DEFAULT_APP_TEXTS[k]; changed = true; }
+  });
+  if (changed) sh.getRange(2, 2, n, 1).setValues(data.map(function (r) { return [r[1]]; }));
+  if (add.length) { appendRows_(TABS.TEXTS, add); notes.push('Added ' + add.length + ' app text(s) to ' + TABS.TEXTS.name); }
+  sh.getRange(1, 3).setNote('Type your own wording or translation here. Leave empty to use the English. ' +
+    'Keep words in {braces} as they are: the app fills them in. Phones update at their next sync.');
+  TEXTS_CACHE_ = null;
+}
+
 function seedIfEmpty_(tab, rows, notes) {
   if (sheet_(tab).getLastRow() > 1) return;
   appendRows_(tab, rows);
@@ -118,8 +137,8 @@ function addValidation_() {
   dv(TABS.BATCHES, 'Status', STATUS.BATCH);
   dv(TABS.REQUESTS, 'Status', STATUS.REQUEST);
   dv(TABS.ORDERS, 'Status', STATUS.ORDER);
-  dv(TABS.ORDERS, 'Sale Unit', ['head', 'kg']);
-  dv(TABS.PRODUCTS, 'Sale Unit', ['head', 'kg']);
+  dv(TABS.PRODUCTS, 'Kind', KINDS);
+  dv(TABS.HARVESTS, 'For Sale', ['Yes', 'No']);
   dv(TABS.ALLOCATIONS, 'Status', STATUS.ALLOCATION);
   dv(TABS.FIELDS, 'Type', ['number', 'select', 'text']);
 }
@@ -206,7 +225,7 @@ function completeOrders_() {
     var C = function (h) { return col_(TABS.ORDERS, h) - 1; };
     data.forEach(function (r, i) {
       if (!r[C('Product')] && !r[C('Buyer Name')]) return;
-      var prod = products.filter(function (p) { return p.code === String(r[C('Product')]).trim().toUpperCase(); })[0];
+      var prod = findProduct_(products, r[C('Product')]);
       if (!prod) { problems.push('Row ' + (i + 2) + ': unknown product "' + r[C('Product')] + '"'); return; }
       r[C('Product')] = prod.code;
       if (!r[C('Order ID')]) { r[C('Order ID')] = newId_('ORD'); no++; }
@@ -233,8 +252,6 @@ function findOrder_(orderId) {
   return o;
 }
 
-function openAllocation_(a) { return a['Status'] === 'Proposed' || a['Status'] === 'Confirmed'; }
-
 /** Recomputes Allocated Qty and Status of one order from its allocations. */
 function refreshOrderAllocation_(orderId) {
   var o = findOrder_(orderId);
@@ -257,10 +274,11 @@ function menuAllocateOrder() {
 }
 
 /**
- * Shares an order fairly among the farmers who will have animals ready in time.
- * Each farmer gets a share in proportion to what they have available (animals
- * still alive and not already promised to another order), so a big farm gets
- * more and a small farm still gets its part. Shortfall is reported.
+ * Shares an order fairly among the farmers who can supply it in time.
+ * Produce already harvested and in the cooperative store is used first (so it
+ * is sold before it spoils), then Stock still on farms that is ready in time.
+ * Within each, every farmer gets a share in proportion to what they have
+ * available, so a big farm gets more and a small farm still gets its part.
  */
 function allocateOrder_(orderId) {
   var lock = LockService.getScriptLock();
@@ -268,59 +286,43 @@ function allocateOrder_(orderId) {
   try {
     var o = findOrder_(orderId);
     if (['Open', 'Partly allocated'].indexOf(o['Status']) === -1) throw new Error('Order ' + orderId + ' is ' + o['Status'] + '; only Open or Partly allocated orders can be shared.');
-    var prod = catalog_().products.filter(function (p) { return p.code === String(o['Product']).toUpperCase(); })[0];
-    if (!prod) throw new Error('Unknown product ' + o['Product']);
-    var unit = String(o['Sale Unit'] || prod.saleUnit).toLowerCase() === 'kg' ? 'kg' : 'head';
+    var prod = findProduct_(catalog_().products, o['Product']);
+    if (!prod) throw new Error('Unknown or inactive product ' + o['Product']);
+    var unit = String(o['Sale Unit'] || prod.saleUnit).trim();
+    if (unit.toLowerCase() !== prod.saleUnit.toLowerCase())
+      throw new Error('Order ' + orderId + ' is in "' + unit + '" but ' + prod.name + ' is sold in "' + prod.saleUnit + '". Correct the Sale Unit of the order (or of the product) first.');
     var allocs = readTable_(TABS.ALLOCATIONS);
     var already = allocs.filter(function (a) { return String(a['Order ID']) === String(orderId) && openAllocation_(a); })
       .reduce(function (s, a) { return s + num_(a['Qty']); }, 0);
-    var need = Math.floor(num_(o['Quantity']) - already);
+    var need = Math.floor(num_(o['Quantity']) - already + 1e-9);
     if (need <= 0) return { message: 'Order ' + orderId + ' is already fully shared.', created: 0 };
 
     var due = toDate_(o['Delivery Date']) || addDays_(today_(), 30);
+    var skip = {};   // a farmer who said no to this order is not asked again for the same source
+    allocs.forEach(function (a) { if (String(a['Order ID']) === String(orderId) && a['Status'] === 'Declined') skip[a['Batch ID'] + '|' + sourceOf_(a)] = true; });
+    var supply = supplyFor_(prod, due, { allocs: allocs, skip: skip });
+    var stored = supply.filter(function (c) { return c.source === 'Harvested'; });
+    var live = supply.filter(function (c) { return c.source === 'Live'; });
+    var fromStore = shareOut_(stored, need);
+    var fromFarms = shareOut_(live, need - fromStore);
+    var target = fromStore + fromFarms;
     var window = num_(getSetting_('Ready Window Days', 7));
-    var declined = {};   // a farmer who said no to this order is not asked again
-    allocs.forEach(function (a) { if (String(a['Order ID']) === String(orderId) && a['Status'] === 'Declined') declined[a['Batch ID']] = true; });
-    var promised = {};   // batch -> heads already promised to open shares
-    allocs.filter(openAllocation_).forEach(function (a) { promised[a['Batch ID']] = (promised[a['Batch ID']] || 0) + num_(a['Est. Heads']); });
-    var active = {};
-    getMembers_().forEach(function (m) { if (m.status === 'Active') active[m.id.toUpperCase()] = m; });
-
-    var cands = readTable_(TABS.BATCHES).filter(function (b) {
-      var ready = toDate_(b['Expected Ready']);
-      return String(b['Product']).toUpperCase() === prod.code && b['Status'] === 'Active' && !declined[b['Batch ID']] &&
-        active[String(b['Member ID']).toUpperCase()] && ready && ready.getTime() <= addDays_(due, window).getTime();
-    }).map(function (b) {
-      var heads = Math.max(0, num_(b['Current Qty']) - (promised[b['Batch ID']] || 0));
-      var w = num_(b['Latest Avg Weight (kg)']);
-      w = Math.max(w, prod.targetWeight || 0) || 1;   // planning weight at sale time
-      var avail = unit === 'kg' ? Math.floor(heads * w) : heads;
-      return { b: b, heads: heads, weight: w, avail: avail, give: 0 };
-    }).filter(function (c) { return c.avail > 0; });
-
-    var total = cands.reduce(function (s, c) { return s + c.avail; }, 0);
-    if (!total) return { message: 'No farmer has ' + prod.name + ' ready by ' + fmtDate_(due) + ' (plus ' + window + ' days). Nothing was shared.', created: 0 };
-    var target = Math.min(need, total);
-    cands.forEach(function (c) { c.give = Math.min(c.avail, Math.floor(target * c.avail / total)); });
-    var left = target - cands.reduce(function (s, c) { return s + c.give; }, 0);
-    cands.sort(function (a, b) { return (b.avail - b.give) - (a.avail - a.give); });
-    for (var i = 0; left > 0 && i < cands.length * 2; i++) {
-      var c = cands[i % cands.length];
-      if (c.give < c.avail) { c.give++; left--; }
-    }
+    if (!target) return { message: 'No farmer has ' + prod.name + ' in store or ready by ' + fmtDate_(due) +
+      (prod.kind === 'Stock' ? ' (plus ' + window + ' days)' : '') + '. Nothing was shared.', created: 0 };
     var now = new Date(), price = num_(o['Price per Unit']), rows = [];
-    cands.filter(function (c) { return c.give > 0; }).forEach(function (c) {
-      var heads = unit === 'kg' ? Math.ceil(c.give / c.weight) : c.give;
-      rows.push([newId_('ALC'), o['Order ID'], c.b['Member ID'], c.b['Member Name'], c.b['Batch ID'], prod.code, c.give, unit,
-        Math.min(heads, c.heads), price, round_(c.give * price, 2), 'Proposed', now, due]);
+    stored.concat(live).filter(function (c) { return c.give > 0; }).forEach(function (c) {
+      var est = c.source === 'Live' ? Math.min(Math.ceil(c.give / c.factor - 1e-9), c.units) : '';
+      rows.push([newId_('ALC'), o['Order ID'], c.b['Member ID'], c.b['Member Name'], c.b['Batch ID'], prod.code, c.source, c.give, prod.saleUnit,
+        est, price, round_(c.give * price, 2), 'Proposed', now, due]);
     });
     appendRows_(TABS.ALLOCATIONS, rows);
     refreshOrderAllocation_(orderId);
     var short = need - target;
     return {
-      created: rows.length, shortfall: short,
-      message: 'Order ' + orderId + ': ' + target + ' ' + unit + ' shared among ' + rows.length + ' farmer(s).' +
-        (short > 0 ? '\n\nShort by ' + short + ' ' + unit + '. Not enough ' + prod.name + ' is ready in time.' : '') +
+      created: rows.length, shortfall: short, fromStore: fromStore, fromFarms: fromFarms,
+      message: 'Order ' + orderId + ': ' + target + ' ' + prod.saleUnit + ' shared among ' + rows.length + ' share(s)' +
+        (fromStore ? ' (' + fromStore + ' from produce in store, ' + fromFarms + ' from farms)' : '') + '.' +
+        (short > 0 ? '\n\nShort by ' + short + ' ' + prod.saleUnit + '. Not enough ' + prod.name + ' is available in time.' : '') +
         '\n\nFarmers see their share in the app and can confirm or decline it.'
     };
   } finally { lock.releaseLock(); }
@@ -348,9 +350,10 @@ function menuDeliverOrder() {
 }
 
 /**
- * Delivery: every open share becomes Delivered, the farmer's account is
- * credited (sale minus cooperative commission) and a harvest row is written so
- * the batch count goes down.
+ * Delivery: every open share becomes Delivered and the farmer's account is
+ * credited (sale minus cooperative commission). A share from the farm writes a
+ * harvest row so the batch count goes down; a share from the store only adds
+ * to what was sold.
  */
 function deliverOrder_(orderId) {
   var lock = LockService.getScriptLock();
@@ -359,42 +362,40 @@ function deliverOrder_(orderId) {
     var o = findOrder_(orderId);
     if (o['Status'] === 'Delivered' || o['Status'] === 'Paid') throw new Error('Order ' + orderId + ' is already ' + o['Status'] + '.');
     var pct = num_(getSetting_('Commission %', 0)), now = new Date(), ledger = [], harvests = [], qty = 0, value = 0;
-    var batches = readTable_(TABS.BATCHES), shares = 0, price = num_(o['Price per Unit']);
-    var prod = catalog_().products.filter(function (p) { return p.code === String(o['Product']).toUpperCase(); })[0] || { targetWeight: 0 };
+    var batches = readTable_(TABS.BATCHES), shares = 0, price = num_(o['Price per Unit']), touched = {};
+    var products = catalog_().products;
     readTable_(TABS.ALLOCATIONS).forEach(function (a) {
       if (String(a['Order ID']) !== String(orderId) || !openAllocation_(a)) return;
-      var bb = batches.filter(function (x) { return x['Batch ID'] === a['Batch ID']; })[0];
+      var b = batches.filter(function (x) { return String(x['Batch ID']) === String(a['Batch ID']); })[0];
+      var prod = findProduct_(products, a['Product']) || { kind: 'Stock', perUnit: 1, saleUnit: a['Sale Unit'] };
+      var q = num_(a['Qty']);
       // The office may have corrected the Qty or the order price since the order was shared.
-      if (String(a['Sale Unit']) === 'kg') {
-        var w = Math.max(bb ? num_(bb['Latest Avg Weight (kg)']) : 0, prod.targetWeight || 0) || 1;
-        a['Est. Heads'] = Math.ceil(num_(a['Qty']) / w);
-      } else a['Est. Heads'] = num_(a['Qty']);
       a['Price per Unit'] = price;
-      a['Value'] = round_(num_(a['Qty']) * price, 2);
+      a['Value'] = round_(q * price, 2);
+      if (sourceOf_(a) === 'Live' && b) {
+        var units = Math.min(Math.ceil(q / saleFactor_(prod, b) - 1e-9), num_(b['Current Qty']));
+        a['Est. Units'] = units;
+        harvests.push(harvestRow_(newId_('HAR'), today_(), b, units, q, a['Sale Unit'], '', true, 'Delivered for order ' + orderId, 'ORDER-' + a['Allocation ID']));
+        addHarvestToBatch_(b, units, q, true);
+        if (num_(b['Current Qty']) === 0 && b['Status'] === 'Active') b['Status'] = 'Harvested';
+      }
+      if (b) { b['Output Sold'] = round_(num_(b['Output Sold']) + q, 2); touched[b['Batch ID']] = b; }
       a['Status'] = 'Delivered';
       writeRow_(TABS.ALLOCATIONS, a);
-      shares++; qty += num_(a['Qty']); value += a['Value'];
-      ledger.push([now, a['Member ID'], a['Member Name'], 'Sale', orderId, a['Value'], a['Qty'] + ' ' + a['Sale Unit'] + ' ' + a['Product'] + ' (batch ' + a['Batch ID'] + ')']);
+      shares++; qty += q; value += a['Value'];
+      ledger.push([now, a['Member ID'], a['Member Name'], 'Sale', orderId, a['Value'],
+        q + ' ' + a['Sale Unit'] + ' ' + a['Product'] + ' (batch ' + a['Batch ID'] + (sourceOf_(a) === 'Harvested' ? ', from store' : '') + ')']);
       if (pct) ledger.push([now, a['Member ID'], a['Member Name'], 'Commission', orderId, -round_(a['Value'] * pct / 100, 2), pct + '% cooperative commission']);
-      var b = batches.filter(function (x) { return x['Batch ID'] === a['Batch ID']; })[0];
-      if (b) {
-        var heads = Math.min(num_(a['Est. Heads']), num_(b['Current Qty']));
-        harvests.push([newId_('HAR'), today_(), b['Batch ID'], b['Member ID'], b['Member Name'], b['Product'], heads,
-          a['Sale Unit'] === 'kg' ? num_(a['Qty']) : '', '', 'Delivered for order ' + orderId, now, 'ORDER-' + a['Allocation ID']]);
-        b['Harvested Qty'] = num_(b['Harvested Qty']) + heads;
-        recalcBatch_(b);
-        if (num_(b['Current Qty']) === 0) b['Status'] = 'Harvested';
-        writeRow_(TABS.BATCHES, b);
-      }
     });
     if (!shares) throw new Error('Order ' + orderId + ' has no open shares. Share it among farmers first.');
+    Object.keys(touched).forEach(function (id) { writeRow_(TABS.BATCHES, touched[id]); });
     appendRows_(TABS.LEDGER, ledger);
     appendRows_(TABS.HARVESTS, harvests);
     o['Status'] = 'Delivered';
     o['Allocated Qty'] = round_(qty, 2);
     o['Notes'] = plainText_(o['Notes'] + (o['Notes'] ? ' | ' : '') + 'Delivered ' + fmtDate_(now) + ': ' + qty + ' ' + o['Sale Unit']);
     writeRow_(TABS.ORDERS, o);
-    return 'Order ' + orderId + ' delivered: ' + qty + ' ' + o['Sale Unit'] + ' from ' + shares + ' farmer(s), worth ' + money_(value) +
+    return 'Order ' + orderId + ' delivered: ' + qty + ' ' + o['Sale Unit'] + ' from ' + shares + ' share(s), worth ' + money_(value) +
       '.\nFarmers were credited' + (pct ? ' (minus ' + pct + '% commission)' : '') + '.';
   } finally { lock.releaseLock(); }
 }
@@ -464,9 +465,9 @@ function makeInvoice_(orderId) {
       [[o['Product'], qty + ' ' + o['Sale Unit'], money_(o['Price per Unit']), money_(total)]]) +
     '<p style="text-align:right;font-size:15px"><b>Total: ' + money_(total) + '</b></p>' +
     '<h3 style="margin-top:24px;font-size:13px">Traceability: where this order comes from</h3>' +
-    table_(['Batch', 'Farm (member)', 'Location', 'Qty'], shares.map(function (a) {
+    table_(['Batch', 'Farm (member)', 'Location', 'From', 'Qty'], shares.map(function (a) {
       var m = members[a['Member ID']] || {};
-      return [a['Batch ID'], a['Member Name'], m.location || '', a['Qty'] + ' ' + a['Sale Unit']];
+      return [a['Batch ID'], a['Member Name'], m.location || '', sourceOf_(a) === 'Harvested' ? 'Harvested produce' : 'Farm', a['Qty'] + ' ' + a['Sale Unit']];
     }));
   var f = pdfFromHtml_(docShell_('Invoice', body), 'Invoice ' + orderId);
   setCell_(TABS.ORDERS, o._row, 'Invoice Link', f.getUrl());
@@ -496,6 +497,41 @@ function recordPayout_(memberId, amount, note) {
   var m = findMember_(memberId);
   if (!m) throw new Error('Member not found: ' + memberId);
   appendRows_(TABS.LEDGER, [[new Date(), m.id, m.name, 'Payout', newId_('PAY'), -round_(amount, 2), plainText_(note)]]);
+}
+
+var LEDGER_SYSTEM_TYPES = ['Sale', 'Commission', 'Input charge', 'Payout'];
+
+function menuOtherEntry() {
+  run_(function () {
+    var m = selectedObjects_(TABS.MEMBERS)[0];
+    var r1 = ui_().prompt('Other entry for ' + m['Full Name'],
+      'What kind of entry? For example: Share capital, Membership fee, Bonus, Loan, Loan repayment, Transport, Adjustment.', ui_().ButtonSet.OK_CANCEL);
+    if (r1.getSelectedButton() !== ui_().Button.OK) return;
+    var r2 = ui_().prompt('Amount',
+      'Positive = adds to what the cooperative owes the member (bonus, refund, loan repayment received).\n' +
+      'Negative = the member owes more (membership fee, share capital, a loan or cash advance given).\n\nAmount:', ui_().ButtonSet.OK_CANCEL);
+    if (r2.getSelectedButton() !== ui_().Button.OK) return;
+    var r3 = ui_().prompt('Note (optional)', 'Details shown on the statement:', ui_().ButtonSet.OK_CANCEL);
+    var note = r3.getSelectedButton() === ui_().Button.OK ? r3.getResponseText() : '';
+    var amt = num_(String(r2.getResponseText()).replace(/\s/g, ''));
+    withLock_(function () { recordLedgerEntry_(m['ID'], r1.getResponseText(), amt, note); });
+    alert_('Entry of ' + money_(amt) + ' recorded. New balance: ' + money_(memberBalance_(m['ID'])));
+  });
+}
+
+/** Any other money movement: share capital, fees, bonus, loans, transport, adjustments. */
+function recordLedgerEntry_(memberId, type, amount, note) {
+  var m = findMember_(memberId);
+  if (!m) throw new Error('Member not found: ' + memberId);
+  type = plainText_(type).slice(0, 40);
+  if (!type) throw new Error('Enter what kind of entry this is.');
+  if (LEDGER_SYSTEM_TYPES.some(function (t) { return t.toLowerCase() === type.toLowerCase(); }))
+    throw new Error('"' + type + '" entries are made by the system. Use another name, e.g. Adjustment.');
+  amount = round_(num_(amount), decimals_());
+  if (!amount) throw new Error('Enter an amount other than zero.');
+  var ref = newId_('ENT');
+  appendRows_(TABS.LEDGER, [[new Date(), m.id, m.name, type, ref, amount, plainText_(note).slice(0, 300)]]);
+  return ref;
 }
 
 function menuStatement() {
@@ -528,35 +564,41 @@ function makeStatement_(memberId) {
 // ---- totals and dashboard --------------------------------------------------------------
 function menuRecalcBatches() { run_(function () { alert_(recalcAllBatches_()); }); }
 
-/** Rebuilds Deaths, Feed, Weight, Harvested and Current Qty from the record tabs (use after manual edits). */
+/** Rebuilds the batch totals from the Daily Records, Harvests and Allocations tabs (use after manual edits). */
 function recalcAllBatches_() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) throw new Error('Another change is in progress.');
   try {
     var tot = {};
-    var get = function (id) { return tot[id] = tot[id] || { deaths: 0, feed: 0, w: 0, wd: null, harvested: 0 }; };
+    var get = function (id) { return tot[id] = tot[id] || { loss: 0, feed: 0, w: 0, wd: null, removed: 0, out: 0, forSale: 0, sold: 0 }; };
     readTable_(TABS.RECORDS).forEach(function (r) {
       var t = get(r['Batch ID']), f = r['Field'];
-      if (f === SPECIAL_FIELDS.DEATHS) t.deaths += num_(r['Value']);
+      if (isLossField_(f)) t.loss += Math.round(num_(r['Value']));
       if (f === SPECIAL_FIELDS.FEED) t.feed += num_(r['Value']);
       if (f === SPECIAL_FIELDS.WEIGHT && num_(r['Value']) > 0) {
         var d = toDate_(r['Record Date']);
         if (d && (!t.wd || d.getTime() >= t.wd.getTime())) { t.w = num_(r['Value']); t.wd = d; }
       }
     });
-    readTable_(TABS.HARVESTS).forEach(function (h) { get(h['Batch ID']).harvested += num_(h['Qty']); });
+    readTable_(TABS.HARVESTS).forEach(function (h) {
+      var t = get(h['Batch ID']);
+      t.removed += num_(h['Units Removed']); t.out += num_(h['Output Qty']);
+      if (yes_(h['For Sale'])) t.forSale += num_(h['Output Qty']);
+    });
+    readTable_(TABS.ALLOCATIONS).forEach(function (a) { if (a['Status'] === 'Delivered') get(a['Batch ID']).sold += num_(a['Qty']); });
     var sh = sheet_(TABS.BATCHES), n = sh.getLastRow() - 1, w = TABS.BATCHES.headers.length;
     if (n < 1) return 'No batches yet.';
     var data = sh.getRange(2, 1, n, w).getValues(), C = function (h) { return col_(TABS.BATCHES, h) - 1; };
     data.forEach(function (r) {
       if (!r[0]) return;
       var t = get(r[0]);
-      r[C('Deaths')] = t.deaths; r[C('Total Feed (kg)')] = round_(t.feed, 2); r[C('Harvested Qty')] = t.harvested;
+      r[C('Losses')] = t.loss; r[C('Total Feed (kg)')] = round_(t.feed, 2); r[C('Units Removed')] = t.removed;
+      r[C('Output Harvested')] = round_(t.out, 2); r[C('Output For Sale')] = round_(t.forSale, 2); r[C('Output Sold')] = round_(t.sold, 2);
       r[C('Latest Avg Weight (kg)')] = t.w || ''; r[C('Weight Date')] = t.wd || '';
-      r[C('Current Qty')] = Math.max(0, num_(r[C('Start Qty')]) - t.deaths - t.harvested);
+      r[C('Current Qty')] = Math.max(0, num_(r[C('Start Qty')]) - t.loss - t.removed);
     });
     sh.getRange(2, 1, n, w).setValues(data);
-    return n + ' batch(es) recalculated from the Daily Records and Harvests tabs.';
+    return n + ' batch(es) recalculated from the Daily Records, Harvests and Allocations tabs.';
   } finally { lock.releaseLock(); }
 }
 
@@ -566,48 +608,55 @@ function menuDashboard() { run_(function () { buildDashboard_(); alert_('Dashboa
 function buildDashboard_() {
   var sh = sheet_(TABS.DASHBOARD);
   sh.clear();
-  var B = "'" + TABS.BATCHES.name + "'!", O = "'" + TABS.ORDERS.name + "'!", R = "'" + TABS.REQUESTS.name + "'!", L = "'" + TABS.LEDGER.name + "'!";
-  var bc = function (h) { return B + colLetter_(col_(TABS.BATCHES, h)) + ':' + colLetter_(col_(TABS.BATCHES, h)); };
-  var oc = function (h) { return O + colLetter_(col_(TABS.ORDERS, h)) + ':' + colLetter_(col_(TABS.ORDERS, h)); };
-  sh.getRange('A1').setValue('=Settings!B2&" - Dashboard"').setFontSize(16).setFontWeight('bold').setFontColor('#1b5e20');
+  var q = function (tab) { return "'" + tab.name + "'!"; };
+  var colRef = function (tab) { return function (h) { var l = colLetter_(col_(tab, h)); return q(tab) + l + ':' + l; }; };
+  var bc = colRef(TABS.BATCHES), oc = colRef(TABS.ORDERS), rc = colRef(TABS.REQUESTS), lc = colRef(TABS.LEDGER),
+      hc = colRef(TABS.HARVESTS), mc = colRef(TABS.MEMBERS), P = q(TABS.PRODUCTS);
+  sh.getRange('A1').setValue('=' + q(TABS.SETTINGS) + 'B2&" - Dashboard"').setFontSize(16).setFontWeight('bold').setFontColor('#1b5e20');
   sh.getRange('A2').setValue('="Updated live. Today: "&TEXT(TODAY(),"yyyy-mm-dd")').setFontColor('#666');
   var kpis = [
-    ['Active members', '=COUNTIF(Members!E:E,"Active")'],
+    ['Active members', '=COUNTIF(' + mc('Status') + ',"Active")'],
     ['Active batches', '=COUNTIF(' + bc('Status') + ',"Active")'],
-    ['Input requests waiting', '=COUNTIF(' + R + 'L:L,"Requested")'],
+    ['Input requests waiting', '=COUNTIF(' + rc('Status') + ',"Requested")'],
     ['Open orders', '=COUNTIF(' + oc('Status') + ',"Open")+COUNTIF(' + oc('Status') + ',"Partly allocated")'],
-    ['Sales delivered (value)', '=SUMIFS(' + L + 'F:F,' + L + 'D:D,"Sale")'],
-    ['Owed to members (balance)', '=SUM(' + L + 'F:F)']
+    ['Sales delivered (value)', '=SUMIFS(' + lc('Amount') + ',' + lc('Type') + ',"Sale")'],
+    ['Owed to members (balance)', '=SUM(' + lc('Amount') + ')']
   ];
   sh.getRange(4, 1, 1, 2).setValues([['Key figures', '']]).setFontWeight('bold');
   sh.getRange(5, 1, kpis.length, 2).setValues(kpis);
   sh.getRange(5, 2, kpis.length, 1).setFontWeight('bold').setHorizontalAlignment('right');
   var top = 5 + kpis.length + 1;
-  var head = ['Product', 'Active batches', 'Animals on farms', 'Ready in next 30 days', 'Deaths so far', 'Death rate',
-              'Feed used (kg)', 'Open order qty', 'Already shared', 'Still to share'];
+  var head = ['Product', 'Kind', 'Sale unit', 'Active batches', 'Units on farms', 'Units ready in 30 days', 'Losses so far', 'Loss rate',
+              'Harvested last 30 days', 'In store for sale', 'Open order qty', 'Already shared', 'Still to share'];
   sh.getRange(top, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#e8f1e4');
   var prods = readTable_(TABS.PRODUCTS).map(function (p) { return String(p['Code']); });
+  var look = function (A, h) { return '=IFERROR(INDEX(' + P + colLetter_(col_(TABS.PRODUCTS, h)) + ':' + colLetter_(col_(TABS.PRODUCTS, h)) +
+    ',MATCH(' + A + ',' + P + 'A:A,0)),"")'; };
   var rows = prods.map(function (code, i) {
     var r = top + 1 + i, A = '$A' + r;
-    var open = '(SUMIFS(' + oc('Quantity') + ',' + oc('Product') + ',' + A + ',' + oc('Status') + ',"Open")+SUMIFS(' + oc('Quantity') + ',' + oc('Product') + ',' + A + ',' + oc('Status') + ',"Partly allocated")+SUMIFS(' + oc('Quantity') + ',' + oc('Product') + ',' + A + ',' + oc('Status') + ',"Allocated"))';
-    var shared = '(SUMIFS(' + oc('Allocated Qty') + ',' + oc('Product') + ',' + A + ',' + oc('Status') + ',"Partly allocated")+SUMIFS(' + oc('Allocated Qty') + ',' + oc('Product') + ',' + A + ',' + oc('Status') + ',"Allocated"))';
-    return [code,
+    var st = function (s) { return 'SUMIFS(' + oc('Quantity') + ',' + oc('Product') + ',' + A + ',' + oc('Status') + ',"' + s + '")'; };
+    var sa = function (s) { return 'SUMIFS(' + oc('Allocated Qty') + ',' + oc('Product') + ',' + A + ',' + oc('Status') + ',"' + s + '")'; };
+    return [code, look(A, 'Kind'), look(A, 'Sale Unit'),
       '=COUNTIFS(' + bc('Product') + ',' + A + ',' + bc('Status') + ',"Active")',
       '=SUMIFS(' + bc('Current Qty') + ',' + bc('Product') + ',' + A + ',' + bc('Status') + ',"Active")',
       '=SUMIFS(' + bc('Current Qty') + ',' + bc('Product') + ',' + A + ',' + bc('Status') + ',"Active",' + bc('Expected Ready') + ',"<="&(TODAY()+30))',
-      '=SUMIFS(' + bc('Deaths') + ',' + bc('Product') + ',' + A + ')',
-      '=IFERROR(E' + r + '/SUMIFS(' + bc('Start Qty') + ',' + bc('Product') + ',' + A + '),0)',
-      '=SUMIFS(' + bc('Total Feed (kg)') + ',' + bc('Product') + ',' + A + ')',
-      '=' + open, '=' + shared, '=H' + r + '-I' + r];
+      '=SUMIFS(' + bc('Losses') + ',' + bc('Product') + ',' + A + ')',
+      '=IFERROR(G' + r + '/SUMIFS(' + bc('Start Qty') + ',' + bc('Product') + ',' + A + '),0)',
+      '=SUMIFS(' + hc('Output Qty') + ',' + hc('Product') + ',' + A + ',' + hc('Harvest Date') + ',">="&(TODAY()-30))',
+      '=SUMIFS(' + bc('Output For Sale') + ',' + bc('Product') + ',' + A + ')-SUMIFS(' + bc('Output Sold') + ',' + bc('Product') + ',' + A + ')',
+      '=' + st('Open') + '+' + st('Partly allocated') + '+' + st('Allocated'),
+      '=' + sa('Partly allocated') + '+' + sa('Allocated'),
+      '=K' + r + '-L' + r];
   });
   if (rows.length) {
     sh.getRange(top + 1, 1, rows.length, head.length).setValues(rows);
-    sh.getRange(top + 1, 6, rows.length, 1).setNumberFormat('0.0%');
+    sh.getRange(top + 1, 8, rows.length, 1).setNumberFormat('0.0%');
   }
-  sh.getRange(top + rows.length + 2, 1).setValue('"Still to share" above zero means buyers want more than has been shared out: use Orders > Share selected order among farmers.')
+  sh.getRange(top + rows.length + 2, 1).setValue('Units are what batches are counted in (birds, plants, bags); harvested and store figures are in the sale unit. ' +
+    '"Still to share" above zero means buyers want more than has been shared out: use Orders > Share selected order among farmers.')
     .setFontColor('#666');
-  sh.setColumnWidth(1, 230);
-  for (var c = 2; c <= head.length; c++) sh.setColumnWidth(c, 130);
+  sh.setColumnWidth(1, 200);
+  for (var c = 2; c <= head.length; c++) sh.setColumnWidth(c, 115);
   sh.setFrozenRows(0);
 }
 
@@ -620,28 +669,49 @@ function menuRemoveDemo() { run_(function () { alert_(removeDemo_()); }); }
 function loadDemo_() {
   if (findMember_('DEMO-1')) return 'Demo data is already loaded.';
   var t = today_(), now = new Date();
-  var mem = [
-    ['DEMO-1', 'Amina Okello (demo)', '', '111111', 'Active', 'DEMO', 'demo', '+000 0001', 'Hill village', '', '', 'CHICKEN', 400, t],
-    ['DEMO-2', 'Joseph Mwangi (demo)', '', '222222', 'Active', 'DEMO', 'demo', '+000 0002', 'River village', '', '', 'CHICKEN,PIGS', 600, t],
-    ['DEMO-3', 'Grace Achieng (demo)', '', '333333', 'Active', 'DEMO', 'demo', '+000 0003', 'Lake village', '', '', 'CHICKEN,GOATS', 300, t]
-  ];
-  appendRows_(TABS.MEMBERS, mem);
-  var b = function (id, m, name, prod, startAgo, qty, cycle) {
-    var s = addDays_(t, -startAgo);
-    return [id, m, name, prod, s, qty, addDays_(s, cycle), 'Active', qty, '', '', 0, 0, 0, 'DEMO', now, 'DEMO-' + id];
+  var m = function (id, name, pin, place, prods, cap) { return [id, name, '', pin, 'Active', 'DEMO', 'demo', '+000 000' + id.slice(-1), place, '', '', prods, cap, t]; };
+  appendRows_(TABS.MEMBERS, [
+    m('DEMO-1', 'Amina Okello (demo)', '111111', 'Hill village', 'CHICKEN', 400),
+    m('DEMO-2', 'Joseph Mwangi (demo)', '222222', 'River village', 'CHICKEN,PIGS', 600),
+    m('DEMO-3', 'Grace Achieng (demo)', '333333', 'Lake village', 'CHICKEN,GOATS', 300),
+    m('DEMO-4', 'Peter Kamau (demo)', '444444', 'Valley farms', 'CABBAGE', 2000),
+    m('DEMO-5', 'Mercy Wanjiru (demo)', '555555', 'Forest edge', 'MUSHROOM,EGGS', 300)
+  ]);
+  var b = function (id, mem, name, prod, startAgo, qty, cycle, extra) {
+    var s = addDays_(t, -startAgo), o = extra || {};
+    var row = {
+      'Batch ID': id, 'Member ID': mem, 'Member Name': name, 'Product': prod, 'Start Date': s, 'Start Qty': qty,
+      'Expected Ready': addDays_(s, cycle), 'Status': 'Active', 'Current Qty': qty, 'Total Feed (kg)': 0, 'Losses': 0,
+      'Units Removed': 0, 'Output Harvested': 0, 'Output For Sale': 0, 'Output Sold': 0, 'Notes': 'DEMO', 'Created': now, 'Op ID': 'DEMO-' + id
+    };
+    for (var k in o) row[k] = o[k];
+    return objToRow_(TABS.BATCHES, row);
   };
   appendRows_(TABS.BATCHES, [
     b('DEMO-B1', 'DEMO-1', 'Amina Okello (demo)', 'CHICKEN', 55, 300, 70),
     b('DEMO-B2', 'DEMO-2', 'Joseph Mwangi (demo)', 'CHICKEN', 60, 500, 70),
     b('DEMO-B3', 'DEMO-3', 'Grace Achieng (demo)', 'CHICKEN', 40, 200, 70),
-    b('DEMO-B4', 'DEMO-2', 'Joseph Mwangi (demo)', 'PIGS', 120, 12, 180)
+    b('DEMO-B4', 'DEMO-2', 'Joseph Mwangi (demo)', 'PIGS', 120, 12, 180),
+    b('DEMO-B5', 'DEMO-4', 'Peter Kamau (demo)', 'CABBAGE', 80, 1500, 90),
+    b('DEMO-B6', 'DEMO-5', 'Mercy Wanjiru (demo)', 'MUSHROOM', 30, 200, 90,
+      { 'Output Harvested': 46, 'Output For Sale': 46 })
+  ]);
+  var batch = function (id) { return readTable_(TABS.BATCHES).filter(function (x) { return x['Batch ID'] === id; })[0]; };
+  var mb = batch('DEMO-B6');
+  appendRows_(TABS.HARVESTS, [
+    harvestRow_('DEMO-H1', addDays_(t, -2), mb, 0, 22, 'kg', 'Premium', true, 'DEMO picking', 'DEMO-H1'),
+    harvestRow_('DEMO-H2', addDays_(t, -1), mb, 0, 24, 'kg', 'Premium', true, 'DEMO picking', 'DEMO-H2')
   ]);
   appendRows_(TABS.BUYERS, [['DEMO-BUY', 'Fresh Market Ltd (demo)', 'Purchasing office', '', '', 'Town centre', 'DEMO']]);
-  appendRows_(TABS.ORDERS, [['DEMO-ORD1', t, 'DEMO-BUY', 'Fresh Market Ltd (demo)', 'CHICKEN', 1500, 'kg', 6.5, 9750, addDays_(t, 21),
-    'Open', 0, 'DEMO', '']]);
+  appendRows_(TABS.ORDERS, [
+    ['DEMO-ORD1', t, 'DEMO-BUY', 'Fresh Market Ltd (demo)', 'CHICKEN', 1500, 'kg', 6.5, 9750, addDays_(t, 21), 'Open', 0, 'DEMO', ''],
+    ['DEMO-ORD2', t, 'DEMO-BUY', 'Fresh Market Ltd (demo)', 'MUSHROOM', 30, 'kg', 4, 120, addDays_(t, 2), 'Open', 0, 'DEMO', ''],
+    ['DEMO-ORD3', t, 'DEMO-BUY', 'Fresh Market Ltd (demo)', 'CABBAGE', 800, 'head', 0.4, 320, addDays_(t, 14), 'Open', 0, 'DEMO', '']
+  ]);
   buildDashboard_();
-  return 'Demo data loaded: 3 members (IDs DEMO-1, DEMO-2, DEMO-3 with PINs 111111, 222222, 333333), 4 batches, ' +
-    '1 buyer and 1 open order for 1,500 kg of chicken.\n\nTry: Orders tab > select the demo order > Cooperative > Orders > Share selected order among farmers.\n\n' +
+  return 'Demo data loaded: 5 members (IDs DEMO-1 to DEMO-5 with PINs 111111, 222222, 333333, 444444, 555555), ' +
+    '6 batches (chicken, pigs, cabbages, mushrooms), 46 kg of mushrooms in store, 1 buyer and 3 open orders ' +
+    '(chicken by kg, mushrooms by kg, cabbages by head).\n\nTry: Orders tab > select a demo order > Cooperative > Orders > Share selected order among farmers.\n\n' +
     'Remove it all later with Cooperative > Demo data > Remove demo data.';
 }
 

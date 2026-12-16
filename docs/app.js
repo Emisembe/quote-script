@@ -4,12 +4,16 @@
  * Everything a farmer records is saved on the phone first (localStorage) as an
  * "op" with its own ID, then sent to the Google Apps Script server when there
  * is signal. The server skips ops it already has, so sending twice is safe.
+ *
+ * Works for any product (animals, crops, mushrooms, eggs, milk, honey): the
+ * words, units and questions come from the Sheet. Every text on screen comes
+ * from texts.js and can be replaced in the Sheet's "App Texts" tab.
  */
 (function () {
   'use strict';
 
   var CFG = window.COOP_CONFIG || {};
-  var KEYS = { session: 'coop.session', data: 'coop.data', queue: 'coop.queue', lastSync: 'coop.lastSync' };
+  var KEYS = { session: 'coop.session', data: 'coop.data', queue: 'coop.queue', lastSync: 'coop.lastSync', texts: 'coop.texts' };
   var store = {
     get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); },
@@ -21,6 +25,7 @@
     server: store.get(KEYS.data, null),       // last data from the server
     queue: store.get(KEYS.queue, []),         // ops not yet confirmed by the server
     lastSync: store.get(KEYS.lastSync, null),
+    texts: store.get(KEYS.texts, {}),         // the office's own wording (kept for the login screen too)
     syncing: false, online: navigator.onLine, installPrompt: null
   };
   function save() {
@@ -28,6 +33,24 @@
     if (S.server) store.set(KEYS.data, S.server);
     if (S.lastSync) store.set(KEYS.lastSync, S.lastSync);
   }
+  function setServer(d) {
+    S.server = d;
+    S.texts = (d && d.texts) || {};
+    store.set(KEYS.texts, S.texts);
+  }
+
+  // ---- texts --------------------------------------------------------------------------
+  var BASE = window.COOP_TEXTS || {};
+  /** Text for a key, {placeholders} filled in. Not HTML-escaped: wrap in esc() when building HTML. */
+  function tr(key, vars, fallback) {
+    var t = S.texts[key] || BASE[key];
+    if (t === undefined) t = fallback !== undefined ? fallback : key;
+    return String(t).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m; });
+  }
+  function T(key, vars) { return tr(key, vars); }
+  function E(key, vars) { return esc(tr(key, vars)); }
+  function statusText(s) { return tr('status_' + s, null, s); }
+  function ledgerText(type) { return tr('ledger_' + String(type).replace(/\W+/g, '_'), null, type); }
 
   // ---- small helpers ------------------------------------------------------------
   var $ = function (sel, el) { return (el || document).querySelector(sel); };
@@ -40,16 +63,19 @@
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function addDays(iso, n) { var p = iso.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2] + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function daysUntil(iso) { if (!iso) return null; var p = iso.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((d - t) / 864e5); }
+  /** Date in the phone's own language, e.g. "16 Dec 2026". */
   function prettyDate(iso) {
     if (!iso) return '';
-    var p = iso.split('-'), m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return (+p[2]) + ' ' + m[+p[1] - 1] + ' ' + p[0];
+    var p = iso.split('-');
+    try { return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
+    catch (e) { return iso; }
   }
   function fmt(n, d) { n = Number(n) || 0; return n.toLocaleString(undefined, { maximumFractionDigits: d === undefined ? 1 : d }); }
   function money(n) {
     var coop = (S.server && S.server.coop) || {}, d = coop.decimals === undefined ? 2 : coop.decimals;
     return ((coop.currency || '') + ' ' + (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })).trim();
   }
+  function r2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'op-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -63,6 +89,14 @@
   function toast(msg) {
     var t = $('#toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, 3200);
+  }
+  var LOSS_KEYS = ['loss', 'deaths'];
+  function lossIn(values) { return LOSS_KEYS.reduce(function (s, k) { return s + Math.round(+values[k] || 0); }, 0); }
+  function isKg(u) { return /^(kg|kgs|kilo|kilos|kilogram|kilograms)$/i.test(String(u || '').trim()); }
+  /** Sale units one unit gives (2.2 kg per bird, 0.9 heads per cabbage plant). */
+  function factor(p, b) {
+    if (p.kind === 'Stock' && isKg(p.saleUnit)) return Math.max(b && b.avgWeight || 0, p.perUnit || 1) || 1;
+    return p.perUnit || 1;
   }
 
   var ICONS = {
@@ -82,12 +116,12 @@
 
   // ---- server ---------------------------------------------------------------------
   function api(payload) {
-    if (!CFG.API_URL || /PASTE/.test(CFG.API_URL)) return Promise.reject(new Error('The app is not connected to the server yet (config.js).'));
+    if (!CFG.API_URL || /PASTE/.test(CFG.API_URL)) return Promise.reject(new Error(T('not_connected')));
     var ctrl = window.AbortController ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 45000);
     // text/plain body = a "simple" request, so Google's server needs no CORS preflight.
     return fetch(CFG.API_URL, { method: 'POST', body: JSON.stringify(payload), redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { if (!r.ok) throw new Error('Server error ' + r.status); return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(T('server_error') + ' ' + r.status); return r.json(); })
       .finally(function () { clearTimeout(timer); });
   }
 
@@ -99,27 +133,35 @@
     return d;
   }
   function product(d, code) { return d.products.filter(function (p) { return p.code === code; })[0]; }
+  function productOrBlank(d, code) {
+    return product(d, code) || { code: code, name: code, kind: 'Stock', unit: '', saleUnit: '', perUnit: 1, grades: [], fields: [], lossLabel: T('default_loss_label') };
+  }
   function batchOf(d, id) { return d.batches.filter(function (b) { return b.id === id; })[0]; }
 
   function applyLocal(d, op) {
     var x = op.data;
     if (op.type === 'createBatch') {
       var p = product(d, x.product) || { cycleDays: 0 };
-      d.batches.push({ id: x.batchId, product: x.product, startDate: x.startDate, startQty: +x.startQty, expectedReady: addDays(x.startDate, p.cycleDays || 0),
-        status: 'Active', currentQty: +x.startQty, avgWeight: 0, feedKg: 0, deaths: 0, harvested: 0, notes: x.notes || '', pending: true });
+      d.batches.push({ id: x.batchId, product: x.product, startDate: x.startDate, startQty: +x.startQty,
+        expectedReady: p.cycleDays ? addDays(x.startDate, p.cycleDays) : '', status: 'Active', currentQty: +x.startQty,
+        avgWeight: 0, feedKg: 0, losses: 0, unitsRemoved: 0, outputHarvested: 0, outputForSale: 0, outputSold: 0, notes: x.notes || '', pending: true });
     } else if (op.type === 'dailyRecord') {
       var b = batchOf(d, x.batchId); if (!b) return;
-      var deaths = Math.round(+x.values.deaths || 0);
-      b.deaths += deaths; b.currentQty = Math.max(0, b.currentQty - deaths);
-      b.feedKg = Math.round((b.feedKg + (+x.values.feed_kg || 0)) * 100) / 100;
-      if (+x.values.avg_weight_kg > 0) { b.avgWeight = +x.values.avg_weight_kg; b.weightDate = x.date; }
+      var v = x.values || {}, loss = lossIn(v), out = r2(+v.output || 0);
+      b.losses += loss; b.currentQty = Math.max(0, b.currentQty - loss);
+      b.feedKg = r2(b.feedKg + (+v.feed_kg || 0));
+      if (+v.avg_weight_kg > 0) { b.avgWeight = +v.avg_weight_kg; b.weightDate = x.date; }
+      if (out > 0) { b.outputHarvested = r2(b.outputHarvested + out); b.outputForSale = r2(b.outputForSale + out); }
       b.pending = true; b.lastRecord = x.date;
     } else if (op.type === 'inputRequest') {
       var it = d.inputs.filter(function (i) { return i.code === x.inputCode; })[0] || { name: x.inputCode, unit: '', price: 0 };
-      d.requests.unshift({ id: '', date: op.created.slice(0, 10), input: it.name, qty: +x.qty, unit: it.unit, total: Math.round(+x.qty * it.price * 100) / 100, status: 'Waiting to send', pending: true });
+      d.requests.unshift({ id: '', date: op.created.slice(0, 10), input: it.name, qty: +x.qty, unit: it.unit, total: r2(+x.qty * it.price), status: 'Waiting', pending: true });
     } else if (op.type === 'harvest') {
       var h = batchOf(d, x.batchId); if (!h) return;
-      h.harvested += +x.qty; h.currentQty = Math.max(0, h.currentQty - x.qty);
+      var u = Math.round(+x.units || 0), o = r2(+x.output || 0);
+      h.unitsRemoved += u; h.currentQty = Math.max(0, h.currentQty - u);
+      h.outputHarvested = r2(h.outputHarvested + o);
+      if (x.forSale) h.outputForSale = r2(h.outputForSale + o);
       if (x.final || h.currentQty === 0) h.status = 'Harvested';
       h.pending = true;
     } else if (op.type === 'allocationResponse') {
@@ -131,14 +173,14 @@
   function queueOp(type, payload, message) {
     S.queue.push({ opId: uid(), type: type, data: payload, created: new Date().toISOString() });
     save();
-    toast(message + (S.online ? ' Sending...' : ' Saved on this phone; it will be sent when you have signal.'));
+    toast(message + ' ' + (S.online ? T('saved_sending') : T('saved_offline')));
     go('#/home');
     setTimeout(function () { sync(false); }, 300);
   }
 
   function sync(manual) {
     if (S.syncing || !S.session) return Promise.resolve();
-    if (!navigator.onLine) { S.online = false; refresh(); if (manual) toast('No connection. Your records are safe on this phone.'); return Promise.resolve(); }
+    if (!navigator.onLine) { S.online = false; refresh(); if (manual) toast(T('no_connection')); return Promise.resolve(); }
     S.syncing = true; refresh();
     var pending = S.queue.filter(function (o) { return !o.error; }).slice(0, 50);
     var req = pending.length
@@ -147,7 +189,7 @@
     return api(req).then(function (r) {
       if (!r.ok) {
         if (r.code === 'AUTH') { endSession(r.message); return; }
-        throw new Error(r.message || 'Server error');
+        throw new Error(r.message || T('server_error'));
       }
       var failed = 0;
       if (r.results) {
@@ -161,13 +203,13 @@
           o.error = x.message; return o;
         }).filter(Boolean);
       }
-      S.server = r.data; S.lastSync = new Date().toISOString(); S.online = true;
+      setServer(r.data); S.lastSync = new Date().toISOString(); S.online = true;
       save();
-      if (failed) toast(failed + ' record(s) need your attention.');
-      else if (manual || pending.length) toast(pending.length ? 'All records sent.' : 'Up to date.');
+      if (failed) toast(T('need_attention', { n: failed }));
+      else if (manual || pending.length) toast(pending.length ? T('all_sent_toast') : T('up_to_date'));
       if (S.queue.some(function (o) { return !o.error; }) && pending.length) { S.syncing = false; return sync(false); }
     }).catch(function (e) {
-      if (manual) toast('Could not reach the server: ' + e.message + '. Your records are safe on this phone.');
+      if (manual) toast(T('could_not_reach', { error: e.message }));
     }).then(function () { S.syncing = false; refresh(); });
   }
 
@@ -191,202 +233,233 @@
   // ---- layout -------------------------------------------------------------------------
   function syncPill() {
     var waiting = S.queue.filter(function (o) { return !o.error; }).length;
-    if (S.syncing) return '<button class="pill busy" data-act="sync">Sending...</button>';
-    if (!S.online) return '<button class="pill off" data-act="sync">Offline' + (waiting ? ' (' + waiting + ' saved)' : '') + '</button>';
-    if (waiting) return '<button class="pill wait" data-act="sync">' + waiting + ' to send</button>';
-    return '<button class="pill ok" data-act="sync">All sent</button>';
+    if (S.syncing) return '<button class="pill busy" data-act="sync">' + E('pill_sending') + '</button>';
+    if (!S.online) return '<button class="pill off" data-act="sync">' + E('pill_offline') + (waiting ? ' (' + E('pill_saved', { n: waiting }) + ')' : '') + '</button>';
+    if (waiting) return '<button class="pill wait" data-act="sync">' + E('pill_to_send', { n: waiting }) + '</button>';
+    return '<button class="pill ok" data-act="sync">' + E('pill_all_sent') + '</button>';
   }
   function header(title, sub, back) {
-    return '<header class="top"><div class="wrap">' + (back ? '<button class="back" data-go="' + back + '" aria-label="Back">&#8249;</button>' : '') +
+    return '<header class="top"><div class="wrap">' + (back ? '<button class="back" data-go="' + back + '" aria-label="' + E('back') + '">&#8249;</button>' : '') +
       '<h1>' + esc(title) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</h1>' + syncPill() + '</div></header>';
   }
   function nav(active, d) {
     var proposed = d ? d.allocations.filter(function (a) { return a.status === 'Proposed'; }).length : 0;
     var item = function (key, label, ic, badge) {
-      return '<button class="' + (active === key ? 'on' : '') + '" data-go="#/' + key + '">' + icon(ic, 24) + label +
+      return '<button class="' + (active === key ? 'on' : '') + '" data-go="#/' + key + '">' + icon(ic, 24) + esc(label) +
         (badge ? '<span class="badge">' + badge + '</span>' : '') + '</button>';
     };
-    return '<nav class="bottom">' + item('home', 'Home', 'home') + item('batches', 'Batches', 'batch') +
-      item('orders', 'Orders', 'orders', proposed) + item('account', 'Account', 'account') + '</nav>';
+    return '<nav class="bottom">' + item('home', T('nav_home'), 'home') + item('batches', T('nav_batches'), 'batch') +
+      item('orders', T('nav_orders'), 'orders', proposed) + item('account', T('nav_account'), 'account') + '</nav>';
   }
+  var REQ = ' <span class="req">*</span>';
+  function label(forId, text, required) { return '<label for="' + forId + '">' + esc(text) + (required ? REQ : '') + '</label>'; }
 
   // ---- screens ------------------------------------------------------------------------
   function viewLogin() {
     return '<main class="wrap login"><img class="logo" src="icons/icon-192.png" alt="">' +
-      '<h1>Cooperative Member App</h1><p class="sub">Log in with the member ID and PIN from the cooperative office.</p>' +
-      '<form id="login"><label for="mid">Member ID</label><input id="mid" autocomplete="username" autocapitalize="characters" spellcheck="false" required placeholder="e.g. MEM-20261208-143005">' +
-      '<label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" required placeholder="6 digits">' +
-      '<button class="btn" id="go">Log in</button><div id="err"></div>' +
-      '<p class="hint">The first login needs internet. After that you can record data without signal; it is sent when you are back online.</p></form></main>';
+      '<h1>' + E('app_title') + '</h1><p class="sub">' + E('login_sub') + '</p>' +
+      '<form id="login">' + label('mid', T('member_id')) +
+      '<input id="mid" autocomplete="username" autocapitalize="characters" spellcheck="false" required placeholder="' + E('member_id_ph') + '">' +
+      label('pin', T('pin')) + '<input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" required placeholder="' + E('pin_ph') + '">' +
+      '<button class="btn" id="go">' + E('log_in') + '</button><div id="err"></div>' +
+      '<p class="hint">' + E('login_hint') + '</p></form></main>';
   }
 
+  function stat(value, text) { return '<div class="stat"><b>' + value + '</b><span>' + esc(text) + '</span></div>'; }
+
   function batchCard(d, b, withActions) {
-    var p = product(d, b.product) || { name: b.product, unit: '' };
-    var left = daysUntil(b.expectedReady), total = Math.max(1, daysUntil(b.expectedReady) === null ? 1 : (daysUntil(b.expectedReady) - daysUntil(b.startDate)));
-    var done = Math.min(100, Math.max(0, Math.round((1 - left / total) * 100)));
-    var status = b.status !== 'Active' ? '<span class="tag blue">' + esc(b.status) + '</span>'
-      : (b.pending ? '<span class="tag wait">Waiting to send</span>' : (left <= 0 ? '<span class="tag">Ready</span>' : '<span class="tag">' + left + ' days to go</span>'));
-    return '<div class="card"><div class="row"><span class="title">' + esc(p.name) + '</span>' + status + '</div>' +
-      '<div class="muted">Batch ' + esc(b.id) + ' &middot; started ' + prettyDate(b.startDate) + ' &middot; ready ' + prettyDate(b.expectedReady) + '</div>' +
-      (b.status === 'Active' ? '<div class="progress"><i style="width:' + done + '%"></i></div>' : '') +
-      '<div class="stats"><div class="stat"><b>' + fmt(b.currentQty, 0) + '</b><span>' + esc(p.unit) + ' now</span></div>' +
-      '<div class="stat"><b>' + fmt(b.deaths, 0) + '</b><span>deaths</span></div>' +
-      '<div class="stat"><b>' + (b.avgWeight ? fmt(b.avgWeight, 2) : '&ndash;') + '</b><span>avg kg</span></div></div>' +
-      '<div class="muted">Feed so far: ' + fmt(b.feedKg) + ' kg &middot; Harvested: ' + fmt(b.harvested, 0) + (b.lastRecord ? ' &middot; last record ' + prettyDate(b.lastRecord) : '') + '</div>' +
-      (withActions && b.status === 'Active' ? '<div class="actions"><button class="btn small" data-go="#/record?batch=' + esc(b.id) + '">Record today</button>' +
-        '<button class="btn small sec" data-go="#/harvest?batch=' + esc(b.id) + '">Harvest</button></div>' : '') + '</div>';
+    var p = productOrBlank(d, b.product);
+    var left = daysUntil(b.expectedReady), span = b.expectedReady ? Math.max(1, daysUntil(b.expectedReady) - daysUntil(b.startDate)) : 1;
+    var done = Math.min(100, Math.max(0, Math.round((1 - left / span) * 100)));
+    var tag = b.status !== 'Active' ? '<span class="tag blue">' + esc(statusText(b.status)) + '</span>'
+      : b.pending ? '<span class="tag wait">' + E('status_waiting') + '</span>'
+      : left === null ? ''
+      : left <= 0 ? '<span class="tag">' + E('status_ready') + '</span>' : '<span class="tag">' + E('days_to_go', { n: left }) + '</span>';
+    var weighs = p.fields.some(function (f) { return f.key === 'avg_weight_kg'; });
+    var third = weighs ? stat(b.avgWeight ? fmt(b.avgWeight, 2) : '&ndash;', T('stat_avg_kg'))
+      : stat(fmt(b.outputHarvested), T('stat_output', { saleUnit: p.saleUnit }));
+    var inStore = r2(b.outputForSale - b.outputSold);
+    var lines = [];
+    if (b.feedKg > 0) lines.push(E('feed_line', { n: fmt(b.feedKg) }));
+    if (b.unitsRemoved > 0) lines.push(E('removed_line', { n: fmt(b.unitsRemoved, 0), unit: p.unit }));
+    if (inStore > 0) lines.push(E('store_line', { n: fmt(inStore), saleUnit: p.saleUnit }));
+    if (b.outputSold > 0) lines.push(E('sold_line', { n: fmt(b.outputSold), saleUnit: p.saleUnit }));
+    if (b.lastRecord) lines.push(E('last_record', { date: prettyDate(b.lastRecord) }));
+    return '<div class="card"><div class="row"><span class="title">' + esc(p.name) + '</span>' + tag + '</div>' +
+      '<div class="muted">' + E('batch_line', { id: b.id, start: prettyDate(b.startDate) }) +
+        (b.expectedReady ? ' &middot; ' + E('batch_ready_line', { date: prettyDate(b.expectedReady) }) : '') + '</div>' +
+      (b.status === 'Active' && b.expectedReady ? '<div class="progress"><i style="width:' + done + '%"></i></div>' : '') +
+      '<div class="stats">' + stat(fmt(b.currentQty, 0), T('stat_now', { unit: p.unit })) + stat(fmt(b.losses, 0), p.lossLabel) + third + '</div>' +
+      (lines.length ? '<div class="muted">' + lines.join(' &middot; ') + '</div>' : '') +
+      (withActions && b.status === 'Active' ? '<div class="actions"><button class="btn small" data-go="#/record?batch=' + esc(b.id) + '">' + E('btn_record') + '</button>' +
+        '<button class="btn small sec" data-go="#/harvest?batch=' + esc(b.id) + '">' + E('btn_harvest') + '</button></div>' : '') + '</div>';
   }
 
   function attention() {
     var bad = S.queue.filter(function (o) { return o.error; });
     if (!bad.length) return '';
-    return '<h2>Needs your attention</h2>' + bad.map(function (o) {
-      return '<div class="card"><div class="row"><span class="title">' + esc(opLabel(o)) + '</span><span class="tag bad">Not saved</span></div>' +
-        '<div class="err">' + esc(o.error) + '</div><div class="actions"><button class="btn small sec" data-del="' + esc(o.opId) + '">Delete this record</button></div></div>';
+    return '<h2>' + E('attention_title') + '</h2>' + bad.map(function (o) {
+      return '<div class="card"><div class="row"><span class="title">' + esc(opLabel(o)) + '</span><span class="tag bad">' + E('not_saved') + '</span></div>' +
+        '<div class="err">' + esc(o.error) + '</div><div class="actions"><button class="btn small sec" data-del="' + esc(o.opId) + '">' + E('delete_record') + '</button></div></div>';
     }).join('');
   }
   function opLabel(o) {
-    return ({ createBatch: 'New batch ', dailyRecord: 'Daily record for ', inputRequest: 'Input request ', harvest: 'Harvest from ', allocationResponse: 'Order reply ' }[o.type] || '') +
-      (o.data.batchId || o.data.inputCode || '') + ' (' + o.created.slice(0, 10) + ')';
+    return tr('op_' + o.type, null, o.type) + ' ' + (o.data.batchId || o.data.inputCode || '') + ' (' + prettyDate(o.created.slice(0, 10)) + ')';
   }
 
   function viewHome(d) {
     var active = d.batches.filter(function (b) { return b.status === 'Active'; });
     var proposed = d.allocations.filter(function (a) { return a.status === 'Proposed'; }).length;
-    var tile = function (go, ic, label, badge, cls) {
-      return '<button class="tile ' + (cls || '') + '" data-go="' + go + '">' + icon(ic, cls ? 34 : 28) + '<b>' + label + '</b>' + (badge ? '<span class="badge">' + badge + '</span>' : '') + '</button>';
+    var tile = function (go, ic, text, badge, cls) {
+      return '<button class="tile ' + (cls || '') + '" data-go="' + go + '">' + icon(ic, cls ? 34 : 28) + '<b>' + esc(text) + '</b>' + (badge ? '<span class="badge">' + badge + '</span>' : '') + '</button>';
     };
-    var last = S.lastSync ? 'Last sent ' + new Date(S.lastSync).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Not synced yet';
-    return header(d.coop.name, 'Hello, ' + d.member.name.split(' ')[0]) + '<main class="wrap">' +
-      '<div class="tiles">' + tile('#/record', 'record', 'Record today', 0, 'main') + tile('#/new-batch', 'plus', 'New batch') +
-      tile('#/request', 'inputs', 'Request inputs') + tile('#/harvest', 'harvest', 'Harvest') + tile('#/orders', 'orders', 'Order shares', proposed) + '</div>' +
-      (S.installPrompt ? '<button class="btn sec" data-act="install">Install this app on the phone</button>' : '') +
+    var last = S.lastSync ? T('last_sent', { time: new Date(S.lastSync).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : T('not_synced');
+    return header(d.coop.name, T('hello', { name: d.member.name.split(' ')[0] })) + '<main class="wrap">' +
+      '<div class="tiles">' + tile('#/record', 'record', T('tile_record'), 0, 'main') + tile('#/new-batch', 'plus', T('tile_new_batch')) +
+      tile('#/request', 'inputs', T('tile_request')) + tile('#/harvest', 'harvest', T('tile_harvest')) + tile('#/orders', 'orders', T('tile_orders'), proposed) + '</div>' +
+      (S.installPrompt ? '<button class="btn sec" data-act="install">' + E('install_app') + '</button>' : '') +
       attention() +
-      '<h2>My active batches (' + active.length + ')</h2>' +
-      (active.length ? active.map(function (b) { return batchCard(d, b, true); }).join('') : '<div class="empty">No active batch yet. Tap <b>New batch</b> when your animals arrive.</div>') +
-      '<p class="muted" style="text-align:center">' + esc(last) + (d.coop.phone ? ' &middot; Office: ' + esc(d.coop.phone) : '') + '</p></main>' + nav('home', d);
+      '<h2>' + E('my_active_batches', { n: active.length }) + '</h2>' +
+      (active.length ? active.map(function (b) { return batchCard(d, b, true); }).join('') : '<div class="empty">' + E('no_active_batch') + '</div>') +
+      '<p class="muted" style="text-align:center">' + esc(last) + (d.coop.phone ? ' &middot; ' + E('office', { phone: d.coop.phone }) : '') + '</p></main>' + nav('home', d);
   }
 
   function viewBatches(d) {
     var all = d.batches.slice().sort(function (a, b) { return (b.startDate || '').localeCompare(a.startDate || ''); });
-    return header('My batches', d.batches.length + ' in total') + '<main class="wrap">' +
-      '<button class="btn" data-go="#/new-batch">+ Start a new batch</button><h2>All batches</h2>' +
-      (all.length ? all.map(function (b) { return batchCard(d, b, true); }).join('') : '<div class="empty">No batches yet.</div>') + '</main>' + nav('batches', d);
+    return header(T('my_batches'), T('n_total', { n: d.batches.length })) + '<main class="wrap">' +
+      '<button class="btn" data-go="#/new-batch">' + E('start_new_batch') + '</button><h2>' + E('all_batches') + '</h2>' +
+      (all.length ? all.map(function (b) { return batchCard(d, b, true); }).join('') : '<div class="empty">' + E('no_batches') + '</div>') + '</main>' + nav('batches', d);
   }
 
   function batchOptions(d, selected) {
     return d.batches.filter(function (b) { return b.status === 'Active'; }).map(function (b) {
-      var p = product(d, b.product) || { name: b.product, unit: '' };
+      var p = productOrBlank(d, b.product);
       return '<option value="' + esc(b.id) + '"' + (b.id === selected ? ' selected' : '') + '>' + esc(p.name + ' - ' + b.id + ' (' + b.currentQty + ' ' + p.unit + ')') + '</option>';
     }).join('');
   }
+  function batchSelect(d, sel, required, firstText) {
+    return label('batch', T('batch_label'), required) + '<select id="batch" name="batch"' + (required ? ' required' : '') + '><option value="">' +
+      esc(firstText || T('choose_batch')) + '</option>' + batchOptions(d, sel) + '</select>';
+  }
 
   function fieldInput(f) {
-    var id = 'f_' + f.key, req = f.required ? ' required' : '', star = f.required ? ' <span class="req">*</span>' : '';
+    var id = 'f_' + f.key, req = f.required ? ' required' : '';
     if (f.type === 'select') {
-      return '<label for="' + id + '">' + esc(f.label) + star + '</label><select id="' + id + '" name="' + esc(f.key) + '"' + req + '><option value="">Choose...</option>' +
+      return label(id, f.label, f.required) + '<select id="' + id + '" name="' + esc(f.key) + '"' + req + '><option value="">' + E('choose') + '</option>' +
         f.options.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>';
     }
-    if (f.type === 'text') return '<label for="' + id + '">' + esc(f.label) + star + '</label><input id="' + id + '" name="' + esc(f.key) + '"' + req + '>';
-    return '<label for="' + id + '">' + esc(f.label) + star + '</label><div class="unit"><input id="' + id + '" name="' + esc(f.key) + '" type="number" inputmode="decimal" min="0" step="any"' + req + '><span>' + esc(f.unit) + '</span></div>';
+    if (f.type === 'text') return label(id, f.label, f.required) + '<input id="' + id + '" name="' + esc(f.key) + '"' + req + '>';
+    return label(id, f.label, f.required) + '<div class="unit"><input id="' + id + '" name="' + esc(f.key) + '" type="number" inputmode="decimal" min="0" step="any"' + req + '><span>' + esc(f.unit) + '</span></div>';
   }
+  function noBatch(title) {
+    return header(title, '', '#/home') + '<main class="wrap"><div class="empty">' + E('need_active_batch') + '</div><button class="btn" data-go="#/new-batch">' + E('start_new_batch') + '</button></main>';
+  }
+  function dateField() { return label('date', T('date')) + '<input id="date" name="date" type="date" value="' + today() + '" max="' + today() + '" required>'; }
+  function notesField(ph) { return label('notes', T('notes_optional')) + '<textarea id="notes" name="notes" placeholder="' + esc(ph || T('notes_ph')) + '"></textarea>'; }
 
   function viewRecord(d, q) {
     var active = d.batches.filter(function (b) { return b.status === 'Active'; });
-    if (!active.length) return header('Record today', '', '#/home') + '<main class="wrap"><div class="empty">You need an active batch first.</div><button class="btn" data-go="#/new-batch">Start a new batch</button></main>';
+    if (!active.length) return noBatch(T('tile_record'));
     var sel = q.batch || (active.length === 1 ? active[0].id : '');
-    var b = batchOf(d, sel), p = b ? product(d, b.product) : null;
-    return header('Record today', b ? (p ? p.name : '') + ' - ' + b.id : 'Choose a batch', '#/home') + '<main class="wrap"><form id="record">' +
-      '<label for="batch">Batch <span class="req">*</span></label><select id="batch" name="batch" required><option value="">Choose your batch...</option>' + batchOptions(d, sel) + '</select>' +
-      (p ? '<label for="date">Date</label><input id="date" name="date" type="date" value="' + today() + '" max="' + today() + '" required>' +
-        p.fields.map(fieldInput).join('') +
-        '<label for="notes">Notes (optional)</label><textarea id="notes" name="notes" placeholder="Anything the office should know"></textarea>' +
-        '<button class="btn">Save record</button>' : '<p class="hint">Choose a batch to see the questions for it.</p>') + '<div id="err"></div></form></main>';
+    var b = batchOf(d, sel), p = b ? productOrBlank(d, b.product) : null;
+    return header(T('tile_record'), b ? p.name + ' - ' + b.id : T('choose_batch_title'), '#/home') + '<main class="wrap"><form id="record">' +
+      batchSelect(d, sel, true) +
+      (p ? dateField() + p.fields.map(fieldInput).join('') + notesField() + '<button class="btn">' + E('save_record') + '</button>'
+         : '<p class="hint">' + E('choose_batch_hint') + '</p>') + '<div id="err"></div></form></main>';
   }
 
   function viewNewBatch(d) {
     var opts = d.products.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.name) + '</option>'; }).join('');
-    return header('New batch', 'When new animals arrive', '#/home') + '<main class="wrap"><form id="newbatch">' +
-      '<label for="product">What are you raising? <span class="req">*</span></label><select id="product" name="product" required>' +
-      (d.products.length > 1 ? '<option value="">Choose...</option>' : '') + opts + '</select>' +
-      '<label for="start">Start date <span class="req">*</span></label><input id="start" name="start" type="date" value="' + today() + '" required>' +
-      '<label for="qty">Number of animals <span class="req">*</span></label><input id="qty" name="qty" type="number" inputmode="numeric" min="1" step="1" required>' +
-      '<p class="hint" id="ready"></p>' +
-      '<label for="notes">Notes (optional)</label><textarea id="notes" name="notes" placeholder="Breed, supplier, house number..."></textarea>' +
-      '<button class="btn">Save batch</button><div id="err"></div></form></main>';
+    var first = d.products.length === 1 ? d.products[0] : null;
+    return header(T('new_batch_title'), T('new_batch_sub'), '#/home') + '<main class="wrap"><form id="newbatch">' +
+      label('product', T('what_producing'), true) + '<select id="product" name="product" required>' +
+      (d.products.length > 1 ? '<option value="">' + E('choose') + '</option>' : '') + opts + '</select>' +
+      label('start', T('start_date'), true) + '<input id="start" name="start" type="date" value="' + today() + '" required>' +
+      '<label for="qty" id="qtyLabel">' + E('start_qty', { unit: first ? first.unit : '' }) + REQ + '</label>' +
+      '<input id="qty" name="qty" type="number" inputmode="numeric" min="1" step="1" required>' +
+      '<p class="hint" id="ready"></p>' + notesField(T('batch_notes_ph')) +
+      '<button class="btn">' + E('save_batch') + '</button><div id="err"></div></form></main>';
   }
 
   function viewRequest(d) {
-    var opts = d.inputs.map(function (i) { return '<option value="' + esc(i.code) + '">' + esc(i.name + ' (' + money(i.price) + ' per ' + i.unit.replace(/s$/, '') + ')') + '</option>'; }).join('');
+    var opts = d.inputs.map(function (i) { return '<option value="' + esc(i.code) + '">' + esc(i.name + ' (' + T('price_per', { price: money(i.price), unit: i.unit }) + ')') + '</option>'; }).join('');
     var reqs = d.requests.slice(0, 10).map(function (r) {
       var cls = r.status === 'Delivered' ? '' : r.status === 'Rejected' ? 'bad' : r.status === 'Approved' ? 'blue' : 'wait';
-      return '<div class="card"><div class="row"><span class="title">' + esc(r.input) + '</span><span class="tag ' + cls + '">' + esc(r.status) + '</span></div>' +
+      return '<div class="card"><div class="row"><span class="title">' + esc(r.input) + '</span><span class="tag ' + cls + '">' +
+        esc(r.pending ? T('status_waiting') : statusText(r.status)) + '</span></div>' +
         '<div class="muted">' + fmt(r.qty) + ' ' + esc(r.unit) + ' &middot; ' + money(r.total) + ' &middot; ' + prettyDate(r.date) + '</div></div>';
     }).join('');
-    return header('Request inputs', 'Feed, chicks, vaccines...', '#/home') + '<main class="wrap"><form id="request">' +
-      '<label for="input">What do you need? <span class="req">*</span></label><select id="input" name="input" required><option value="">Choose...</option>' + opts + '</select>' +
-      '<label for="qty">Quantity <span class="req">*</span></label><div class="unit"><input id="qty" name="qty" type="number" inputmode="decimal" min="0" step="any" required><span id="unit"></span></div>' +
+    return header(T('request_title'), T('request_sub'), '#/home') + '<main class="wrap"><form id="request">' +
+      label('input', T('what_need'), true) + '<select id="input" name="input" required><option value="">' + E('choose') + '</option>' + opts + '</select>' +
+      label('qty', T('quantity'), true) + '<div class="unit"><input id="qty" name="qty" type="number" inputmode="decimal" min="0" step="any" required><span id="unit"></span></div>' +
       '<p class="hint" id="cost"></p>' +
-      '<label for="batch">For which batch? (optional)</label><select id="batch" name="batch"><option value="">Not for a specific batch</option>' + batchOptions(d) + '</select>' +
-      '<label for="notes">Notes (optional)</label><textarea id="notes" name="notes"></textarea>' +
-      '<p class="hint">The cost is charged to your account when the office delivers it.</p>' +
-      '<button class="btn">Send request</button><div id="err"></div></form>' +
-      (reqs ? '<h2>My recent requests</h2>' + reqs : '') + '</main>';
+      label('batch', T('for_batch')) + '<select id="batch" name="batch"><option value="">' + E('not_for_batch') + '</option>' + batchOptions(d) + '</select>' +
+      notesField() + '<p class="hint">' + E('request_charge_hint') + '</p>' +
+      '<button class="btn">' + E('send_request') + '</button><div id="err"></div></form>' +
+      (reqs ? '<h2>' + E('recent_requests') + '</h2>' + reqs : '') + '</main>';
   }
 
   function viewHarvest(d, q) {
     var active = d.batches.filter(function (b) { return b.status === 'Active'; });
-    if (!active.length) return header('Harvest', '', '#/home') + '<main class="wrap"><div class="empty">No active batch to harvest.</div></main>';
+    if (!active.length) return noBatch(T('harvest_title'));
     var sel = q.batch || (active.length === 1 ? active[0].id : '');
-    return header('Harvest', 'Animals taken out of a batch', '#/home') + '<main class="wrap"><form id="harvest">' +
-      '<div class="note">Animals delivered for a cooperative order are counted automatically by the office. Record here only other harvests (own sale, home use) or to close a batch.</div>' +
-      '<label for="batch">Batch <span class="req">*</span></label><select id="batch" name="batch" required><option value="">Choose...</option>' + batchOptions(d, sel) + '</select>' +
-      '<label for="date">Date</label><input id="date" name="date" type="date" value="' + today() + '" max="' + today() + '" required>' +
-      '<label for="qty">How many animals? <span class="req">*</span></label><input id="qty" name="qty" type="number" inputmode="numeric" min="0" step="1" required>' +
-      '<label for="weight">Total weight (optional)</label><div class="unit"><input id="weight" name="weight" type="number" inputmode="decimal" min="0" step="any"><span>kg</span></div>' +
-      '<label for="grade">Quality grade (optional)</label><select id="grade" name="grade"><option value="">-</option>' +
-        (d.coop.grades || ['A', 'B', 'C']).map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('') + '</select>' +
-      '<label class="check"><input type="checkbox" id="final" name="final"> This closes the batch (no animals left)</label>' +
-      '<label for="notes">Notes (optional)</label><textarea id="notes" name="notes"></textarea>' +
-      '<button class="btn">Save harvest</button><div id="err"></div></form></main>';
+    var b = batchOf(d, sel), p = b ? productOrBlank(d, b.product) : null;
+    var body = '';
+    if (p) {
+      body = '<div class="note">' + (p.kind === 'Yield' ? E('harvest_note_yield', { unit: p.unit }) : E('harvest_note_stock')) + '</div>' + dateField() +
+        label('output', T('output_qty', { saleUnit: p.saleUnit })) +
+        '<div class="unit"><input id="output" name="output" type="number" inputmode="decimal" min="0" step="any"><span>' + esc(p.saleUnit) + '</span></div>' +
+        label('units', T('units_removed', { unit: p.unit })) +
+        '<div class="unit"><input id="units" name="units" type="number" inputmode="numeric" min="0" step="1"><span>' + esc(p.unit) + '</span></div>' +
+        (p.grades.length ? label('grade', T('grade')) + '<select id="grade" name="grade"><option value="">-</option>' +
+          p.grades.map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('') + '</select>' : '') +
+        '<label class="check"><input type="checkbox" id="forSale" name="forSale" checked> ' + E('for_sale') + '</label>' +
+        '<label class="check"><input type="checkbox" id="final" name="final"> ' + E('closes_batch') + '</label>' +
+        notesField() + '<button class="btn">' + E('save_harvest') + '</button>';
+    } else body = '<p class="hint">' + E('choose_batch_hint') + '</p>';
+    return header(T('harvest_title'), b ? p.name + ' - ' + b.id : T('harvest_sub'), '#/home') + '<main class="wrap"><form id="harvest">' +
+      batchSelect(d, sel, true) + body + '<div id="err"></div></form></main>';
   }
 
   function viewOrders(d) {
     var list = d.allocations.map(function (a) {
-      var p = product(d, a.product) || { name: a.product };
+      var p = productOrBlank(d, a.product);
       var cls = a.status === 'Proposed' ? 'wait' : a.status === 'Declined' ? 'bad' : a.status === 'Delivered' ? '' : 'blue';
-      return '<div class="card"><div class="row"><span class="title">' + esc(p.name) + '</span><span class="tag ' + cls + '">' + esc(a.pending ? a.status + ' (sending)' : a.status) + '</span></div>' +
-        '<div class="stats"><div class="stat"><b>' + fmt(a.qty) + '</b><span>' + esc(a.saleUnit) + '</span></div>' +
-        '<div class="stat"><b>' + fmt(a.heads, 0) + '</b><span>animals (est.)</span></div><div class="stat"><b>' + money(a.value).replace(/\.00$/, '') + '</b><span>value</span></div></div>' +
-        '<div class="muted">Order ' + esc(a.orderId) + ' &middot; batch ' + esc(a.batchId) + ' &middot; deliver by ' + prettyDate(a.deliveryDate) + ' &middot; ' + money(a.price) + ' per ' + esc(a.saleUnit) + '</div>' +
-        (a.status === 'Proposed' && !a.pending ? '<div class="actions"><button class="btn small" data-alloc="' + esc(a.id) + '" data-accept="1">I can deliver</button>' +
-          '<button class="btn small sec" data-alloc="' + esc(a.id) + '" data-accept="0">I cannot</button></div>' : '') + '</div>';
+      var st = statusText(a.status);
+      var second = a.source === 'Harvested' ? stat('&#10003;', T('from_store')) : stat(fmt(a.estUnits, 0), T('est_units', { unit: p.unit }));
+      return '<div class="card"><div class="row"><span class="title">' + esc(p.name) + '</span><span class="tag ' + cls + '">' +
+        esc(a.pending ? T('sending_suffix', { status: st }) : st) + '</span></div>' +
+        '<div class="stats">' + stat(fmt(a.qty), a.saleUnit) + second + stat(esc(money(a.value)), T('value')) + '</div>' +
+        '<div class="muted">' + E('order_line', { order: a.orderId, batch: a.batchId, date: prettyDate(a.deliveryDate), price: money(a.price), saleUnit: a.saleUnit }) + '</div>' +
+        (a.status === 'Proposed' && !a.pending ? '<div class="actions"><button class="btn small" data-alloc="' + esc(a.id) + '" data-accept="1">' + E('i_can') + '</button>' +
+          '<button class="btn small sec" data-alloc="' + esc(a.id) + '" data-accept="0">' + E('i_cannot') + '</button></div>' : '') + '</div>';
     }).join('');
-    return header('Order shares', 'Your part of cooperative orders') + '<main class="wrap">' +
-      '<p class="muted">When a buyer orders more than one farm can supply, the office shares the order among members. Confirm what you can deliver.</p>' +
-      (list || '<div class="empty">No order shares yet.</div>') + '</main>' + nav('orders', d);
+    return header(T('orders_title'), T('orders_sub')) + '<main class="wrap">' +
+      '<p class="muted">' + E('orders_intro') + '</p>' +
+      (list || '<div class="empty">' + E('no_orders') + '</div>') + '</main>' + nav('orders', d);
   }
 
   function viewAccount(d) {
     var bal = d.account.balance;
     var rows = d.account.entries.map(function (e) {
-      return '<div class="card"><div class="row"><span class="title">' + esc(e.type) + '</span><b style="color:' + (e.amount < 0 ? 'var(--bad)' : 'var(--green-dark)') + '">' + money(e.amount) + '</b></div>' +
+      return '<div class="card"><div class="row"><span class="title">' + esc(ledgerText(e.type)) + '</span><b style="color:' + (e.amount < 0 ? 'var(--bad)' : 'var(--green-dark)') + '">' + esc(money(e.amount)) + '</b></div>' +
         '<div class="muted">' + prettyDate(e.date) + ' &middot; ' + esc(e.ref) + (e.notes ? ' &middot; ' + esc(e.notes) : '') + '</div></div>';
     }).join('');
-    return header('My account', d.member.id) + '<main class="wrap">' +
-      '<div class="card"><div class="muted">' + (bal >= 0 ? 'The cooperative owes you' : 'You owe the cooperative') + '</div>' +
-      '<div class="balance" style="color:' + (bal < 0 ? 'var(--bad)' : 'var(--green-dark)') + '">' + money(Math.abs(bal)) + '</div>' +
-      '<div class="muted">Sales are added when an order is delivered; inputs are charged when you receive them.</div></div>' +
-      '<h2>Recent entries</h2>' + (rows || '<div class="empty">No entries yet.</div>') +
-      '<button class="btn sec" data-go="#/request">See my input requests</button>' +
-      '<button class="btn sec" data-act="sync">Sync now</button>' +
-      '<button class="btn bad" data-act="logout">Log out of this phone</button>' +
+    return header(T('account_title'), d.member.id) + '<main class="wrap">' +
+      '<div class="card"><div class="muted">' + (bal >= 0 ? E('coop_owes') : E('you_owe')) + '</div>' +
+      '<div class="balance" style="color:' + (bal < 0 ? 'var(--bad)' : 'var(--green-dark)') + '">' + esc(money(Math.abs(bal))) + '</div>' +
+      '<div class="muted">' + E('account_hint') + '</div></div>' +
+      '<h2>' + E('recent_entries') + '</h2>' + (rows || '<div class="empty">' + E('no_entries') + '</div>') +
+      '<button class="btn sec" data-go="#/request">' + E('see_requests') + '</button>' +
+      '<button class="btn sec" data-act="sync">' + E('sync_now') + '</button>' +
+      '<button class="btn bad" data-act="logout">' + E('log_out') + '</button>' +
       '<p class="muted" style="text-align:center">' + esc(d.member.name) + ' &middot; ' + esc(d.member.id) + '</p></main>' + nav('account', d);
   }
 
   // ---- render and events ----------------------------------------------------------------
   function render() {
     var app = $('#app'), r = route(), d = data();
+    document.title = (d && d.coop.name) || T('app_title');
     if (!S.session || !d) { if (r.name !== 'login') { history.replaceState(null, '', '#/login'); } app.innerHTML = viewLogin(); bindLogin(); return; }
     if (r.name === 'login') { history.replaceState(null, '', '#/home'); r.name = 'home'; }
     var views = { home: viewHome, batches: viewBatches, record: viewRecord, 'new-batch': viewNewBatch, request: viewRequest, harvest: viewHarvest, orders: viewOrders, account: viewAccount };
@@ -414,16 +487,16 @@
     if (!t) return;
     if (t.dataset.go) { e.preventDefault(); go(t.dataset.go); return; }
     if (t.dataset.del) {
-      if (confirm('Delete this record from the phone? It was not saved on the server.')) {
+      if (confirm(T('confirm_delete'))) {
         S.queue = S.queue.filter(function (o) { return o.opId !== t.dataset.del; }); save(); render();
       }
       return;
     }
     if (t.dataset.alloc) {
       var accept = t.dataset.accept === '1';
-      if (!accept && !confirm('Tell the office you cannot deliver this share?')) return;
+      if (!accept && !confirm(T('confirm_decline'))) return;
       S.queue.push({ opId: uid(), type: 'allocationResponse', data: { allocationId: t.dataset.alloc, accept: accept }, created: new Date().toISOString() });
-      save(); render(); toast(accept ? 'Thank you. The office will plan with your share.' : 'The office will share it with other farmers.'); sync(false);
+      save(); render(); toast(accept ? T('thanks_accept') : T('declined_msg')); sync(false);
       return;
     }
     var act = t.dataset.act;
@@ -431,9 +504,9 @@
     if (act === 'install' && S.installPrompt) { S.installPrompt.prompt(); S.installPrompt = null; render(); }
     if (act === 'logout') {
       var waiting = S.queue.filter(function (o) { return !o.error; }).length;
-      if (!confirm(waiting ? waiting + ' record(s) are not sent yet and will be kept until you log in again. Log out?' : 'Log out of this phone?')) return;
+      if (!confirm(waiting ? T('confirm_logout_pending', { n: waiting }) : T('confirm_logout'))) return;
       if (S.online) api({ action: 'logout', token: S.session.token }).catch(function () {});
-      endSession('Logged out.');
+      endSession(T('logged_out'));
     }
   });
 
@@ -444,74 +517,89 @@
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var id = $('#mid').value.trim().toUpperCase(), pin = $('#pin').value.trim(), btn = $('#go');
-      if (!navigator.onLine) { showErr('You need internet for the first login.'); return; }
-      btn.disabled = true; btn.textContent = 'Checking...'; showErr('');
+      if (!navigator.onLine) { showErr(T('login_needs_net')); return; }
+      btn.disabled = true; btn.textContent = T('checking'); showErr('');
       api({ action: 'login', id: id, pin: pin, device: (navigator.userAgent.match(/\(([^)]+)\)/) || [, 'Phone'])[1].slice(0, 80) })
         .then(function (r) {
           if (!r.ok) throw new Error(r.message);
           if (S.server && S.server.member.id !== r.data.member.id) S.queue = [];   // different member on this phone
           S.session = { token: r.token, memberId: r.data.member.id, name: r.data.member.name };
           store.set(KEYS.session, S.session);
-          S.server = r.data; S.lastSync = new Date().toISOString(); save();
+          setServer(r.data); S.lastSync = new Date().toISOString(); save();
           go('#/home');
           if (S.queue.length) sync(false);
         })
-        .catch(function (err) { showErr(err.message); btn.disabled = false; btn.textContent = 'Log in'; });
+        .catch(function (err) { showErr(err.message); btn.disabled = false; btn.textContent = T('log_in'); });
     });
   }
 
-  function bindForms(d, r) {
+  function bindForms(d) {
 
     (function (f) {   // each form keeps its own reference
       if (!f) return;
       $('#batch').addEventListener('change', function () { go('#/record?batch=' + encodeURIComponent(this.value)); });
       f.addEventListener('submit', function (e) {
         e.preventDefault();
-        var b = batchOf(d, f.batch.value); if (!b) return showErr('Choose a batch.');
-        var p = product(d, b.product), values = {};
+        var b = batchOf(d, f.batch.value); if (!b) return showErr(T('err_choose_batch'));
+        var p = productOrBlank(d, b.product), values = {};
         p.fields.forEach(function (fl) { var el = f.elements[fl.key]; if (el && el.value !== '') values[fl.key] = fl.type === 'number' ? Number(el.value) : el.value; });
-        if ((+values.deaths || 0) > b.currentQty) return showErr('Deaths cannot be more than the ' + b.currentQty + ' animals in this batch.');
-        queueOp('dailyRecord', { batchId: b.id, date: f.date.value, values: values, notes: f.notes.value.trim() }, 'Record saved.');
+        if (lossIn(values) > b.currentQty) return showErr(T('err_loss_too_many', { loss: p.lossLabel, n: b.currentQty, unit: p.unit }));
+        queueOp('dailyRecord', { batchId: b.id, date: f.date.value, values: values, notes: f.notes.value.trim() }, T('record_saved'));
       });
     })($('#record'));
-    (function (f) {   // each form keeps its own reference
+
+    (function (f) {
       if (!f) return;
       var upd = function () {
         var p = product(d, f.product.value);
-        $('#ready').textContent = p && f.start.value ? 'Expected ready around ' + prettyDate(addDays(f.start.value, p.cycleDays)) + ' (' + p.cycleDays + ' days).' : '';
+        $('#qtyLabel').innerHTML = E('start_qty', { unit: p ? p.unit : '' }) + REQ;
+        $('#ready').textContent = p && p.cycleDays && f.start.value ? T('expected_ready', { date: prettyDate(addDays(f.start.value, p.cycleDays)), n: p.cycleDays }) : '';
       };
       f.product.addEventListener('change', upd); f.start.addEventListener('change', upd); upd();
       f.addEventListener('submit', function (e) {
         e.preventDefault();
-        var qty = Math.round(+f.qty.value);
-        if (qty < 1) return showErr('Enter the number of animals.');
-        queueOp('createBatch', { batchId: newBatchId(), product: f.product.value, startDate: f.start.value, startQty: qty, notes: f.notes.value.trim() }, 'Batch saved.');
+        var p = product(d, f.product.value), qty = Math.round(+f.qty.value);
+        if (qty < 1) return showErr(T('err_start_qty', { unit: p ? p.unit : '' }));
+        queueOp('createBatch', { batchId: newBatchId(), product: f.product.value, startDate: f.start.value, startQty: qty, notes: f.notes.value.trim() }, T('batch_saved'));
       });
     })($('#newbatch'));
-    (function (f) {   // each form keeps its own reference
+
+    (function (f) {
       if (!f) return;
+      var item = function () { return d.inputs.filter(function (i) { return i.code === f.input.value; })[0]; };
       var cost = function () {
-        var it = d.inputs.filter(function (i) { return i.code === f.input.value; })[0];
+        var it = item();
         $('#unit').textContent = it ? it.unit : '';
-        $('#cost').textContent = it && +f.qty.value > 0 ? 'Estimated cost: ' + money(+f.qty.value * it.price) : '';
+        $('#cost').textContent = it && +f.qty.value > 0 ? T('est_cost', { amount: money(+f.qty.value * it.price) }) : '';
       };
       f.input.addEventListener('change', cost); f.qty.addEventListener('input', cost);
       f.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (!(+f.qty.value > 0)) return showErr('Enter a quantity above zero.');
-        queueOp('inputRequest', { inputCode: f.input.value, qty: +f.qty.value, batchId: f.batch.value, notes: f.notes.value.trim() }, 'Request saved.');
+        if (!(+f.qty.value > 0)) return showErr(T('err_qty'));
+        var it = item(), b = batchOf(d, f.batch.value), p = b ? product(d, b.product) : null;
+        if (it && p && p.organic && !it.organic && !confirm(T('not_organic_warn'))) return;
+        queueOp('inputRequest', { inputCode: f.input.value, qty: +f.qty.value, batchId: f.batch.value, notes: f.notes.value.trim() }, T('request_saved'));
       });
     })($('#request'));
-    (function (f) {   // each form keeps its own reference
+
+    (function (f) {
       if (!f) return;
+      $('#batch').addEventListener('change', function () { go('#/harvest?batch=' + encodeURIComponent(this.value)); });
+      if (!f.units) return;
+      var b = batchOf(d, f.batch.value), p = productOrBlank(d, b.product), typed = false;
+      // Stock: suggest the amount from the units taken out (the farmer can change it).
+      f.output.addEventListener('input', function () { typed = f.output.value !== ''; });
+      f.units.addEventListener('input', function () {
+        if (p.kind === 'Stock' && !typed) f.output.value = +f.units.value > 0 ? r2(+f.units.value * factor(p, b)) : '';
+      });
       f.addEventListener('submit', function (e) {
         e.preventDefault();
-        var b = batchOf(d, f.batch.value); if (!b) return showErr('Choose a batch.');
-        var qty = Math.round(+f.qty.value || 0);
-        if (qty > b.currentQty) return showErr('This batch only has ' + b.currentQty + ' animals left.');
-        if (qty === 0 && !f.final.checked) return showErr('Enter how many animals, or tick "This closes the batch".');
-        if (f.final.checked && !confirm('Close batch ' + b.id + '? You cannot add records to it afterwards.')) return;
-        queueOp('harvest', { batchId: b.id, date: f.date.value, qty: qty, weightKg: +f.weight.value || 0, grade: f.grade.value, final: f.final.checked, notes: f.notes.value.trim() }, 'Harvest saved.');
+        var units = Math.round(+f.units.value || 0), output = r2(+f.output.value || 0);
+        if (units > b.currentQty) return showErr(T('err_units_left', { n: b.currentQty, unit: p.unit }));
+        if (!units && !output && !f.final.checked) return showErr(T('err_harvest_empty'));
+        if (f.final.checked && !confirm(T('confirm_close', { id: b.id }))) return;
+        queueOp('harvest', { batchId: b.id, date: f.date.value, units: units, output: output, grade: f.grade ? f.grade.value : '',
+          forSale: f.forSale.checked, final: f.final.checked, notes: f.notes.value.trim() }, T('harvest_saved'));
       });
     })($('#harvest'));
   }

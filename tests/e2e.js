@@ -22,11 +22,18 @@ function prepare(g) {
   const t1 = post({ action: 'login', id: 'DEMO-1', pin: '111111', device: 'seed' }).token;
   const t2 = post({ action: 'login', id: 'DEMO-2', pin: '222222', device: 'seed' }).token;
   let k = 0;
-  const rec = (batchId, ago, deaths, feed, w) => ({ opId: 'seed-' + (++k), type: 'dailyRecord',
-    data: { batchId, date: daysAgo(ago), values: { deaths, feed_kg: feed, avg_weight_kg: w, health: 'Good' } } });
+  const rec = (batchId, ago, loss, feed, w) => ({ opId: 'seed-' + (++k), type: 'dailyRecord',
+    data: { batchId, date: daysAgo(ago), values: { loss, feed_kg: feed, avg_weight_kg: w, health: 'Good' } } });
   post({ action: 'sync', token: t1, ops: [rec('DEMO-B1', 20, 4, 30, 1.1), rec('DEMO-B1', 10, 2, 34, 1.5), rec('DEMO-B1', 2, 1, 38, 1.9),
     { opId: 'seed-req1', type: 'inputRequest', data: { inputCode: 'FEED-GROW', qty: 300, batchId: 'DEMO-B1' } }] });
   post({ action: 'sync', token: t2, ops: [rec('DEMO-B2', 15, 6, 50, 1.4), rec('DEMO-B2', 3, 2, 60, 2.0)] });
+  const t4 = post({ action: 'login', id: 'DEMO-4', pin: '444444', device: 'seed' }).token;
+  post({ action: 'sync', token: t4, ops: [
+    { opId: 'seed-cab1', type: 'dailyRecord', data: { batchId: 'DEMO-B5', date: daysAgo(4), values: { loss: 25, activity: 'Weeding', pests: 'Few', rain_mm: 6 } } },
+    { opId: 'seed-cab2', type: 'harvest', data: { batchId: 'DEMO-B5', date: daysAgo(1), units: 120, output: 110, grade: 'Grade 1', forSale: true } }] });
+  const t5 = post({ action: 'login', id: 'DEMO-5', pin: '555555', device: 'seed' }).token;
+  post({ action: 'sync', token: t5, ops: [
+    { opId: 'seed-m1', type: 'dailyRecord', data: { batchId: 'DEMO-B6', date: daysAgo(3), values: { output: 9.5, loss: 2, humidity_pct: 88, temp_c: 22 } } }] });
   g.setupSheets_();
   // Office delivers the feed, then a small earlier order is delivered and paid out.
   const req = g.readTable_(g.TABS.REQUESTS)[0];
@@ -35,8 +42,10 @@ function prepare(g) {
   sh.getRange(sh.getLastRow() + 1, 1, 1, 14).setValues([['DEMO-ORD0', daysAgo(6), 'DEMO-BUY', 'Fresh Market Ltd (demo)', 'CHICKEN', 220, 'kg', 6.5, 1430, daysAgo(-9), 'Open', 0, 'DEMO', '']]);
   g.allocateOrder_('DEMO-ORD0');
   g.deliverOrder_('DEMO-ORD0');
-  // The big order is shared out: farmers will see a proposed share.
+  // The big orders are shared out: farmers will see a proposed share.
   g.allocateOrder_('DEMO-ORD1');
+  g.allocateOrder_('DEMO-ORD2');     // mushrooms: from produce already in store
+  g.allocateOrder_('DEMO-ORD3');     // cabbages: store first, then the field
 }
 
 (async () => {
@@ -75,8 +84,9 @@ function prepare(g) {
 
   // 2. Daily record while OFFLINE, then sync when back online
   await page.click('[data-go="#/record"]');
-  await page.waitForSelector('#f_deaths');
-  await page.fill('#f_deaths', '1');
+  await page.waitForSelector('#f_loss');
+  assert.match(await page.textContent('label[for="f_loss"]'), /Deaths today/);
+  await page.fill('#f_loss', '1');
   await page.fill('#f_feed_kg', '40');
   await page.fill('#f_avg_weight_kg', '2.05');
   await page.selectOption('#f_health', 'Good');
@@ -136,15 +146,76 @@ function prepare(g) {
   await page.click('nav.bottom [data-go="#/batches"]');
   await shot('10-batches');
 
-  // 7. Harvest form (screen only)
-  await page.click('[data-go="#/home"], nav.bottom [data-go="#/home"]');
+  // 7. Harvest form (screen only): taking birds out suggests the kg
+  await page.click('nav.bottom [data-go="#/home"]');
   await page.click('.tile[data-go="#/harvest"]');
   await page.waitForSelector('#harvest');
+  await page.selectOption('#batch', 'DEMO-B1');
+  await page.waitForSelector('#units');
+  await page.fill('#units', '20');
+  await page.dispatchEvent('#units', 'input');
+  assert.equal(await page.inputValue('#output'), '44', '20 birds x 2.2 kg (or the latest weight if heavier)');
   await shot('11-harvest');
+
+  // 8. The same app for a mushroom grower (a Yield product: bags stay, pickings are sold)
+  page.once('dialog', (dl) => dl.accept());
+  await page.click('.back');
+  await page.click('nav.bottom [data-go="#/account"]');
+  await page.click('[data-act="logout"]');
+  await page.waitForSelector('#login');
+  await page.fill('#mid', 'DEMO-5');
+  await page.fill('#pin', '555555');
+  await page.click('#go');
+  await page.waitForSelector('.tiles');
+  await page.waitForSelector('.pill.ok');
+  const home5 = await page.textContent('main');
+  assert.match(home5, /bags now/);
+  assert.match(home5, /Bags spoiled/);
+  assert.match(home5, /In store for sale: 55\.5 kg/);
+  await shot('12-mushroom-home');
+  await page.click('.tile[data-go="#/record"]');
+  await page.waitForSelector('#f_output');
+  await page.fill('#f_output', '11.5');
+  await page.fill('#f_loss', '1');
+  await page.fill('#f_humidity_pct', '86');
+  await page.fill('#f_temp_c', '21');
+  await shot('13-mushroom-record');
+  const h0 = g.readTable_(g.TABS.HARVESTS).length;
+  await page.click('form#record .btn');
+  await until(() => g.readTable_(g.TABS.HARVESTS).length === h0 + 1, 'picking became a harvest for sale');
+  await page.waitForSelector('.pill.ok');
+  const b6 = g.readTable_(g.TABS.BATCHES).find((b) => b['Batch ID'] === 'DEMO-B6');
+  assert.equal(b6['Output For Sale'], 46 + 9.5 + 11.5);
+  assert.equal(b6['Current Qty'], 197);
+  await page.click('.tile[data-go="#/harvest"]');
+  await page.waitForSelector('#output');
+  assert.match(await page.textContent('.note'), /bags stay in the batch/);
+  await shot('14-mushroom-harvest');
+  await page.click(".back");
+  await page.click('nav.bottom [data-go="#/orders"]');
+  await page.waitForSelector('[data-alloc]');
+  assert.match(await page.textContent('.card'), /From your harvested stock/);
+  await shot('15-mushroom-order');
+
+  // 9. The office's own wording (App Texts tab, "Your Text" column) reaches the phone at the next sync
+  const own = { tile_record: 'Rekodi ya leo', tile_new_batch: 'Kundi jipya', tile_request: 'Omba pembejeo', tile_harvest: 'Mavuno',
+    tile_orders: 'Oda', nav_home: 'Nyumbani', nav_batches: 'Makundi', nav_orders: 'Oda', nav_account: 'Akaunti', hello: 'Habari, {name}',
+    my_active_batches: 'Makundi yanayoendelea ({n})', pill_all_sent: 'Zote zimetumwa' };
+  const setOwn = (map) => {
+    g.readTable_(g.TABS.TEXTS).forEach((r) => { if (r.Key in map) g.setCell_(g.TABS.TEXTS, r._row, 'Your Text', map[r.Key]); });
+    g.__clearSettingsCache();
+  };
+  setOwn(own);
+  await page.click('nav.bottom [data-go="#/home"]');
+  await page.click('.pill');
+  await page.waitForSelector('.tile:has-text("Rekodi ya leo")');
+  await shot('16-own-wording');
+  await require('../guide/illustrations').renderTexts(browser, g, OUT);
+  setOwn(Object.fromEntries(Object.keys(own).map((k) => [k, ''])));
 
   assert.deepEqual(errors, [], 'no errors in the browser console');
   await require('../guide/illustrations').render(browser, g, path.join(__dirname, '..', 'guide', 'screens'));
-  console.log('E2E OK: login, offline record + sync, new batch, input request, order confirm, account. Screens in guide/screens/');
+  console.log('E2E OK: login, offline record + sync, new batch, input request, order confirm, account, harvest, mushroom grower, own wording. Screens in guide/screens/');
   await browser.close();
   server.close();
 })().catch((e) => { console.error('E2E FAILED:', e); process.exit(1); });

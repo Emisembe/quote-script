@@ -115,18 +115,18 @@ function completeNewMembers_() {
 // ---- PIN check (login only; later calls use the device token) -----------------
 function verifyPin_(id, pin) {
   id = (id || '').toString().trim().toUpperCase(); pin = (pin || '').toString().trim();
-  if (!id || !pin) return { ok: false, message: 'Enter both your member ID and PIN.' };
+  if (!id || !pin) return { ok: false, message: tr_('srv_enter_both') };
   var c = CacheService.getScriptCache();
   if (parseInt(c.get('fail_' + id) || '0', 10) >= ACCESS.MAX_FAILS ||
       parseInt(c.get('fail__all') || '0', 10) >= ACCESS.MAX_FAILS_GLOBAL)
-    return { ok: false, message: 'Too many failed attempts. Try again in ' + Math.round(ACCESS.LOCK_SECONDS / 60) + ' minutes.' };
+    return { ok: false, message: tr_('srv_too_many', { n: Math.round(ACCESS.LOCK_SECONDS / 60) }) };
   var p = findMember_(id);
   if (!p || !p.pin || p.pin !== pin) {
     c.put('fail_' + id, String(parseInt(c.get('fail_' + id) || '0', 10) + 1), ACCESS.LOCK_SECONDS);
     c.put('fail__all', String(parseInt(c.get('fail__all') || '0', 10) + 1), ACCESS.LOCK_SECONDS);
-    return { ok: false, message: 'Member ID or PIN is incorrect.' };
+    return { ok: false, message: tr_('srv_wrong') };
   }
-  if (p.status !== 'Active') return { ok: false, message: 'Your membership is not active. Please contact the cooperative office.' };
+  if (p.status !== 'Active') return { ok: false, message: tr_('srv_inactive') };
   c.remove('fail_' + id);
   return { ok: true, person: p };
 }
@@ -144,7 +144,7 @@ function issueToken_(memberId, device) {
 }
 
 function verifyToken_(token) {
-  var fail = { ok: false, code: 'AUTH', message: 'Please log in again with your member ID and PIN.' };
+  var fail = { ok: false, code: 'AUTH', message: tr_('srv_login_again') };
   if (!token || String(token).length < 32) return fail;
   var hash = sha256Hex_(String(token));
   var dev = readTable_(TABS.DEVICES).filter(function (d) { return d['Token Hash'] === hash; })[0];
@@ -153,7 +153,7 @@ function verifyToken_(token) {
   if (exp && exp.getTime() < Date.now()) return fail;
   var p = findMember_(dev['Member ID']);
   if (!p) return fail;
-  if (p.status !== 'Active') return { ok: false, code: 'AUTH', message: 'Your membership is not active. Please contact the cooperative office.' };
+  if (p.status !== 'Active') return { ok: false, code: 'AUTH', message: tr_('srv_inactive') };
   var seen = toDate_(dev['Last Seen']);
   if (!seen || Date.now() - seen.getTime() > 3600000) setCell_(TABS.DEVICES, dev._row, 'Last Seen', new Date());
   return { ok: true, person: p, deviceRow: dev._row };

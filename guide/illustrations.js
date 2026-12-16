@@ -86,28 +86,34 @@ function diagramHtml() {
 
 function dashboardRows(g) {
   const T = g.TABS, read = (t) => g.readTable_(T[t]);
-  const batches = read('BATCHES'), orders = read('ORDERS');
+  const batches = read('BATCHES'), orders = read('ORDERS'), harvests = read('HARVESTS');
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const in30 = new Date(today.getTime() + 30 * 864e5);
+  const in30 = new Date(today.getTime() + 30 * 864e5), ago30 = new Date(today.getTime() - 30 * 864e5);
+  const sum = (list, k) => list.reduce((s, x) => s + (Number(x[k]) || 0), 0);
   return read('PRODUCTS').map((p) => {
     const c = p['Code'], mine = batches.filter((b) => b['Product'] === c), act = mine.filter((b) => b['Status'] === 'Active');
-    const deaths = mine.reduce((s, b) => s + b['Deaths'], 0), start = mine.reduce((s, b) => s + b['Start Qty'], 0);
+    const losses = sum(mine, 'Losses'), start = sum(mine, 'Start Qty');
     const open = orders.filter((o) => o['Product'] === c && ['Open', 'Partly allocated', 'Allocated'].includes(o['Status']));
-    const shared = open.filter((o) => o['Status'] !== 'Open').reduce((s, o) => s + o['Allocated Qty'], 0);
-    const openQty = open.reduce((s, o) => s + o['Quantity'], 0);
-    return [c, act.length, act.reduce((s, b) => s + b['Current Qty'], 0),
-      act.filter((b) => new Date(b['Expected Ready']) <= in30).reduce((s, b) => s + b['Current Qty'], 0),
-      deaths, start ? (100 * deaths / start).toFixed(1) + '%' : '0.0%', mine.reduce((s, b) => s + b['Total Feed (kg)'], 0), openQty, shared, openQty - shared];
+    const shared = sum(open.filter((o) => o['Status'] !== 'Open'), 'Allocated Qty');
+    const openQty = sum(open, 'Quantity');
+    const h30 = sum(harvests.filter((h) => h['Product'] === c && new Date(h['Harvest Date']) >= ago30), 'Output Qty');
+    return [c, p['Kind'], p['Sale Unit'], act.length, sum(act, 'Current Qty'),
+      sum(act.filter((b) => b['Expected Ready'] && new Date(b['Expected Ready']) <= in30), 'Current Qty'),
+      losses, start ? (100 * losses / start).toFixed(1) + '%' : '0.0%', Math.round(h30 * 10) / 10,
+      Math.round((sum(mine, 'Output For Sale') - sum(mine, 'Output Sold')) * 10) / 10, openQty, shared, openQty - shared];
   });
 }
 
+const TAB_NAMES = ['Dashboard', 'Members', 'Batches', 'Daily Records', 'Input Requests', 'Harvests', 'Buyers', 'Orders', 'Allocations', 'Ledger',
+  'Product Types', 'Record Fields', 'Input Catalog', 'Settings', 'App Texts'];
+
 async function render(browser, g, outDir) {
-  const tabs = ['Dashboard', 'Members', 'Batches', 'Daily Records', 'Input Requests', 'Harvests', 'Buyers', 'Orders', 'Allocations', 'Ledger', 'Product Types', 'Record Fields', 'Input Catalog', 'Settings'];
+  const tabs = TAB_NAMES;
   const T = g.TABS;
   const pick = (tab, cols) => g.readTable_(T[tab]).map((r) => cols.map((c) => r[c]));
   const page = await browser.newPage({ viewport: { width: 1280, height: 520 }, deviceScaleFactor: 2 });
-  const snap = async (html, name, h) => {
-    await page.setViewportSize({ width: 1280, height: h || 520 });
+  const snap = async (html, name, h, w) => {
+    await page.setViewportSize({ width: w || 1280, height: h || 520 });
     await page.setContent(html);
     await page.screenshot({ path: path.join(outDir, name + '.png') });
   };
@@ -118,9 +124,10 @@ async function render(browser, g, outDir) {
   await snap(sheetHtml('Cooperative Manager', mcols, pick('MEMBERS', mcols), 'Members', tabs,
     { widths: [150, 190, 150, 80, 80, 100, 120, 130, 130], hl: (i, j) => j === 0 || j === 3 }), '21-sheet-members', 400);
 
-  const bcols = ['Batch ID', 'Member Name', 'Product', 'Start Date', 'Start Qty', 'Expected Ready', 'Status', 'Current Qty', 'Latest Avg Weight (kg)', 'Total Feed (kg)', 'Deaths', 'Harvested Qty'];
+  const bcols = ['Batch ID', 'Member Name', 'Product', 'Start Date', 'Start Qty', 'Expected Ready', 'Status', 'Current Qty', 'Latest Avg Weight (kg)',
+    'Losses', 'Units Removed', 'Output Harvested', 'Output For Sale', 'Output Sold'];
   await snap(sheetHtml('Cooperative Manager', bcols, pick('BATCHES', bcols), 'Batches', tabs,
-    { widths: [130, 170, 80, 95, 75, 110, 75, 90, 150, 110, 60, 105] }), '22-sheet-batches', 400);
+    { widths: [125, 165, 85, 92, 70, 108, 75, 85, 145, 60, 105, 120, 115, 95] }), '22-sheet-batches', 420, 1500);
 
   const rcols = ['Record Date', 'Batch ID', 'Member ID', 'Product', 'Field', 'Label', 'Value', 'Unit'];
   const recs = pick('RECORDS', rcols).slice(-12);
@@ -130,21 +137,43 @@ async function render(browser, g, outDir) {
   await snap(sheetHtml('Cooperative Manager', ocols, pick('ORDERS', ocols), 'Orders', tabs,
     { widths: [110, 190, 85, 80, 75, 105, 100, 110, 120, 105], minRows: 4 }), '24-sheet-orders', 270);
 
-  const acols = ['Allocation ID', 'Order ID', 'Member Name', 'Batch ID', 'Qty', 'Sale Unit', 'Est. Heads', 'Price per Unit', 'Value', 'Status'];
+  const acols = ['Allocation ID', 'Order ID', 'Member Name', 'Batch ID', 'Product', 'Source', 'Qty', 'Sale Unit', 'Est. Units', 'Price per Unit', 'Value', 'Status'];
   await snap(sheetHtml('Cooperative Manager', acols, pick('ALLOCATIONS', acols), 'Allocations', tabs,
-    { widths: [150, 110, 180, 130, 60, 75, 85, 105, 90, 100], minRows: 5, hl: (i, j) => j === 9 }), '25-sheet-allocations', 300);
+    { widths: [150, 105, 175, 115, 85, 85, 60, 75, 80, 100, 85, 95], minRows: 6, hl: (i, j) => j === 5 || j === 11 }), '25-sheet-allocations', 330);
 
   const lcols = ['Date', 'Member Name', 'Type', 'Reference', 'Amount', 'Notes'];
   await snap(sheetHtml('Cooperative Manager', lcols, pick('LEDGER', lcols), 'Ledger', tabs,
     { widths: [100, 190, 110, 170, 90, 330], minRows: 5 }), '26-sheet-ledger', 300);
 
-  const dh = ['Product', 'Active batches', 'Animals on farms', 'Ready in next 30 days', 'Deaths so far', 'Death rate', 'Feed used (kg)', 'Open order qty', 'Already shared', 'Still to share'];
-  await snap(sheetHtml('Cooperative Manager', dh, dashboardRows(g), 'Dashboard', tabs, { widths: [110, 105, 120, 150, 100, 85, 110, 115, 110, 105], minRows: 5 }), '27-sheet-dashboard', 290);
+  const dh = ['Product', 'Kind', 'Sale unit', 'Active batches', 'Units on farms', 'Units ready in 30 days', 'Losses so far', 'Loss rate',
+    'Harvested last 30 days', 'In store for sale', 'Open order qty', 'Already shared', 'Still to share'];
+  await snap(sheetHtml('Cooperative Manager', dh, dashboardRows(g), 'Dashboard', tabs,
+    { widths: [95, 55, 70, 100, 105, 150, 100, 75, 150, 115, 110, 105, 100], minRows: 7 }), '27-sheet-dashboard', 330, 1400);
 
   const fcols = ['Product Code', 'Field Key', 'Label', 'Type', 'Unit', 'Required', 'Options', 'Order'];
   await snap(sheetHtml('Cooperative Manager', fcols, pick('FIELDS', fcols).slice(0, 12).concat(pick('FIELDS', fcols).filter((r) => r[0] === 'CHICKEN' && r[7] > 4)), 'Record Fields', tabs,
     { widths: [110, 120, 220, 70, 70, 75, 230, 60] }), '28-sheet-fields', 470);
+  const pcols = ['Code', 'Name', 'Kind', 'Unit', 'Sale Unit', 'Sale Units per Unit', 'Cycle Days', 'Shelf Life Days', 'Loss Label', 'Grades', 'Organic', 'Active'];
+  await snap(sheetHtml('Cooperative Manager', pcols, pick('PRODUCTS', pcols), 'Product Types', tabs,
+    { widths: [90, 175, 60, 65, 75, 140, 85, 115, 105, 140, 65, 60], minRows: 8, hl: (i, j) => j === 2 || j === 4 }), '29-sheet-products', 360);
+
+  const hcols = ['Harvest ID', 'Harvest Date', 'Batch ID', 'Member Name', 'Product', 'Units Removed', 'Output Qty', 'Sale Unit', 'Grade', 'For Sale', 'Notes'];
+  await snap(sheetHtml('Cooperative Manager', hcols, pick('HARVESTS', hcols), 'Harvests', tabs,
+    { widths: [140, 100, 115, 170, 85, 105, 85, 70, 80, 70, 230], minRows: 6, hl: (i, j) => j === 9 }), '31-sheet-harvests', 330);
   await page.close();
 }
 
-module.exports = { render };
+/** The App Texts tab while some of the office's own wording is filled in (called by tests/e2e.js). */
+async function renderTexts(browser, g, outDir) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 470 }, deviceScaleFactor: 2 });
+  const all = g.readTable_(g.TABS.TEXTS);
+  const own = all.filter((r) => r['Your Text']);
+  const show = all.slice(0, 3).concat(own).concat(all.filter((r) => /^srv_wrong$|^start_qty$/.test(r.Key)));
+  const rows = show.map((r) => [r.Key, r.English, r['Your Text']]);
+  await page.setContent(sheetHtml('Cooperative Manager', ['Key', 'English', 'Your Text'], rows, 'App Texts', TAB_NAMES,
+    { widths: [170, 520, 330], hl: (i, j) => j === 2 && rows[i][2] }));
+  await page.screenshot({ path: path.join(outDir, '30-sheet-texts.png') });
+  await page.close();
+}
+
+module.exports = { render, renderTexts };
