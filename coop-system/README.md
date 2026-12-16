@@ -1,0 +1,51 @@
+# Coop System
+
+A savings and loans system for cooperatives, built on Google Sheets and Google Apps Script. Any group can make its own copy and run it: members apply and sign on their phone, staff approve them, and every member can see their savings and loan limit at any time.
+
+Version 0.1.0, Sprint 1 of 5.
+
+## What Sprint 1 does
+
+- **Setup in one click:** builds every tab of the Sheet, the Settings, a private Drive folder for records, and the first manager.
+- **Membership application on the phone:** four steps, then the applicant reads the full agreement with their own details filled in, ticks five consents (including follow-up if they do not pay and deduction from savings), types their name, draws their signature and confirms a one-time code sent to their email.
+- **Signed records:** each application is saved as a PDF with the drawn signature, stored in the member's own Drive folder, and emailed to the applicant and the office.
+- **Staff page:** staff log in with their own ID and PIN. Managers approve or reject applications. Approval issues a member ID, a PIN and a personal payment code by email. Any staff member can search members and send a new PIN.
+- **Member account:** savings, free savings, loan limit and amount owed, whether they can borrow and why not, a loan calculator that shows the instalment and how much is needed from guarantors, payments and guarantees, and buttons to call, WhatsApp or email a teller.
+- **Safety:** PINs are stored only as salted hashes; logins lock after 5 wrong tries; every action is in an audit log; money tabs are protected against hand edits; text that would become a formula is cleaned.
+
+The icons are SVG drawings (`apps-script/Icons.html`). No emoji are used anywhere.
+
+## Folders
+
+| Path | Contents |
+|---|---|
+| `apps-script/` | The code to paste into Google Apps Script (8 files) |
+| `docs/DATA-DESIGN.md` | Every tab, column, status and loan rule |
+| `docs/agreements/` | Drafts of the membership, guarantor and loan agreements |
+| `tests/` | Tests that run the real code against fakes of the Google services |
+
+## Install
+
+Follow the install guide (Google Doc). In short: create a Google Sheet, open Extensions > Apps Script, add the 8 files from `apps-script/`, run `setupSystem`, then deploy as a web app (Execute as: Me, Who has access: Anyone).
+
+## Tests
+
+```
+npm test        # 35 tests: loan rules, security, full flow from setup to PIN reset
+npm run e2e     # browser test with Playwright: apply, sign, approve, log in, calculate
+```
+
+## Before going live
+
+1. Have a lawyer in your country review the three agreements in `docs/agreements/`.
+2. Register the cooperative as your country's law requires.
+3. Run a pilot with 10 to 20 members.
+
+## Next sprints
+
+| Sprint | Scope |
+|---|---|
+| 2 | Contributions, payment codes, proof-of-payment upload, verification queue, PDF receipts |
+| 3 | Loan application, guarantor requests and signing, approval, repayment schedule |
+| 4 | Repayments, reminders, follow-up ladder, monthly statements, bank matching, good record |
+| 5 | Teller work queue, tickets and booked calls, committee dashboard |

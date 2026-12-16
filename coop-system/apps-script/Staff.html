@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+  <style>
+    .tabs { display: flex; gap: 8px; margin: 0 0 16px; flex-wrap: wrap; }
+    .tabs button { background: #fff; color: var(--ink); border-color: var(--line); }
+    .tabs button.on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+    .app-card dl { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 14px; }
+    .app-card dt { color: var(--muted); }
+    .app-card dd { margin: 0; }
+    .count { background: rgba(255,255,255,.25); border-radius: 99px; padding: 0 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+<?!= include('Icons') ?>
+
+<header class="top">
+  <div class="wrap">
+    <svg class="logo"><use href="#i-logo"></use></svg>
+    <div class="name"><span id="coopName"></span><div class="sub" id="topSub">Staff</div></div>
+    <button class="ghost hidden" id="btnLogout" onclick="logout()"><svg class="icon"><use href="#i-logout"></use></svg>Log out</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="v-login">
+    <div class="card">
+      <h2><svg class="icon lg"><use href="#i-key"></use></svg>Staff log in</h2>
+      <label for="sId">Staff ID</label><input id="sId" autocomplete="username" autocapitalize="characters">
+      <label for="sPin">PIN</label><input id="sPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+      <div class="msg bad" id="loginMsg"></div>
+      <div class="actions"><button id="btnLogin" onclick="login()"><svg class="icon"><use href="#i-arrow-right"></use></svg>Log in</button></div>
+    </div>
+  </section>
+
+  <section id="v-main" class="hidden">
+    <div class="tabs">
+      <button id="tab-apps" class="on" onclick="tab('apps')"><svg class="icon"><use href="#i-file"></use></svg>Applications <span class="count" id="appCount">0</span></button>
+      <button id="tab-find" onclick="tab('find')"><svg class="icon"><use href="#i-search"></use></svg>Find a member</button>
+    </div>
+    <div class="msg" id="mainMsg"></div>
+
+    <div id="p-apps">
+      <div class="actions" style="margin:0 0 12px"><button class="ghost" onclick="loadApps()"><svg class="icon"><use href="#i-refresh"></use></svg>Refresh</button></div>
+      <div id="apps"></div>
+    </div>
+
+    <div id="p-find" class="hidden">
+      <div class="card">
+        <label for="q">Name, member ID, email, phone or payment code</label>
+        <input id="q" placeholder="At least 2 characters">
+        <div class="actions"><button id="btnFind" onclick="findMember()"><svg class="icon"><use href="#i-search"></use></svg>Search</button></div>
+      </div>
+      <div id="found"></div>
+    </div>
+  </section>
+</main>
+<footer class="foot" id="foot"></footer>
+
+<script>
+  var CFG = <?!= jsonForPage_(cfg) ?>;
+  var SID = '', SPIN = '', ME = null, APPS = [];
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function icon(n) { return '<svg class="icon"><use href="#i-' + n + '"></use></svg>'; }
+  function money(n) { return (CFG.currency ? CFG.currency + ' ' : '') + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function say(id, text, kind) { var el = $(id); if (!text) { el.className = 'msg'; el.innerHTML = ''; return; }
+    el.className = 'msg show ' + (kind || 'bad'); el.innerHTML = icon(kind === 'ok' ? 'check-circle' : 'alert') + '<span>' + esc(text) + '</span>'; }
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve) {
+      google.script.run.withSuccessHandler(resolve)
+        .withFailureHandler(function (e) { resolve({ ok: false, message: (e && e.message) || 'Connection problem. Please try again.' }); })[fn].apply(null, args);
+    });
+  }
+
+  (function init() {
+    document.documentElement.style.setProperty('--brand', CFG.color);
+    $('coopName').textContent = CFG.name;
+    $('foot').textContent = CFG.name + ' · Coop System ' + CFG.version + ' · Staff';
+    $('sPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
+    $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') findMember(); });
+  })();
+
+  function login() {
+    var id = $('sId').value.trim(), pin = $('sPin').value.trim();
+    $('btnLogin').disabled = true; say('loginMsg', '');
+    call('apiStaffLogin', id, pin).then(function (r) {
+      $('btnLogin').disabled = false;
+      if (!r.ok) { say('loginMsg', r.message); return; }
+      SID = id; SPIN = pin; ME = r.staff; $('sPin').value = '';
+      $('topSub').textContent = ME.name + ' · ' + ME.role;
+      $('v-login').classList.add('hidden'); $('v-main').classList.remove('hidden'); $('btnLogout').classList.remove('hidden');
+      loadApps();
+    });
+  }
+  function logout() { SID = SPIN = ''; ME = null; location.reload(); }
+
+  function tab(name) {
+    ['apps', 'find'].forEach(function (t) { $('tab-' + t).classList.toggle('on', t === name); $('p-' + t).classList.toggle('hidden', t !== name); });
+    say('mainMsg', '');
+  }
+
+  function loadApps() {
+    $('apps').innerHTML = '<div class="empty">Loading...</div>';
+    call('apiPendingApplications', SID, SPIN).then(function (r) {
+      if (!r.ok) { say('mainMsg', r.message); return; }
+      APPS = r.list; $('appCount').textContent = APPS.length;
+      if (!APPS.length) { $('apps').innerHTML = '<div class="empty">No applications waiting.</div>'; return; }
+      var canDecide = ME.role === 'Manager';
+      $('apps').innerHTML = APPS.map(function (a, i) {
+        return '<div class="card app-card"><h2>' + icon('user') + esc(a.name) + ' <span class="pill warn">Pending</span></h2>' +
+          '<dl><dt>Reference</dt><dd>' + esc(a.id) + '</dd><dt>Applied</dt><dd>' + esc(a.appliedAt) + '</dd>' +
+          '<dt>Email</dt><dd>' + esc(a.email) + '</dd><dt>Phone</dt><dd>' + esc(a.phone) + '</dd>' +
+          '<dt>Occupation</dt><dd>' + esc(a.occupation) + '</dd><dt>Monthly income</dt><dd>' + money(a.income) + '</dd>' +
+          '<dt>Next of kin</dt><dd>' + esc(a.kin) + '</dd><dt>Introduced by</dt><dd>' + esc(a.recruitedBy || '-') + '</dd>' +
+          '<dt>Signed agreement</dt><dd>' + esc(a.agreementId) + ' <span class="small muted">(PDF in the Records folder)</span></dd></dl>' +
+          (canDecide ? '<div class="actions"><button onclick="approve(' + i + ', this)">' + icon('check') + 'Approve</button>' +
+            '<button class="danger" onclick="reject(' + i + ', this)">' + icon('x') + 'Reject</button></div>'
+            : '<p class="small muted" style="margin-top:12px">Only a manager can approve or reject.</p>') + '</div>';
+      }).join('');
+    });
+  }
+
+  function approve(i, btn) {
+    var a = APPS[i];
+    if (!confirm('Approve ' + a.name + ' as a member? Their ID, PIN and payment code will be emailed to ' + a.email + '.')) return;
+    btn.disabled = true;
+    call('apiApproveApplication', SID, SPIN, a.id).then(function (r) { say('mainMsg', r.message, r.ok ? 'ok' : 'bad'); loadApps(); });
+  }
+  function reject(i, btn) {
+    var a = APPS[i], reason = prompt('Why is this application rejected? The applicant will receive this reason.');
+    if (reason === null) return;
+    btn.disabled = true;
+    call('apiRejectApplication', SID, SPIN, a.id, reason).then(function (r) { say('mainMsg', r.message, r.ok ? 'ok' : 'bad'); loadApps(); });
+  }
+
+  function findMember() {
+    $('btnFind').disabled = true;
+    call('apiFindMember', SID, SPIN, $('q').value).then(function (r) {
+      $('btnFind').disabled = false;
+      if (!r.ok) { say('mainMsg', r.message); return; }
+      if (!r.list.length) { $('found').innerHTML = '<div class="empty">No member found.</div>'; return; }
+      $('found').innerHTML = '<div class="card"><table class="list"><tr><th>Name</th><th>Member ID</th><th>Code</th><th>Status</th><th></th></tr>' +
+        r.list.map(function (m) {
+          var cls = m.status === 'Active' ? 'ok' : m.status === 'Pending' ? 'warn' : 'bad';
+          return '<tr><td>' + esc(m.name) + '<div class="small muted">' + esc(m.email) + ' · ' + esc(m.phone) + '</div></td><td>' + esc(m.id) +
+            '</td><td>' + esc(m.paymentCode) + '</td><td><span class="pill ' + cls + '">' + esc(m.status) + '</span></td><td>' +
+            (m.status === 'Active' ? '<button class="ghost" data-id="' + esc(m.id) + '" data-name="' + esc(m.name) + '" onclick="resetPin(this)">' + icon('key') + 'New PIN</button>' : '') +
+            '</td></tr>'; }).join('') + '</table></div>';
+    });
+  }
+  function resetPin(btn) {
+    if (!confirm('Send a new PIN to ' + btn.dataset.name + '? Their old PIN will stop working.')) return;
+    btn.disabled = true;
+    call('apiResetMemberPin', SID, SPIN, btn.dataset.id).then(function (r) { btn.disabled = false; say('mainMsg', r.message, r.ok ? 'ok' : 'bad'); });
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+</head>
+<body>
+<?!= include('Icons') ?>
+
+<header class="top">
+  <div class="wrap">
+    <svg class="logo"><use href="#i-logo"></use></svg>
+    <div class="name"><span id="coopName"></span><div class="sub" id="topSub">Members</div></div>
+    <button class="ghost hidden" id="btnLogout" onclick="logout()"><svg class="icon"><use href="#i-logout"></use></svg>Log out</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ HOME ============ -->
+  <section id="v-home">
+    <div class="card">
+      <h2><svg class="icon lg"><use href="#i-lock"></use></svg>Log in to my account</h2>
+      <label for="loginId">Member ID</label>
+      <input id="loginId" autocomplete="username" autocapitalize="characters" placeholder="MEM-20261216-101500">
+      <label for="loginPin">PIN</label>
+      <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="6 digits">
+      <div class="msg bad" id="loginMsg"></div>
+      <div class="actions"><button id="btnLogin" onclick="login()"><svg class="icon"><use href="#i-arrow-right"></use></svg>Log in</button></div>
+      <p class="small muted" style="margin-top:12px">Lost your PIN? Ask a teller for a new one. Nobody from the cooperative will ever ask you for your PIN.</p>
+    </div>
+    <div class="card">
+      <h2><svg class="icon lg"><use href="#i-users"></use></svg>Become a member</h2>
+      <p>Save together, borrow fairly. Apply in about 10 minutes and sign on your phone.</p>
+      <div class="actions"><button class="ghost" onclick="startApply()"><svg class="icon"><use href="#i-pen"></use></svg>Apply to join</button></div>
+    </div>
+    <div class="card" id="helpCardHome"></div>
+  </section>
+
+  <!-- ============ APPLY ============ -->
+  <section id="v-apply" class="hidden">
+    <div class="steps" id="steps"><span></span><span></span><span></span><span></span></div>
+
+    <div class="card" data-step="1">
+      <h2><svg class="icon lg"><use href="#i-user"></use></svg>Step 1 of 4: Your details</h2>
+      <label for="f_fullName">Full name (as on your ID)</label><input id="f_fullName" autocomplete="name">
+      <div class="row2">
+        <div><label for="f_dob">Date of birth</label><input id="f_dob" type="date"></div>
+        <div><label for="f_nationalId">National ID number</label><input id="f_nationalId"></div>
+      </div>
+      <div class="row2">
+        <div><label for="f_phone">Phone</label><input id="f_phone" type="tel" autocomplete="tel"></div>
+        <div><label for="f_email">Email</label><input id="f_email" type="email" autocomplete="email"></div>
+      </div>
+      <label for="f_address">Address</label><input id="f_address" autocomplete="street-address">
+    </div>
+
+    <div class="card hidden" data-step="2">
+      <h2><svg class="icon lg"><use href="#i-wallet"></use></svg>Step 2 of 4: Work and next of kin</h2>
+      <div class="row2">
+        <div><label for="f_occupation">Occupation</label><input id="f_occupation"></div>
+        <div><label for="f_income">Monthly income (<span class="cur"></span>)</label><input id="f_income" inputmode="decimal"></div>
+      </div>
+      <p class="small muted" style="margin-top:6px">Your income is used only to check that loan repayments are affordable for you.</p>
+      <div class="row2">
+        <div><label for="f_kin">Next of kin</label><input id="f_kin"></div>
+        <div><label for="f_kinPhone">Next of kin phone</label><input id="f_kinPhone" type="tel"></div>
+      </div>
+      <label for="f_recruitedBy">Introduced by (member ID or name, optional)</label><input id="f_recruitedBy">
+    </div>
+
+    <div class="card hidden" data-step="3">
+      <h2><svg class="icon lg"><use href="#i-file"></use></svg>Step 3 of 4: Read the agreement</h2>
+      <p>Please read the whole agreement. It includes the rules on guarantors and on follow-up if a payment is missed.</p>
+      <div class="agree-scroll" id="agreementBox"><p class="muted">Loading the agreement...</p></div>
+      <h3>Tick each one to agree</h3>
+      <div id="consentBox"></div>
+    </div>
+
+    <div class="card hidden" data-step="4">
+      <h2><svg class="icon lg"><use href="#i-pen"></use></svg>Step 4 of 4: Sign</h2>
+      <label for="f_signedName">Type your full name to sign</label><input id="f_signedName" autocomplete="off">
+      <label>Draw your signature</label>
+      <div class="sigbox"><canvas id="sig"></canvas><div class="hint">Sign above this line with your finger or mouse</div></div>
+      <div class="actions" style="margin-top:8px"><button class="ghost" type="button" onclick="clearSig()"><svg class="icon"><use href="#i-refresh"></use></svg>Clear signature</button></div>
+      <h3><svg class="icon"><use href="#i-mail"></use></svg> Confirm your email</h3>
+      <p class="small muted">We send a 6-digit code to <b id="codeEmail"></b>. Entering it proves the signature is yours.</p>
+      <div class="row2">
+        <div><button class="ghost" type="button" id="btnCode" onclick="sendCode()" style="width:100%;margin-top:4px">Send me the code</button></div>
+        <div><input id="f_code" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code"></div>
+      </div>
+      <div class="msg info" id="codeMsg"></div>
+    </div>
+
+    <div class="msg bad" id="applyMsg"></div>
+    <div class="actions">
+      <button class="ghost" id="btnBack" onclick="stepBack()"><svg class="icon"><use href="#i-arrow-left"></use></svg>Back</button>
+      <button id="btnNext" onclick="stepNext()">Next<svg class="icon"><use href="#i-arrow-right"></use></svg></button>
+    </div>
+  </section>
+
+  <!-- ============ SUBMITTED ============ -->
+  <section id="v-done" class="hidden">
+    <div class="card">
+      <h2 style="color:var(--ok)"><svg class="icon lg"><use href="#i-check-circle"></use></svg>Application received</h2>
+      <p>Thank you. Your signed application has been saved and a copy has been emailed to you.</p>
+      <p class="muted small">Application reference</p>
+      <p class="big-ref" id="doneRef"></p>
+      <p>A manager will review it. Once it is approved, you will receive your member ID, PIN and personal payment code by email.</p>
+      <div class="actions"><button class="ghost" onclick="show('home')"><svg class="icon"><use href="#i-home"></use></svg>Back to start</button></div>
+    </div>
+  </section>
+
+  <!-- ============ ACCOUNT ============ -->
+  <section id="v-account" class="hidden">
+    <h1 id="accName"></h1>
+    <p class="muted small" id="accMeta"></p>
+    <div class="grid four" style="margin-bottom:16px">
+      <div class="tile"><div class="label"><svg class="icon"><use href="#i-coins"></use></svg>My savings <span class="cur"></span></div><div class="value" id="tSavings"></div></div>
+      <div class="tile"><div class="label"><svg class="icon"><use href="#i-wallet"></use></svg>Free savings <span class="cur"></span></div><div class="value" id="tFree"></div></div>
+      <div class="tile"><div class="label"><svg class="icon"><use href="#i-shield"></use></svg>Loan limit <span class="cur"></span></div><div class="value" id="tLimit"></div></div>
+      <div class="tile"><div class="label"><svg class="icon"><use href="#i-receipt"></use></svg>I owe <span class="cur"></span></div><div class="value" id="tOwed"></div></div>
+    </div>
+
+    <div class="card" id="eligCard"></div>
+
+    <div class="card">
+      <h2><svg class="icon lg"><use href="#i-calc"></use></svg>Loan calculator</h2>
+      <div class="row2">
+        <div><label for="cAmount">Amount (<span class="cur"></span>)</label><input id="cAmount" inputmode="decimal"></div>
+        <div><label for="cMonths">Months</label><input id="cMonths" inputmode="numeric"></div>
+      </div>
+      <div class="actions"><button id="btnCalc" onclick="calc()"><svg class="icon"><use href="#i-calc"></use></svg>Calculate</button></div>
+      <div id="calcOut"></div>
+    </div>
+
+    <div class="card">
+      <h2><svg class="icon lg"><use href="#i-receipt"></use></svg>My payments</h2>
+      <div id="payments"></div>
+    </div>
+
+    <div class="card">
+      <h2><svg class="icon lg"><use href="#i-shield"></use></svg>Loans I guarantee</h2>
+      <div id="pledges"></div>
+    </div>
+
+    <div class="card" id="helpCardAcc"></div>
+  </section>
+</main>
+<footer class="foot" id="foot"></footer>
+
+<script>
+  var CFG = <?!= jsonForPage_(cfg) ?>;
+  var ID = '', PIN = '';          // memory only, gone when the tab closes
+  var step = 1, consents = [], sigHasInk = false;
+
+  // ---------- small helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function num(n) { return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function money(n) { return (CFG.currency ? CFG.currency + ' ' : '') + Number(n || 0).toLocaleString(undefined,
+    { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function icon(name, cls) { return '<svg class="icon ' + (cls || '') + '"><use href="#i-' + name + '"></use></svg>'; }
+  function say(id, text, kind) { var el = $(id); if (!text) { el.className = 'msg'; el.innerHTML = ''; return; }
+    el.className = 'msg show ' + (kind || 'bad'); el.innerHTML = icon(kind === 'ok' ? 'check-circle' : kind === 'info' ? 'mail' : 'alert') + '<span>' + esc(text) + '</span>'; }
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve) {
+      google.script.run.withSuccessHandler(resolve)
+        .withFailureHandler(function (e) { resolve({ ok: false, message: (e && e.message) || 'Connection problem. Please try again.' }); })[fn].apply(null, args);
+    });
+  }
+  function busy(btn, on) { if (btn) btn.disabled = !!on; }
+  function show(view) {
+    ['home', 'apply', 'done', 'account'].forEach(function (v) { $('v-' + v).classList.toggle('hidden', v !== view); });
+    $('btnLogout').classList.toggle('hidden', view !== 'account');
+    window.scrollTo(0, 0);
+  }
+  function helpHtml() {
+    var b = [];
+    if (CFG.phone) b.push('<a class="btn ghost" href="tel:' + esc(CFG.phone) + '">' + icon('phone') + 'Call a teller</a>');
+    if (CFG.whatsapp) b.push('<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/' + esc(CFG.whatsapp) +
+      '?text=' + encodeURIComponent('Hello, I need help with my account' + (ID ? ' (' + ID + ')' : '') + '.') + '">' + icon('chat') + 'WhatsApp</a>');
+    if (CFG.email) b.push('<a class="btn ghost" href="mailto:' + esc(CFG.email) + '">' + icon('mail') + 'Email us</a>');
+    if (!b.length) return '<h2>' + icon('phone', 'lg') + 'Need help?</h2><p class="muted">Please visit the office.</p>';
+    return '<h2>' + icon('phone', 'lg') + 'Need help?</h2><div class="help">' + b.join('') + '</div>';
+  }
+
+  // ---------- start ----------
+  (function init() {
+    document.documentElement.style.setProperty('--brand', CFG.color);
+    $('coopName').textContent = CFG.name;
+    document.querySelectorAll('.cur').forEach(function (el) { el.textContent = CFG.currency; });
+    $('helpCardHome').innerHTML = helpHtml();
+    $('foot').textContent = CFG.name + ' · Coop System ' + CFG.version;
+    if (CFG.ref) $('f_recruitedBy').value = CFG.ref;
+    $('loginPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
+    setupSig();
+    if (CFG.page === 'apply') startApply(); else show('home');
+  })();
+
+  // ---------- login and account ----------
+  function login() {
+    var id = $('loginId').value.trim(), pin = $('loginPin').value.trim();
+    say('loginMsg', '');
+    if (!id || !pin) { say('loginMsg', 'Enter both your ID and PIN.'); return; }
+    busy($('btnLogin'), true);
+    call('apiLogin', id, pin).then(function (r) {
+      busy($('btnLogin'), false);
+      if (!r.ok) { say('loginMsg', r.message); return; }
+      ID = id; PIN = pin; $('loginPin').value = '';
+      renderAccount(r.account); show('account');
+    });
+  }
+  function logout() { ID = ''; PIN = ''; $('calcOut').innerHTML = ''; show('home'); }
+
+  function renderAccount(a) {
+    $('topSub').textContent = 'My account';
+    $('accName').textContent = a.name;
+    $('accMeta').innerHTML = 'Member ID <b>' + esc(a.id) + '</b> &middot; Payment code <b>' + esc(a.paymentCode) +
+      '</b> &middot; Member since ' + esc(a.joined) + ' (' + a.monthsIn + ' months)';
+    $('tSavings').textContent = num(a.savings);
+    $('tFree').textContent = num(a.freeSavings);
+    $('tLimit').textContent = num(a.limit);
+    $('tOwed').textContent = num(a.owed);
+    if (a.canBorrow) {
+      $('eligCard').innerHTML = '<h2 style="color:var(--ok)">' + icon('check-circle', 'lg') + 'You can apply for a loan</h2>' +
+        '<p>Up to <b>' + money(a.limit) + '</b>. Use the calculator below to see your monthly instalment and how much you need from guarantors.</p>';
+    } else {
+      $('eligCard').innerHTML = '<h2>' + icon('clock', 'lg') + 'Not yet able to borrow</h2>' +
+        a.blockers.map(function (b) { return '<div class="reason">' + icon('alert') + '<span>' + esc(b) + '</span></div>'; }).join('') +
+        '<p class="small muted" style="margin-top:8px">You can still use the calculator to plan ahead.</p>';
+    }
+    $('payments').innerHTML = a.payments.length ? '<table class="list"><tr><th>Date</th><th>Type</th><th class="num">' + esc(CFG.currency) + '</th><th>Status</th></tr>' +
+      a.payments.map(function (p) {
+        var cls = p.status === 'Verified' ? 'ok' : p.status === 'Rejected' ? 'bad' : 'warn';
+        return '<tr><td class="nowrap">' + esc(p.date) + '</td><td>' + esc(p.type) + '</td><td class="num nowrap">' + num(p.amount) + '</td><td><span class="pill ' + cls + '">' +
+          esc(p.status) + '</span>' + (p.receipt ? '<div class="small muted nowrap">Receipt ' + esc(p.receipt) + '</div>' : '') + '</td></tr>'; }).join('') + '</table>'
+      : '<div class="empty">No payments yet. Use your payment code <b>' + esc(a.paymentCode) + '</b> as the reference when you pay.</div>';
+    $('pledges').innerHTML = a.pledges.length ? '<table class="list"><tr><th>Loan</th><th class="num">My pledge (' + esc(CFG.currency) + ')</th><th>Status</th></tr>' +
+      a.pledges.map(function (g) { return '<tr><td>' + esc(g.loanId) + '</td><td class="num nowrap">' + num(g.amount) + '</td><td><span class="pill">' +
+        esc(g.status) + '</span></td></tr>'; }).join('') + '</table>'
+      : '<div class="empty">You are not guaranteeing any loans.</div>';
+    $('helpCardAcc').innerHTML = helpHtml();
+  }
+
+  function calc() {
+    var amount = Number(String($('cAmount').value).replace(/[^\d.]/g, '')), months = parseInt($('cMonths').value, 10);
+    busy($('btnCalc'), true);
+    call('apiCheckLoan', ID, PIN, amount, months).then(function (r) {
+      busy($('btnCalc'), false);
+      if (!r.ok) { $('calcOut').innerHTML = '<div class="msg show bad">' + icon('alert') + '<span>' + esc(r.message) + '</span></div>'; return; }
+      var x = r.result;
+      var rows = [['Monthly instalment', money(x.instalment)], ['Total to repay', money(x.totalRepayable)],
+        ['Interest', (x.rate * 100).toFixed(2).replace(/\.?0+$/, '') + '% per month on the reducing balance'],
+        ['Covered by my free savings', money(x.selfCover)], ['Needed from guarantors', money(x.guaranteeRequired) +
+          (x.guaranteeRequired > 0 ? ' (up to ' + x.maxGuarantors + ' guarantors)' : '')]];
+      var html = '<table class="list" style="margin-top:14px">' + rows.map(function (r) {
+        return '<tr><td>' + r[0] + '</td><td class="num"><b>' + esc(r[1]) + '</b></td></tr>'; }).join('') + '</table>';
+      if (x.reasons.length) html += '<h3>Why this loan is not possible yet</h3>' + x.reasons.map(function (b) {
+        return '<div class="reason">' + icon('alert') + '<span>' + esc(b) + '</span></div>'; }).join('');
+      else html += '<div class="msg show ok">' + icon('check-circle') + '<span>This loan fits the rules. Loan applications open in the next update of the app.</span></div>';
+      $('calcOut').innerHTML = html;
+    });
+  }
+
+  // ---------- application ----------
+  var FIELDS = { 1: ['fullName', 'dob', 'nationalId', 'phone', 'email', 'address'], 2: ['occupation', 'income', 'kin', 'kinPhone'] };
+  var ALL = ['fullName', 'dob', 'nationalId', 'phone', 'email', 'address', 'occupation', 'income', 'kin', 'kinPhone', 'recruitedBy'];
+  function formData() { var f = {}; ALL.forEach(function (k) { f[k] = $('f_' + k).value.trim(); }); return f; }
+
+  function startApply() { step = 1; renderStep(); show('apply'); $('topSub').textContent = 'Membership application'; }
+  function renderStep() {
+    document.querySelectorAll('[data-step]').forEach(function (el) { el.classList.toggle('hidden', Number(el.dataset.step) !== step); });
+    document.querySelectorAll('#steps span').forEach(function (el, i) { el.classList.toggle('on', i < step); });
+    $('btnBack').textContent = ''; $('btnBack').innerHTML = icon('arrow-left') + (step === 1 ? 'Cancel' : 'Back');
+    $('btnNext').innerHTML = step === 4 ? icon('pen') + 'Sign and submit' : 'Next' + icon('arrow-right');
+    say('applyMsg', '');
+    if (step === 4) { $('codeEmail').textContent = $('f_email').value.trim(); setTimeout(sizeSig, 0); }
+    window.scrollTo(0, 0);
+  }
+  function stepBack() { if (step === 1) { show('home'); $('topSub').textContent = 'Members'; return; } step--; renderStep(); }
+
+  function stepNext() {
+    var f = formData();
+    if (FIELDS[step]) {
+      var missing = FIELDS[step].filter(function (k) { return !f[k]; });
+      if (missing.length) { say('applyMsg', 'Please fill in every field on this page.'); $('f_' + missing[0]).focus(); return; }
+      if (step === 1 && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(f.email)) { say('applyMsg', 'Please enter a valid email address.'); return; }
+      if (step === 2 && !(Number(f.income.replace(/[^\d.]/g, '')) >= 0 && /\d/.test(f.income))) { say('applyMsg', 'Monthly income must be a number.'); return; }
+    }
+    if (step === 2) { loadAgreement(f); step = 3; renderStep(); return; }
+    if (step === 3) {
+      var unticked = consents.filter(function (c) { return !$('c_' + c[0]).checked; });
+      if (!consents.length) { say('applyMsg', 'The agreement is still loading.'); return; }
+      if (unticked.length) { say('applyMsg', 'Please tick every box. All of them are needed to become a member.'); return; }
+      step = 4; renderStep(); return;
+    }
+    if (step === 4) { submit(); return; }
+    step++; renderStep();
+  }
+
+  function loadAgreement(f) {
+    $('agreementBox').innerHTML = '<p class="muted">Loading the agreement...</p>'; consents = []; $('consentBox').innerHTML = '';
+    call('apiPreviewAgreement', f).then(function (r) {
+      if (!r.ok) { say('applyMsg', r.message); step = 2; renderStep(); return; }
+      $('agreementBox').innerHTML = r.html;
+      consents = r.consents;
+      $('consentBox').innerHTML = consents.map(function (c) {
+        return '<label class="check"><input type="checkbox" id="c_' + esc(c[0]) + '" onchange="say(\'applyMsg\', \'\')"><span>' + esc(c[1]) + '</span></label>'; }).join('');
+    });
+  }
+
+  function sendCode() {
+    busy($('btnCode'), true);
+    call('apiSendCode', $('f_email').value.trim()).then(function (r) {
+      busy($('btnCode'), false);
+      say('codeMsg', r.message, r.ok ? 'info' : 'bad');
+      if (r.ok) { $('btnCode').textContent = 'Send a new code'; $('f_code').focus(); }
+    });
+  }
+
+  function submit() {
+    var f = formData();
+    var signedName = $('f_signedName').value.trim(), code = $('f_code').value.trim();
+    if (signedName.toLowerCase() !== f.fullName.toLowerCase()) { say('applyMsg', 'Type your full name exactly as in step 1: ' + f.fullName); return; }
+    if (!sigHasInk) { say('applyMsg', 'Please draw your signature in the box.'); return; }
+    if (!/^\d{6}$/.test(code)) { say('applyMsg', 'Enter the 6-digit code we emailed you. Press "Send me the code" first.'); return; }
+    f.signedName = signedName; f.code = code; f.signature = sigData(); f.consents = {};
+    consents.forEach(function (c) { f.consents[c[0]] = $('c_' + c[0]).checked; });
+    busy($('btnNext'), true); busy($('btnBack'), true);
+    $('btnNext').innerHTML = icon('clock') + 'Saving your signed application...';
+    call('apiSubmitApplication', f).then(function (r) {
+      busy($('btnNext'), false); busy($('btnBack'), false); renderStep();
+      if (!r.ok) { say('applyMsg', r.message); return; }
+      $('doneRef').textContent = r.reference;
+      ALL.concat(['signedName', 'code']).forEach(function (k) { $('f_' + k).value = ''; });
+      clearSig(); show('done');
+    });
+  }
+
+  // ---------- signature pad ----------
+  var cv, cx, drawing = false, last = null;
+  function setupSig() {
+    cv = $('sig'); cx = cv.getContext('2d');
+    cv.addEventListener('pointerdown', function (e) { drawing = true; last = pt(e); cv.setPointerCapture(e.pointerId); dot(last); e.preventDefault(); });
+    cv.addEventListener('pointermove', function (e) { if (!drawing) return; var p = pt(e); line(last, p); last = p; e.preventDefault(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { cv.addEventListener(t, function () { drawing = false; }); });
+    window.addEventListener('resize', sizeSig);
+  }
+  function sizeSig() {
+    var r = cv.getBoundingClientRect(); if (!r.width) return;
+    var ratio = window.devicePixelRatio || 1;
+    if (cv.width === Math.round(r.width * ratio)) return;
+    cv.width = Math.round(r.width * ratio); cv.height = Math.round(r.height * ratio);
+    cx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    cx.lineWidth = 2.4; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#0B1F4D'; cx.fillStyle = '#0B1F4D';
+    sigHasInk = false;
+  }
+  function pt(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function dot(p) { cx.beginPath(); cx.arc(p.x, p.y, 1.2, 0, Math.PI * 2); cx.fill(); }
+  function line(a, b) { cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); sigHasInk = true; }
+  function clearSig() { cx.clearRect(0, 0, cv.width, cv.height); sigHasInk = false; }
+  // Export at a fixed 600 x 180 on white, so the file stays small and prints well.
+  function sigData() {
+    var out = document.createElement('canvas'); out.width = 600; out.height = 180;
+    var o = out.getContext('2d'); o.fillStyle = '#ffffff'; o.fillRect(0, 0, 600, 180);
+    o.drawImage(cv, 0, 0, 600, 180);
+    return out.toDataURL('image/png');
+  }
+</script>
+</body>
+</html>

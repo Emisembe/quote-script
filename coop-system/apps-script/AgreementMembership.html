@@ -1,0 +1,109 @@
+<!-- Membership Application and Agreement. Rendered by renderAgreement_() for the
+     on-screen preview and for the signed PDF. Text follows docs/agreements/01-membership-application.md.
+     <?= ?> escapes every value; only the checked signature data URL uses <?!= ?>. -->
+<div class="agr">
+<style>
+  .agr { font: 12.5px/1.55 "Times New Roman", Times, serif; color: #111; }
+  .agr h1 { font-size: 19px; margin: 12px 0 2px; }
+  .agr h2 { font-size: 15px; margin: 18px 0 6px; display: block; }
+  .agr h3 { font-size: 13.5px; margin: 12px 0 4px; }
+  .agr p { margin: 0 0 7px; }
+  .agr ul { margin: 0 0 8px 18px; padding: 0; }
+  .agr table { border-collapse: collapse; width: 100%; margin: 4px 0 10px; }
+  .agr td { border: 1px solid #bbb; padding: 4px 7px; vertical-align: top; }
+  .agr td.k { width: 38%; color: #444; }
+  .agr .head { border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 8px; }
+  .agr .blank { color: #888; font-style: italic; }
+  .agr .sig img { height: 70px; }
+  .agr .note { font-size: 11px; color: #555; }
+</style>
+
+<div class="head">
+  <div><b><?= d.coopName ?></b></div>
+  <? if (d.coopAddress) { ?><div><?= d.coopAddress ?></div><? } ?>
+  <? if (d.coopRegNo) { ?><div>Registration number: <?= d.coopRegNo ?></div><? } ?>
+</div>
+
+<h1>Membership Application and Agreement</h1>
+<p class="note">Version <?= d.version ?><? if (d.agreementId) { ?> &middot; Agreement ID <?= d.agreementId ?><? } ?></p>
+
+<h2>Part A: Applicant details</h2>
+<table>
+  <tr><td class="k">Full name</td><td><?= d.app.fullName ?></td></tr>
+  <tr><td class="k">Date of birth</td><td><?= d.app.dob ?></td></tr>
+  <tr><td class="k">National ID number</td><td><?= d.app.nationalId ?></td></tr>
+  <tr><td class="k">Address</td><td><?= d.app.address ?></td></tr>
+  <tr><td class="k">Phone</td><td><?= d.app.phone ?></td></tr>
+  <tr><td class="k">Email</td><td><?= d.app.email ?></td></tr>
+  <tr><td class="k">Occupation</td><td><?= d.app.occupation ?></td></tr>
+  <tr><td class="k">Monthly income</td><td><?= d.currency ?> <?= money_(d.app.income) ?></td></tr>
+  <tr><td class="k">Next of kin</td><td><?= d.app.kin ?>, phone <?= d.app.kinPhone ?></td></tr>
+  <tr><td class="k">Introduced by</td><td><?= d.app.recruitedBy || '-' ?></td></tr>
+</table>
+
+<h2>Part B: What I agree to</h2>
+<p>I apply to become a member of <?= d.coopName ?> (the Cooperative). If my application is accepted, I agree to the following.</p>
+
+<h3>1. The rules of the Cooperative</h3>
+<p>1.1 I will follow the by-laws and rules of the Cooperative as they stand now and as members change them by vote.</p>
+<p>1.2 I will pay the entrance fee of <?= d.currency ?> <?= money_(d.entranceFee) ?> and save at least <?= d.currency ?> <?= money_(d.minContribution) ?> each month.</p>
+<p>1.3 I will use my personal payment code as the reference on every payment, so that the payment is credited to me.</p>
+<p>1.4 My savings belong to me. I can only withdraw the part of my savings that is not locked as security for my own loans or for loans I have guaranteed.</p>
+
+<h3>2. Loans</h3>
+<p>2.1 I may apply for a loan after <?= d.minMonths ?> months of membership. The Cooperative decides each application under its loan rules.</p>
+<p>2.2 Any loan I take is secured first by my own free savings, and for the rest by guarantors who are members of the Cooperative.</p>
+<p>2.3 I will repay every loan on the dates in my loan agreement.</p>
+
+<h3>3. Follow-up if I do not pay</h3>
+<p>3.1 If I miss a payment due to the Cooperative, I agree that the Cooperative may contact me about it by phone, WhatsApp, text message, email and letter, at the addresses and numbers I have given.</p>
+<p>3.2 I agree that the Cooperative may follow these steps, in this order, and record each step:</p>
+<ul>
+  <li>a reminder 3 days after the due date,</li>
+  <li>a call from a teller after 7 days,</li>
+  <li>a formal letter after 14 days,</li>
+  <li>informing my guarantors after 30 days,</li>
+  <li>deducting the unpaid amount from my free savings after 45 days,</li>
+  <li>recovering the remaining amount from my guarantors after 60 days, and</li>
+  <li>legal action after 90 days.</li>
+</ul>
+<p>3.3 I agree that the Cooperative may deduct any amount I owe it, including interest and reasonable costs of recovery, from my savings with the Cooperative.</p>
+<p>3.4 The Cooperative will contact me in a respectful way, at reasonable hours, and will not share my debt with anyone except my guarantors, its officers, and, if needed, a court.</p>
+
+<h3>4. Being a guarantor</h3>
+<p>4.1 If I agree to guarantee another member's loan, I will sign a separate guarantor agreement for that loan.</p>
+<p>4.2 I understand that the amount I pledge is locked until that loan is repaid, and that I may have to pay part of the loan if the borrower does not.</p>
+
+<h3>5. My information</h3>
+<p>5.1 I confirm that the information in Part A is true and complete. I will tell the Cooperative when it changes.</p>
+<p>5.2 I agree that the Cooperative may store and use my personal information to run my membership, my savings and any loans or guarantees, and to send me receipts, statements and reminders.</p>
+<p>5.3 The Cooperative will keep my information private, share it only as described in this agreement or as the law requires, and keep it for as long as the law requires after my membership ends.</p>
+
+<h3>6. Leaving the Cooperative</h3>
+<p>6.1 I may leave by giving written notice. My savings will be paid out to me within the period set in the by-laws, after deducting anything I owe and only once I am no longer a guarantor on any open loan.</p>
+<p>6.2 The Cooperative may suspend or end my membership under its by-laws, for example if I repeatedly fail to pay.</p>
+
+<h3>7. Electronic signature</h3>
+<p>7.1 I agree to sign this application electronically. I confirm that my typed name, my drawn signature and the one-time code sent to my email together are my signature, and that they have the same effect as signing on paper.</p>
+<p>7.2 I will receive a copy of this signed application by email.</p>
+
+<h2>Part C: Consents</h2>
+<table>
+  <? for (var i = 0; i < d.consents.length; i++) { ?>
+  <tr><td style="width:12%;text-align:center"><?= d.preview ? '[  ]' : 'Agreed' ?></td><td><?= d.consents[i][1] ?></td></tr>
+  <? } ?>
+</table>
+
+<h2>Part D: Signature</h2>
+<? if (d.preview) { ?>
+  <p class="blank">You sign on the next screen, after you have read this agreement and ticked every consent.</p>
+<? } else { ?>
+  <table class="sig">
+    <tr><td class="k">Signed by</td><td><?= d.signedName ?></td></tr>
+    <tr><td class="k">Signature</td><td><img src="<?!= d.signature ?>" alt="Signature"></td></tr>
+    <tr><td class="k">Date and time</td><td><?= d.signedAt ?></td></tr>
+    <tr><td class="k">Email confirmed with one-time code</td><td><?= d.emailVerified ?> (<?= d.app.email ?>)</td></tr>
+    <tr><td class="k">Application reference</td><td><?= d.memberId ?></td></tr>
+  </table>
+<? } ?>
+</div>
