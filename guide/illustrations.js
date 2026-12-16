@@ -43,13 +43,13 @@ function sheetHtml(title, headers, rows, activeTab, tabs, opts = {}) {
 function menuHtml() {
   const items = [
     ['Set up / repair sheets'], ['-'],
-    ['Members', ['Create IDs and PINs for new members', 'Email login PINs (not yet sent)', 'Reset PIN of selected member', 'Log out all phones of selected member']],
-    ['Input requests'], ['Orders', ['Create IDs for new orders and buyers', 'Share selected order among farmers', 'Cancel open shares of selected order',
-      'Mark selected order delivered (pay farmers)', 'Mark selected order paid by buyer', 'Make invoice PDF for selected order']],
-    ['Money'], ['-'], ['Recalculate batch totals'], ['Rebuild dashboard'], ['-'], ['Demo data']
+    ['Members'], ['Input requests'],
+    ['Orders', ['Create IDs for new orders and buyers', 'Share selected order among farmers', 'Cancel open shares of selected order',
+      'Mark selected order delivered (pay farmers)', 'Make invoice PDF for selected order']],
+    ['Buyer payments'], ['Money'], ['Reports'], ['-'], ['Demo data']
   ];
   const main = items.map((it) => it[0] === '-' ? '<div class="sep"></div>' :
-    `<div class="it ${it[0] === 'Orders' ? 'on' : ''}">${esc(it[0])}${it[1] || ['Input requests', 'Money', 'Demo data'].includes(it[0]) ? '<span>&#9656;</span>' : ''}</div>`).join('');
+    `<div class="it ${it[0] === 'Orders' ? 'on' : ''}">${esc(it[0])}${it[0] !== 'Set up / repair sheets' ? '<span>&#9656;</span>' : ''}</div>`).join('');
   const sub = items.find((i) => i[0] === 'Orders')[1].map((s, i) => `<div class="it ${i === 1 ? 'on2' : ''}">${esc(s)}</div>`).join('');
   return `<html><head><style>body{margin:0;font:14px Arial,sans-serif;background:#fff}
   .bar{background:#f1f3f4;border-bottom:1px solid #dadce0;padding:8px 14px;display:flex;gap:18px}.bar span{color:#444}.bar .coop{background:#e6f4ea;border-radius:4px;padding:2px 8px;color:#137333;font-weight:bold}
@@ -57,8 +57,14 @@ function menuHtml() {
   .it{padding:7px 16px;display:flex;justify-content:space-between}.it.on{background:#e8eaed}.it.on2{background:#e6f4ea;font-weight:bold}.sep{border-top:1px solid #e0e0e0;margin:5px 0}
   .note{position:absolute;right:12px;top:10px;font-size:11px;color:#888}</style></head><body>
   <div class="bar"><span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Data</span><span>Extensions</span><span class="coop">Cooperative</span></div>
-  <div class="note">Illustration of the menu the script adds</div>
+  <div class="note">Illustration of the menu the script adds (its words follow Settings &gt; Language)</div>
   <div class="m" style="left:400px">${main}</div><div class="m" style="left:662px;top:160px;width:330px">${sub}</div></body></html>`;
+}
+
+/** A PDF page (invoice or statement) as the system writes it, shown as a picture. */
+function pdfPageHtml(html) {
+  return '<html><body style="margin:0;background:#e8eaed;padding:20px"><div style="background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);width:794px;margin:0 auto">' +
+    html.replace(/^<html><body[^>]*>/, '').replace(/<\/body><\/html>$/, '') + '</div></body></html>';
 }
 
 function diagramHtml() {
@@ -70,11 +76,11 @@ function diagramHtml() {
   return `<html><body style="margin:0;background:#fff;font-family:Arial,sans-serif"><svg width="1200" height="560" xmlns="http://www.w3.org/2000/svg">
   <defs><marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
   <text x="600" y="40" text-anchor="middle" font-size="26" font-weight="bold" fill="#1b5e20">How the cooperative system fits together</text>
-  ${box(40, 110, 300, 190, 'Farmers’ Android phones', ['Member app (installed from', 'the browser, no Play Store)', 'Works offline, saves on phone', 'Sends when there is signal'], '#2e7d32')}
+  ${box(40, 110, 300, 190, 'Farmers’ Android phones', ['Members and field officers', 'Member app (no Play Store)', 'Works offline, photos, GPS', 'Sends when there is signal'], '#2e7d32')}
   ${box(450, 110, 300, 190, 'Google Apps Script', ['Web app (the API)', 'Checks ID + PIN / login token', 'Validates every record', 'Shares orders, pays farmers'], '#1565c0')}
   ${box(860, 110, 300, 190, 'Google Sheet', ['The database: Members,', 'Batches, Daily Records, Orders,', 'Allocations, Ledger ...', 'Live Dashboard tab'], '#188038')}
   ${box(40, 370, 300, 150, 'GitHub Pages (free)', ['Hosts the app files', 'index.html, app.js, config.js'], '#6a1b9a')}
-  ${box(860, 370, 300, 150, 'Cooperative office', ['Uses the Sheet + "Cooperative"', 'menu: PINs, orders, deliveries,', 'payouts, invoices (PDF)'], '#b26a00')}
+  ${box(860, 370, 300, 150, 'Cooperative office', ['Staff using the Sheet + the', '"Cooperative" menu: orders,', 'payments, payouts, PDFs'], '#b26a00')}
   ${box(450, 370, 300, 150, 'Buyers', ['Big orders the cooperative', 'fills from many farms; invoice', 'shows which farms supplied'], '#455a64')}
   ${arrow(345, 205, 445, 205, 'sync')}
   ${arrow(755, 205, 855, 205, 'read/write')}
@@ -104,8 +110,8 @@ function dashboardRows(g) {
   });
 }
 
-const TAB_NAMES = ['Dashboard', 'Members', 'Batches', 'Daily Records', 'Input Requests', 'Harvests', 'Buyers', 'Orders', 'Allocations', 'Ledger',
-  'Product Types', 'Record Fields', 'Input Catalog', 'Settings', 'App Texts'];
+const TAB_NAMES = ['Dashboard', 'Members', 'Batches', 'Daily Records', 'Input Requests', 'Harvests', 'Buyers', 'Orders', 'Allocations', 'Buyer Payments',
+  'Ledger', 'Payout List', 'Product Types', 'Record Fields', 'Input Catalog', 'Settings', 'Texts', 'Office Staff'];
 
 async function render(browser, g, outDir) {
   const tabs = TAB_NAMES;
@@ -120,9 +126,9 @@ async function render(browser, g, outDir) {
   await snap(diagramHtml(), '00-system-diagram', 560);
   await snap(menuHtml(), '20-cooperative-menu', 470);
 
-  const mcols = ['ID', 'Full Name', 'Email', 'PIN', 'Status', 'Phone', 'Location', 'Products', 'Capacity per Cycle'];
+  const mcols = ['ID', 'Full Name', 'PIN', 'Status', 'Location', 'Products', 'Role', 'Officer ID', 'Language', 'Payment Method', 'Payment Account'];
   await snap(sheetHtml('Cooperative Manager', mcols, pick('MEMBERS', mcols), 'Members', tabs,
-    { widths: [150, 190, 150, 80, 80, 100, 120, 130, 130], hl: (i, j) => j === 0 || j === 3 }), '21-sheet-members', 400);
+    { widths: [90, 215, 75, 65, 140, 130, 75, 90, 90, 120, 120], hl: (i, j) => j === 0 || j === 2 || j >= 6 }), '21-sheet-members', 400, 1360);
 
   const bcols = ['Batch ID', 'Member Name', 'Product', 'Start Date', 'Start Qty', 'Expected Ready', 'Status', 'Current Qty', 'Latest Avg Weight (kg)',
     'Losses', 'Units Removed', 'Output Harvested', 'Output For Sale', 'Output Sold'];
@@ -133,17 +139,18 @@ async function render(browser, g, outDir) {
   const recs = pick('RECORDS', rcols).slice(-12);
   await snap(sheetHtml('Cooperative Manager', rcols, recs, 'Daily Records', tabs, { widths: [100, 130, 90, 90, 120, 220, 90, 80] }), '23-sheet-records', 480);
 
-  const ocols = ['Order ID', 'Buyer Name', 'Product', 'Quantity', 'Sale Unit', 'Price per Unit', 'Order Value', 'Delivery Date', 'Status', 'Allocated Qty'];
+  const ocols = ['Order ID', 'Buyer Name', 'Product', 'Quantity', 'Sale Unit', 'Price per Unit', 'Order Value', 'Delivery Date', 'Status', 'Allocated Qty',
+    'Amount Paid', 'Balance Due', 'Payment Due'];
   await snap(sheetHtml('Cooperative Manager', ocols, pick('ORDERS', ocols), 'Orders', tabs,
-    { widths: [110, 190, 85, 80, 75, 105, 100, 110, 120, 105], minRows: 4 }), '24-sheet-orders', 270);
+    { widths: [100, 180, 85, 70, 70, 100, 95, 105, 115, 100, 100, 100, 105], minRows: 4, hl: (i, j) => j >= 10 }), '24-sheet-orders', 270, 1460);
 
   const acols = ['Allocation ID', 'Order ID', 'Member Name', 'Batch ID', 'Product', 'Source', 'Qty', 'Sale Unit', 'Est. Units', 'Price per Unit', 'Value', 'Status'];
   await snap(sheetHtml('Cooperative Manager', acols, pick('ALLOCATIONS', acols), 'Allocations', tabs,
     { widths: [150, 105, 175, 115, 85, 85, 60, 75, 80, 100, 85, 95], minRows: 6, hl: (i, j) => j === 5 || j === 11 }), '25-sheet-allocations', 330);
 
-  const lcols = ['Date', 'Member Name', 'Type', 'Reference', 'Amount', 'Notes'];
+  const lcols = ['Date', 'Member Name', 'Type', 'Reference', 'Amount', 'Notes', 'Method', 'Payment Ref'];
   await snap(sheetHtml('Cooperative Manager', lcols, pick('LEDGER', lcols), 'Ledger', tabs,
-    { widths: [100, 190, 110, 170, 90, 330], minRows: 5 }), '26-sheet-ledger', 300);
+    { widths: [100, 190, 110, 170, 90, 330, 110, 100], minRows: 5 }), '26-sheet-ledger', 300, 1300);
 
   const dh = ['Product', 'Kind', 'Sale unit', 'Active batches', 'Units on farms', 'Units ready in 30 days', 'Losses so far', 'Loss rate',
     'Harvested last 30 days', 'In store for sale', 'Open order qty', 'Already shared', 'Still to share'];
@@ -160,18 +167,34 @@ async function render(browser, g, outDir) {
   const hcols = ['Harvest ID', 'Harvest Date', 'Batch ID', 'Member Name', 'Product', 'Units Removed', 'Output Qty', 'Sale Unit', 'Grade', 'For Sale', 'Notes'];
   await snap(sheetHtml('Cooperative Manager', hcols, pick('HARVESTS', hcols), 'Harvests', tabs,
     { widths: [140, 100, 115, 170, 85, 105, 85, 70, 80, 70, 230], minRows: 6, hl: (i, j) => j === 9 }), '31-sheet-harvests', 330);
+
+  // version 3 tabs
+  const pycols = ['Payment ID', 'Date', 'Order ID', 'Buyer Name', 'Amount', 'Method', 'Reference', 'Notes'];
+  await snap(sheetHtml('Cooperative Manager', pycols, pick('PAYMENTS', pycols), 'Buyer Payments', tabs,
+    { widths: [170, 100, 110, 200, 90, 120, 110, 150], minRows: 4 }), '32-sheet-payments', 250);
+  g.preparePayoutList_();
+  const plcols = g.TABS.PAYLIST.headers;
+  const pl = pick('PAYLIST', plcols);
+  await snap(sheetHtml('Cooperative Manager', plcols, pl, 'Payout List', tabs,
+    { widths: [90, 220, 100, 130, 130, 90, 110, 110], minRows: 5, hl: (i, j) => j === 5 || j === 6 }), '33-sheet-paylist', 280);
+  const staff = [['manager@yourcoop.org', 'Cooperative manager', 'all', 'Yes', ''], ['accounts@yourcoop.org', 'Accountant', 'payments, money, reports', 'Yes', ''],
+    ['clerk@yourcoop.org', 'Sales clerk', 'orders, requests', 'Yes', ''], ['volunteer@yourcoop.org', 'Former volunteer', 'members', 'No', 'left in 2026']];
+  await snap(sheetHtml('Cooperative Manager', g.TABS.STAFF.headers, staff, 'Office Staff', tabs,
+    { widths: [220, 200, 230, 70, 180], minRows: 5, hl: (i, j) => j === 2 }), '34-sheet-staff', 260);
+  await snap(pdfPageHtml(g.makeInvoice_('DEMO-ORD0').html), '35-invoice', 900, 860);
   await page.close();
 }
 
-/** The App Texts tab while some of the office's own wording is filled in (called by tests/e2e.js). */
-async function renderTexts(browser, g, outDir) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 470 }, deviceScaleFactor: 2 });
+/** The Texts tab with one language column per language; the office's own wording is highlighted (called by tests/e2e.js). */
+async function renderTexts(browser, g, outDir, ownKeys) {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 470 }, deviceScaleFactor: 2 });
   const all = g.readTable_(g.TABS.TEXTS);
-  const own = all.filter((r) => r['Your Text']);
-  const show = all.slice(0, 3).concat(own).concat(all.filter((r) => /^srv_wrong$|^start_qty$/.test(r.Key)));
-  const rows = show.map((r) => [r.Key, r.English, r['Your Text']]);
-  await page.setContent(sheetHtml('Cooperative Manager', ['Key', 'English', 'Your Text'], rows, 'App Texts', TAB_NAMES,
-    { widths: [170, 520, 330], hl: (i, j) => j === 2 && rows[i][2] }));
+  const keys = ['app_title', 'log_in', 'tile_record'].concat(ownKeys || []).concat(['srv_wrong', 'start_qty', 'menu_allocate', 'pdf_invoice', 'mail_login_subject']);
+  const show = keys.map((k) => all.find((r) => r.Key === k)).filter(Boolean);
+  const cols = g.TABS.TEXTS.headers;
+  const rows = show.map((r) => cols.map((c) => r[c]));
+  await page.setContent(sheetHtml('Cooperative Manager', cols, rows, 'Texts', TAB_NAMES,
+    { widths: [160, 70, 380, 380, 380], hl: (i, j) => j === 3 && (ownKeys || []).includes(rows[i][0]) }));
   await page.screenshot({ path: path.join(outDir, '30-sheet-texts.png') });
   await page.close();
 }

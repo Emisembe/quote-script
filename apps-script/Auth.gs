@@ -50,7 +50,12 @@ function getMembers_() {
       phone: String(r['Phone'] || ''),
       location: String(r['Location'] || ''),
       products: String(r['Products'] || '').toUpperCase().split(/[,;\s]+/).filter(String),
-      capacity: num_(r['Capacity per Cycle'])
+      capacity: num_(r['Capacity per Cycle']),
+      role: /^o/i.test(String(r['Role'] || '').trim()) ? 'Officer' : 'Member',
+      officerIds: String(r['Officer ID'] || '').toUpperCase().split(/[,;\s]+/).filter(String),
+      language: String(r['Language'] || '').trim(),
+      payMethod: String(r['Payment Method'] || '').trim(),
+      payAccount: String(r['Payment Account'] || '').trim()
     };
   });
 }
@@ -68,7 +73,7 @@ function findMember_(id) {
  */
 function completeNewMembers_() {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) throw new Error('Another change is in progress. Please try again.');
+  if (!lock.tryLock(10000)) throw trErr_('off_busy');
   var created = 0, problems = [];
   try {
     var sh = sheet_(TABS.MEMBERS), n = sh.getLastRow() - 1, w = TABS.MEMBERS.headers.length;
@@ -85,11 +90,10 @@ function completeNewMembers_() {
       var name = plainText_(r[C('Full Name')]).replace(/\s+/g, ' ');
       if (r[C('ID')] || !name) return;
       var email = String(r[C('Email')]).trim().toLowerCase();
-      if (email && !EMAIL_RX.test(email)) { problems.push('Row ' + (i + 2) + ': "' + email + '" is not a valid email.'); return; }
+      if (email && !EMAIL_RX.test(email)) { problems.push(tr_('off_bad_email', { row: i + 2, email: email })); return; }
       var shared = /shared email/i.test(String(r[C('Notes')]));
       if (email && emails[email] && !shared) {
-        problems.push('Row ' + (i + 2) + ': ' + email + ' already belongs to ' + emails[email] +
-          '. Write "Shared email" in Notes if a household really shares it.');
+        problems.push(tr_('off_email_taken', { row: i + 2, email: email, id: emails[email] }));
         return;
       }
       var id = nextMemberId_(ids);
@@ -100,6 +104,7 @@ function completeNewMembers_() {
       r[C('PIN')] = generatePin_();
       if (!r[C('Status')]) r[C('Status')] = 'Active';
       if (!r[C('Joined')]) r[C('Joined')] = today_();
+      if (!r[C('Role')]) r[C('Role')] = 'Member';
       r[C('Products')] = String(r[C('Products')] || '').toUpperCase();
       created++;
     });
@@ -136,7 +141,7 @@ function issueToken_(memberId, device) {
   var raw = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   var days = parseInt(getSetting_('Login Days', '180'), 10) || 180;
   var now = new Date(), lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (e) { throw new Error('The server is busy. Please try again in a moment.'); }
+  try { lock.waitLock(15000); } catch (e) { throw trErr_('srv_busy'); }
   try {   // two phones logging in at the same moment must not write the same row
     appendRows_(TABS.DEVICES, [[sha256Hex_(raw), memberId, plainText_(device).slice(0, 80), now, now, addDays_(now, days), 'Active']]);
   } finally { lock.releaseLock(); }
@@ -172,7 +177,7 @@ function revokeTokens_(memberId) {
 // ---- credentials: send ONCE, one email per address ---------------------------------
 function sendCredentials_() {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(5000)) throw new Error('A send is already running.');
+  if (!lock.tryLock(5000)) throw trErr_('off_send_running');
   var sent = 0, failed = 0, left = 0, noEmail = 0;
   try {
     var sh = sheet_(TABS.MEMBERS), n = sh.getLastRow() - 1, w = TABS.MEMBERS.headers.length;
@@ -190,7 +195,7 @@ function sendCredentials_() {
     order.forEach(function (email) {
       if (Date.now() - start > 270000 || sent >= quota) { left += groups[email].length; return; }
       var people = groups[email].map(function (i) {
-        return { id: String(data[i][C('ID')]), name: data[i][C('Full Name')], pin: String(data[i][C('PIN')]) };
+        return { id: String(data[i][C('ID')]), name: data[i][C('Full Name')], pin: String(data[i][C('PIN')]), language: String(data[i][C('Language')] || '').trim() };
       });
       try {
         var em = credentialsEmail_(people);
@@ -205,37 +210,42 @@ function sendCredentials_() {
   return { sent: sent, failed: failed, left: left, noEmail: noEmail };
 }
 
+/** Login email in the language of the (first) member at that address. */
 function credentialsEmail_(people) {
+  var L = langOf_(people[0] && people[0].language), T = function (k, v) { return tr_(k, v, L); };
   var coop = getSetting_('Cooperative Name', 'Our Cooperative'), url = getSetting_('App URL', '');
-  var subject = coop + ': your login for the member app';
-  var text = 'Hello,\n\nHere ' + (people.length > 1 ? 'are the logins' : 'is your login') + ' for the ' + coop + ' member app.\n\n';
+  var many = people.length > 1;
+  var subject = T('mail_login_subject', { coop: coop });
+  var intro = T(many ? 'mail_login_intro_many' : 'mail_login_intro', { coop: coop });
+  var text = T('mail_hello') + '\n\n' + intro + '\n\n';
   var cards = '';
-  if (people.length > 1) text += 'This address is shared, so it contains ' + people.length + ' separate logins.\n\n';
+  if (many) text += T('mail_shared_address', { n: people.length }) + '\n\n';
   people.forEach(function (p) {
-    text += p.name + '\n  Member ID: ' + p.id + '\n  PIN: ' + p.pin + '\n\n';
+    text += p.name + '\n  ' + T('mail_member_id') + ': ' + p.id + '\n  ' + T('mail_pin') + ': ' + p.pin + '\n\n';
     cards += '<table role="presentation" style="border:1px solid #d6e2d0;border-radius:8px;margin:12px 0;width:100%;max-width:420px">' +
       '<tr><td style="padding:12px 16px;font-family:Arial,sans-serif">' +
       '<div style="font-size:15px;color:#333">' + escHtml_(p.name) + '</div>' +
-      '<div style="font-size:13px;color:#666;margin-top:8px">Member ID</div>' +
+      '<div style="font-size:13px;color:#666;margin-top:8px">' + escHtml_(T('mail_member_id')) + '</div>' +
       '<div style="font-family:Consolas,monospace;font-size:20px;font-weight:bold">' + escHtml_(p.id) + '</div>' +
-      '<div style="font-size:13px;color:#666;margin-top:8px">PIN</div>' +
+      '<div style="font-size:13px;color:#666;margin-top:8px">' + escHtml_(T('mail_pin')) + '</div>' +
       '<div style="font-family:Consolas,monospace;font-size:26px;font-weight:bold;letter-spacing:3px">' + escHtml_(p.pin) + '</div>' +
       '</td></tr></table>';
   });
-  if (url) text += 'Open the app: ' + url + '\n\n';
-  text += 'Keep your PIN private. We will never ask you for it. Lost your PIN? Reply to this email.\n';
+  if (url) text += T('mail_open_app') + ': ' + url + '\n\n';
+  text += T('mail_keep_private') + '\n';
   var html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#222">' +
-    '<p>Hello,</p><p>Here ' + (people.length > 1 ? 'are the logins' : 'is your login') + ' for the <b>' + escHtml_(coop) + '</b> member app.</p>' +
-    (people.length > 1 ? '<p>This address is shared, so it contains ' + people.length + ' separate logins.</p>' : '') + cards +
-    (url ? '<p><a href="' + escHtml_(url) + '" style="display:inline-block;background:#2e7d32;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none">Open the member app</a></p>' : '') +
-    '<p style="color:#666;font-size:13px">Keep your PIN private. We will never ask you for it. Lost your PIN? Reply to this email.</p></div>';
+    '<p>' + escHtml_(T('mail_hello')) + '</p><p>' + escHtml_(intro) + '</p>' +
+    (many ? '<p>' + escHtml_(T('mail_shared_address', { n: people.length })) + '</p>' : '') + cards +
+    (url ? '<p><a href="' + escHtml_(url) + '" style="display:inline-block;background:#2e7d32;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none">' +
+      escHtml_(T('mail_open_button')) + '</a></p>' : '') +
+    '<p style="color:#666;font-size:13px">' + escHtml_(T('mail_keep_private')) + '</p></div>';
   return { subject: subject, text: text, html: html };
 }
 
 /** New PIN for one member (lost or leaked). Old PIN and all logged-in phones stop working. */
 function resetPin_(id) {
   var p = findMember_(id);
-  if (!p) throw new Error('Member not found: ' + id);
+  if (!p) throw trErr_('off_member_not_found', { id: id });
   var pin = generatePin_(), sh = sheet_(TABS.MEMBERS);
   sh.getRange(p.row, col_(TABS.MEMBERS, 'PIN')).setNumberFormat('@').setValue(pin);
   sh.getRange(p.row, col_(TABS.MEMBERS, 'Credentials Sent')).setValue('');

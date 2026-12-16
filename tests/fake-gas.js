@@ -77,7 +77,8 @@ function makeRange(sh, r, c, nr, nc) {
       if (vals.length !== nr || vals.some((row) => row.length !== nc)) throw new Error(`setValues size mismatch on ${sh.name}: range ${nr}x${nc}, data ${vals.length}x${vals[0] && vals[0].length}`);
       vals.forEach((row, i) => row.forEach((v, j) => put(i, j, v))); return rg;
     },
-    setValue(v) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) put(i, j, v); return rg; }
+    setValue(v) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) put(i, j, v); return rg; },
+    clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (sh.data[r - 1 + i]) sh.data[r - 1 + i][c - 1 + j] = ''; return rg; }
   };
   ['setNumberFormat', 'setFontWeight', 'setBackground', 'setFontColor', 'setFontSize', 'setNote', 'setDataValidation', 'setHorizontalAlignment']
     .forEach((m) => { rg[m] = () => rg; });
@@ -112,13 +113,25 @@ function createGas() {
     const b = { content, type, name, getAs: (t) => blob(content, t, name), setName: (n) => { b.name = n; return b; }, getName: () => b.name };
     return b;
   };
-  const folder = {
-    getId: () => 'FOLDER1',
-    createFile(b) { const f = { getName: () => b.name, getUrl: () => 'https://drive.example/' + encodeURIComponent(b.name), getAs: () => b, html: b.content }; files.push(f); return f; }
+  const makeFolder = (id) => {
+    const f = {
+      getId: () => id,
+      createFolder: (n) => makeFolder(id + '/' + n),
+      createFile(b) {
+        const file = { getId: () => 'FILE' + files.length, getName: () => b.name, getUrl: () => 'https://drive.example/' + encodeURIComponent(b.name),
+          getAs: () => b, html: b.content, folder: id, blob: b, moveTo: () => file };
+        files.push(file); return file;
+      }
+    };
+    return f;
   };
+  const folder = makeFolder('FOLDER1');
+  const created = [];
+  let userEmail = '';
   const gas = {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss, getUi: () => ui, getActiveSheet: () => ss.active,
+      create(name) { const n = makeSpreadsheet(); n.name = name; n.getId = () => 'SS' + created.length; n.getUrl = () => 'https://sheets.example/' + created.length; created.push(n); return n; },
       newDataValidation() { const b = { requireValueInList: () => b, setAllowInvalid: () => b, build: () => ({}) }; return b; }
     },
     Utilities: {
@@ -127,15 +140,19 @@ function createGas() {
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, s) => signed(crypto.createHash('sha256').update(String(s), 'utf8').digest()),
       computeHmacSha256Signature: (s, k) => signed(crypto.createHmac('sha256', k).update(s).digest()),
-      newBlob: blob, sleep: () => {}
+      newBlob: blob, sleep: () => {},
+      base64Decode: (s) => signed(Buffer.from(s, 'base64'))
     },
-    Session: { getScriptTimeZone: () => 'UTC' },
+    Session: {
+      getScriptTimeZone: () => 'UTC',
+      getActiveUser: () => ({ getEmail: () => userEmail }), getEffectiveUser: () => ({ getEmail: () => userEmail })
+    },
     CacheService: { getScriptCache: () => ({ get: (k) => (cache.has(k) ? cache.get(k) : null), put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (props.has(k) ? props.get(k) : null), setProperty: (k, v) => props.set(k, v) }) },
     MailApp: { sendEmail: (o) => mail.push(o), getRemainingDailyQuota: () => 100 },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ content: s, setMimeType() { return this; } }) },
-    DriveApp: { createFolder: () => folder, getFolderById: () => folder },
+    DriveApp: { createFolder: () => folder, getFolderById: (id) => (id === 'FOLDER1' ? folder : makeFolder(id)), getFileById: () => ({ moveTo: () => null }) },
     console
   };
   const ctx = vm.createContext(gas);
@@ -146,6 +163,7 @@ function createGas() {
     vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
   });
   // helpers for tests
+  ctx.__created = created; ctx.__user = (e) => { userEmail = e; };
   ctx.__ss = ss; ctx.__mail = mail; ctx.__alerts = alerts; ctx.__files = files; ctx.__cache = cache;
   ctx.__select = (tabName, rows) => { const sh = ss.getSheetByName(tabName); sh.selection = rows.map((r) => [r, 1]); ss.active = sh; };
   ctx.__prompt = (button, text) => { promptAnswer = { button, text }; };

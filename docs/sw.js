@@ -1,6 +1,6 @@
 // Offline support: keeps the app itself on the phone so it opens without signal.
 // Farm records are kept in the phone's storage by app.js and sent when online.
-const CACHE = 'coop-app-v2';
+const CACHE = 'coop-app-v3';
 const SHELL = ['./', './index.html', './app.js', './styles.css', './config.js', './texts.js', './manifest.webmanifest',
                './icons/icon-192.png', './icons/icon-512.png'];
 

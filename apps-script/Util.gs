@@ -65,6 +65,7 @@ var SETTINGS_CACHE_ = null;
 function settings_() {
   if (SETTINGS_CACHE_) return SETTINGS_CACHE_;
   var out = {};
+  if (!ss_().getSheetByName(TABS.SETTINGS.name)) return out;   // first setup: defaults until the tab exists
   readTable_(TABS.SETTINGS).forEach(function (r) { out[String(r.Key).trim()] = r.Value; });
   SETTINGS_CACHE_ = out;
   return out;
@@ -144,29 +145,73 @@ function escHtml_(s) {
 
 function yes_(v) { return /^(y|yes|true|1|ja)$/i.test(String(v).trim()); }
 
-// ---- app texts (wording the office can change in the "App Texts" tab) ---------------
+// ---- texts and languages (Texts tab: one column per language) ---------------------------
 var TEXTS_CACHE_ = null;
-/** Your Text overrides from the App Texts tab: {key: text}. Empty when the tab is missing. */
-function textOverrides_() {
+/** {language: {key: text}} from the Texts tab, every column after "Used In" (office-added languages included). */
+function textTable_() {
   if (TEXTS_CACHE_) return TEXTS_CACHE_;
   var out = {};
   try {
-    readTable_(TABS.TEXTS).forEach(function (r) {
-      var k = String(r['Key']).trim(), t = String(r['Your Text'] === null || r['Your Text'] === undefined ? '' : r['Your Text']).trim();
-      if (k && t) out[k] = t;
-    });
-  } catch (e) { /* tab not set up yet: English defaults */ }
+    var sh = sheet_(TABS.TEXTS), n = sh.getLastRow() - 1, w = sh.getLastColumn();
+    if (n > 0 && w > 2) {
+      var vals = sh.getRange(1, 1, n + 1, w).getValues(), head = vals[0];
+      for (var c = 2; c < w; c++) {
+        var lang = String(head[c] || '').trim();
+        if (!lang) continue;
+        var m = out[lang] = {};
+        for (var r = 1; r <= n; r++) {
+          var k = String(vals[r][0]).trim(), t = vals[r][c];
+          if (k && t !== '' && t !== null && t !== undefined) m[k] = String(t);
+        }
+      }
+    }
+  } catch (e) { /* tab not set up yet: built-in texts */ }
   TEXTS_CACHE_ = out;
   return out;
 }
-/** Text for a key with {placeholders} filled: Your Text, else the English default, else the key. */
-function tr_(key, vars) {
-  var t = textOverrides_()[key] || (typeof DEFAULT_APP_TEXTS !== 'undefined' && DEFAULT_APP_TEXTS[key]) || key;
+var REQUEST_LANG_ = '';   // language of the member a phone request is for (set by the API)
+/** A person's own language when given, else the phone user's, else the cooperative's (Settings > Language). */
+function langOf_(personLang) {
+  var l = String(personLang || '').trim() || REQUEST_LANG_ || String(getSetting_('Language', 'English')).trim();
+  return l || 'English';
+}
+/** The cooperative's own language: for what is written into the Sheet. */
+function officeLang_() { return String(getSetting_('Language', 'English')).trim() || 'English'; }
+/** Text for a key in a language, {placeholders} filled: Texts tab, then built-in translation, then English. */
+function tr_(key, vars, lang) {
+  lang = langOf_(lang);
+  var tab = textTable_(), t;
+  if (tab[lang] && tab[lang][key] !== undefined) t = tab[lang][key];
+  else if (typeof TEXT_TRANSLATIONS !== 'undefined' && TEXT_TRANSLATIONS[lang] && TEXT_TRANSLATIONS[lang][key] !== undefined) t = TEXT_TRANSLATIONS[lang][key];
+  else if (tab.English && tab.English[key] !== undefined) t = tab.English[key];
+  else t = (typeof DEFAULT_APP_TEXTS !== 'undefined' && DEFAULT_APP_TEXTS[key]) || key;
   return String(t).replace(/\{(\w+)\}/g, function (m, k) {
     return vars && vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m;
   });
 }
 /** Error with a translated message. */
-function trErr_(key, vars) { return new Error(tr_(key, vars)); }
+function trErr_(key, vars, lang) { return new Error(tr_(key, vars, lang)); }
+/** Every phone text in one language (sent to phones; the phone falls back to its own English copy). */
+function phoneTexts_(lang) {
+  var out = {};
+  Object.keys(DEFAULT_APP_TEXTS).forEach(function (k) {
+    if (TEXT_AREA_OF_(k) !== 'Phone') return;
+    var t = tr_(k, null, lang);
+    if (t !== DEFAULT_APP_TEXTS[k]) out[k] = t;
+  });
+  return out;
+}
+/** Where a text is used, from its key prefix. */
+function TEXT_AREA_OF_(k) {
+  if (/^menu_/.test(k)) return 'Menu';
+  if (/^(off|dash)_/.test(k)) return 'Office';
+  if (/^pdf_/.test(k)) return 'PDF';
+  if (/^mail_/.test(k)) return 'Email';
+  return 'Phone';
+}
+/** Items of a | list setting, e.g. Payment Methods. */
+function listSetting_(key, fallback) {
+  return String(getSetting_(key, fallback || '')).split('|').map(function (x) { return x.trim(); }).filter(String);
+}
 
 function isKgUnit_(u) { return /^(kg|kgs|kilo|kilos|kilogram|kilograms|kilogramme|kilogrammes)$/i.test(String(u || '').trim()); }

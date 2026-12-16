@@ -1,7 +1,8 @@
 // Every text the member app shows, in English. This file is the one source:
-// the Sheet's "App Texts" tab is filled from it (run: node tools/sync-texts.js),
-// and anything typed in that tab's "Your Text" column replaces the English
-// on every phone at its next sync. Words in {braces} are filled in by the app.
+// the Sheet's "Texts" tab is filled from it (run: node tools/sync-texts.js).
+// Kiswahili and French are in texts/sw.js and texts/fr.js. Anything the office
+// types in the Texts tab replaces these on every phone at its next sync.
+// Words in {braces} are filled in by the app: keep them as they are.
 window.COOP_TEXTS = {
   app_title: 'Cooperative Member App',
   login_sub: 'Log in with the member ID and PIN from the cooperative office.',
@@ -206,5 +207,37 @@ window.COOP_TEXTS = {
   ledger_Input_charge: 'Input charge',
   ledger_Payout: 'Payout',
   default_loss_label: 'Losses',
-  from_daily_record: 'From the daily record'
+  from_daily_record: 'From the daily record',
+
+  // Language of dates on the phone (en, sw, fr, ... ; any language code the phone knows)
+  locale: 'en',
+  notes: 'Notes',
+  location: 'Location',
+  photo: 'Photo',
+  no_products: 'No products are set up for this member. Ask the office (Members > Products).',
+  paid_by: 'Paid by {method} {account}',
+
+  // Field officers (recording for members without a smartphone)
+  working_for: 'Working for',
+  myself: 'Myself ({name})',
+  officer_hint: 'You are a field officer: choose the member you are recording for. Everything you save is recorded for that member.',
+  recording_for: 'Recording for {name}',
+
+  // Photos and location
+  photo_optional: 'Photo (optional)',
+  photo_remove: 'Remove photo',
+  photo_failed: 'This photo could not be read. Try another one.',
+  gps_getting: 'Finding the location...',
+  gps_ok: 'Location found (within {m} m).',
+  gps_none: 'No location found. The record is still saved without it.',
+  err_storage_full: 'The phone storage is full, so this was not saved. Connect to the internet to send what is waiting, or save it without a photo.',
+
+  from_expected: 'From your coming harvests',
+
+  srv_not_your_member: 'You cannot record for member {id}. Ask the office to write your ID in their "Officer ID" column.',
+  srv_bad_photo: 'The photo could not be read. Please take it again.',
+  srv_photo_too_big: 'The photo is too big. Please take it again.',
+  srv_unknown_action: 'Unknown action.',
+  srv_bad_request: 'The request could not be read.',
+  srv_missing_op: 'Missing record ID.'
 };

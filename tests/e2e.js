@@ -39,9 +39,12 @@ function prepare(g) {
   const req = g.readTable_(g.TABS.REQUESTS)[0];
   g.setRequestStatus_([req._row], 'Delivered');
   const sh = g.__ss.getSheetByName('Orders');
-  sh.getRange(sh.getLastRow() + 1, 1, 1, 14).setValues([['DEMO-ORD0', daysAgo(6), 'DEMO-BUY', 'Fresh Market Ltd (demo)', 'CHICKEN', 220, 'kg', 6.5, 1430, daysAgo(-9), 'Open', 0, 'DEMO', '']]);
+  sh.getRange(sh.getLastRow() + 1, 1, 1, 17).setValues([['DEMO-ORD0', daysAgo(6), 'DEMO-BUY', 'Fresh Market Ltd (demo)', 'CHICKEN', 220, 'kg', 6.5, 1430, daysAgo(-9), 'Open', 0, 'DEMO', '', 0, 1430, '']]);
   g.allocateOrder_('DEMO-ORD0');
+  g.recordBuyerPayment_('DEMO-ORD0', 400, 'M-Pesa', 'QK7H2', 'deposit');
   g.deliverOrder_('DEMO-ORD0');
+  g.recordBuyerPayment_('DEMO-ORD0', 500, 'Bank transfer', 'TRF-0091', '');
+  g.recordPayout_('DEMO-2', 300, 'Advance', 'Bank transfer', 'TRF-0102');
   // The big orders are shared out: farmers will see a proposed share.
   g.allocateOrder_('DEMO-ORD1');
   g.allocateOrder_('DEMO-ORD2');     // mushrooms: from produce already in store
@@ -51,7 +54,7 @@ function prepare(g) {
 (async () => {
   const { server, g } = await startServer(8799, prepare);
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const ctx = await browser.newContext({ ...devices['Pixel 7'], geolocation: { latitude: -0.30310, longitude: 36.08002, accuracy: 9 }, permissions: ['geolocation'] });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -103,10 +106,10 @@ function prepare(g) {
   const before = g.readTable_(g.TABS.RECORDS).length;
   await ctx.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await until(() => g.readTable_(g.TABS.RECORDS).length === before + 5, 'offline record synced');
+  await until(() => g.readTable_(g.TABS.RECORDS).length === before + 6, 'offline record synced (5 answers + location)');
   await page.waitForSelector('.pill.ok', { timeout: 10000 });
   const after = g.readTable_(g.TABS.RECORDS);
-  assert.equal(after.length, before + 5, 'record reached the Sheet after reconnecting');
+  assert.equal(after.length, before + 6, 'record reached the Sheet after reconnecting');
   const b1 = g.readTable_(g.TABS.BATCHES).find((b) => b['Batch ID'] === 'DEMO-B1');
   assert.equal(b1['Latest Avg Weight (kg)'], 2.05);
   await shot('05-synced');
@@ -168,10 +171,12 @@ function prepare(g) {
   await page.click('#go');
   await page.waitForSelector('.tiles');
   await page.waitForSelector('.pill.ok');
+  // Mercy's Language is Kiswahili (Members tab): the whole app is in Kiswahili for her.
   const home5 = await page.textContent('main');
-  assert.match(home5, /bags now/);
+  assert.match(home5, /bags sasa/);
   assert.match(home5, /Bags spoiled/);
-  assert.match(home5, /In store for sale: 55\.5 kg/);
+  assert.match(home5, /Ghalani kwa kuuza: 55\.5 kg/);
+  assert.match(await page.textContent('nav.bottom'), /Mwanzo/);
   await shot('12-mushroom-home');
   await page.click('.tile[data-go="#/record"]');
   await page.waitForSelector('#f_output');
@@ -189,33 +194,64 @@ function prepare(g) {
   assert.equal(b6['Current Qty'], 197);
   await page.click('.tile[data-go="#/harvest"]');
   await page.waitForSelector('#output');
-  assert.match(await page.textContent('.note'), /bags stay in the batch/);
+  assert.match(await page.textContent('.note'), /bags zinabaki kwenye kundi/);
   await shot('14-mushroom-harvest');
   await page.click(".back");
   await page.click('nav.bottom [data-go="#/orders"]');
   await page.waitForSelector('[data-alloc]');
-  assert.match(await page.textContent('.card'), /From your harvested stock/);
+  assert.match(await page.textContent('.card'), /Kutoka kwenye mavuno yako ghalani/);
   await shot('15-mushroom-order');
 
-  // 9. The office's own wording (App Texts tab, "Your Text" column) reaches the phone at the next sync
-  const own = { tile_record: 'Rekodi ya leo', tile_new_batch: 'Kundi jipya', tile_request: 'Omba pembejeo', tile_harvest: 'Mavuno',
-    tile_orders: 'Oda', nav_home: 'Nyumbani', nav_batches: 'Makundi', nav_orders: 'Oda', nav_account: 'Akaunti', hello: 'Habari, {name}',
-    my_active_batches: 'Makundi yanayoendelea ({n})', pill_all_sent: 'Zote zimetumwa' };
+  // 9. The office's own wording (Texts tab, column of the language) reaches the phone at the next sync
+  const own = { tile_orders: 'Oda zangu', nav_home: 'Nyumbani', hello: 'Karibu, {name}' };
   const setOwn = (map) => {
-    g.readTable_(g.TABS.TEXTS).forEach((r) => { if (r.Key in map) g.setCell_(g.TABS.TEXTS, r._row, 'Your Text', map[r.Key]); });
+    g.readTable_(g.TABS.TEXTS).forEach((r) => { if (r.Key in map) g.setCell_(g.TABS.TEXTS, r._row, 'Kiswahili', map[r.Key]); });
     g.__clearSettingsCache();
   };
   setOwn(own);
   await page.click('nav.bottom [data-go="#/home"]');
   await page.click('.pill');
-  await page.waitForSelector('.tile:has-text("Rekodi ya leo")');
+  await page.waitForSelector('.tile:has-text("Oda zangu")');
   await shot('16-own-wording');
-  await require('../guide/illustrations').renderTexts(browser, g, OUT);
-  setOwn(Object.fromEntries(Object.keys(own).map((k) => [k, ''])));
+  await require('../guide/illustrations').renderTexts(browser, g, OUT, Object.keys(own));
+  setOwn(Object.fromEntries(Object.keys(own).map((k) => [k, g.TEXT_TRANSLATIONS.Kiswahili[k]])));
+
+  // 10. A field officer records for a member without a smartphone, with a photo and the location
+  page.once('dialog', (dl) => dl.accept());
+  await page.click('nav.bottom [data-go="#/account"]');
+  await page.click('[data-act="logout"]');
+  await page.waitForSelector('#login');
+  await page.fill('#mid', 'DEMO-6');
+  await page.fill('#pin', '666666');
+  await page.click('#go');
+  await page.waitForSelector('#acting');
+  await page.waitForSelector('.pill.ok');
+  const people = await page.$$eval('#acting option', (o) => o.map((x) => x.value));
+  assert.deepEqual(people, ['DEMO-3', 'DEMO-4']);
+  await page.selectOption('#acting', 'DEMO-4');
+  await page.waitForSelector('.card:has-text("Cabbages")');
+  await shot('17-officer-home');
+  await page.click('.tile[data-go="#/record"]');
+  await page.waitForSelector('#f_activity');
+  assert.match(await page.textContent('.note.for'), /Recording for Peter Kamau/);
+  await page.selectOption('#f_activity', 'Spraying');
+  await page.selectOption('#f_pests', 'Few');
+  await page.setInputFiles('#photo', path.join(__dirname, '..', 'docs', 'icons', 'icon-512.png'));
+  await page.waitForSelector('#photoPrev img');
+  await page.waitForSelector('#gps:has-text("Location found")');
+  await shot('18-officer-record');
+  const r0 = g.readTable_(g.TABS.RECORDS).length;
+  await page.click('form#record > button.btn');
+  await until(() => g.readTable_(g.TABS.RECORDS).length >= r0 + 4, 'officer record with photo and location');
+  await page.waitForSelector('.pill.ok');
+  const mine = g.readTable_(g.TABS.RECORDS).slice(r0);
+  assert.ok(mine.every((r) => r['Member ID'] === 'DEMO-4' && r['Recorded By'] === 'DEMO-6'));
+  assert.match(mine.find((r) => r.Field === 'gps').Value, /^-0\.30310, 36\.08002/);
+  assert.match(mine.find((r) => r.Field === 'photo').Value, /^https:\/\/drive\.example\//);
 
   assert.deepEqual(errors, [], 'no errors in the browser console');
   await require('../guide/illustrations').render(browser, g, path.join(__dirname, '..', 'guide', 'screens'));
-  console.log('E2E OK: login, offline record + sync, new batch, input request, order confirm, account, harvest, mushroom grower, own wording. Screens in guide/screens/');
+  console.log('E2E OK: login, offline record + sync, new batch, input request, order confirm, account, harvest, Kiswahili mushroom grower, own wording, field officer with photo + GPS. Screens in guide/screens/');
   await browser.close();
   server.close();
 })().catch((e) => { console.error('E2E FAILED:', e); process.exit(1); });

@@ -7,13 +7,14 @@
  *
  * Works for any product (animals, crops, mushrooms, eggs, milk, honey): the
  * words, units and questions come from the Sheet. Every text on screen comes
- * from texts.js and can be replaced in the Sheet's "App Texts" tab.
+ * from texts.js and can be changed or translated in the Sheet's "Texts" tab
+ * (English, Kiswahili, Français built in; add any language as a column).
  */
 (function () {
   'use strict';
 
   var CFG = window.COOP_CONFIG || {};
-  var KEYS = { session: 'coop.session', data: 'coop.data', queue: 'coop.queue', lastSync: 'coop.lastSync', texts: 'coop.texts' };
+  var KEYS = { session: 'coop.session', data: 'coop.data', queue: 'coop.queue', lastSync: 'coop.lastSync', texts: 'coop.texts', acting: 'coop.acting' };
   var store = {
     get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); },
@@ -26,6 +27,7 @@
     queue: store.get(KEYS.queue, []),         // ops not yet confirmed by the server
     lastSync: store.get(KEYS.lastSync, null),
     texts: store.get(KEYS.texts, {}),         // the office's own wording (kept for the login screen too)
+    acting: store.get(KEYS.acting, ''),       // field officers: the member they are recording for
     syncing: false, online: navigator.onLine, installPrompt: null
   };
   function save() {
@@ -64,11 +66,12 @@
   function addDays(iso, n) { var p = iso.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2] + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function daysUntil(iso) { if (!iso) return null; var p = iso.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((d - t) / 864e5); }
   /** Date in the phone's own language, e.g. "16 Dec 2026". */
+  /** Language of dates and numbers: the "locale" text (en, sw, fr...), else the phone's own. */
+  function loc() { var l = tr('locale', null, ''); return l && l !== 'locale' ? l : undefined; }
   function prettyDate(iso) {
     if (!iso) return '';
-    var p = iso.split('-');
-    try { return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
-    catch (e) { return iso; }
+    var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]), o = { day: 'numeric', month: 'short', year: 'numeric' };
+    try { return d.toLocaleDateString(loc(), o); } catch (e) { try { return d.toLocaleDateString(undefined, o); } catch (x) { return iso; } }
   }
   function fmt(n, d) { n = Number(n) || 0; return n.toLocaleString(undefined, { maximumFractionDigits: d === undefined ? 1 : d }); }
   function money(n) {
@@ -125,11 +128,35 @@
       .finally(function () { clearTimeout(timer); });
   }
 
-  /** What the farmer sees: last server data plus everything still waiting on the phone. */
+  /**
+   * What the farmer sees: last server data plus everything still waiting on the phone.
+   * A field officer also gets the members they record for (d.clients); the screens then show
+   * the member chosen under "Working for" (S.acting), and new records are made for that member.
+   */
   function data() {
     if (!S.server) return null;
-    var d = clone(S.server);
-    S.queue.forEach(function (op) { if (!op.error) applyLocal(d, op); });
+    var d = clone(S.server), own = d.member.id;
+    var slices = {};
+    slices[own] = { member: d.member, batches: d.batches, requests: d.requests, allocations: d.allocations, account: d.account };
+    (d.clients || []).forEach(function (c) { slices[c.member.id] = c; });
+    S.queue.forEach(function (op) {
+      if (op.error) return;
+      var sl = slices[op.data.memberId || own];
+      if (sl) applyLocal({ products: d.products, inputs: d.inputs, batches: sl.batches, requests: sl.requests, allocations: sl.allocations }, op);
+    });
+    d.people = [];
+    if (d.clients && d.clients.length) {
+      if (d.member.products.length || d.batches.length) d.people.push(slices[own].member);
+      d.clients.forEach(function (c) { d.people.push(c.member); });
+    }
+    var actId = d.people.length ? (slices[S.acting] ? S.acting : d.people[0].id) : own;
+    var cur = slices[actId];
+    d.self = d.member;
+    d.acting = actId === own ? null : cur.member;
+    d.member = cur.member; d.batches = cur.batches; d.requests = cur.requests; d.allocations = cur.allocations; d.account = cur.account;
+    var codes = cur.member.products || [];
+    d.products = d.products.filter(function (p) { return codes.indexOf(p.code) !== -1; });
+    d.inputs = d.inputs.filter(function (i) { return !i.products.length || i.products.some(function (c) { return codes.indexOf(c) !== -1; }); });
     return d;
   }
   function product(d, code) { return d.products.filter(function (p) { return p.code === code; })[0]; }
@@ -170,19 +197,36 @@
     }
   }
 
-  function queueOp(type, payload, message) {
+  /** Saves an op on the phone. Returns false if the phone's storage is full (nothing is lost then: the form stays). */
+  function pushOp(type, payload, d) {
+    if (d && d.acting) payload.memberId = d.acting.id;
     S.queue.push({ opId: uid(), type: type, data: payload, created: new Date().toISOString() });
-    save();
+    try { save(); return true; }
+    catch (e) { S.queue.pop(); try { save(); } catch (x) { /* nothing more to do */ } toast(T('err_storage_full')); return false; }
+  }
+  function queueOp(type, payload, message, d) {
+    if (!pushOp(type, payload, d)) return;
     toast(message + ' ' + (S.online ? T('saved_sending') : T('saved_offline')));
     go('#/home');
     setTimeout(function () { sync(false); }, 300);
+  }
+  var MAX_SYNC_CHARS = 4000000;   // photos make ops big: send at most about 4 MB at a time
+  function nextBatch() {
+    var out = [], size = 0;
+    S.queue.some(function (o) {
+      if (o.error) return false;
+      var n = JSON.stringify(o.data).length;
+      if (out.length && (out.length >= 50 || size + n > MAX_SYNC_CHARS)) return true;
+      out.push(o); size += n; return false;
+    });
+    return out;
   }
 
   function sync(manual) {
     if (S.syncing || !S.session) return Promise.resolve();
     if (!navigator.onLine) { S.online = false; refresh(); if (manual) toast(T('no_connection')); return Promise.resolve(); }
     S.syncing = true; refresh();
-    var pending = S.queue.filter(function (o) { return !o.error; }).slice(0, 50);
+    var pending = nextBatch();
     var req = pending.length
       ? { action: 'sync', token: S.session.token, ops: pending.map(function (o) { return { opId: o.opId, type: o.type, data: o.data }; }) }
       : { action: 'data', token: S.session.token };
@@ -304,7 +348,8 @@
     }).join('');
   }
   function opLabel(o) {
-    return tr('op_' + o.type, null, o.type) + ' ' + (o.data.batchId || o.data.inputCode || '') + ' (' + prettyDate(o.created.slice(0, 10)) + ')';
+    return tr('op_' + o.type, null, o.type) + ' ' + (o.data.batchId || o.data.inputCode || '') + (o.data.memberId ? ' - ' + o.data.memberId : '') +
+      ' (' + prettyDate(o.created.slice(0, 10)) + ')';
   }
 
   function viewHome(d) {
@@ -313,8 +358,8 @@
     var tile = function (go, ic, text, badge, cls) {
       return '<button class="tile ' + (cls || '') + '" data-go="' + go + '">' + icon(ic, cls ? 34 : 28) + '<b>' + esc(text) + '</b>' + (badge ? '<span class="badge">' + badge + '</span>' : '') + '</button>';
     };
-    var last = S.lastSync ? T('last_sent', { time: new Date(S.lastSync).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : T('not_synced');
-    return header(d.coop.name, T('hello', { name: d.member.name.split(' ')[0] })) + '<main class="wrap">' +
+    var last = S.lastSync ? T('last_sent', { time: new Date(S.lastSync).toLocaleString(loc() || [], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : T('not_synced');
+    return header(d.coop.name, T('hello', { name: (d.self || d.member).name.split(' ')[0] })) + '<main class="wrap">' + actingPicker(d) +
       '<div class="tiles">' + tile('#/record', 'record', T('tile_record'), 0, 'main') + tile('#/new-batch', 'plus', T('tile_new_batch')) +
       tile('#/request', 'inputs', T('tile_request')) + tile('#/harvest', 'harvest', T('tile_harvest')) + tile('#/orders', 'orders', T('tile_orders'), proposed) + '</div>' +
       (S.installPrompt ? '<button class="btn sec" data-act="install">' + E('install_app') + '</button>' : '') +
@@ -322,6 +367,23 @@
       '<h2>' + E('my_active_batches', { n: active.length }) + '</h2>' +
       (active.length ? active.map(function (b) { return batchCard(d, b, true); }).join('') : '<div class="empty">' + E('no_active_batch') + '</div>') +
       '<p class="muted" style="text-align:center">' + esc(last) + (d.coop.phone ? ' &middot; ' + E('office', { phone: d.coop.phone }) : '') + '</p></main>' + nav('home', d);
+  }
+
+  /** Field officers choose the member they are recording for. */
+  function actingPicker(d) {
+    if (!d.people || !d.people.length) return '';
+    return '<div class="card acting">' + label('acting', T('working_for')) + '<select id="acting">' + d.people.map(function (m) {
+      var me = m.id === d.self.id;
+      return '<option value="' + esc(m.id) + '"' + (m.id === d.member.id ? ' selected' : '') + '>' +
+        esc(me ? T('myself', { name: m.name }) : m.name + ' (' + m.id + (m.location ? ', ' + m.location : '') + ')') + '</option>';
+    }).join('') + '</select><p class="hint">' + E('officer_hint') + '</p></div>';
+  }
+  function forBanner(d) { return d.acting ? '<div class="note for">' + E('recording_for', { name: d.acting.name + ' (' + d.acting.id + ')' }) + '</div>' : ''; }
+  /** Photo and location parts of a form (only when the office switched them on in Settings). */
+  function extrasFields(d) {
+    return (d.coop.photos ? label('photo', T('photo_optional')) +
+      '<input id="photo" type="file" accept="image/*" capture="environment"><div id="photoPrev" class="photo-prev"></div>' : '') +
+      (d.coop.gps ? '<p class="hint" id="gps"></p>' : '');
   }
 
   function viewBatches(d) {
@@ -362,22 +424,23 @@
     if (!active.length) return noBatch(T('tile_record'));
     var sel = q.batch || (active.length === 1 ? active[0].id : '');
     var b = batchOf(d, sel), p = b ? productOrBlank(d, b.product) : null;
-    return header(T('tile_record'), b ? p.name + ' - ' + b.id : T('choose_batch_title'), '#/home') + '<main class="wrap"><form id="record">' +
+    return header(T('tile_record'), b ? p.name + ' - ' + b.id : T('choose_batch_title'), '#/home') + '<main class="wrap">' + forBanner(d) + '<form id="record">' +
       batchSelect(d, sel, true) +
-      (p ? dateField() + p.fields.map(fieldInput).join('') + notesField() + '<button class="btn">' + E('save_record') + '</button>'
+      (p ? dateField() + p.fields.map(fieldInput).join('') + notesField() + extrasFields(d) + '<button class="btn">' + E('save_record') + '</button>'
          : '<p class="hint">' + E('choose_batch_hint') + '</p>') + '<div id="err"></div></form></main>';
   }
 
   function viewNewBatch(d) {
     var opts = d.products.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.name) + '</option>'; }).join('');
     var first = d.products.length === 1 ? d.products[0] : null;
-    return header(T('new_batch_title'), T('new_batch_sub'), '#/home') + '<main class="wrap"><form id="newbatch">' +
+    if (!d.products.length) return header(T('new_batch_title'), '', '#/home') + '<main class="wrap">' + forBanner(d) + '<div class="empty">' + E('no_products') + '</div></main>';
+    return header(T('new_batch_title'), T('new_batch_sub'), '#/home') + '<main class="wrap">' + forBanner(d) + '<form id="newbatch">' +
       label('product', T('what_producing'), true) + '<select id="product" name="product" required>' +
       (d.products.length > 1 ? '<option value="">' + E('choose') + '</option>' : '') + opts + '</select>' +
       label('start', T('start_date'), true) + '<input id="start" name="start" type="date" value="' + today() + '" required>' +
       '<label for="qty" id="qtyLabel">' + E('start_qty', { unit: first ? first.unit : '' }) + REQ + '</label>' +
       '<input id="qty" name="qty" type="number" inputmode="numeric" min="1" step="1" required>' +
-      '<p class="hint" id="ready"></p>' + notesField(T('batch_notes_ph')) +
+      '<p class="hint" id="ready"></p>' + notesField(T('batch_notes_ph')) + (d.coop.gps ? '<p class="hint" id="gps"></p>' : '') +
       '<button class="btn">' + E('save_batch') + '</button><div id="err"></div></form></main>';
   }
 
@@ -389,7 +452,7 @@
         esc(r.pending ? T('status_waiting') : statusText(r.status)) + '</span></div>' +
         '<div class="muted">' + fmt(r.qty) + ' ' + esc(r.unit) + ' &middot; ' + money(r.total) + ' &middot; ' + prettyDate(r.date) + '</div></div>';
     }).join('');
-    return header(T('request_title'), T('request_sub'), '#/home') + '<main class="wrap"><form id="request">' +
+    return header(T('request_title'), T('request_sub'), '#/home') + '<main class="wrap">' + forBanner(d) + '<form id="request">' +
       label('input', T('what_need'), true) + '<select id="input" name="input" required><option value="">' + E('choose') + '</option>' + opts + '</select>' +
       label('qty', T('quantity'), true) + '<div class="unit"><input id="qty" name="qty" type="number" inputmode="decimal" min="0" step="any" required><span id="unit"></span></div>' +
       '<p class="hint" id="cost"></p>' +
@@ -415,9 +478,9 @@
           p.grades.map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('') + '</select>' : '') +
         '<label class="check"><input type="checkbox" id="forSale" name="forSale" checked> ' + E('for_sale') + '</label>' +
         '<label class="check"><input type="checkbox" id="final" name="final"> ' + E('closes_batch') + '</label>' +
-        notesField() + '<button class="btn">' + E('save_harvest') + '</button>';
+        notesField() + extrasFields(d) + '<button class="btn">' + E('save_harvest') + '</button>';
     } else body = '<p class="hint">' + E('choose_batch_hint') + '</p>';
-    return header(T('harvest_title'), b ? p.name + ' - ' + b.id : T('harvest_sub'), '#/home') + '<main class="wrap"><form id="harvest">' +
+    return header(T('harvest_title'), b ? p.name + ' - ' + b.id : T('harvest_sub'), '#/home') + '<main class="wrap">' + forBanner(d) + '<form id="harvest">' +
       batchSelect(d, sel, true) + body + '<div id="err"></div></form></main>';
   }
 
@@ -426,7 +489,8 @@
       var p = productOrBlank(d, a.product);
       var cls = a.status === 'Proposed' ? 'wait' : a.status === 'Declined' ? 'bad' : a.status === 'Delivered' ? '' : 'blue';
       var st = statusText(a.status);
-      var second = a.source === 'Harvested' ? stat('&#10003;', T('from_store')) : stat(fmt(a.estUnits, 0), T('est_units', { unit: p.unit }));
+      var second = a.source === 'Harvested' ? stat('&#10003;', T('from_store'))
+        : a.source === 'Expected' ? stat('&#8987;', T('from_expected')) : stat(fmt(a.estUnits, 0), T('est_units', { unit: p.unit }));
       return '<div class="card"><div class="row"><span class="title">' + esc(p.name) + '</span><span class="tag ' + cls + '">' +
         esc(a.pending ? T('sending_suffix', { status: st }) : st) + '</span></div>' +
         '<div class="stats">' + stat(fmt(a.qty), a.saleUnit) + second + stat(esc(money(a.value)), T('value')) + '</div>' +
@@ -434,7 +498,7 @@
         (a.status === 'Proposed' && !a.pending ? '<div class="actions"><button class="btn small" data-alloc="' + esc(a.id) + '" data-accept="1">' + E('i_can') + '</button>' +
           '<button class="btn small sec" data-alloc="' + esc(a.id) + '" data-accept="0">' + E('i_cannot') + '</button></div>' : '') + '</div>';
     }).join('');
-    return header(T('orders_title'), T('orders_sub')) + '<main class="wrap">' +
+    return header(T('orders_title'), T('orders_sub')) + '<main class="wrap">' + forBanner(d) +
       '<p class="muted">' + E('orders_intro') + '</p>' +
       (list || '<div class="empty">' + E('no_orders') + '</div>') + '</main>' + nav('orders', d);
   }
@@ -443,9 +507,9 @@
     var bal = d.account.balance;
     var rows = d.account.entries.map(function (e) {
       return '<div class="card"><div class="row"><span class="title">' + esc(ledgerText(e.type)) + '</span><b style="color:' + (e.amount < 0 ? 'var(--bad)' : 'var(--green-dark)') + '">' + esc(money(e.amount)) + '</b></div>' +
-        '<div class="muted">' + prettyDate(e.date) + ' &middot; ' + esc(e.ref) + (e.notes ? ' &middot; ' + esc(e.notes) : '') + '</div></div>';
+        '<div class="muted">' + prettyDate(e.date) + ' &middot; ' + esc(e.ref) + (e.method ? ' &middot; ' + esc(e.method) : '') + (e.notes ? ' &middot; ' + esc(e.notes) : '') + '</div></div>';
     }).join('');
-    return header(T('account_title'), d.member.id) + '<main class="wrap">' +
+    return header(T('account_title'), d.member.id) + '<main class="wrap">' + forBanner(d) +
       '<div class="card"><div class="muted">' + (bal >= 0 ? E('coop_owes') : E('you_owe')) + '</div>' +
       '<div class="balance" style="color:' + (bal < 0 ? 'var(--bad)' : 'var(--green-dark)') + '">' + esc(money(Math.abs(bal))) + '</div>' +
       '<div class="muted">' + E('account_hint') + '</div></div>' +
@@ -453,7 +517,8 @@
       '<button class="btn sec" data-go="#/request">' + E('see_requests') + '</button>' +
       '<button class="btn sec" data-act="sync">' + E('sync_now') + '</button>' +
       '<button class="btn bad" data-act="logout">' + E('log_out') + '</button>' +
-      '<p class="muted" style="text-align:center">' + esc(d.member.name) + ' &middot; ' + esc(d.member.id) + '</p></main>' + nav('account', d);
+      '<p class="muted" style="text-align:center">' + esc(d.member.name) + ' &middot; ' + esc(d.member.id) +
+      (d.member.payMethod ? '<br>' + E('paid_by', { method: d.member.payMethod, account: d.member.payAccount || '' }) : '') + '</p></main>' + nav('account', d);
   }
 
   // ---- render and events ----------------------------------------------------------------
@@ -495,8 +560,8 @@
     if (t.dataset.alloc) {
       var accept = t.dataset.accept === '1';
       if (!accept && !confirm(T('confirm_decline'))) return;
-      S.queue.push({ opId: uid(), type: 'allocationResponse', data: { allocationId: t.dataset.alloc, accept: accept }, created: new Date().toISOString() });
-      save(); render(); toast(accept ? T('thanks_accept') : T('declined_msg')); sync(false);
+      if (!pushOp('allocationResponse', { allocationId: t.dataset.alloc, accept: accept }, data())) return;
+      render(); toast(accept ? T('thanks_accept') : T('declined_msg')); sync(false);
       return;
     }
     var act = t.dataset.act;
@@ -514,6 +579,16 @@
 
   function bindLogin() {
     var f = $('#login'); if (!f) return;
+    // A new phone has no texts yet: ask the server once for the cooperative's language.
+    if (!bindLogin.asked && navigator.onLine && CFG.API_URL && !/PASTE/.test(CFG.API_URL)) {
+      bindLogin.asked = true;
+      api({ action: 'texts' }).then(function (r) {
+        if (r && r.ok && JSON.stringify(r.texts || {}) !== JSON.stringify(S.texts)) {
+          S.texts = r.texts || {}; store.set(KEYS.texts, S.texts);
+          if (route().name === 'login' && !$('#mid').value) render();
+        }
+      }).catch(function () { /* stays in the texts it has */ });
+    }
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var id = $('#mid').value.trim().toUpperCase(), pin = $('#pin').value.trim(), btn = $('#go');
@@ -533,18 +608,59 @@
     });
   }
 
+  /** Location in the background while a form is open; the record is saved with or without it. */
+  function startGps(d) {
+    var el = $('#gps'), st = { pos: null };
+    if (!d.coop.gps || !el || !navigator.geolocation) return st;
+    el.textContent = T('gps_getting');
+    navigator.geolocation.getCurrentPosition(function (p) {
+      st.pos = { lat: r6(p.coords.latitude), lng: r6(p.coords.longitude), acc: Math.round(p.coords.accuracy || 0) };
+      if (el.isConnected) el.textContent = T('gps_ok', { m: st.pos.acc });
+    }, function () { if (el.isConnected) el.textContent = T('gps_none'); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 300000 });
+    return st;
+  }
+  function r6(n) { return Math.round(n * 1e6) / 1e6; }
+  /** One photo, made small on the phone (longest side 1024 px, JPEG) so it fits the phone's storage and slow networks. */
+  function bindPhoto() {
+    var input = $('#photo'), st = { url: '' };
+    if (!input) return st;
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0], prev = $('#photoPrev');
+      st.url = ''; prev.innerHTML = '';
+      if (!file) return;
+      var img = new Image(), src = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, 1024 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(src);
+        st.url = c.toDataURL('image/jpeg', 0.6);
+        prev.innerHTML = '<img src="' + st.url + '" alt=""><button type="button" class="btn small sec" id="photoDel">' + E('photo_remove') + '</button>';
+        $('#photoDel').addEventListener('click', function () { st.url = ''; input.value = ''; prev.innerHTML = ''; });
+      };
+      img.onerror = function () { URL.revokeObjectURL(src); toast(T('photo_failed')); };
+      img.src = src;
+    });
+    return st;
+  }
+
   function bindForms(d) {
+    var pick = $('#acting');
+    if (pick) pick.addEventListener('change', function () { S.acting = pick.value; store.set(KEYS.acting, S.acting); render(); });
 
     (function (f) {   // each form keeps its own reference
       if (!f) return;
       $('#batch').addEventListener('change', function () { go('#/record?batch=' + encodeURIComponent(this.value)); });
+      var gps = startGps(d), photo = bindPhoto();
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         var b = batchOf(d, f.batch.value); if (!b) return showErr(T('err_choose_batch'));
         var p = productOrBlank(d, b.product), values = {};
         p.fields.forEach(function (fl) { var el = f.elements[fl.key]; if (el && el.value !== '') values[fl.key] = fl.type === 'number' ? Number(el.value) : el.value; });
         if (lossIn(values) > b.currentQty) return showErr(T('err_loss_too_many', { loss: p.lossLabel, n: b.currentQty, unit: p.unit }));
-        queueOp('dailyRecord', { batchId: b.id, date: f.date.value, values: values, notes: f.notes.value.trim() }, T('record_saved'));
+        if (!f.date) return;
+        queueOp('dailyRecord', { batchId: b.id, date: f.date.value, values: values, notes: f.notes.value.trim(), gps: gps.pos || undefined,
+          photo: photo.url || undefined }, T('record_saved'), d);
       });
     })($('#record'));
 
@@ -556,11 +672,13 @@
         $('#ready').textContent = p && p.cycleDays && f.start.value ? T('expected_ready', { date: prettyDate(addDays(f.start.value, p.cycleDays)), n: p.cycleDays }) : '';
       };
       f.product.addEventListener('change', upd); f.start.addEventListener('change', upd); upd();
+      var gps = startGps(d);
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         var p = product(d, f.product.value), qty = Math.round(+f.qty.value);
         if (qty < 1) return showErr(T('err_start_qty', { unit: p ? p.unit : '' }));
-        queueOp('createBatch', { batchId: newBatchId(), product: f.product.value, startDate: f.start.value, startQty: qty, notes: f.notes.value.trim() }, T('batch_saved'));
+        queueOp('createBatch', { batchId: newBatchId(), product: f.product.value, startDate: f.start.value, startQty: qty, notes: f.notes.value.trim(),
+          gps: gps.pos || undefined }, T('batch_saved'), d);
       });
     })($('#newbatch'));
 
@@ -578,7 +696,7 @@
         if (!(+f.qty.value > 0)) return showErr(T('err_qty'));
         var it = item(), b = batchOf(d, f.batch.value), p = b ? product(d, b.product) : null;
         if (it && p && p.organic && !it.organic && !confirm(T('not_organic_warn'))) return;
-        queueOp('inputRequest', { inputCode: f.input.value, qty: +f.qty.value, batchId: f.batch.value, notes: f.notes.value.trim() }, T('request_saved'));
+        queueOp('inputRequest', { inputCode: f.input.value, qty: +f.qty.value, batchId: f.batch.value, notes: f.notes.value.trim() }, T('request_saved'), d);
       });
     })($('#request'));
 
@@ -587,6 +705,7 @@
       $('#batch').addEventListener('change', function () { go('#/harvest?batch=' + encodeURIComponent(this.value)); });
       if (!f.units) return;
       var b = batchOf(d, f.batch.value), p = productOrBlank(d, b.product), typed = false;
+      var gps = startGps(d), photo = bindPhoto();
       // Stock: suggest the amount from the units taken out (the farmer can change it).
       f.output.addEventListener('input', function () { typed = f.output.value !== ''; });
       f.units.addEventListener('input', function () {
@@ -599,7 +718,8 @@
         if (!units && !output && !f.final.checked) return showErr(T('err_harvest_empty'));
         if (f.final.checked && !confirm(T('confirm_close', { id: b.id }))) return;
         queueOp('harvest', { batchId: b.id, date: f.date.value, units: units, output: output, grade: f.grade ? f.grade.value : '',
-          forSale: f.forSale.checked, final: f.final.checked, notes: f.notes.value.trim() }, T('harvest_saved'));
+          forSale: f.forSale.checked, final: f.final.checked, notes: f.notes.value.trim(), gps: gps.pos || undefined, photo: photo.url || undefined },
+          T('harvest_saved'), d);
       });
     })($('#harvest'));
   }

@@ -11,12 +11,13 @@
  *   Yield  - the units stay and PRODUCE what is sold (mushroom bags, laying hens,
  *            dairy cows, beehives, tomato plants): harvests add output, units stay.
  */
-var APP_VERSION = '2.0.0';
+var APP_VERSION = '3.0.0';
 
 var TABS = {
   SETTINGS:    { name: 'Settings',       headers: ['Key', 'Value', 'Notes'] },
   MEMBERS:     { name: 'Members',        headers: ['ID', 'Full Name', 'Email', 'PIN', 'Status', 'Notes', 'Credentials Sent',
-                                                    'Phone', 'Location', 'Latitude', 'Longitude', 'Products', 'Capacity per Cycle', 'Joined'] },
+                                                    'Phone', 'Location', 'Latitude', 'Longitude', 'Products', 'Capacity per Cycle', 'Joined',
+                                                    'Role', 'Officer ID', 'Language', 'Payment Method', 'Payment Account'] },
   DEVICES:     { name: 'Devices',        headers: ['Token Hash', 'Member ID', 'Device', 'Created', 'Last Seen', 'Expires', 'Status'] },
   PRODUCTS:    { name: 'Product Types',  headers: ['Code', 'Name', 'Kind', 'Unit', 'Sale Unit', 'Sale Units per Unit', 'Cycle Days',
                                                     'Shelf Life Days', 'Loss Label', 'Grades', 'Organic', 'Active'] },
@@ -24,36 +25,49 @@ var TABS = {
   INPUTS:      { name: 'Input Catalog',  headers: ['Code', 'Name', 'Unit', 'Unit Price', 'Product Codes', 'Organic Approved', 'Active'] },
   BATCHES:     { name: 'Batches',        headers: ['Batch ID', 'Member ID', 'Member Name', 'Product', 'Start Date', 'Start Qty', 'Expected Ready',
                                                     'Status', 'Current Qty', 'Latest Avg Weight (kg)', 'Weight Date', 'Total Feed (kg)', 'Losses',
-                                                    'Units Removed', 'Output Harvested', 'Output For Sale', 'Output Sold', 'Notes', 'Created', 'Op ID'] },
-  RECORDS:     { name: 'Daily Records',  headers: ['Received', 'Record Date', 'Batch ID', 'Member ID', 'Product', 'Field', 'Label', 'Value', 'Unit', 'Op ID'] },
+                                                    'Units Removed', 'Output Harvested', 'Output For Sale', 'Output Sold', 'Notes', 'Created', 'Op ID',
+                                                    'Location', 'Recorded By', 'Archived'] },
+  RECORDS:     { name: 'Daily Records',  headers: ['Received', 'Record Date', 'Batch ID', 'Member ID', 'Product', 'Field', 'Label', 'Value', 'Unit', 'Op ID',
+                                                    'Recorded By'] },
   REQUESTS:    { name: 'Input Requests', headers: ['Request ID', 'Requested', 'Member ID', 'Member Name', 'Input Code', 'Input Name', 'Qty', 'Unit',
-                                                    'Unit Price', 'Total', 'Batch ID', 'Status', 'Status Date', 'Notes', 'Op ID'] },
+                                                    'Unit Price', 'Total', 'Batch ID', 'Status', 'Status Date', 'Notes', 'Op ID', 'Recorded By'] },
   HARVESTS:    { name: 'Harvests',       headers: ['Harvest ID', 'Harvest Date', 'Batch ID', 'Member ID', 'Member Name', 'Product', 'Units Removed',
-                                                    'Output Qty', 'Sale Unit', 'Grade', 'For Sale', 'Notes', 'Received', 'Op ID'] },
-  BUYERS:      { name: 'Buyers',         headers: ['Buyer ID', 'Name', 'Contact Person', 'Email', 'Phone', 'Address', 'Notes'] },
+                                                    'Output Qty', 'Sale Unit', 'Grade', 'For Sale', 'Notes', 'Received', 'Op ID',
+                                                    'Location', 'Photo', 'Recorded By'] },
+  BUYERS:      { name: 'Buyers',         headers: ['Buyer ID', 'Name', 'Contact Person', 'Email', 'Phone', 'Address', 'Notes', 'Payment Days', 'Language'] },
   ORDERS:      { name: 'Orders',         headers: ['Order ID', 'Order Date', 'Buyer ID', 'Buyer Name', 'Product', 'Quantity', 'Sale Unit',
-                                                    'Price per Unit', 'Order Value', 'Delivery Date', 'Status', 'Allocated Qty', 'Notes', 'Invoice Link'] },
+                                                    'Price per Unit', 'Order Value', 'Delivery Date', 'Status', 'Allocated Qty', 'Notes', 'Invoice Link',
+                                                    'Amount Paid', 'Balance Due', 'Payment Due'] },
   ALLOCATIONS: { name: 'Allocations',    headers: ['Allocation ID', 'Order ID', 'Member ID', 'Member Name', 'Batch ID', 'Product', 'Source', 'Qty',
                                                     'Sale Unit', 'Est. Units', 'Price per Unit', 'Value', 'Status', 'Created', 'Delivery Date'] },
-  LEDGER:      { name: 'Ledger',         headers: ['Date', 'Member ID', 'Member Name', 'Type', 'Reference', 'Amount', 'Notes'] },
-  TEXTS:       { name: 'App Texts',      headers: ['Key', 'English', 'Your Text'] },
+  LEDGER:      { name: 'Ledger',         headers: ['Date', 'Member ID', 'Member Name', 'Type', 'Reference', 'Amount', 'Notes', 'Method', 'Payment Ref', 'Recorded By'] },
+  PAYMENTS:    { name: 'Buyer Payments', headers: ['Payment ID', 'Date', 'Order ID', 'Buyer ID', 'Buyer Name', 'Amount', 'Method', 'Reference', 'Notes', 'Recorded By'] },
+  PAYLIST:     { name: 'Payout List',    headers: ['Member ID', 'Member Name', 'Balance', 'Payment Method', 'Payment Account', 'Pay Now', 'Payment Ref', 'Status'] },
+  STAFF:       { name: 'Office Staff',   headers: ['Email', 'Name', 'Can Do', 'Active', 'Notes'] },
+  TEXTS:       { name: 'Texts',          headers: ['Key', 'Used In', 'English', 'Kiswahili', 'Français'] },
   DASHBOARD:   { name: 'Dashboard',      headers: [] }
 };
 
 // Tab order in the spreadsheet (Dashboard first, technical tabs last).
 var TAB_ORDER = ['DASHBOARD', 'MEMBERS', 'BATCHES', 'RECORDS', 'REQUESTS', 'HARVESTS', 'BUYERS', 'ORDERS',
-                 'ALLOCATIONS', 'LEDGER', 'PRODUCTS', 'FIELDS', 'INPUTS', 'SETTINGS', 'TEXTS', 'DEVICES'];
+                 'ALLOCATIONS', 'PAYMENTS', 'LEDGER', 'PAYLIST', 'PRODUCTS', 'FIELDS', 'INPUTS', 'SETTINGS', 'TEXTS', 'STAFF', 'DEVICES'];
+
+// Built-in text languages: a column in the Texts tab each. Add your own language as a new column at the far right
+// of the Texts tab and write its header in Settings > Language (or in a member's or buyer's Language column).
+var BUILT_IN_LANGUAGES = ['English', 'Kiswahili', 'Français'];
 
 // Columns that hold text and must never be turned into numbers or dates by Sheets.
 var TEXT_COLUMNS = {
-  MEMBERS: ['ID', 'PIN', 'Phone'],
+  MEMBERS: ['ID', 'PIN', 'Phone', 'Officer ID', 'Payment Account'],
   BATCHES: ['Batch ID', 'Member ID', 'Op ID'],
   RECORDS: ['Batch ID', 'Member ID', 'Op ID'],
   REQUESTS: ['Request ID', 'Member ID', 'Batch ID', 'Op ID'],
   HARVESTS: ['Harvest ID', 'Batch ID', 'Member ID', 'Op ID'],
   ORDERS: ['Order ID', 'Buyer ID'],
   ALLOCATIONS: ['Allocation ID', 'Order ID', 'Member ID', 'Batch ID'],
-  LEDGER: ['Member ID', 'Reference'],
+  LEDGER: ['Member ID', 'Reference', 'Payment Ref'],
+  PAYMENTS: ['Payment ID', 'Order ID', 'Buyer ID', 'Reference'],
+  PAYLIST: ['Member ID', 'Payment Account', 'Payment Ref'],
   BUYERS: ['Buyer ID', 'Phone'],
   PRODUCTS: ['Code', 'Grades'],
   TEXTS: ['Key']
@@ -64,10 +78,13 @@ var STATUS = {
   MEMBER:     ['Active', 'Suspended', 'Left'],
   BATCH:      ['Active', 'Harvested', 'Closed'],
   REQUEST:    ['Requested', 'Approved', 'Delivered', 'Rejected'],
-  ORDER:      ['Open', 'Partly allocated', 'Allocated', 'Delivered', 'Paid', 'Cancelled'],
+  ORDER:      ['Open', 'Partly allocated', 'Allocated', 'Delivered', 'Part paid', 'Paid', 'Cancelled'],
   ALLOCATION: ['Proposed', 'Confirmed', 'Declined', 'Delivered', 'Cancelled']
 };
 var KINDS = ['Stock', 'Yield'];
+var ROLES = ['Member', 'Officer'];
+// What a person in the Office Staff tab may do (column "Can Do", several separated by commas). Empty tab = everyone may do everything.
+var STAFF_AREAS = ['all', 'setup', 'members', 'requests', 'orders', 'payments', 'money', 'reports', 'demo'];
 
 // Field keys the system adds up automatically into the Batches tab (labels are free to change).
 var SPECIAL_FIELDS = {
@@ -86,7 +103,14 @@ var DEFAULT_SETTINGS = [
   ['Login Days', '180', 'How many days a phone stays logged in before the PIN is needed again'],
   ['Ready Window Days', '7', 'A Stock batch ready up to this many days after an order\'s delivery date can still get a share of it'],
   ['Contact Phone', '', 'Phone number members can call (shown in the app)'],
-  ['Documents Folder ID', '', 'Filled in automatically the first time a PDF is made']
+  ['Documents Folder ID', '', 'Filled in automatically the first time a PDF is made'],
+  ['Language', 'English', 'Language of the app, menu, PDFs and emails: English, Kiswahili, Français, or the header of a column you add to the Texts tab. Members and buyers can have their own in their Language column.'],
+  ['Payment Methods', 'Cash|Bank transfer|M-Pesa|MTN MoMo|Airtel Money|Cheque', 'Ways money is paid, separated by |. Change freely.'],
+  ['Default Payment Days', '14', 'Days a buyer has to pay after delivery when the buyer has no Payment Days of their own (0 = pay on delivery)'],
+  ['Forecast Share %', '70', 'Share of the expected production of Yield products (eggs, milk, mushrooms) that may be promised to buyers before it is harvested. 0 = only sell what is harvested.'],
+  ['Capture GPS', 'Yes', 'Yes: phones add their location to new batches, daily records and harvests (if the member allows it)'],
+  ['Photos', 'Yes', 'Yes: members can add one photo to a daily record or harvest (saved in Google Drive)'],
+  ['Archive After Days', '365', 'Records of closed batches older than this can be moved to an archive file (Reports > Archive old records)']
 ];
 
 /*
