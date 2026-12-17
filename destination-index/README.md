@@ -17,7 +17,9 @@ is a European country a realistic destination for African professionals?
 - Discrimination, Discrimination Analysis: tracker of 15 real discrimination studies (FRA, meta-analyses, national CV experiments) with per-country analysis, evidence gaps and charts; results can be sent to indicator F3.
 - Data Library: extra datasets and indexes (Eurostat, MIPEX, FRA, OECD) added as indicators with one tick.
 - Fair scoring: R3 price level is a helper (no double counting), R2 salary scored in EU-average prices, A2 Blue Card threshold as % of average wage (helper H1), S4 African-born population as % of population (helper H2); Indicators columns Use in score / Divide by / Multiply by.
-- Charts follow one standard: exact-year titles, source subtitles, data labels, sorted bars, colour-blind-friendly palette.
+- Charts follow one standard: finished titles with exact years, one-line subtitle "Source: ... | Chart by <name>" (max 70 characters), 25% axis headroom, dark outside-end labels, no stacking, top 12 per chart, short labels without "...", sorted bars, colour-blind-friendly palette.
+- Settings tab: chart credit (updates every subtitle at once), bars per chart, axis headroom, status.
+- tests/: Node simulator and checks for workflows, charts and scoring (see tests/README.md).
 - Policies, Policy Activity, Policy Analysis: tracker of ~20 policies (barrier, effect, stage, strength score), a log of what bodies do, and charts incl. a need-vs-attention gap analysis.
 - Organisations: starter list of EU, global and national bodies that shape migration, labour and anti-discrimination policy, with engagement tracking.
 - Control-panel sidebar with buttons: build, fetch, refresh, navigate, reset.

@@ -23,7 +23,7 @@
 // ============================================================================
 
 var APP_NAME = 'Destination Index';
-var VERSION = '1.9.0';
+var VERSION = '1.10.0';
 
 // Where "Update code" downloads the newest version from (changeable in the menu).
 var DEFAULT_UPDATE_URL =
@@ -49,9 +49,10 @@ var SHEETS = {
   DISCRIM: 'Discrimination',
   DISCRIM_ANALYSIS: 'Discrimination Analysis',
   LIBRARY: 'Data Library',
+  SETTINGS: 'Settings',
   LOG: 'Log'
 };
-var SHEET_ORDER = ['GUIDE', 'DASHBOARD', 'FINDINGS', 'DATA', 'PROFESSIONS', 'ORGS', 'POLICY_ANALYSIS', 'POLICIES', 'ACTIVITY', 'DISCRIM_ANALYSIS', 'DISCRIM', 'LIBRARY', 'EVIDENCE', 'WEIGHTS', 'SCORES',
+var SHEET_ORDER = ['GUIDE', 'DASHBOARD', 'FINDINGS', 'DATA', 'PROFESSIONS', 'ORGS', 'POLICY_ANALYSIS', 'POLICIES', 'ACTIVITY', 'DISCRIM_ANALYSIS', 'DISCRIM', 'LIBRARY', 'EVIDENCE', 'WEIGHTS', 'SETTINGS', 'SCORES',
                    'INDICATORS', 'SOURCES', 'RUBRICS', 'LOG'];
 
 // Country name + Eurostat geo code (Eurostat uses EL for Greece).
@@ -163,6 +164,7 @@ function onOpen() {
     .addItem('Go to Discrimination Analysis', 'goDiscrimAnalysis')
     .addItem('Go to Discrimination', 'goDiscrim')
     .addItem('Go to Data Library', 'goLibrary')
+    .addItem('Go to Settings', 'goSettings')
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Code updates')
       .addItem('Update code to the latest version', 'updateCode')
@@ -187,6 +189,7 @@ function goActivity() { goTo_(SHEETS.ACTIVITY); }
 function goDiscrimAnalysis() { goTo_(SHEETS.DISCRIM_ANALYSIS); }
 function goDiscrim() { goTo_(SHEETS.DISCRIM); }
 function goLibrary() { goTo_(SHEETS.LIBRARY); }
+function goSettings() { goTo_(SHEETS.SETTINGS); }
 function goTo_(name) {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(name);
   if (!sh) { setupIndex(); sh = ss.getSheetByName(name); }
@@ -245,6 +248,7 @@ function controlPanelHtml_(section) {
   '<button class="btn sec" onclick="run(\'goDiscrimAnalysis\')">Go to Discrimination Analysis</button>' +
   '<button class="btn sec" onclick="run(\'goDiscrim\')">Go to Discrimination</button>' +
   '<button class="btn sec" onclick="run(\'goLibrary\')">Go to Data Library</button>' +
+  '<button class="btn sec" onclick="run(\'goSettings\')">Go to Settings</button>' +
   '<button class="btn sec" onclick="run(\'goGuide\')">Go to Guide</button>' +
 
   '<h3>More data</h3>' +
@@ -343,6 +347,7 @@ function setupIndex() {
   if (!ss.getSheetByName(SHEETS.ACTIVITY)) buildActivity_(ss);
   if (!ss.getSheetByName(SHEETS.DISCRIM)) buildDiscrimination_(ss);
   if (!ss.getSheetByName(SHEETS.LIBRARY)) buildLibrary_(ss);
+  if (!ss.getSheetByName(SHEETS.SETTINGS)) buildSettings_(ss);
   rebuildFormulas();
   orderSheets_(ss);
   removeDefaultSheet_(ss);
@@ -429,7 +434,7 @@ function guideLines_() {
     ['Contents: 1 What this tool is | 2 First-time setup | 3 Menu | 4 Control panel | 5 Recommended workflow | 6 The tabs | 7 The indicators | ' +
      '8 Source links (Eurostat & CSV) | 9 Adding indicators & countries | 10 How the score is calculated | 11 Weights & thresholds | ' +
      '12 Reading the Dashboard | 13 Evidence rules | 14 Updating the code | 15 Troubleshooting | 16 FAQ | 17 Glossary | 18 Limits | ' +
-     '19 Professions in demand | 20 Organisations that influence policy | 21 Findings & Advice | 22 Policies & who drives them | 23 Policy Analysis | 24 Discrimination | 25 Data Library | 26 How the charts are designed', 'sub']
+     '19 Professions in demand | 20 Organisations that influence policy | 21 Findings & Advice | 22 Policies & who drives them | 23 Policy Analysis | 24 Discrimination | 25 Data Library | 26 How the charts are designed | 27 Settings', 'sub']
   ]); blank();
 
   // 1
@@ -515,6 +520,7 @@ function guideLines_() {
     ['   Rating columns (unit "rating 0-10") only accept numbers from 0 to 10. Hover over an auto-fetched cell to see its source and year.', 'code'],
     ['Evidence - one row per value: country, indicator code, value, data year, source title, link, date accessed, notes. Auto-fetched values are logged here automatically.', 'text'],
     ['Weights - row 2 = weight of each pillar. B5 = minimum score for "Destination", B6 = minimum for "Conditional", B7 = minimum share of indicators that must be filled before a verdict is given.', 'text'],
+    ['Settings - chart credit, number of bars per chart, axis headroom, and status (version, last refresh, last fetch) (section 27).', 'text'],
     ['Scores - calculations only (green cells). One column per indicator (0-100), then the four pillar scores, the Destination Score, coverage, verdict and rank. Do not type here; it is rebuilt on Refresh.', 'text'],
     ['Indicators - the list of indicators: code, pillar, name, direction, unit, how to get it, source, link. This tab is yours: edit names, directions or links, add rows. Columns I-K: Use in score (Yes/No), Divide by (another indicator code), Multiply by - see section 10. Then click Refresh.', 'text'],
     ['Sources - the links the script downloads from. One row per link. Columns: Indicator, Type, Link, Filters A, Filters B, Since year, CSV country/value/year column, Enabled (tick box), Note, Last status (written by the script).', 'text'],
@@ -906,14 +912,28 @@ function guideLines_() {
   // 26
   add([
     ['26. HOW THE CHARTS ARE DESIGNED', 'h'],
-    ['Every chart follows the same standard so it can be used directly in a presentation or post:', 'text'],
-    ['1) Title names the metric, the unit and the exact years of the data (e.g. "Destination Score by country (index 0-100), data 2021-2024") - the years are read from the Evidence or Discrimination tab on every Refresh.', 'text'],
-    ['2) Subtitle gives the source and how the number is built.', 'text'],
-    ['3) Data labels on every bar, so nobody needs to estimate from gridlines; gridlines are removed.', 'text'],
-    ['4) Legend hidden when there is only one series, at the top when there are several.', 'text'],
-    ['5) Value axis starts at 0 and stops near the largest value. Bars are sorted high to low, except natural orders (stages, years).', 'text'],
-    ['6) One calm, colour-blind-friendly palette: navy, teal, amber and slate; a muted brick only for "Restricts".', 'text'],
-    ['If a subtitle or data label does not show in your Sheets version, open the chart editor (double-click) > Customise > Chart & axis titles / Series > Data labels.', 'tip']
+    ['Every chart follows one standard, so it can go straight into a presentation or post without editing:', 'text'],
+    ['1) Finished titles: metric, unit and exact period (e.g. "Destination Score by country (index 0-100), data 2021-2024"). No placeholder text. Years are read from the Evidence or Discrimination tab on every Refresh; before any data is loaded the title says "no data loaded yet".', 'text'],
+    ['2) One-line subtitle, at most 70 characters: "Source: <short source> | Chart by <your name>". The name comes from Settings > Chart credit; change it there and every chart updates at once.', 'text'],
+    ['3) A short "how to read it" line in the cell just above each chart explains the method, so the subtitle stays short.', 'text'],
+    ['4) Headroom: the value axis ends at least 25% above the highest value (Settings > Space above the highest bar, minimum 15%), rounded to a clean number, so no data label is cut off.', 'text'],
+    ['5) No collisions: dark data labels outside the end of every bar, no stacked bars, at most 12 items per ranking chart (Settings), and charts grow taller when there are more bars.', 'text'],
+    ['6) No "..." in labels: long organisation names are shown in a short form ("IOM", "European Commission"), and the label margin is sized to the longest name.', 'text'],
+    ['7) Legend hidden when there is one series, at the top with short names when there are several. Axis starts at 0, no gridlines, bars sorted high to low except natural orders (stages, years).', 'text'],
+    ['8) Calm colour-blind-friendly palette (navy, teal, amber, slate); muted brick only for "Restricts".', 'text'],
+    ['Charts are redrawn on every Refresh and after every Fetch, so the axis always fits the latest data.', 'tip'],
+    ['If your Sheets version does not show a subtitle or a data label, double-click the chart > Customise > Chart & axis titles, or Series > Data labels.', 'tip']
+  ]); blank();
+
+  // 27
+  add([
+    ['27. SETTINGS (Settings tab)', 'h'],
+    ['One place for the options that change how the tool presents results. Yellow cells are yours; grey cells are written by the script.', 'text'],
+    ['Chart credit - the name after "Chart by" in every chart subtitle (default Murdock Emisembe). Change it and all chart subtitles update immediately. Leave it empty for no credit. Keep it short (about 25 characters); a longer name is shortened at a whole word so the subtitle stays on one line.', 'text'],
+    ['Most bars in a ranking chart - default 12. Fewer bars = bigger, clearer labels. Click Refresh after changing it.', 'text'],
+    ['Space above the highest bar - default 1.25 (25%). Raise it if a label still touches the edge. Minimum 1.15. Click Refresh after changing it.', 'text'],
+    ['Built with code version, Last refresh, Last data fetch - written automatically so you can see at a glance what is current.', 'text'],
+    ['Weights and verdict thresholds stay in the Weights tab; data sources stay in the Sources tab.', 'tip']
   ]);
   return L;
 }
@@ -1178,6 +1198,7 @@ function rebuildFormulas() {
   var data = ss.getSheetByName(SHEETS.DATA);
   if (!data || !ss.getSheetByName(SHEETS.INDICATORS)) { return setupIndex(); }
   upgradeIndicators_(ss);
+  ensureSettings_(ss);
   var indicators = getIndicators_();
   var map = syncDataColumns_(data, indicators);
   var scored = indicators.filter(function (x) { return x.use; });
@@ -1189,6 +1210,8 @@ function rebuildFormulas() {
   buildFindings_(ss, n, scored.length, profCountCol);
   if (ss.getSheetByName(SHEETS.POLICIES) && ss.getSheetByName(SHEETS.ACTIVITY)) buildPolicyAnalysis_(ss, n, scored.length);
   if (ss.getSheetByName(SHEETS.DISCRIM)) buildDiscriminationAnalysis_(ss, n);
+  setParam_('P_VERSION', VERSION);
+  setParam_('P_LAST_REFRESH', Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm'));
   ss.toast('Scores refreshed: ' + n + ' countries, ' + indicators.length + ' indicators.', APP_NAME, 4);
   return 'Scores refreshed: ' + n + ' countries, ' + indicators.length + ' indicators.';
 }
@@ -1342,10 +1365,12 @@ function buildDashboard_(ss, n, nI, profCountCol) {
   }
 
   // the ranking table above is already sorted high to low by the SORT formula
-  styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(3, 1, n + 1, 2)], row: 3, col: 10,
+  var topN = Number(getParam_('P_TOP_N')) || 12;
+  styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(3, 1, Math.min(n, topN) + 1, 2)], row: 3, col: 10,
     title: 'Destination Score by country (index 0–100), ' + dataYearsLabel_(ss),
-    subtitle: 'Weighted average of Access, Fairness, Reward and Settlement · 100 = best of the listed countries · Source: Eurostat and national sources (Evidence tab)',
-    colors: [CHART_COLORS.navy], width: 560, height: 340 });
+    src: 'Eurostat, national data',
+    read: 'Higher = better destination. Weighted average of the four pillars; 100 = best of the listed countries.',
+    colors: [CHART_COLORS.navy], width: 600 });
 
   sh.setColumnWidth(1, 140); sh.setColumnWidth(2, 130); sh.setColumnWidth(7, 110); sh.setColumnWidth(8, 140);
   sh.setHiddenGridlines(true);
@@ -1433,6 +1458,8 @@ function fetchAllSources() {
   var rows = [];
   for (var r = 2; r <= sh.getLastRow(); r++) rows.push(r);
   var summary = fetchSources_(rows);
+  setParam_('P_LAST_FETCH', Utilities.formatDate(new Date(), SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm'));
+  rebuildFormulas(); // redraw charts so titles, years and axis headroom fit the new data
   SpreadsheetApp.getActive().toast(summary, APP_NAME, 8);
   return summary;
 }
@@ -2086,7 +2113,7 @@ function buildFindings_(ss, n, nI, profCountCol) {
   sh.getRange(advFirstRow + 1, 2, advRows.length, 1).setBackground(COLORS.input).setWrap(true);
 
   // --- chart data (right side) + charts
-  var cdHead = 18, cdCol = 10; // column J
+  var cdHead = 18, cdCol = 24, chCol = 10; // chart data in column X (hidden behind nothing), charts in column J
   sh.getRange(cdHead, cdCol, 1, 6).setValues([['Country', 'Access', 'Fairness', 'Reward', 'Settlement', 'Score']]);
   styleHeader_(sh.getRange(cdHead, cdCol, 1, 6));
   // sorted high to low by Destination Score; missing pillars become #N/A so charts show a gap, not a misleading 0
@@ -2098,16 +2125,18 @@ function buildFindings_(ss, n, nI, profCountCol) {
   sh.getRange(cdHead - 1, cdCol).setValue('Chart data (automatic)').setFontStyle('italic').setFontColor('#888888');
 
   if (n > 0) {
-    var yrs = dataYearsLabel_(ss);
-    styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(cdHead, cdCol, n + 1, 5)], row: 1, col: cdCol, series: 4,
+    var yrs = dataYearsLabel_(ss), shown = Math.min(n, Number(getParam_('P_TOP_N')) || 12);
+    var next = styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(cdHead, cdCol, shown + 1, 5)], row: 1, col: chCol, series: 4,
       title: 'Pillar scores by country (index 0–100), ' + yrs,
-      subtitle: 'Where each country is strong or weak · sorted by Destination Score · 100 = best of the listed countries · Source: Evidence tab',
-      colors: [CHART_COLORS.navy, CHART_COLORS.teal, CHART_COLORS.amber, CHART_COLORS.slate], width: 700, height: 340 });
-    styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(cdHead, cdCol, n + 1, 1), sh.getRange(cdHead, cdCol + 5, n + 1, 1)],
-      row: cdHead + n + 3, col: cdCol,
+      src: 'Eurostat, national data',
+      read: 'Four pillar scores per country, sorted by Destination Score. A short bar is that country\'s weak point.',
+      colors: [CHART_COLORS.navy, CHART_COLORS.teal, CHART_COLORS.amber, CHART_COLORS.slate], width: 720 });
+    styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(cdHead, cdCol, shown + 1, 1), sh.getRange(cdHead, cdCol + 5, shown + 1, 1)],
+      row: next, col: chCol,
       title: 'Destination Score by country (index 0–100), ' + yrs,
-      subtitle: 'Sorted high to low · weights from the Weights tab · Source: Eurostat and national sources',
-      colors: [CHART_COLORS.navy], width: 700, height: 320 });
+      src: 'Eurostat, national data',
+      read: 'Sorted high to low. Weights come from the Weights tab.',
+      colors: [CHART_COLORS.navy], width: 720 });
   }
 
   [190, 70, 130, 120, 120, 150, 560].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
@@ -2308,12 +2337,13 @@ function buildPolicyAnalysis_(ss, n, nI) {
   section_(sh, 34, 'D. WHO IS DRIVING CHANGE? (policies led + activities logged)');
   sh.getRange(35, 1, 1, 4).setValues([['Organisation / body', 'Policies led', 'Activities logged', 'Total']]);
   styleHeader_(sh.getRange(35, 1, 1, 4));
+  var topN = Number(getParam_('P_TOP_N')) || 12;
   sh.getRange(36, 1).setFormula('=IFERROR(ARRAY_CONSTRAIN(ARRAYFORMULA(LET(' +
     'all,{' + bodyR + ';' + actOrg + '},' +
     'u,UNIQUE(FILTER(all,all<>"")),' +
     'p,COUNTIF(' + bodyR + ',u),' +
     'a,COUNTIF(' + actOrg + ',u),' +
-    'SORT({u,p,a,p+a},4,FALSE))),15,4),' +
+    'SORT({u,p,a,p+a},4,FALSE))),' + topN + ',4),' +
     '"Fill Lead body in Policies or log activities in Policy Activity to see who drives change.")');
 
   // --- E. activity over time
@@ -2348,29 +2378,39 @@ function buildPolicyAnalysis_(ss, n, nI) {
   sh.getRange(13, hc).setFormula('=IFERROR(SORT(A13:D16,B13:B16+C13:C16+D13:D16,FALSE),"")');
   sh.getRange(27, hc, 1, 3).setValues([['Pillar', 'Need', 'Policy attention']]);
   sh.getRange(28, hc).setFormula('=IFERROR(SORT({A28:A31,B28:C31},IF(ISNUMBER(D28:D31),D28:D31,-999),FALSE),"")');
-  sh.getRange(12, hc, 20, 4).setFontColor('#888888');
+  // short organisation names for the chart (no "..." truncation); full names stay in the table on the left
+  var dEnd = 35 + topN;
+  sh.getRange(35, hc, 1, 3).setValues([['Organisation', 'Policies led', 'Activities logged']]);
+  sh.getRange(36, hc).setFormula('=ARRAYFORMULA(' + shortNameFormula_('A36:A' + dEnd) + ')');
+  sh.getRange(36, hc + 1).setFormula('=ARRAYFORMULA(IF(A36:A' + dEnd + '="","",B36:C' + dEnd + '))');
+  sh.getRange(12, hc, 40, 4).setFontColor('#888888');
 
   // --- charts (right side)
-  var cc = 7, asOf = asOfLabel_(ss); // column G
-  styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(12, hc, 5, 4)], row: 1, col: cc, series: 3, stacked: true,
+  var cc = 7, asOf = asOfLabel_(ss); // charts in column G, stacked down by their real height
+  var next = styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(12, hc, 5, 4)], row: 1, col: cc, series: 3,
     title: 'Number of policies by barrier and effect, ' + asOf,
-    subtitle: 'Opens = makes entry or fair treatment easier · sorted by total · Source: Policies tab',
+    src: 'Policies tab',
+    read: 'Opens = makes entry or fair treatment easier; Restricts = makes it harder. Sorted by total.',
     colors: [CHART_COLORS.teal, CHART_COLORS.amber, CHART_COLORS.brick] });
-  styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(19, 1, POL_STAGES.length + 1, 2)], row: 17, col: cc,
+  next = styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(19, 1, POL_STAGES.length + 1, 2)], row: next, col: cc,
     title: 'Number of policies by stage, ' + asOf,
-    subtitle: 'Stages in their natural order, from Idea to Evaluated · Source: Policies tab',
+    src: 'Policies tab',
+    read: 'Stages in their natural order, from Idea to Evaluated.',
     colors: [CHART_COLORS.navy] });
-  styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(27, hc, 5, 3)], row: 33, col: cc, series: 2,
+  next = styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(27, hc, 5, 3)], row: next, col: cc, series: 2,
     title: 'Need vs policy attention by barrier (index 0–100), ' + asOf,
-    subtitle: 'Need = 100 minus average country score (' + dataYearsLabel_(ss) + ') · attention = % of opening policies · sorted by gap',
+    src: 'Scores and Policies tabs',
+    read: 'Need = 100 minus the average country score (' + dataYearsLabel_(ss) + '); attention = % of opening policies. Sorted by gap.',
     colors: [CHART_COLORS.amber, CHART_COLORS.teal] });
-  styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(35, 1, 16, 3)], row: 49, col: cc, series: 2, stacked: true,
+  next = styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(35, hc, topN + 1, 3)], row: next, col: cc, series: 2,
     title: 'Policies led and activities logged per organisation (count), ' + asOf,
-    subtitle: 'Top 15, sorted by total · Source: Policies and Policy Activity tabs',
-    colors: [CHART_COLORS.navy, CHART_COLORS.teal], height: 380 });
-  styledChart_(sh, { type: 'LINE', ranges: [sh.getRange(54, 1, years.length + 1, 2)], row: 68, col: cc,
+    src: 'Policies and Policy Activity tabs',
+    read: 'Top ' + topN + ' organisations by total; short names, full names in table D on the left.',
+    colors: [CHART_COLORS.navy, CHART_COLORS.teal] });
+  styledChart_(sh, { type: 'LINE', ranges: [sh.getRange(54, 1, years.length + 1, 2)], row: next, col: cc,
     title: 'Policy activities logged per year (count), ' + years[0] + '–' + years[years.length - 1],
-    subtitle: 'Years in calendar order · Source: Policy Activity tab',
+    src: 'Policy Activity tab',
+    read: 'Years in calendar order. Rising line = growing effort.',
     colors: [CHART_COLORS.navy] });
 
   [210, 90, 90, 90, 120, 30].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
@@ -2523,7 +2563,7 @@ function buildDiscriminationAnalysis_(ss, n) {
   sh.getRange(5, 1, findings.length, 1).setFormulas(findings.map(function (x) { return [x]; }));
 
   // --- sorted chart data + charts
-  var hc = 10, cc = 9; // chart data in column J.., charts from column I
+  var hc = 18, cc = 1; // chart data in columns X-AA, charts in column I
   sh.getRange(tHead - 2, hc + 6).setValue('Chart data (automatic, sorted)').setFontStyle('italic').setFontColor('#888888');
   sh.getRange(tHead, hc + 6, 1, 2).setValues([['Country', 'Callback ratio']]);
   sh.getRange(tFirst, hc + 6).setFormula('=IFERROR(SORT(FILTER({A' + tFirst + ':A' + tLast + ',C' + tFirst + ':C' + tLast + '},ISNUMBER(C' + tFirst + ':C' + tLast + ')),2,FALSE),"")');
@@ -2533,20 +2573,24 @@ function buildDiscriminationAnalysis_(ss, n) {
   sh.getRange(tFirst, hc + 7, Math.max(n, 1), 1).setNumberFormat('0.00');
   sh.getRange(tFirst, hc + 9, Math.max(n, 1), 1).setNumberFormat('0');
 
-  var yrs = studyYearsLabel_(ss);
+  var yrs = studyYearsLabel_(ss), next = 1;
   if (n > 0) {
-    styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(tHead, hc + 6, n + 1, 2)], row: 1, col: cc + 8,
-      title: 'Hiring discrimination against African-origin applicants: callback ratio by country, ' + yrs,
-      subtitle: 'Majority callbacks / African-origin callbacks for identical CVs \u00b7 1.00 = equal treatment \u00b7 average of field experiments in the Discrimination tab',
+    var shown = Math.min(n, Number(getParam_('P_TOP_N')) || 12);
+    next = styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(tHead, hc + 6, shown + 1, 2)], row: next, col: cc + 8,
+      title: 'Callback ratio for African-origin applicants (ratio), ' + yrs,
+      src: 'CV field experiments',
+      read: '1.00 = equal treatment; 1.50 = 50% more applications needed for the same number of callbacks.',
       colors: [CHART_COLORS.navy], format: '0.00' });
-    styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(tHead, hc + 8, n + 1, 2)], row: 18, col: cc + 8,
-      title: 'People of African descent reporting discrimination (%), by country, ' + yrs,
-      subtitle: 'Average of surveys in the Discrimination tab (e.g. FRA "Being Black in the EU") \u00b7 sorted high to low',
+    next = styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(tHead, hc + 8, shown + 1, 2)], row: next, col: cc + 8,
+      title: 'People of African descent reporting discrimination (%), ' + yrs,
+      src: 'FRA and national surveys',
+      read: 'Share who say they faced discrimination; check the reference period (12 months or 5 years) in each study.',
       colors: [CHART_COLORS.teal] });
   }
-  styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(mHead, 1, DIS_METHODS.length + 1, 2)], row: 35, col: cc + 8,
-    title: 'Number of discrimination studies by method (count), ' + asOfLabel_(ss),
-    subtitle: 'Field experiments measure behaviour directly; surveys measure experience \u00b7 Source: Discrimination tab',
+  styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(mHead, 1, DIS_METHODS.length + 1, 2)], row: next, col: cc + 8,
+    title: 'Discrimination studies by method (count), ' + asOfLabel_(ss),
+    src: 'Discrimination tab',
+    read: 'Field experiments measure behaviour directly; surveys measure experience.',
     colors: [CHART_COLORS.slate] });
 
   [180, 70, 150, 140, 160, 100, 130].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
@@ -2564,9 +2608,9 @@ function studyYearsLabel_(ss) {
   };
   var ys = pick(true);
   if (!ys.length) ys = pick(false);
-  if (!ys.length) return 'study years: see Discrimination tab';
+  if (!ys.length) return 'studies: see Discrimination tab';
   var lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
-  return 'studies published ' + (lo === hi ? lo : lo + '\u2013' + hi);
+  return 'studies ' + (lo === hi ? lo : lo + '\u2013' + hi);
 }
 
 /** Copies per-country results into Data: callback ratio -> F3, survey share -> F6 (if that indicator exists). */
@@ -2692,6 +2736,106 @@ function addLibraryItems() {
   log_('Data Library', m);
   ss.toast(m, APP_NAME, 6);
   return m;
+}
+
+// ============================================================================
+// SETTINGS (named cells; formulas and charts read them)
+// ============================================================================
+
+// [named range, label, default, what it does, editable]
+var PARAMS = [
+  ['P_CREDIT', 'Chart credit (name after "Chart by")', 'Murdock Emisembe',
+   'Shown at the end of every chart subtitle: "Source: ... | Chart by <this name>". Change it and every chart updates at once. Keep it under about 25 characters so subtitles stay on one line; leave empty for no credit.', true],
+  ['P_TOP_N', 'Most bars in a ranking chart', 12,
+   'Ranking charts show at most this many items (10-12 keeps every label readable). Click Refresh after changing it.', true],
+  ['P_HEADROOM', 'Space above the highest bar', 1.25,
+   '1.25 = the axis ends 25% above the highest value, so data labels are never cut off. Minimum 1.15. Click Refresh after changing it.', true],
+  ['P_VERSION', 'Built with code version', '', 'Set automatically on every Refresh.', false],
+  ['P_LAST_REFRESH', 'Last refresh', '', 'Set automatically when scores and charts were last rebuilt.', false],
+  ['P_LAST_FETCH', 'Last data fetch', '', 'Set automatically when "Fetch data from all sources" last ran.', false]
+];
+var SETTINGS_FIRST_ROW = 5;
+
+function buildSettings_(ss) {
+  var sh = ss.getSheetByName(SHEETS.SETTINGS) || ss.insertSheet(SHEETS.SETTINGS);
+  sh.getRange('A1').setValue('Settings').setFontSize(20).setFontWeight('bold').setFontColor(COLORS.title);
+  sh.getRange('A2').setValue('Yellow cells are yours to change. Grey cells are set by the script. Each value is a named cell, so formulas and charts read it directly.')
+    .setFontStyle('italic');
+  sh.getRange(SETTINGS_FIRST_ROW - 1, 1, 1, 3).setValues([['Setting', 'Value', 'What it does']]);
+  styleHeader_(sh.getRange(SETTINGS_FIRST_ROW - 1, 1, 1, 3));
+  sh.setColumnWidth(1, 300); sh.setColumnWidth(2, 220); sh.setColumnWidth(3, 720);
+  ensureSettings_(ss);
+}
+
+/** Adds any missing setting (keeps the values already there) and repairs the named ranges. */
+function ensureSettings_(ss) {
+  var sh = ss.getSheetByName(SHEETS.SETTINGS);
+  if (!sh) { buildSettings_(ss); return; }
+  var last = Math.max(sh.getLastRow(), SETTINGS_FIRST_ROW - 1);
+  var labels = last >= SETTINGS_FIRST_ROW ? sh.getRange(SETTINGS_FIRST_ROW, 1, last - SETTINGS_FIRST_ROW + 1, 1).getValues()
+    .map(function (r) { return String(r[0]); }) : [];
+  PARAMS.forEach(function (p) {
+    var at = labels.indexOf(p[1]), row;
+    if (at >= 0) row = SETTINGS_FIRST_ROW + at;
+    else {
+      row = SETTINGS_FIRST_ROW + labels.length;
+      labels.push(p[1]);
+      sh.getRange(row, 1, 1, 3).setValues([[p[1], p[2], p[3]]]);
+    }
+    sh.getRange(row, 2).setBackground(p[4] ? COLORS.input : '#EEEEEE').setHorizontalAlignment('left');
+    sh.getRange(row, 3).setWrap(true).setFontColor('#4B5563');
+    sh.getRange(row, 1).setFontWeight('bold');
+    ss.setNamedRange(p[0], sh.getRange(row, 2));
+  });
+}
+
+function getParam_(name) {
+  try {
+    var r = SpreadsheetApp.getActive().getRangeByName(name);
+    if (r) return r.getValue();
+  } catch (e) {}
+  for (var i = 0; i < PARAMS.length; i++) if (PARAMS[i][0] === name) return PARAMS[i][2];
+  return '';
+}
+
+function setParam_(name, value) {
+  try {
+    var r = SpreadsheetApp.getActive().getRangeByName(name);
+    if (r) r.setValue(value);
+  } catch (e) {}
+}
+
+/**
+ * Simple trigger. When the chart credit on Settings changes, every chart subtitle is updated at once.
+ * Other chart settings take effect on the next Refresh.
+ */
+function onEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    var sh = e.range.getSheet();
+    if (sh.getName() !== SHEETS.SETTINGS) return;
+    var credit = e.source.getRangeByName('P_CREDIT');
+    if (credit && credit.getRow() === e.range.getRow() && credit.getColumn() === e.range.getColumn()) refreshChartCredits_();
+    else e.source.toast('Saved. Click Refresh scores & dashboard to redraw the charts with this setting.', APP_NAME, 5);
+  } catch (err) {
+    // not fatal: the next Refresh redraws every chart
+  }
+}
+
+/** Puts the current chart credit at the end of every chart subtitle, without rebuilding anything. */
+function refreshChartCredits_() {
+  var credit = String(getParam_('P_CREDIT') || '').trim();
+  var changed = 0;
+  SpreadsheetApp.getActive().getSheets().forEach(function (sh) {
+    sh.getCharts().forEach(function (ch) {
+      var sub = String(ch.getOptions().get('subtitle') || '');
+      if (!/^Source: /.test(sub)) return;
+      var src = sub.replace(/ \| Chart by .*$/, '').replace(/^Source: /, '');
+      var next = chartSubtitle_(src);
+      if (next !== sub) { sh.updateChart(ch.modify().setOption('subtitle', next).build()); changed++; }
+    });
+  });
+  return changed + ' chart subtitles updated.';
 }
 
 // ============================================================================
@@ -2971,51 +3115,124 @@ function readBackup_() {
 var CHART_COLORS = {
   navy: '#1F4E78', teal: '#2A9D8F', slate: '#64748B', amber: '#E9A23B', brick: '#B5523B', sage: '#5B8C5A'
 };
+var CHART_LABEL_COLOR = '#1F2933';   // dark data labels: readable on white
+var CHART_ROW_PX = 21;               // default row height, used to stack charts without overlap
 
 /**
- * o = { type: 'BAR'|'COLUMN'|'LINE', ranges: [Range], row, col, title, subtitle,
- *       series: number of data series, colors: [..], stacked: bool, width, height, format }
+ * Builds one chart that follows the chart standards, and returns the first free row below it.
+ * o = { type: 'BAR'|'COLUMN'|'LINE', ranges: [Range] (first range: header row + category column),
+ *       row, col, title (exact metric, unit, period), src (short source for the subtitle),
+ *       read (one "how to read it" line written in the cell above the chart), series, colors,
+ *       width, height, axisMax (fixed axis end), format }
+ * The chart reads its own data to set: axis headroom (Settings > P_HEADROOM, at least 15%),
+ * the label margin (longest category name), and the height (grows with the number of bars).
  */
 function styledChart_(sh, o) {
-  var b = sh.newChart().setChartType(Charts.ChartType[o.type]).setPosition(o.row, o.col, 0, 0);
-  o.ranges.forEach(function (r) { b.addRange(r); });
+  SpreadsheetApp.flush(); // make sure formula results are calculated before measuring them
   var n = o.series || 1, colors = o.colors || [CHART_COLORS.navy];
+  var cats = [], maxVal = 0;
+  o.ranges.forEach(function (r, idx) {
+    r.getValues().slice(1).forEach(function (row) {
+      row.forEach(function (x, j) {
+        if (idx === 0 && j === 0) { if (String(x).trim() !== '') cats.push(String(x)); return; }
+        if (typeof x === 'number' && isFinite(x)) maxVal = Math.max(maxVal, x);
+      });
+    });
+  });
+  var nCat = Math.max(cats.length, 1);
+  var labelChars = Math.min(cats.reduce(function (m, c) { return Math.max(m, c.length); }, 8), 32);
+  var W = o.width || 640;
+  var H = o.height || (o.type === 'BAR' ? Math.max(300, 120 + nCat * (n > 1 ? 16 * n + 12 : 32)) : 360);
+  var top = n > 1 ? 84 : 64;
+  var headroom = Math.max(Number(getParam_('P_HEADROOM')) || 1.25, 1.15);
+
   var series = {};
   for (var i = 0; i < n; i++) {
-    var s = { color: colors[i % colors.length], dataLabel: 'value' };
-    if (o.type !== 'LINE') s.dataLabelPlacement = o.stacked ? 'center' : 'outsideEnd';
-    s.dataLabelTextStyle = { fontSize: 10, color: o.stacked ? '#FFFFFF' : '#333333' };
-    series[i] = s;
+    series[i] = { color: colors[i % colors.length], dataLabel: 'value',
+      dataLabelTextStyle: { fontSize: 9, color: CHART_LABEL_COLOR, bold: false } };
+    if (o.type !== 'LINE') series[i].dataLabelPlacement = 'outsideEnd';
   }
-  var valueAxis = { minValue: 0, viewWindow: { min: 0 }, format: o.format || '0',
-    gridlines: { count: 0, color: '#FFFFFF' }, minorGridlines: { count: 0 },
-    baselineColor: '#9CA3AF', textStyle: { color: '#6B7280', fontSize: 10 } };
-  var catAxis = { textStyle: { color: '#1F2937', fontSize: 10 }, gridlines: { color: '#FFFFFF' } };
+  var valueAxis = { viewWindow: { min: 0 }, format: o.format || '#,##0', gridlines: { count: 0 }, minorGridlines: { count: 0 },
+    baselineColor: '#9AA5B1', textStyle: { color: '#5F6B7A', fontSize: 9 } };
+  if (o.axisMax) valueAxis.viewWindow.max = o.axisMax;
+  else if (maxVal > 0) valueAxis.viewWindow.max = niceMax_(maxVal * headroom);
+  var catAxis = { textStyle: { color: '#1F2937', fontSize: 10 }, gridlines: { count: 0 } };
+  var area;
+  if (o.type === 'BAR') {
+    // label margin from the longest category name (about 6.5 px per character) so Google never cuts it with "..."
+    var left = Math.min(Math.max(Math.round(labelChars * 6.5) + 16, 90), Math.round(W * 0.45));
+    area = { left: left, top: top, width: W - left - 40, height: H - top - 30 };
+  } else {
+    area = { left: 56, top: top, width: W - 86, height: H - top - 64 };
+  }
+
+  var chartRow = o.row;
+  if (o.read) {
+    sh.getRange(o.row, o.col).setValue(o.read).setFontStyle('italic').setFontColor('#4B5563').setFontSize(9).setWrap(false);
+    chartRow = o.row + 1;
+  }
+  var b = sh.newChart().setChartType(Charts.ChartType[o.type]).setPosition(chartRow, o.col, 0, 0);
+  o.ranges.forEach(function (r) { b.addRange(r); });
   b.setOption('title', o.title)
     .setOption('titleTextStyle', { color: '#111827', fontSize: 13, bold: true })
-    .setOption('subtitle', o.subtitle || '')
-    .setOption('subtitleTextStyle', { color: '#6B7280', fontSize: 10, italic: false })
-    .setOption('legend', n > 1 ? { position: 'top', alignment: 'start', textStyle: { fontSize: 10, color: '#374151' } } : { position: 'none' })
+    .setOption('subtitle', chartSubtitle_(o.src))
+    .setOption('subtitleTextStyle', { color: '#4B5563', fontSize: 10, italic: false })
+    .setOption('legend', n > 1 ? { position: 'top', alignment: 'center', textStyle: { fontSize: 10, color: '#374151' } } : { position: 'none' })
     .setOption('series', series)
     .setOption('colors', colors.slice(0, Math.max(n, 1)))
-    .setOption('isStacked', !!o.stacked)
+    .setOption('isStacked', false)
+    .setOption('bar', { groupWidth: n > 1 ? '80%' : '65%' })
+    .setOption('chartArea', area)
+    .setOption('fontName', 'Arial')
     .setOption('backgroundColor', '#FFFFFF')
     .setOption('useFirstColumnAsDomain', true)
-    .setOption('width', o.width || 620).setOption('height', o.height || 320)
+    .setOption('width', W).setOption('height', H)
     .setOption(o.type === 'BAR' ? 'hAxis' : 'vAxis', valueAxis)
     .setOption(o.type === 'BAR' ? 'vAxis' : 'hAxis', catAxis);
   if (o.type === 'LINE') b.setOption('pointSize', 6).setOption('lineWidth', 2);
   sh.insertChart(b.build());
+  return chartRow + Math.ceil(H / CHART_ROW_PX) + 2;
+}
+
+/** A round axis maximum at or above v (1, 1.2, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8 or 10 times a power of ten). */
+function niceMax_(v) {
+  if (!(v > 0)) return 1;
+  var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10));
+  var steps = [1, 1.2, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  for (var i = 0; i < steps.length; i++) if (steps[i] * p >= v - 1e-9) return Math.round(steps[i] * p * 1000) / 1000;
+  return 10 * p;
+}
+
+/** One-line subtitle, at most 70 characters: "Source: <short source> | Chart by <Settings > Chart credit>". */
+function chartSubtitle_(src) {
+  var base = 'Source: ' + (src || 'see Evidence tab');
+  var credit = String(getParam_('P_CREDIT') || '').trim();
+  if (!credit) return base.slice(0, 70);
+  var full = base + ' | Chart by ' + credit;
+  if (full.length <= 70) return full;
+  var room = 70 - (base + ' | Chart by ').length, words = credit.split(/\s+/), shortCredit = '';
+  for (var i = 0; i < words.length; i++) {
+    var tryIt = (shortCredit ? shortCredit + ' ' : '') + words[i];
+    if (tryIt.length > room) break;
+    shortCredit = tryIt;
+  }
+  return shortCredit ? base + ' | Chart by ' + shortCredit : base.slice(0, 70);
+}
+
+/** Shortest clear form of a long name, under 30 characters, never cut with "...": "(IOM)" or the part before " - ". */
+function shortNameFormula_(cell) {
+  return 'IF(' + cell + '="","",LEFT(TRIM(IFERROR(REGEXEXTRACT(' + cell + ',"\\(([A-Z][A-Za-z]{1,10})\\)"),' +
+    'IFERROR(REGEXEXTRACT(' + cell + ',"^(.+?) - "),' + cell + '))),30))';
 }
 
 /** "data 2021-2024" from the Data year column of the Evidence tab (exact years, never "last year"). */
 function dataYearsLabel_(ss) {
   var ev = ss.getSheetByName(SHEETS.EVIDENCE);
-  if (!ev || ev.getLastRow() < 2) return 'data years: see Evidence tab';
+  if (!ev || ev.getLastRow() < 2) return 'no data loaded yet';
   var ys = ev.getRange(2, 4, ev.getLastRow() - 1, 1).getValues()
     .map(function (r) { var m = String(r[0]).match(/(19|20)\d\d/); return m ? Number(m[0]) : null; })
     .filter(function (y) { return y; });
-  if (!ys.length) return 'data years: see Evidence tab';
+  if (!ys.length) return 'no data loaded yet';
   var lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
   return lo === hi ? 'data ' + lo : 'data ' + lo + '\u2013' + hi;
 }
