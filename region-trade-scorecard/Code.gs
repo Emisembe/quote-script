@@ -676,7 +676,7 @@ const REGIONS = {
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '4.0.0',
+  version: '4.1.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -704,6 +704,9 @@ const APP = {
     chains: 'Value_Chains',
     enablers: 'Enablers',
     rawHs4: 'Raw_HS4',
+    governance: 'Governance',
+    govCompare: 'Governance_Compare',
+    govData: 'Governance_Data',
   },
   color: {
     header: '#1f4e3d',
@@ -740,6 +743,7 @@ function params_() {
   const R = region_();
   return [
     ['P_REGION', 'Region', R.name, 'Set by the menu: {MENU} → Switch region (rebuilds the workbook and clears data).', false],
+    ['P_CREDIT', 'Chart credit (your name)', '', 'Shown at the end of every chart subtitle as "Chart by <your name>". Up to 20 characters. Charts update when you change it.', true],
     ['P_YEAR', 'Analysis year', 2023, 'Latest year analysed. The year before is used for growth. Change it, then Refresh data.', true],
     ['P_MIN_GAP', 'Minimum untapped gap (USD – US dollars)', 100000, 'Smaller opportunities are ignored.', true],
     ['P_MAX_ROWS', 'Max rows in Scorecard', 20000, 'Largest gaps are kept. Keep below ~50,000 for speed.', true],
@@ -749,6 +753,7 @@ function params_() {
       ['P_API_KEY', 'UN Comtrade API key', '', 'Free key: comtradedeveloper.un.org → subscribe to "comtrade - v1". API = Application Programming Interface.', true],
       ['P_STATUS', 'Data status', 'No data loaded', 'Set automatically. Shown on the Dashboard.', false],
       ['P_WB_STATUS', 'Enabler data status', 'No enabler data loaded', 'Set automatically: World Bank indicators or SAMPLE.', false],
+      ['P_GOV_STATUS', 'Governance data status', 'No governance data loaded', 'Set automatically: World Bank WGI (all countries) or SAMPLE.', false],
       ['P_SOURCE', 'Data source', 'NONE', 'Set automatically: SAMPLE, COMTRADE or OWN. Refresh uses it.', false],
       ['P_LAST_REFRESH', 'Last computed', '—', 'Set automatically when step 3 (Compute) finishes.', false],
       ['P_AUTO', 'Monthly auto-refresh', 'OFF', 'Switch with the menu: Monthly auto-refresh ON / OFF.', false],
@@ -949,6 +954,31 @@ const TAB_HELP = {
     say: ['"{HS4_SAY}"'],
     watch: ['Filled by the menu (sample or UN Comtrade). If you paste your own data, keep the six columns in this order.'],
   },
+  governance: {
+    title: 'Governance — rule of law, regulation and corruption control, for any country',
+    what: ['Pick an indicator, a country and where to compare it: a ranking chart (chosen country in amber), the country on all six',
+      'indicators against the median, and "Facts for a post": plain sentences built only from the World Bank data.'],
+    read: ['Percentile rank 0–100 = the share of countries in the world that score lower (100 = best in the world, 0 = lowest).',
+      'Compare within: this workbook\'s region, a World Bank region (the closest official grouping to continents) or the whole world.'],
+    say: ['"On rule of law this country is at percentile X: better than X% of countries worldwide. For supplier due diligence that means..."'],
+    watch: ['Indicators measure perceptions from surveys and experts, with a margin of error: small gaps are not meaningful. Never post SAMPLE numbers.'],
+  },
+  govCompare: {
+    title: 'Governance_Compare — compare countries and regions side by side',
+    what: ['Up to five selections (countries, World Bank regions, this workbook\'s region or the world) on all six governance indicators,',
+      'in one chart and one table, with facts for a post (highest, lowest and the gap on each indicator).'],
+    read: ['A region or the world shows its median country: the middle value, so a large and a small region compare fairly.',
+      'Longer bar = better governance. Percentile rank = share of countries worldwide that score lower.'],
+    say: ['"Comparing these markets, the widest gap is on control of corruption, so that is where our supplier audits need the strongest controls."'],
+    watch: ['Choose (none) to leave a row out. A median hides the spread inside a region: check single countries before drawing conclusions.'],
+  },
+  govData: {
+    title: 'Governance_Data — World Bank governance indicators for every country',
+    what: ['Six Worldwide Governance Indicators (WGI) per country as percentile ranks 0–100, with each country\'s World Bank region.'],
+    read: ['Latest available year per country ("Data years"). Higher is better for all six. Filled by menu 2e (free, no key) or SAMPLE.'],
+    say: ['"These are the World Bank\'s governance indicators, the standard source for comparing rule of law and corruption control."'],
+    watch: ['If the status on Settings says SAMPLE, the values are synthetic. Do not type here; menu 2e replaces the whole tab.'],
+  },
   raw: {
     title: 'Raw_Trade — the data everything is calculated from',
     what: ['One row = one country\'s exports (X) or imports (M) of one product, with the whole world (WLD) or with one partner in {R}, in USD.'],
@@ -992,6 +1022,7 @@ const BASE_ABBREVIATIONS = [
   ['UNCTAD', 'United Nations Conference on Trade and Development'],
   ['USD', 'United States dollars'],
   ['VA', 'Value addition — processing raw materials into higher-value products'],
+  ['WGI', 'Worldwide Governance Indicators (World Bank) — rule of law, regulatory quality, government effectiveness, control of corruption, voice and accountability, political stability'],
   ['WDI', 'World Development Indicators — the World Bank\'s main database of country statistics'],
   ['WITS', 'World Integrated Trade Solution (World Bank)'],
   ['WLD', 'World — partner code meaning trade with all countries combined'],
@@ -1000,7 +1031,7 @@ const BASE_ABBREVIATIONS = [
 ];
 
 // Tabs whose first content row is a table header (frozen under the blue box).
-const DATA_TABS = ['score', 'raw', 'countries', 'agreements', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4'];
+const DATA_TABS = ['score', 'raw', 'countries', 'agreements', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4', 'govData'];
 
 function bannerLines_(key) {
   const h = TAB_HELP[key];
@@ -1035,6 +1066,7 @@ const L = (() => {
     chainsHead: top_('chains'), chainsFirst: top_('chains') + 1,
     enHead: top_('enablers'), enFirst: top_('enablers') + 1,
     hs4Head: top_('rawHs4'), hs4First: top_('rawHs4') + 1,
+    govHead: top_('govData'), govFirst: top_('govData') + 1,
   };
 })();
 
@@ -1195,6 +1227,7 @@ function onOpen() {
     .addItem('2b. Fetch REAL data from UN Comtrade', 'fetchComtradeData')
     .addItem('2c. Clear Raw_Trade to paste your own data', 'clearRawTrade')
     .addItem('2d. Fetch World Bank enabler indicators (free)', 'fetchWorldBankData')
+    .addItem('2e. Fetch World Bank governance indicators, all countries (free)', 'fetchGovernanceData')
     .addItem('3. Compute scorecard, dashboard & charts', 'computeScorecard')
     .addSeparator()
     .addItem('Monthly auto-refresh ON / OFF', 'toggleAutoRefresh')
@@ -1459,6 +1492,11 @@ function snapshot_(ss) {
         .filter(r => String(r[0]).trim().length === 3);
     }
   }
+  const gd = ss.getSheetByName(APP.sheets.govData);
+  const gdh = findHeader(gd, 'ISO3');
+  if (gdh && gd.getLastRow() > gdh && gd.getLastColumn() === govCols_()) {
+    snap.gov = gd.getRange(gdh + 1, 1, gd.getLastRow() - gdh, govCols_()).getValues().filter(r => String(r[0]).trim().length === 3);
+  }
   const vc = ss.getSheetByName(APP.sheets.chains);
   const vch = findHeader(vc, 'Chain');
   if (vch && vc.getLastRow() > vch) {
@@ -1528,6 +1566,12 @@ function restore_(snap) {
     sh.getRange(L.chainsFirst, 1, snap.chains.length, 8).setValues(snap.chains.map(r => r.map(v => String(v === null ? '' : v))
       .map((v, i) => (i === 5 ? Number(v) || 1 : v))));
   }
+  if (snap.gov && snap.gov.length) {
+    const sh = sheet_(APP.sheets.govData);
+    clearSheetBody_(sh, L.govFirst);
+    ensureRows_(sh, L.govFirst + snap.gov.length);
+    sh.getRange(L.govFirst, 1, snap.gov.length, govCols_()).setValues(snap.gov);
+  }
   if (snap.enablers.length) {
     const sh = sheet_(APP.sheets.enablers);
     clearSheetBody_(sh, L.enFirst);
@@ -1545,8 +1589,8 @@ function buildWorkbook_() {
   const keptKey = ss.getRangeByName('P_API_KEY') ? ss.getRangeByName('P_API_KEY').getValue() : '';
   const s = APP.sheets;
   const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.explain, s.score, s.settings,
-    s.vaSummary, s.vaCharts, s.needs, s.vaScore, s.method, s.glossary, s.sources, s.updates, s.faq,
-    s.countries, s.agreements, s.products, s.chains, s.enablers, s.raw, s.rawHs4];
+    s.vaSummary, s.vaCharts, s.needs, s.vaScore, s.governance, s.govCompare, s.method, s.glossary, s.sources, s.updates, s.faq,
+    s.countries, s.agreements, s.products, s.chains, s.enablers, s.govData, s.raw, s.rawHs4];
   const R = region_();
   PropertiesService.getDocumentProperties().setProperty(APP.regionProp, R.key);
   order.forEach((name, i) => {
@@ -1571,6 +1615,9 @@ function buildWorkbook_() {
   buildValueAddition_(ss);
   buildValueLostCharts_(ss);
   buildCountryNeeds_(ss);
+  buildGovData_(ss);
+  buildGovernance_(ss);
+  buildGovCompare_(ss);
   buildTopGaps_(ss);
   buildCountryView_(ss);
   buildDashboard_(ss);
@@ -1663,7 +1710,7 @@ function buildSettings_(ss, keptKey) {
     ss.setNamedRange(p[0], cell);
     cell.setBackground(p[4] ? APP.color.input : '#f1f3f4');
   });
-  sh.getRange(L.settingsParam + 2, 2).setNumberFormat('#,##0');
+  sh.getRange(L.settingsParam + params.findIndex(p => p[0] === 'P_MIN_GAP'), 2).setNumberFormat('#,##0');
   sh.getRange(L.settingsParam, 2).setFontWeight('bold');
   sh.setColumnWidth(1, 280); sh.setColumnWidth(2, 240); sh.setColumnWidth(3, 620);
 }
@@ -2116,9 +2163,10 @@ function colourTabs_(ss) {
   const s = APP.sheets;
   const groups = [
     ['#4a86e8', [s.guide, s.about, s.method, s.glossary, s.sources, s.updates, s.faq]],
-    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.explain, s.score, s.vaSummary, s.vaCharts, s.needs, s.vaScore]],
+    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.explain, s.score, s.vaSummary, s.vaCharts, s.needs, s.vaScore,
+      s.governance, s.govCompare]],
     ['#e8a33d', [s.settings, s.countries, s.agreements, s.products, s.chains]],
-    ['#999999', [s.raw, s.enablers, s.rawHs4]],
+    ['#999999', [s.raw, s.enablers, s.govData, s.rawHs4]],
   ];
   groups.forEach(([colour, names]) => names.forEach(n => {
     const sh = ss.getSheetByName(n);
@@ -2176,8 +2224,8 @@ function buildGuide_(ss) {
   const R = region_();
   const M = R.menu, n = R.countries.length, nch = R.chains.length;
   const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  const helpRows = ['health', 'dashboard', 'charts', 'top', 'country', 'explain', 'score', 'vaSummary', 'vaCharts', 'needs', 'vaScore', 'settings',
-    'countries', 'agreements', 'products', 'chains', 'enablers', 'raw', 'rawHs4']
+  const helpRows = ['health', 'dashboard', 'charts', 'top', 'country', 'explain', 'score', 'vaSummary', 'vaCharts', 'needs', 'vaScore',
+    'governance', 'govCompare', 'settings', 'countries', 'agreements', 'products', 'chains', 'enablers', 'govData', 'raw', 'rawHs4']
     .map(k => {
       const h = TAB_HELP[k];
       return [t_(h.title).split(' — ')[0], t_(h.what.join(' ')), t_(h.read.join(' ')), t_(h.say.join('')).trim(), t_(h.watch.join(' '))];
@@ -2207,7 +2255,10 @@ function buildGuide_(ss) {
       [s.explain, 'Yellow exporter, importer and product cells', '"Found" in column C and the green NOW SHOWING line with the score and rank.'],
       [s.needs, 'Yellow country cell', 'The green NOW SHOWING line names the country and counts its indicators and value chains.'],
       [s.vaCharts, 'Yellow country cell in section 4', 'The green NOW SHOWING line, the table headers and both chart legends show the country name.'],
+      [s.governance, 'Yellow indicator, country and "compare within" cells', 'The green NOW SHOWING line, the chart titles and the facts name your choice.'],
+      [s.govCompare, 'Up to five yellow selection cells', 'The green NOW SHOWING line lists your selections; the chart legend and table use the same names.'],
       [s.settings, 'Yellow weight cells', 'Scores on Scorecard and VA_Scorecard, Top_Gaps order and Explain_Score points and rank change at once.'],
+      [s.settings, 'Yellow "Chart credit" cell', 'Every chart subtitle ends with "Chart by <your name>" within a second.'],
     ]],
     ['p', `If the green line says there is nothing to show, it also says why (no data for that year, no raw exports in the ${nch} chains, or data not loaded yet).`],
     ['gap'],
@@ -2226,6 +2277,8 @@ function buildGuide_(ss) {
       [s.vaCharts, 'Results', 'Value lost made visual: how it happens (diagram), value ladder per chain, worked example, a live country view, 5 charts.'],
       [s.needs, 'Results', `Pick a country: enablers vs the ${R.adj} median, its value-addition opportunities, what processing requires.`],
       [s.vaScore, 'Results', 'Every country × value chain with 5 sub-scores and a value-addition score (0–100).'],
+      [s.governance, 'Results', 'World Bank governance indicators (rule of law, corruption control…) for any country, ranking and profile charts, facts for a post.'],
+      [s.govCompare, 'Results', 'Compare up to five countries or regions on the six governance indicators, with facts for a post.'],
       [s.settings, 'Your inputs', 'Weights of the criteria, access score per agreement tier, the region, and other parameters (yellow cells).'],
       [s.method, 'Explanation', 'Every formula, step by step, with a worked example and the known limits.'],
       [s.glossary, 'Explanation', 'Plain-English meaning of every term.'],
@@ -2237,6 +2290,7 @@ function buildGuide_(ss) {
       [s.products, 'Your inputs', '96 HS (Harmonized System) product groups with sector. Untick "Include" to leave one out.'],
       [s.chains, 'Your inputs', `The ${nch} value chains: raw, semi-processed and processed HS4 codes, value multipliers and needs.`],
       [s.enablers, 'Data', `World Bank indicators of readiness: ${t_('{IND_LIST}')}.`],
+      [s.govData, 'Data', 'Six World Bank governance indicators for every country in the world (menu 2e).'],
       [s.raw, 'Data', 'The 2-digit trade figures the trade-gap analysis is calculated from.'],
       [s.rawHs4, 'Data', 'The 4-digit trade figures the value-addition analysis is calculated from.'],
     ]],
@@ -2251,6 +2305,7 @@ function buildGuide_(ss) {
       [7, s.vaSummary, 'Top of the country table and the charts', '"Many countries export raw materials and buy the processed goods back. This is the value left on the table."'],
       ['7b', s.vaCharts, 'Diagram 1, the value ladder, then section 4 for your audience\'s country', '"For every dollar exported raw, the processed product is worth more — the green part is what we give away."'],
       [8, s.needs, 'Your audience\'s country', '"To capture that value, this country needs these enablers — and this is what processing each material requires."'],
+      ['8b', s.governance, 'Rule of law for your audience\'s country, then section 3', '"On rule of law this market is at percentile X; that is why our supplier audits check contracts and escalation paths."'],
       [9, s.method, '"Know the limits"', '"These are leads to investigate, not guarantees. Official data misses some trade and agreements have exceptions."'],
     ]],
     ['h', 'Abbreviations — full names'],
@@ -2261,6 +2316,7 @@ function buildGuide_(ss) {
     ['p', '• Check the data line on the Dashboard. If it says SAMPLE DATA, the numbers are synthetic and must not be quoted.'],
     ['p', '• Read "Know the limits" on the Methodology tab. Results are leads to investigate, not conclusions.'],
     ['p', '• Check the Countries and Agreements tabs: memberships and agreements change, and the "Status / verify" column lists what to check.'],
+    ['p', '• Before posting a chart: Settings → Chart credit holds your name, the subtitle says the real source (not SAMPLE), and the title names the year.'],
   ], [24, 170, 330, 330, 360, 300]);
 }
 
@@ -2426,6 +2482,10 @@ function buildGlossary_(ss) {
       ['Readiness', `Average of the enabler indicators a value chain needs, scaled 0–1 across the countries of ${R.name}.`],
       [`${R.adj} median`, `The middle value of all countries in ${R.name} for an indicator: half are above, half below. Worse than it = a GAP flag.`],
       ['Sensitivity analysis', 'Changing the weights to see whether the top opportunities stay on top. Robust results survive reasonable weight changes.'],
+      ['WGI (Worldwide Governance Indicators)', 'World Bank indicators of how countries are governed: rule of law, regulatory quality, government effectiveness, control of corruption, voice and accountability, political stability.'],
+      ['Percentile rank', 'The share of countries in the world that score lower. 80 = better than 80% of countries; 100 = the best; 0 = the lowest.'],
+      ['World Bank region', 'The World Bank\'s grouping of countries (e.g. East Asia & Pacific, Latin America & Caribbean): the closest official grouping to continents.'],
+      ['Median country', 'For a region: the middle value of its countries on an indicator. Half the countries are above, half below.'],
     ])],
   ], [24, 330, 760, 120, 120]);
 }
@@ -2464,6 +2524,7 @@ function buildDataSources_(ss) {
       ['CEPII BACI', 'cepii.fr — BACI (Base pour l\'Analyse du Commerce International) from CEPII, a French research centre: Comtrade data reconciled between reporters and partners; good for countries that report poorly.'],
       ['World Bank WDI (World Development Indicators)', `data.worldbank.org — source of the ${R.indicators.length} enabler indicators (menu 2d, free, no key). The latest available year per country is used; check the "Data years" column.`],
       ['UNCTADstat', 'unctadstat.unctad.org — statistics of the United Nations Conference on Trade and Development, for checking totals.'],
+      ['World Bank WGI (Worldwide Governance Indicators)', 'worldbank.org/wgi — the 6 governance indicators on the Governance tabs (menu 2e, free, no key), every country, percentile ranks RL.PER.RNK, RQ.PER.RNK, GE.PER.RNK, CC.PER.RNK, VA.PER.RNK, PV.PER.RNK. Verify the codes if a value is missing.'],
     ].concat(R.sources)],
     ['h', 'Known data gaps'],
     ['p', '• After 2b, the data status on Settings lists countries with no data for the two years.'],
@@ -2557,6 +2618,10 @@ function buildFaq_(ss) {
       ['How do I check everything works?', `Open Health_Check: every line should say OK. Run ${M} → Run full audit to scan every tab for errors.`],
       ['Can I undo a mistake?', 'File → Version history → See version history, then restore an earlier version.'],
       ['Can I share this workbook?', 'Yes — share the Google Sheet. Editors must authorise the script once to use the menu.'],
+      ['Can I post these charts (for example on LinkedIn)?', 'Yes, with real data: put your name in Settings → Chart credit, check the subtitle names the real source (never SAMPLE), and copy the source line from "Facts for a post".'],
+      ['Why does Governance cover the whole world but trade only my region?', 'The World Bank publishes governance indicators for every country in one free download. Trade data needs one UN Comtrade request per country, so it covers the workbook\'s region.'],
+      ['Why are there no continents?', 'The World Bank groups countries into regions (e.g. East Asia & Pacific, Europe & Central Asia), the closest official grouping to continents; the Governance tabs use them.'],
+      ['How do I change my name on the charts?', 'Type it in Settings → Chart credit (up to 20 characters). Every chart subtitle updates within a second.'],
     ]],
   ], [24, 330, 800, 120, 120]);
 }
@@ -2754,6 +2819,11 @@ function runComtradeFetch_() {
   } catch (e) {
     setParam_('P_WB_STATUS', 'World Bank download failed: ' + e.message);
   }
+  try {
+    fetchGovernance_();
+  } catch (e) {
+    setParam_('P_GOV_STATUS', 'World Bank governance download failed: ' + e.message);
+  }
   computeScorecard();
 }
 
@@ -2826,9 +2896,11 @@ function computeScorecard() {
   const result = scoreOpportunities_(countries, products, rawRows, params);
   writeScorecard_(result.rows);
   writeDashboard_(result.summary);
-  writeCharts_(result.summary);
+  writeCharts_(result.summary, result.rows);
   selectTopForExplain_(result.rows);
   computeValueAddition_();
+  drawGovernance_();
+  drawGovCompare_();
   setParam_('P_LAST_REFRESH', Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm'));
   notify_(`Scorecard ready: ${result.rows.length.toLocaleString()} opportunities scored.`);
 }
@@ -3126,52 +3198,63 @@ function writeDashboard_(s) {
   sh.getRange(B, 13, rows.length, 1).setNumberFormat('0.0');
   for (let i = 0; i < rows.length; i += 2) sh.getRange(B + i, 1, 1, head.length).setBackground(APP.color.band);
 
-  // Sector table.
+  // Sector table (sorted by gap, largest first) and a sorted copy of the shares for the second chart.
   const sc = 15; // column O
+  const Y = chartYear_();
   sh.getRange(T + 5, sc).setValue('Untapped gap by sector').setFontWeight('bold').setFontColor(APP.color.title);
-  header_(sh.getRange(H, sc, 1, 3), ['Sector', 'Untapped gap (USD)', 'Opportunities']);
+  header_(sh.getRange(H, sc, 1, 3), ['Sector', 'Untapped gap', 'Opportunities']);
   if (s.sectors.length) {
     sh.getRange(B, sc, s.sectors.length, 3).setValues(s.sectors);
-    sh.getRange(B, sc + 1, s.sectors.length, 2).setNumberFormat('#,##0');
-    sh.insertChart(sh.newChart().setChartType(Charts.ChartType.BAR)
-      .addRange(sh.getRange(H, sc, s.sectors.length + 1, 2))
-      .setNumHeaders(1)
-      .setOption('title', `Untapped ${R.intra} trade gap by sector (USD)`)
-      .setOption('legend', { position: 'none' })
-      .setOption('colors', ['#1f4e3d'])
-      .setOption('width', 620).setOption('height', 380)
-      .setPosition(H, sc + 4, 0, 0)
-      .build());
+    sh.getRange(B, sc + 1, s.sectors.length, 1).setNumberFormat(FMT.usd);
+    sh.getRange(B, sc + 2, s.sectors.length, 1).setNumberFormat(FMT.count);
+    sh.getRange(H - 1, sc + 4).setValue('How to read it: longer bar = more untapped trade in that sector (pairs overlap, so totals show scale).')
+      .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+    sh.insertChart(chart_(sh, { kind: 'bar', ranges: [sh.getRange(H, sc, s.sectors.length + 1, 2)],
+      title: `Untapped ${R.intra} trade gap by sector, USD, ${Y}`, colors: [PALETTE.amber],
+      max: maxOf_(s.sectors, [1]), labelChars: longest_(s.sectors, 0), width: 640, height: barHeight_(s.sectors.length),
+      row: H, col: sc + 4 }));
   }
-  if (s.table.some(r => r.exp > 0)) {
-    sh.insertChart(sh.newChart().setChartType(Charts.ChartType.COLUMN)
-      .addRange(sh.getRange(H, 2, s.table.length + 1, 1))
-      .addRange(sh.getRange(H, 8, s.table.length + 1, 1))
-      .setNumHeaders(1)
-      .setOption('title', `Share of each country's exports that go to other countries in ${R.name}`)
-      .setOption('legend', { position: 'none' })
-      .setOption('colors', ['#e8a33d'])
-      .setOption('vAxis', { format: 'percent' })
-      .setOption('hAxis', { slantedText: true, slantedTextAngle: 60, textStyle: { fontSize: 9 } })
-      .setOption('width', 900).setOption('height', 420)
-      .setPosition(H + 21, sc + 4, 0, 0)
-      .build());
+  const shares = s.table.filter(r => r.exp > 0).map(r => [r.name, r.intraShare]).sort((x, y) => y[1] - x[1]);
+  const SH = H + s.sectors.length + 4;
+  if (shares.length) {
+    sh.getRange(SH - 1, sc).setValue(`Chart data: share of exports going to ${R.name} (sorted)`).setFontWeight('bold')
+      .setFontColor(APP.color.title);
+    header_(sh.getRange(SH, sc, 1, 2), ['Country', `Share to ${R.name}`]);
+    ensureRows_(sh, SH + shares.length + 5);
+    sh.getRange(SH + 1, sc, shares.length, 2).setValues(shares);
+    sh.getRange(SH + 1, sc + 1, shares.length, 1).setNumberFormat(FMT.pct);
+    const CH = H + Math.ceil(barHeight_(s.sectors.length) / 21) + 3;
+    sh.getRange(CH - 1, sc + 4).setValue(`How to read it: longer bar = a larger part of that country's exports stays in ${R.name}.`)
+      .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+    sh.insertChart(chart_(sh, { kind: 'bar', ranges: [sh.getRange(SH, sc, shares.length + 1, 2)],
+      title: `Share of exports going to other countries in ${R.name}, %, ${Y}`, colors: [PALETTE.teal],
+      max: maxOf_(shares, [1]), percent: true, labelChars: longest_(shares, 0), width: 640, height: barHeight_(shares.length),
+      row: CH, col: sc + 4 }));
   }
   sh.setColumnWidth(2, 170); sh.setColumnWidth(10, 170); sh.setColumnWidth(11, 170);
   sh.setColumnWidth(sc, 190); sh.setColumnWidth(sc + 1, 150);
 }
 
-function writeCharts_(s) {
+/** Composite scores (0–100) of Scorecard rows with the weights now on Settings, as the sheet formula does. */
+function compositeScores_(rows) {
+  const w = SpreadsheetApp.getActive().getRangeByName('WEIGHTS').getValues().map(r => Number(r[0]) || 0);
+  const sum = Math.max(w.reduce((a, b) => a + b, 0), 0.0001);
+  return rows.map(r => Math.round(w.reduce((acc, wi, i) => acc + wi * r[13 + i], 0) / sum * 100 * 10) / 10);
+}
+
+function writeCharts_(s, scoreRows) {
   const sh = sheet_(APP.sheets.charts);
   sh.getCharts().forEach(c => sh.removeChart(c));
   const G0 = chartsGridTop_();
   const area = sh.getRange(G0 - 1, 1, Math.max(sh.getMaxRows() - G0 + 2, 1), sh.getMaxColumns());
   area.breakApart();
   area.clear();
-  ensureRows_(sh, G0 + 80);
+  ensureRows_(sh, G0 + 120);
   const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
   sh.getRange(G0 - 1, 2).setValue(`Drawn by step 3 on ${stamp}. The tables from column N onwards are the data behind each chart.`)
     .setFontStyle('italic').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const R = region_();
+  const Y = chartYear_();
 
   // Data tables (column N onwards).
   const DC = 14;
@@ -3185,57 +3268,250 @@ function writeCharts_(s) {
     r += rows.length + 4;
     return range;
   };
-  const t1 = table('Chart 1 data: exports by sector', ['Sector', 'Exports to world (USD)'], s.sectorExports, [null, '#,##0']);
-  const top15 = s.table.slice(0, 15).map(x => [x.name, x.intraExp, Math.max(x.exp - x.intraExp, 0)]);
-  const R = region_();
-  const t2 = table('Chart 2 data: top 15 exporters', ['Country', `To ${R.name}`, 'To rest of world'], top15, [null, '#,##0', '#,##0']);
-  const t3 = table(`Chart 3 data: share staying in ${R.name}`, [cap_(R.subLabel), `Share of exports to ${R.name}`], s.regions, [null, '0.0%']);
-
-  const liveTop = [['', '']];
-  for (let i = 1; i < 15; i++) liveTop.push(['', '']);
-  liveTop[0][0] = `=ARRAYFORMULA(IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({${sc_('B')}&" → "&${sc_('D')}&": "&${sc_('F')},${sc_('U')}},` +
-    `${sc_('A')}<>""),2,FALSE),15,2),""))`;
-  const t4 = table('Chart 4 data (live): top 15 opportunities', ['Opportunity', 'Score'], liveTop, [null, '0.0']);
-  const t5 = table('Chart 5 data: opportunities by market access', ['Market access', 'Opportunities'], s.access, [null, '#,##0']);
+  const d1 = s.sectorExports;
+  const t1 = table('Chart 1 data: exports by sector', ['Sector', 'Exports to world'], d1, [null, FMT.usd]);
+  const d2 = s.table.slice(0, 12).map(x => [x.name, x.intraExp, Math.max(x.exp - x.intraExp, 0)]);
+  const t2 = table('Chart 2 data: top 12 exporters', ['Country', `To ${R.name}`, 'Rest of world'], d2, [null, FMT.usd, FMT.usd]);
+  const d3 = s.regions;
+  const t3 = table(`Chart 3 data: share staying in ${R.name}`, [cap_(R.subLabel), `Share to ${R.name}`], d3, [null, FMT.pct]);
+  // Live: top 12 opportunities (ISO3 codes keep the labels short) and score bands; both follow the weights.
+  const liveTop = [];
+  for (let i = 0; i < 12; i++) liveTop.push(['', '']);
+  liveTop[0][0] = `=ARRAYFORMULA(IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({${sc_('A')}&" → "&${sc_('C')}&": "&${sc_('F')},${sc_('U')}},` +
+    `${sc_('A')}<>""),2,FALSE),12,2),""))`;
+  const t4 = table('Chart 4 data (live): top 12 opportunities', ['Opportunity', 'Score'], liveTop, [null, FMT.score]);
+  const d5 = s.access;
+  const t5 = table('Chart 5 data: opportunities by market access', ['Market access', 'Opportunities'], d5, [null, FMT.count]);
   const bands = [];
   for (let i = 0; i < 10; i++) {
     const lo = i * 10, hi = lo + 10;
     bands.push([`${lo}–${hi}`, `=COUNTIFS(${sc_('U')},">=${lo}",${sc_('U')},"${i === 9 ? '<=' : '<'}${hi}")`]);
   }
-  const t6 = table('Chart 6 data (live): score bands', ['Score band', 'Opportunities'], bands, [null, '#,##0']);
+  const t6 = table('Chart 6 data (live): score bands', ['Score band', 'Opportunities'], bands, [null, FMT.count]);
+  const scores = compositeScores_(scoreRows || []);
+  const bandCounts = new Array(10).fill(0);
+  scores.forEach(v => { bandCounts[Math.min(Math.floor(v / 10), 9)]++; });
+  const topLabelChars = (scoreRows || []).reduce((m, x) => Math.max(m, 9 + String(x[5]).length), 20);
 
-  // Chart grid: two per row, title + caption above each chart.
+  // Chart grid: two per row, a "how to read it" line above each chart (the heading is inside the chart).
   const specs = [
-    [t1, Charts.ChartType.PIE, `Chart 1 — What ${R.name} sells to the world, by sector`,
-      `Each slice = a sector's share of all ${R.adj} exports. Big slices = what the region mainly sells.`, { pieHole: 0.4 }],
-    [t2, Charts.ChartType.COLUMN, `Chart 2 — Top 15 exporters: to ${R.name} vs. rest of world`,
-      `Green = sold to other countries in ${R.name}, orange = sold outside ${R.name}. Short green = little ${R.intra} trade.`,
-      { isStacked: true, colors: ['#1f4e3d', '#e8a33d'], hAxis: { slantedText: true, slantedTextAngle: 45 } }],
-    [t3, Charts.ChartType.COLUMN, `Chart 3 — Share of exports that stay in ${R.name}, by ${R.subLabel}`,
-      `Higher bar = that ${R.subLabel}'s exports go more to other countries in ${R.name}.`,
-      { legend: { position: 'none' }, colors: ['#4a86e8'], vAxis: { format: 'percent' } }],
-    [t4, Charts.ChartType.BAR, 'Chart 4 — Top 15 opportunities by score (live)',
-      'Longest bar = best-rated opportunity with the current weights. Changes when you change weights.',
-      { legend: { position: 'none' }, colors: ['#1f4e3d'], hAxis: { minValue: 0, maxValue: 100 } }],
-    [t5, Charts.ChartType.PIE, 'Chart 5 — Opportunities by market access',
-      `How many opportunities fall in each market-access tier: ${R.tiers.map(x => x[0]).join(', ')}.`, { pieHole: 0.4 }],
-    [t6, Charts.ChartType.COLUMN, 'Chart 6 — How the scores are spread (live)',
-      'Number of opportunities per score band. Few reach the top bands — those are the ones to look at first.',
-      { legend: { position: 'none' }, colors: ['#e8a33d'] }],
+    [`How to read it: each slice is a sector's share of all ${R.adj} exports.`,
+      { kind: 'pie', ranges: [t1], colors: PALETTE.categorical, title: `${R.adj} exports to the world by sector, share of USD value, ${Y}` }],
+    [`How to read it: teal = sold to other countries in ${R.name}, grey = sold outside. Short teal bars = little ${R.intra} trade.`,
+      { kind: 'bar', ranges: [t2], series: 2, colors: [PALETTE.teal, PALETTE.slate], max: maxOf_(d2, [1, 2]),
+        labelChars: longest_(d2, 0), title: `Top 12 exporters: to ${R.name} vs rest of world, USD, ${Y}` }],
+    [`How to read it: higher bar = that ${R.subLabel}'s exports go more to other countries in ${R.name}.`,
+      { kind: 'column', ranges: [t3], colors: [PALETTE.teal], max: maxOf_(d3, [1]), percent: true,
+        title: `Share of exports staying in ${R.name}, by ${R.subLabel}, %, ${Y}` }],
+    ['How to read it: longest bar = best-rated opportunity with the current weights (exporter → importer: product, ISO3 codes).',
+      { kind: 'bar', ranges: [t4], colors: [PALETTE.blue], axisMax: 120, labelChars: topLabelChars,
+        title: `Top 12 opportunities by composite score, 0–100, ${Y}` }],
+    ['How to read it: how many opportunities fall in each market-access tier (best tier first).',
+      { kind: 'pie', ranges: [t5], colors: [PALETTE.blue, PALETTE.teal, PALETTE.amber, PALETTE.slate, '#9ECAE9'],
+        title: `Opportunities by market-access tier, number, ${Y}` }],
+    ['How to read it: number of opportunities per score band. Few reach the top bands; look at those first.',
+      { kind: 'column', ranges: [t6], colors: [PALETTE.blue], max: Math.max.apply(null, bandCounts),
+        title: `Opportunities by composite score band, number, ${Y}` }],
   ];
-  specs.forEach(([range, type, title, caption, options], i) => {
-    const row = G0 + Math.floor(i / 2) * 22;
+  specs.forEach(([caption, spec], i) => {
+    const row = G0 + Math.floor(i / 2) * 24;
     const col = i % 2 === 0 ? 2 : 8;
-    sh.getRange(row, col).setValue(title).setFontWeight('bold').setFontSize(11).setFontColor(APP.color.title)
+    sh.getRange(row, col).setValue(caption).setFontStyle('italic').setFontColor('#555555').setFontSize(9)
       .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
-    sh.getRange(row + 1, col).setValue(caption).setFontStyle('italic').setFontColor('#555555').setFontSize(9)
-      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
-    let b = sh.newChart().setChartType(type).addRange(range).setNumHeaders(1)
-      .setOption('width', 620).setOption('height', 380)
-      .setPosition(row + 2, col, 0, 0);
-    Object.keys(options).forEach(k => { b = b.setOption(k, options[k]); });
-    sh.insertChart(b.build());
+    spec.width = 620; spec.height = 440; spec.row = row + 1; spec.col = col;
+    sh.insertChart(chart_(sh, spec));
   });
+}
+
+// ------------------------------------------------------------------
+// Chart standards — every chart is drawn by chart_() so all of them follow the same rules:
+//  1. Title = metric, unit and exact calendar year; subtitle = data source (SAMPLE while sample data is loaded)
+//     and "Chart by <Settings → Chart credit>".
+//  2. Data labels on every bar and column (outside end; centred when stacked), formatted by the source cells.
+//  3. Legend hidden for one series; at the top with short labels for several.
+//  4. Value axis from zero with headroom, minimal gridlines.
+//  5. Bars sorted largest first (except natural orders); muted colourblind-friendly palette, amber for the key takeaway.
+// ------------------------------------------------------------------
+
+const CHART_TITLE_STYLE = { fontSize: 14, bold: true, color: '#1c3d6e' };
+const CHART_SUBTITLE_STYLE = { fontSize: 10, color: '#5f6b7a' };
+const PALETTE = {
+  blue: '#4C78A8', teal: '#2A9D8F', slate: '#8A97A6', amber: '#E09F3E',
+  categorical: ['#4C78A8', '#2A9D8F', '#E09F3E', '#8A97A6', '#9ECAE9', '#7A5C9E', '#C9D1DA', '#5B8E7D', '#D8B26E', '#3E4C5E'],
+};
+// Number formats for chart data cells: data labels take the format of their source cells.
+const FMT = {
+  usd: '[>=1000000000]$#,##0.0,,,"B";[>=1000000]$#,##0.0,,"M";$#,##0',
+  pct: '0%', count: '#,##0', score: '0.0', rank: '0',
+};
+
+/**
+ * Builds a chart that follows the chart standards. spec:
+ *   kind 'bar' | 'column' | 'pie' | 'scatter'; ranges; series (number of data series); stacked;
+ *   title (metric, unit, year); src (short source for the subtitle); colors;
+ *   max (largest value shown: the axis gets 25% headroom); axisMax (fixed axis end);
+ *   labelChars (longest category label, sets the label margin); hAxis/vAxis (scatter); width; height; row; col.
+ */
+function chart_(sh, spec) {
+  const type = { bar: Charts.ChartType.BAR, column: Charts.ChartType.COLUMN, pie: Charts.ChartType.PIE,
+    scatter: Charts.ChartType.SCATTER }[spec.kind];
+  let b = sh.newChart().setChartType(type).setNumHeaders(1);
+  spec.ranges.forEach(r => { b = b.addRange(r); });
+  const n = spec.series || 1, W = spec.width || 620, H = spec.height || 420;
+  const dark = '#1F2933', text = { color: '#3E4C5E', fontSize: 10 };
+  const legend = n > 1;
+  const top = legend ? 78 : 60;
+  const opts = {
+    title: spec.title, titleTextStyle: CHART_TITLE_STYLE,
+    subtitle: chartSubtitle_(spec.src), subtitleTextStyle: CHART_SUBTITLE_STYLE,
+    fontName: 'Arial', backgroundColor: '#ffffff', colors: spec.colors, width: W, height: H,
+    legend: legend ? { position: 'top', alignment: 'center', textStyle: { color: '#3E4C5E', fontSize: 11 } } : { position: 'none' },
+  };
+  if (spec.kind === 'bar' || spec.kind === 'column') {
+    const max = Math.max(Number(spec.max) || 0, 0);
+    const value = { viewWindow: { min: 0 }, format: 'short', gridlines: { count: 0 }, minorGridlines: { count: 0 },
+      baselineColor: '#9AA5B1', textStyle: { color: '#5F6B7A', fontSize: 9 } };
+    if (spec.axisMax) value.viewWindow.max = spec.axisMax;
+    else if (max > 0) value.viewWindow.max = niceMax_(max * 1.25);
+    if (spec.percent) value.format = 'percent';
+    opts[spec.kind === 'bar' ? 'hAxis' : 'vAxis'] = value;
+    opts[spec.kind === 'bar' ? 'vAxis' : 'hAxis'] = { textStyle: text, gridlines: { count: 0 } };
+    const series = {};
+    for (let i = 0; i < n; i++) {
+      // Stacked charts are used only to highlight one bar (one value per row), so labels sit inside the bar end,
+      // white on the dark series and dark on the amber highlight.
+      series[i] = spec.stacked
+        ? { dataLabel: 'value', dataLabelPlacement: 'insideEnd',
+          dataLabelTextStyle: { fontSize: 9, bold: true, color: (spec.colors[i] === PALETTE.amber ? dark : '#ffffff') } }
+        : { dataLabel: 'value', dataLabelPlacement: 'outsideEnd', dataLabelTextStyle: { fontSize: 9, color: dark } };
+    }
+    opts.series = series;
+    if (spec.stacked) opts.isStacked = true;
+    opts.bar = { groupWidth: n > 1 && !spec.stacked ? '80%' : '65%' };
+    if (spec.kind === 'bar') {
+      // Label margin from the longest category name (about 6.5 px per character at 10 pt) so names are never cut.
+      const left = Math.min(Math.max(Math.round((spec.labelChars || 16) * 6.5) + 16, 90), Math.round(W * 0.45));
+      opts.chartArea = { left, top, width: W - left - 40, height: H - top - 30 };
+    } else {
+      opts.chartArea = { left: 50, top, width: W - 70, height: H - top - 70 };
+    }
+  } else if (spec.kind === 'pie') {
+    opts.pieHole = 0.4;
+    opts.legend = { position: 'labeled', labeledValueText: 'percentage', textStyle: text };
+    opts.pieSliceText = 'none';
+    opts.sliceVisibilityThreshold = 0.03;
+    opts.chartArea = { left: 20, top: 70, width: W - 40, height: H - 90 };
+  } else {
+    const axis = extra => Object.assign({ gridlines: { color: '#EEF1F4', count: 4 }, minorGridlines: { count: 0 },
+      baselineColor: '#9AA5B1', textStyle: { color: '#5f6b7a', fontSize: 9 } }, extra || {});
+    opts.hAxis = axis(spec.hAxis);
+    opts.vAxis = axis(spec.vAxis);
+    opts.pointSize = 6;
+    opts.chartArea = { left: 80, top: 70, width: W - 110, height: H - 120 };
+  }
+  Object.keys(opts).forEach(k => { if (opts[k] !== undefined) b = b.setOption(k, opts[k]); });
+  return b.setPosition(spec.row, spec.col, 0, 0).build();
+}
+
+/** A round axis maximum at or above v. */
+function niceMax_(v) {
+  if (!(v > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  const m = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(x => x * p >= v);
+  return m * p;
+}
+
+/** Chart height that grows with the number of bars. */
+function barHeight_(n, series) { return Math.max(260, 110 + n * Math.max(24, (series || 1) * 17)); }
+
+/** Largest number in some columns of a list of rows. */
+function maxOf_(rows, cols) {
+  let m = 0;
+  rows.forEach(r => cols.forEach(c => { const v = Number(r[c]); if (v > m) m = v; }));
+  return m;
+}
+
+/** Longest text in one column of a list of rows (for the bar-chart label margin). */
+function longest_(rows, col) { return rows.reduce((m, r) => Math.max(m, String(r[col]).length), 0); }
+
+/** Shortens a long label (e.g. a value-chain name) to about max characters without cutting a word. */
+function shortLabel_(text, max) {
+  const s = String(text).trim();
+  max = max || 32;
+  if (s.length <= max) return s;
+  const parts = s.split(' → ');
+  if (parts.length > 1) {
+    const first = s => s.split(/,| & | and /)[0].trim();
+    const end = first(parts[parts.length - 1]);
+    if ((parts[0] + ' → ' + end).length <= max) return parts[0] + ' → ' + end;
+    if ((first(parts[0]) + ' → ' + end).length <= max) return first(parts[0]) + ' → ' + end;
+  }
+  const words = s.split(' ');
+  let out = '';
+  words.forEach(w => { if ((out + ' ' + w).trim().length <= max) out = (out + ' ' + w).trim(); });
+  return out || s.slice(0, max);
+}
+
+/**
+ * One-line subtitle: "Source: <short source> | Chart by <Settings → Chart credit>", at most 70 characters so it
+ * never clips. A credit that would not fit is shortened at a word boundary (Health_Check flags it).
+ */
+function chartSubtitle_(src) {
+  return withCredit_(`Source: ${src || chartSource_()}`);
+}
+
+/** Adds " | Chart by <credit>" to a subtitle base, shortening the credit so the whole line stays within 70 characters. */
+function withCredit_(base) {
+  let credit = String(getParam_('P_CREDIT') || '').trim();
+  const room = SUBTITLE_MAX - base.length - ' | Chart by '.length;
+  if (credit && credit.length > room) credit = room > 3 ? shortLabel_(credit, room) : '';
+  return base + (credit ? ` | Chart by ${credit}` : '');
+}
+const SUBTITLE_MAX = 70;
+
+/** Short trade-data source for subtitles. */
+function chartSource_() {
+  const src = String(getParam_('P_SOURCE') || '');
+  return { SAMPLE: 'SAMPLE data', COMTRADE: 'UN Comtrade', OWN: 'own data' }[src] || 'no data yet';
+}
+
+/** Short source for the value-addition charts. */
+function chartVaSource_() {
+  return chartSource_() + ' (estimate)';
+}
+
+/** The analysis year, for chart titles. */
+function chartYear_() { return Number(getParam_('P_YEAR')); }
+
+/**
+ * Simple trigger: when a picker changes, redraw that tab's live charts so their titles name the choice and
+ * their axes fit the new values; when the chart credit on Settings changes, update every chart subtitle.
+ */
+function onEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    const sh = e.range.getSheet(), name = sh.getName(), r = e.range.getRow(), c = e.range.getColumn();
+    if (name === APP.sheets.vaCharts && r === vlcLayout_().country + 1 && c === 2) insertVlcLiveCharts_(sh);
+    else if (name === APP.sheets.governance && c === 2 && r >= top_('governance') && r <= top_('governance') + 2) drawGovernance_();
+    else if (name === APP.sheets.govCompare && c === 2 && r >= top_('govCompare') && r < top_('govCompare') + GOV_PICKS) drawGovCompare_();
+    else if (name === APP.sheets.settings) {
+      const credit = e.source.getRangeByName('P_CREDIT');
+      if (credit && credit.getRow() === r && credit.getColumn() === c) refreshChartCredits_();
+    }
+  } catch (err) {
+    // Not fatal: the charts are redrawn by the next Compute.
+  }
+}
+
+/** Puts the current Settings → Chart credit at the end of every chart subtitle. */
+function refreshChartCredits_() {
+  const credit = String(getParam_('P_CREDIT') || '').trim();
+  SpreadsheetApp.getActive().getSheets().forEach(sh => sh.getCharts().forEach(ch => {
+    const sub = String(ch.getOptions().get('subtitle') || '');
+    if (!/^Source: /.test(sub)) return;
+    const next = withCredit_(sub.replace(/ \| Chart by .*$/, ''));
+    if (next !== sub) sh.updateChart(ch.modify().setOption('subtitle', next).build());
+  }));
 }
 
 // ------------------------------------------------------------------
@@ -3449,7 +3725,7 @@ function buildVaScorecard_(ss) {
     'Processed exports (USD)', 'Processed imports (USD)', 'Processing share', 'Value multiplier (assumption)',
     'Value lost (estimate, USD)', 'Round-trip imports (USD)']
     .concat(VA_CRITERIA.map(c => c[0] + ' (0–1)'))
-    .concat(['Value-addition score (0–100)', 'Needs flagged for this chain', 'What processing requires']);
+    .concat(['Value-addition score (0–100)', 'Needs flagged for this chain', 'What processing requires', 'Chain (short name)']);
   header_(sh.getRange(L.vaHead, 1, 1, head.length), head);
   sh.getRange(L.vaHead, 1, 1, head.length).setWrap(true);
   sh.setRowHeight(L.vaHead, 60);
@@ -3461,7 +3737,8 @@ function buildVaScorecard_(ss) {
     'Processed imports bought while exporting the raw material: min(raw exports, processed imports)']
     .concat(VA_CRITERIA.map(c => t_(c[2]) + ' Scaled 0–1.'))
     .concat(['Weighted average of the 5 sub-scores × 100. Live formula: follows the value-addition weights on Settings.',
-      `Enablers this chain needs where the country is worse than the ${region_().adj} median`, '']);
+      `Enablers this chain needs where the country is worse than the ${region_().adj} median`, '',
+      'Short name of the value chain, used as the label in charts']);
   sh.getRange(L.vaHead, 1, 1, notes.length).setNotes([notes]);
   sh.setFrozenRows(L.vaHead);
   const n = sh.getMaxRows() - L.vaFirst + 1;
@@ -3703,6 +3980,7 @@ function loadSampleValueAddition_() {
   writeHs4_(generateSampleHs4_(countries, readChains_(), Number(getParam_('P_YEAR'))), true);
   const e = generateSampleEnablers_(countries);
   writeEnablers_(e.byIso, e.years, 'SAMPLE — synthetic enabler values, NOT real World Bank data');
+  loadSampleGov_();
 }
 
 /** Menu: real enabler indicators from the World Bank (free, no key). */
@@ -3713,6 +3991,11 @@ function fetchWorldBankData() {
   } catch (e) {
     alert_('Could not load World Bank data: ' + e.message);
     return;
+  }
+  try {
+    fetchGovernance_();
+  } catch (e) {
+    setParam_('P_GOV_STATUS', 'World Bank governance download failed: ' + e.message);
   }
   if (rawCount_() > 0) computeScorecard();
   else notify_('World Bank indicators loaded. Load trade data and run step 3 to use them.');
@@ -3871,7 +4154,7 @@ function valueAddition_(countries, chains, hs4Rows, enablers, year, indicators) 
     r3(x.share), x.k.mult, Math.round(x.lost), Math.round(x.round),
     r3(nStake(lg(x.lost))), r3(nBase(lg(x.raw + x.semi))), r3(1 - x.share),
     r3(0.5 * nHome(lg(x.finM)) + 0.5 * nAf(lg(afFinM[x.i]))), r3(readiness(x.c.iso, x.k.needs)),
-    needsText(x.c.iso, x.k.needs), x.k.requires,
+    needsText(x.c.iso, x.k.needs), x.k.requires, shortLabel_(x.k.name, 32),
   ]);
 
   // Country summary.
@@ -3945,7 +4228,7 @@ function writeVaScorecard_(rows) {
   const F = L.vaFirst;
   ensureRows_(sh, F + rows.length);
   sh.getRange(F, 1, rows.length, 17).setValues(rows.map(r => r.slice(0, 17)));
-  sh.getRange(F, 19, rows.length, 2).setValues(rows.map(r => r.slice(17, 19)));
+  sh.getRange(F, 19, rows.length, 3).setValues(rows.map(r => r.slice(17, 20)));
   const weighted = ['M', 'N', 'O', 'P', 'Q'].map((col, i) => `${col}${F}:${col}*${vaWeightCell_(i)}`).join('+');
   sh.getRange(F, 18).setFormula(
     `=ARRAYFORMULA(IF(A${F}:A="",,ROUND((${weighted})/MAX(SUM(${vaWeightRange_()}),0.0001)*100,1)))`);
@@ -4003,23 +4286,51 @@ function writeValueAddition_(s) {
   sh.getRange(B, cc + 3, s.chainTable.length, 1).setNumberFormat('0.0%');
   sh.getRange(B, cc + 4, s.chainTable.length, 1).setNumberFormat('#,##0');
 
-  const top = Math.min(15, s.table.length);
-  const charts = [
-    [[sh.getRange(H, 2, top + 1, 1), sh.getRange(H, 6, top + 1, 1)], 'Top 15 countries by value lost (estimate, USD per year)', '#a50e0e', null],
-    [[sh.getRange(H, cc, s.chainTable.length + 1, 1), sh.getRange(H, cc + 3, s.chainTable.length + 1, 1)],
-      `Processing share by value chain, all of ${R.name} (higher = more value added)`, '#1f4e3d', 'percent'],
-    [[sh.getRange(H, cc, s.chainTable.length + 1, 1), sh.getRange(H, cc + 4, s.chainTable.length + 1, 1)],
-      `Value lost by value chain, all of ${R.name} (estimate, USD per year)`, '#e8a33d', null],
+  // Chart data: sorted copies with short chain names (largest first), below the chain table.
+  const Y = chartYear_();
+  const byLost = s.table.filter(x => x.lost > 0).slice(0, 12).map(x => [x.name, x.lost]);
+  const byShare = s.chainTable.filter(x => x[1] + x[2] > 0).map(x => [shortLabel_(x[0], 32), x[3]])
+    .sort((p, q) => q[1] - p[1]).slice(0, 12);
+  const chainLost = s.chainTable.filter(x => x[4] > 0).map(x => [shortLabel_(x[0], 32), x[4]]).slice(0, 12);
+  let r = B + s.chainTable.length + 3;
+  const helper = (title, head, rows, fmt) => {
+    sh.getRange(r, cc).setValue(title).setFontWeight('bold').setFontColor(APP.color.title);
+    header_(sh.getRange(r + 1, cc, 1, 2), head);
+    ensureRows_(sh, r + rows.length + 5);
+    if (rows.length) {
+      sh.getRange(r + 2, cc, rows.length, 2).setValues(rows);
+      sh.getRange(r + 2, cc + 1, rows.length, 1).setNumberFormat(fmt);
+    }
+    const range = sh.getRange(r + 1, cc, rows.length + 1, 2);
+    r += rows.length + 4;
+    return range;
+  };
+  const hLost = helper('Chart data: top 12 countries by value lost', ['Country', 'Value lost'], byLost, FMT.usd);
+  const hShare = helper('Chart data: top 12 value chains by processing share', ['Value chain', 'Processing share'], byShare, FMT.pct);
+  const hChain = helper('Chart data: top 12 value chains by value lost', ['Value chain', 'Value lost'], chainLost, FMT.usd);
+  const specs = [
+    ['How to read it: longer bar = more value lost by exporting raw materials (estimate).',
+      { kind: 'bar', ranges: [hLost], colors: [PALETTE.amber], max: maxOf_(byLost, [1]), labelChars: longest_(byLost, 0),
+        title: `Top 12 countries by estimated value lost, USD per year, ${Y}`, height: barHeight_(byLost.length) }],
+    ['How to read it: longer bar = more of the chain is processed before export (more value added at home).',
+      { kind: 'bar', ranges: [hShare], colors: [PALETTE.teal], max: maxOf_(byShare, [1]), percent: true,
+        labelChars: longest_(byShare, 0), title: `Top 12 value chains by processing share, all of ${R.name}, %, ${Y}`,
+        height: barHeight_(byShare.length) }],
+    ['How to read it: longer bar = the chain where most value is lost across the region (estimate).',
+      { kind: 'bar', ranges: [hChain], colors: [PALETTE.amber], max: maxOf_(chainLost, [1]), labelChars: longest_(chainLost, 0),
+        title: `Estimated value lost by value chain, top 12, USD per year, ${Y}`, height: barHeight_(chainLost.length) }],
   ];
-  charts.forEach(([ranges, title, colour, fmt], i) => {
-    let b = sh.newChart().setChartType(Charts.ChartType.BAR).setNumHeaders(1)
-      .setOption('title', title).setOption('legend', { position: 'none' }).setOption('colors', [colour])
-      .setOption('width', 640).setOption('height', 420)
-      .setPosition(H + i * 22, 20, 0, 0);
-    ranges.forEach(r => { b = b.addRange(r); });
-    if (fmt) b = b.setOption('hAxis', { format: fmt });
-    sh.insertChart(b.build());
+  let row = H;
+  specs.forEach(([caption, spec]) => {
+    sh.getRange(row, 20).setValue(caption).setFontStyle('italic').setFontColor('#555555').setFontSize(9)
+      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+    spec.src = chartVaSource_(); spec.width = 660; spec.row = row + 1; spec.col = 20;
+    sh.insertChart(chart_(sh, spec));
+    row += Math.ceil(spec.height / 21) + 3;
   });
+  ensureRows_(sh, row + 5);
+  sh.getRange(B, 3, rows.length, 2).setNumberFormat(FMT.usd);
+  sh.getRange(B, 6, rows.length, 2).setNumberFormat(FMT.usd);
   sh.setColumnWidth(2, 170); sh.setColumnWidth(8, 260); sh.setColumnWidth(10, 280);
   sh.setColumnWidth(cc, 260);
 }
@@ -4038,7 +4349,7 @@ function groupSum_(items, keyFn, valFn) {
 /** Row positions on the Value_Lost_Charts tab. */
 function vlcLayout_() {
   const T = top_('vaCharts');
-  return { T, ladder: T + 6, ladderRows: 30, example: T + 40, country: T + 48, grid: T + 86 };
+  return { T, ladder: T + 6, ladderRows: 30, example: T + 40, country: T + 48, grid: T + 96 };
 }
 
 function buildValueLostCharts_(ss) {
@@ -4123,19 +4434,46 @@ function buildValueLostCharts_(ss) {
     `IF(${n}=0,"NOW SHOWING: "&${name}&" — no value chains: it exports little of the ${R.chains.length} raw materials in this data, so there is nothing to chart. Try another country.",` +
     `"NOW SHOWING: "&${name}&" ("&${iso}&") — "&${n}&" value chains · total value lost "&TEXT(SUMIF(${va_('A')},${iso},${va_('K')}),"$#,##0")&"  ·  table and charts below are for this country."))`);
   cellHeader(C + 4, 2, 'Value chain');
-  [[4, 'Raw exports: '], [6, 'Processed exports: '], [8, 'Value lost: ']].forEach(([col, text]) => {
-    cellHeader(C + 4, col, '');
-    sh.getRange(C + 4, col).setFormula(`="${text}"&${name}`);
-  });
-  const base = `ARRAY_CONSTRAIN(SORT(FILTER({${va_('C')},${va_('E')},${va_('F')}+${va_('G')},${va_('K')}},${va_('A')}=${iso}),4,FALSE),10,4)`;
+  [[4, 'Raw exports'], [6, 'Processed exports'], [8, 'Value lost']].forEach(([col, text]) => cellHeader(C + 4, col, text));
+  const base = `ARRAY_CONSTRAIN(SORT(FILTER({${va_('U')},${va_('E')},${va_('F')}+${va_('G')},${va_('K')}},${va_('A')}=${iso}),4,FALSE),10,4)`;
   [[2, 1], [4, 2], [6, 3], [8, 4]].forEach(([col, n]) =>
     sh.getRange(C + 5, col).setFormula(`=ARRAYFORMULA(IFERROR(INDEX(${base},0,${n}),""))`));
-  [4, 6, 8].forEach(col => sh.getRange(C + 5, col, 10, 1).setNumberFormat('#,##0'));
+  [4, 6, 8].forEach(col => sh.getRange(C + 5, col, 10, 1).setNumberFormat(FMT.usd));
 
   heading(V.grid - 2, `5. ${R.name}-wide charts about value lost`);
   sh.getRange(V.grid - 1, 2).setValue(`Run ${R.menu} → 3. Compute to draw the charts.`).setFontStyle('italic')
     .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
   sh.setHiddenGridlines(true);
+}
+
+/**
+ * Section 4 of Value_Lost_Charts: the two charts for the country chosen in the picker. Called by Compute and by
+ * onEdit when the picker changes, so the titles name the country and the axes fit its values.
+ */
+function insertVlcLiveCharts_(sh) {
+  sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.vaCharts);
+  if (!sh) return;
+  const V = vlcLayout_(), C = V.country;
+  sh.getCharts().filter(ch => ch.getContainerInfo().getAnchorRow() === C + 16).forEach(ch => sh.removeChart(ch));
+  const country = String(sh.getRange(C + 1, 2).getValue());
+  const iso = (readCountries_().find(c => c.name === country) || {}).iso;
+  const va = SpreadsheetApp.getActive().getSheetByName(APP.sheets.vaScore);
+  let rows = [];
+  if (va && va.getLastRow() >= L.vaFirst && iso) {
+    rows = va.getRange(L.vaFirst, 1, va.getLastRow() - L.vaFirst + 1, 21).getValues()
+      .filter(r => r[0] === iso).map(r => [r[20], Number(r[4]) || 0, (Number(r[5]) || 0) + (Number(r[6]) || 0), Number(r[10]) || 0])
+      .sort((p, q) => q[3] - p[3]).slice(0, 10);
+  }
+  const Y = chartYear_();
+  const n = Math.max(rows.length, 1);
+  const rng = cols => cols.map(c => sh.getRange(C + 4, c, n + 1, 1));
+  sh.insertChart(chart_(sh, { kind: 'bar', ranges: rng([2, 8]), colors: [PALETTE.amber], max: maxOf_(rows, [3]),
+    labelChars: Math.max(longest_(rows, 0), 12), title: `Estimated value lost by value chain: ${country || 'no country'}, USD per year, ${Y}`,
+    src: chartVaSource_(), width: 600, height: Math.max(barHeight_(n), 380), row: C + 16, col: 2 }));
+  sh.insertChart(chart_(sh, { kind: 'bar', ranges: rng([2, 4, 6]), series: 2, colors: [PALETTE.slate, PALETTE.teal],
+    max: maxOf_(rows, [1, 2]), labelChars: Math.max(longest_(rows, 0), 12),
+    title: `Raw vs processed exports: ${country || 'no country'}, USD, ${Y}`, src: chartSource_(),
+    width: 600, height: Math.max(barHeight_(n, 2), 380), row: C + 16, col: 8 }));
 }
 
 function writeValueLostCharts_(s) {
@@ -4146,31 +4484,14 @@ function writeValueLostCharts_(s) {
   const area = sh.getRange(V.grid - 1, 1, Math.max(sh.getMaxRows() - V.grid + 2, 1), sh.getMaxColumns());
   area.breakApart();
   area.clear();
-  ensureRows_(sh, V.grid + 70);
+  ensureRows_(sh, V.grid + 90);
   const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
   sh.getRange(V.grid - 1, 2).setValue(`Drawn by step 3 on ${stamp}. The tables from column N are the data behind each chart. Values are estimates.`)
     .setFontStyle('italic').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
-
-  const place = (row, col, title, caption, builder) => {
-    sh.getRange(row, col).setValue(title).setFontWeight('bold').setFontSize(11).setFontColor(APP.color.title)
-      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
-    sh.getRange(row + 1, col).setValue(caption).setFontStyle('italic').setFontSize(9).setFontColor('#555555')
-      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
-    sh.insertChart(builder.setOption('width', 600).setOption('height', 380).setPosition(row + 2, col, 0, 0).build());
-  };
-
-  // Section 4 (live) charts — ranges hold formulas that follow the country dropdown.
-  const C = V.country, rows = 11;
-  place(C + 16, 2, 'Value lost by chain — country chosen above (live)',
-    'Longest bar = the chain where this country loses most by exporting raw. The legend names the country.',
-    sh.newChart().setChartType(Charts.ChartType.BAR).setNumHeaders(1)
-      .addRange(sh.getRange(C + 4, 2, rows, 1)).addRange(sh.getRange(C + 4, 8, rows, 1))
-      .setOption('legend', { position: 'top' }).setOption('colors', ['#a50e0e']));
-  place(C + 16, 8, 'Raw vs processed exports — country chosen above (live)',
-    'Grey = sold raw, green = sold processed. Mostly grey = little value added at home. The legend names the country.',
-    sh.newChart().setChartType(Charts.ChartType.BAR).setNumHeaders(1)
-      .addRange(sh.getRange(C + 4, 2, rows, 1)).addRange(sh.getRange(C + 4, 4, rows, 1)).addRange(sh.getRange(C + 4, 6, rows, 1))
-      .setOption('isStacked', true).setOption('legend', { position: 'top' }).setOption('colors', ['#999999', '#1f4e3d']));
+  const C = V.country;
+  sh.getRange(C + 15, 2).setValue('How to read it: the charts below follow the country picker. Amber = value lost; grey = sold raw, teal = sold processed.')
+    .setFontStyle('italic').setFontColor('#555555').setFontSize(9).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  insertVlcLiveCharts_(sh);
 
   // Section 5 data tables (column N onwards).
   const DC = 14;
@@ -4184,40 +4505,42 @@ function writeValueLostCharts_(s) {
     r += data.length + 4;
     return range;
   };
-  const byLost = s.table.filter(x => x.lost > 0).slice(0, 15);
-  const t1 = table('Data: raw vs processed, top 15 by value lost', ['Country', 'Raw exports', 'Processed exports'],
-    byLost.map(x => [x.name, x.raw, x.processed]), [null, '#,##0', '#,##0']);
-  const t2 = table('Data: value lost by sector', ['Sector', 'Value lost (USD)'], s.sectorLost, [null, '#,##0']);
   const R = region_();
-  const t3 = table(`Data: value lost by ${R.subLabel}`, [cap_(R.subLabel), 'Value lost (USD)'], s.regionLost, [null, '#,##0']);
-  const byRound = s.table.filter(x => x.round > 0).sort((a, b) => b.round - a.round).slice(0, 15);
-  const t4 = table('Data: round trip, top 15', ['Country', 'Raw exports', 'Processed imports'],
-    byRound.map(x => [x.name, x.raw, x.finM]), [null, '#,##0', '#,##0']);
+  const Y = chartYear_();
+  const d1 = s.table.filter(x => x.lost > 0).slice(0, 12).map(x => [x.name, x.raw, x.processed]);
+  const t1 = table('Data: raw vs processed, top 12 by value lost', ['Country', 'Raw', 'Processed'], d1, [null, FMT.usd, FMT.usd]);
+  const t2 = table('Data: value lost by sector', ['Sector', 'Value lost'], s.sectorLost, [null, FMT.usd]);
+  const d3 = s.regionLost;
+  const t3 = table(`Data: value lost by ${R.subLabel}`, [cap_(R.subLabel), 'Value lost'], d3, [null, FMT.usd]);
+  const d4 = s.table.filter(x => x.round > 0).sort((a, b) => b.round - a.round).slice(0, 12).map(x => [x.name, x.raw, x.finM]);
+  const t4 = table('Data: round trip, top 12', ['Country', 'Raw exports', 'Processed imports'], d4, [null, FMT.usd, FMT.usd]);
   const scatter = s.table.filter(x => x.readiness !== '' && x.lost > 0).map(x => [x.readiness, x.lost]);
-  const t5 = table('Data: readiness vs value lost (one row per country)', ['Readiness (0–1)', 'Value lost (USD)'],
-    scatter, ['0.00', '#,##0']);
+  const t5 = table('Data: readiness vs value lost (one row per country)', ['Readiness (0–1)', 'Value lost'],
+    scatter, ['0.00', FMT.usd]);
 
   const specs = [
-    [t1, Charts.ChartType.BAR, 'A. Raw vs processed exports — top 15 countries by value lost',
-      'Grey = exported raw, green = exported processed. Long grey bars = big value lost.',
-      { isStacked: true, colors: ['#999999', '#1f4e3d'] }],
-    [t2, Charts.ChartType.PIE, 'B. Where the value is lost — by sector',
-      `Each slice = a sector's share of all value lost in ${R.name} (estimate).`, { pieHole: 0.4 }],
-    [t3, Charts.ChartType.COLUMN, `C. Value lost by ${R.subLabel} (estimate, USD per year)`,
-      `Which ${R.subLabel}s lose most by exporting raw materials.`,
-      { legend: { position: 'none' }, colors: ['#a50e0e'] }],
-    [t4, Charts.ChartType.COLUMN, 'D. Round trip — raw out, processed back in (top 15)',
-      'Grey = raw exports, blue = processed goods imported in the same chains. Both high = round-trip trade.',
-      { colors: ['#999999', '#4a86e8'], hAxis: { slantedText: true, slantedTextAngle: 45 } }],
-    [t5, Charts.ChartType.SCATTER, 'E. Readiness vs value lost — one dot per country',
-      'Right and high = much to gain and fairly ready: quick wins. Left and high = big prize, needs enablers first.',
-      { legend: { position: 'none' }, colors: ['#1f4e3d'], hAxis: { title: 'Readiness (0–1)', minValue: 0, maxValue: 1 },
-        vAxis: { title: 'Value lost (USD)' } }],
+    ['How to read it: grey = exported raw, teal = exported processed. Long grey bars = big value lost.',
+      { kind: 'bar', ranges: [t1], series: 2, colors: [PALETTE.slate, PALETTE.teal], max: maxOf_(d1, [1, 2]), labelChars: longest_(d1, 0),
+        title: `Raw vs processed exports, top 12 countries by value lost, USD, ${Y}`, src: chartSource_() }],
+    [`How to read it: each slice is a sector's share of all value lost in ${R.name} (estimate).`,
+      { kind: 'pie', ranges: [t2], colors: PALETTE.categorical, title: `Estimated value lost by sector, share of total, ${Y}`, src: chartVaSource_() }],
+    [`How to read it: which ${R.subLabel}s lose most by exporting raw materials (estimate).`,
+      { kind: 'column', ranges: [t3], colors: [PALETTE.amber], max: maxOf_(d3, [1]),
+        title: `Estimated value lost by ${R.subLabel}, USD per year, ${Y}`, src: chartVaSource_() }],
+    ['How to read it: grey = raw exports, blue = processed goods imported in the same chains. Both long = round-trip trade.',
+      { kind: 'bar', ranges: [t4], series: 2, colors: [PALETTE.slate, PALETTE.blue], max: maxOf_(d4, [1, 2]), labelChars: longest_(d4, 0),
+        title: `Round trip: raw exports vs processed imports, top 12, USD, ${Y}`, src: chartSource_() }],
+    ['How to read it: right and high = much to gain and fairly ready (quick wins); left and high = needs enablers first.',
+      { kind: 'scatter', ranges: [t5], colors: [PALETTE.blue],
+        hAxis: { title: 'Readiness (0–1)', viewWindow: { min: 0, max: 1 } }, vAxis: { title: 'Value lost (USD)', viewWindow: { min: 0 }, format: 'short' },
+        title: `Readiness (0–1) vs estimated value lost, USD, one dot per country, ${Y}`, src: chartVaSource_() }],
   ];
-  specs.forEach(([range, type, title, caption, options], i) => {
-    let b = sh.newChart().setChartType(type).addRange(range).setNumHeaders(1);
-    Object.keys(options).forEach(k => { b = b.setOption(k, options[k]); });
-    place(V.grid + 1 + Math.floor(i / 2) * 23, i % 2 === 0 ? 2 : 8, title, caption, b);
+  specs.forEach(([caption, spec], i) => {
+    const row = V.grid + 1 + Math.floor(i / 2) * 26, col = i % 2 === 0 ? 2 : 8;
+    sh.getRange(row, col).setValue(caption).setFontStyle('italic').setFontColor('#555555').setFontSize(9)
+      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+    spec.width = 600; spec.height = spec.series === 2 ? 500 : 440; spec.row = row + 1; spec.col = col;
+    sh.insertChart(chart_(sh, spec));
   });
 }
 
@@ -4228,6 +4551,10 @@ function writeValueLostCharts_(s) {
 function fillMissingValueAddition_() {
   if (rawCount_() === 0) return '';
   const source = String(getParam_('P_SOURCE'));
+  if (!Object.keys(readGov_()).length) {
+    if (source === 'SAMPLE') loadSampleGov_();
+    else { try { fetchGovernance_(); } catch (e) { setParam_('P_GOV_STATUS', 'World Bank governance download failed: ' + e.message); } }
+  }
   const noEnablers = Object.keys(readEnablers_()).length === 0;
   if (hs4Count_() === 0) {
     if (source === 'SAMPLE') {
@@ -4240,6 +4567,441 @@ function fillMissingValueAddition_() {
   }
   if (noEnablers && source !== 'SAMPLE') { try { fetchWorldBank_(); } catch (e) { /* optional */ } }
   return '';
+}
+
+// ------------------------------------------------------------------
+// Governance — World Bank Worldwide Governance Indicators (WGI) for every country in the world
+// ------------------------------------------------------------------
+
+// [World Bank code, short label, full name, what it measures, quality-management angle (a discussion prompt, not data)]
+// Percentile ranks: 0 = lowest and 100 = highest among all countries in the world.
+const GOV_INDICATORS = [
+  ['RL.PER.RNK', 'Rule of law', 'Rule of Law: Percentile Rank',
+    'How far people trust and follow the rules: contracts, property rights, police and courts.',
+    'Supplier due diligence: where courts and contracts are weaker, agreements need stronger audit rights, escalation paths and evidence of control.'],
+  ['RQ.PER.RNK', 'Regulatory quality', 'Regulatory Quality: Percentile Rank',
+    'How well the government makes and applies sound rules that let private business develop.',
+    'Compliance planning: where rules are less predictable, map legal requirements early and review them at every management review.'],
+  ['GE.PER.RNK', 'Government effectiveness', 'Government Effectiveness: Percentile Rank',
+    'Quality of public services, the civil service and policy, and how independent they are from political pressure.',
+    'Process ownership: where public services are weaker, documented procedures, clear owners and internal audits carry more weight.'],
+  ['CC.PER.RNK', 'Control of corruption', 'Control of Corruption: Percentile Rank',
+    'How far public power is used for private gain, from petty to grand corruption.',
+    'Vendor accountability: weaker control of corruption calls for anti-bribery controls, segregation of duties and risk-based supplier audits.'],
+  ['VA.PER.RNK', 'Voice and accountability', 'Voice and Accountability: Percentile Rank',
+    'How far citizens can choose their government, and freedom of expression, association and the press.',
+    'Worker voice: where civic voice is weaker, give frontline staff safe channels to report risks; prevention depends on people speaking up.'],
+  ['PV.PER.RNK', 'Political stability', 'Political Stability and Absence of Violence/Terrorism: Percentile Rank',
+    'How likely political instability or politically motivated violence is.',
+    'Business continuity: lower stability calls for risk assessments, backup suppliers and tested continuity plans.'],
+];
+const GOV_WORLD = 'World (all countries)';
+const GOV_NONE = '(none)';
+const GOV_PICKS = 5; // selections on Governance_Compare
+
+/** Governance_Data columns: ISO3 · Country · World Bank region · 6 percentile ranks · Data years. */
+function govCols_() { return 3 + GOV_INDICATORS.length + 1; }
+
+function buildGovData_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.govData);
+  writeBanner_(sh, 'govData');
+  const head = ['ISO3', 'Country', 'World Bank region'].concat(GOV_INDICATORS.map(g => g[1] + ' (0–100)')).concat(['Data years']);
+  header_(sh.getRange(L.govHead, 1, 1, head.length), head);
+  sh.getRange(L.govHead, 1, 1, head.length).setWrap(true);
+  sh.setRowHeight(L.govHead, 48);
+  sh.getRange(L.govHead, 1, 1, head.length).setNotes([['ISO3 country code', '', 'World Bank region (the closest official grouping to continents)']
+    .concat(GOV_INDICATORS.map(g => `${g[2]}. World Bank code ${g[0]} (Worldwide Governance Indicators). ${g[3]} ` +
+      'Percentile rank: share of countries worldwide that score lower (0 = lowest, 100 = highest).'))
+    .concat(['Years of the latest available values'])]);
+  sh.getRange(L.govFirst, 4, sh.getMaxRows() - L.govFirst + 1, GOV_INDICATORS.length).setNumberFormat('0');
+  sh.setFrozenRows(L.govHead);
+  sh.setColumnWidth(2, 220); sh.setColumnWidth(3, 220);
+}
+
+/** { iso: { iso, name, region, v: [6 values or null], years } } from Governance_Data. */
+function readGov_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.govData);
+  const out = {};
+  if (!sh || sh.getLastRow() < L.govFirst) return out;
+  sh.getRange(L.govFirst, 1, sh.getLastRow() - L.govFirst + 1, govCols_()).getValues().forEach(r => {
+    const iso = String(r[0]).trim();
+    if (iso.length !== 3) return;
+    out[iso] = { iso, name: String(r[1]), region: String(r[2]),
+      v: r.slice(3, 3 + GOV_INDICATORS.length).map(x => (x === '' || x === null || isNaN(Number(x)) ? null : Number(x))),
+      years: String(r[3 + GOV_INDICATORS.length] || '') };
+  });
+  return out;
+}
+
+function writeGov_(list, status) {
+  const sh = sheet_(APP.sheets.govData);
+  clearSheetBody_(sh, L.govFirst);
+  const rows = list.slice().sort((a, b) => a.name.localeCompare(b.name))
+    .map(c => [c.iso, c.name, c.region].concat(c.v.map(x => (x === null || x === undefined ? '' : x))).concat([c.years || '']));
+  if (rows.length) {
+    ensureRows_(sh, L.govFirst + rows.length);
+    sh.getRange(L.govFirst, 1, rows.length, govCols_()).setValues(rows);
+  }
+  setParam_('P_GOV_STATUS', status);
+}
+
+/** World Bank region of the countries in this code's region blocks (used for SAMPLE data only). */
+function sampleWbRegion_(key, iso) {
+  if (key === 'EUROPE') return 'Europe & Central Asia';
+  if (key === 'AFRICA') return ['DZA', 'EGY', 'LBY', 'MAR', 'TUN', 'DJI'].indexOf(iso) >= 0 ? 'Middle East & North Africa' : 'Sub-Saharan Africa';
+  return 'Other';
+}
+
+/** Synthetic governance values (NOT real statistics) for every country in every region block of the code. */
+function generateSampleGov_() {
+  const rng = mulberry32_(20261217);
+  const seen = {}, list = [];
+  Object.keys(REGIONS).forEach(key => {
+    const blk = REGIONS[key];
+    blk.countries.forEach(c => {
+      if (seen[c[0]]) return;
+      seen[c[0]] = true;
+      const tilt = Math.min(Math.log10(1 + ((blk.sample && blk.sample.size[c[0]]) || 1)) / 2, 1);
+      const base = (key === 'EUROPE' ? 55 : 25) + 25 * tilt;
+      list.push({ iso: c[0], name: c[3], region: sampleWbRegion_(key, c[0]),
+        v: GOV_INDICATORS.map(() => Math.max(1, Math.min(99, Math.round(base + 35 * (rng() - 0.5))))), years: 'sample' });
+    });
+  });
+  return list;
+}
+
+function loadSampleGov_() {
+  writeGov_(generateSampleGov_(), 'SAMPLE — synthetic governance values, NOT real World Bank data');
+}
+
+/** Menu: real governance indicators for every country from the World Bank (free, no key). */
+function fetchGovernanceData() {
+  requireBuilt_();
+  try {
+    fetchGovernance_();
+  } catch (e) {
+    alert_('Could not load the World Bank governance indicators: ' + e.message);
+    return;
+  }
+  drawGovernance_();
+  drawGovCompare_();
+  notify_('Governance indicators loaded for every country. See the Governance and Governance_Compare tabs.');
+}
+
+function fetchGovernance_() {
+  const get = url => {
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error(`HTTP ${res.getResponseCode()} from the World Bank`);
+    const json = JSON.parse(res.getContentText());
+    return Array.isArray(json) && json[1] ? json[1] : [];
+  };
+  // 1. Every economy with its World Bank region (aggregates such as "World" or "Euro area" are left out).
+  const byIso = {};
+  get('https://api.worldbank.org/v2/country?format=json&per_page=400').forEach(c => {
+    const region = c.region && String(c.region.value || '').trim();
+    if (!c.id || !region || region === 'Aggregates') return;
+    byIso[c.id] = { iso: c.id, name: String(c.name || c.id).trim(), region, v: GOV_INDICATORS.map(() => null), yrs: [] };
+  });
+  if (!Object.keys(byIso).length) throw new Error('the World Bank country list came back empty');
+  // 2. Latest percentile rank of each indicator (source 3 = Worldwide Governance Indicators).
+  const missing = [];
+  GOV_INDICATORS.forEach((g, j) => {
+    let n = 0;
+    get(`https://api.worldbank.org/v2/country/all/indicator/${g[0]}?source=3&format=json&mrnev=1&per_page=20000`).forEach(d => {
+      const c = byIso[d.countryiso3code];
+      if (c && d.value !== null && d.value !== undefined) {
+        c.v[j] = Math.round(Number(d.value) * 10) / 10;
+        c.yrs.push(Number(d.date));
+        n++;
+      }
+    });
+    if (!n) missing.push(g[0]);
+  });
+  const list = Object.keys(byIso).map(k => byIso[k]).filter(c => c.v.some(x => x !== null));
+  list.forEach(c => {
+    const y = c.yrs.filter(Boolean);
+    c.years = y.length ? (Math.min.apply(null, y) === Math.max.apply(null, y) ? String(y[0]) : `${Math.min.apply(null, y)}–${Math.max.apply(null, y)}`) : '';
+  });
+  if (!list.length) throw new Error('no governance values came back (check the indicator codes on Data_Sources)');
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  writeGov_(list, `World Bank WGI (fetched ${stamp}; ${list.length} countries)` +
+    (missing.length ? `. No data for: ${missing.join(', ')} — check these codes` : ''));
+}
+
+/** Countries in a scope: this workbook's region, a World Bank region, or the world. */
+function govScope_(gov, scope) {
+  const R = region_();
+  const all = Object.keys(gov).map(k => gov[k]);
+  if (scope === GOV_WORLD) return all;
+  if (scope === R.name) {
+    const isos = readCountries_().map(c => c.iso);
+    return all.filter(c => isos.indexOf(c.iso) >= 0);
+  }
+  return all.filter(c => c.region === scope);
+}
+
+/** Scope names for the pickers: this workbook's region, then the World Bank regions in the data, then the world. */
+function govScopes_(gov) {
+  const regions = {};
+  Object.keys(gov).forEach(k => { if (gov[k].region) regions[gov[k].region] = true; });
+  return [region_().name].concat(Object.keys(regions).sort()).concat([GOV_WORLD]);
+}
+
+function median_(vals) {
+  const s = vals.filter(v => typeof v === 'number' && !isNaN(v)).sort((a, b) => a - b);
+  if (!s.length) return null;
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+}
+
+/** Most common data year in a list of countries (for chart titles), e.g. "2023". */
+function govYear_(list) {
+  const count = {};
+  list.forEach(c => String(c.years).split(/[–-]/).forEach(y => { if (/^\d{4}$/.test(y)) count[y] = (count[y] || 0) + 1; }));
+  const best = Object.keys(count).sort((a, b) => count[b] - count[a] || b - a)[0];
+  return best || (list.some(c => c.years === 'sample') ? 'sample year' : 'latest year');
+}
+
+function govSource_() {
+  const st = String(getParam_('P_GOV_STATUS') || '');
+  return /SAMPLE/.test(st) ? 'SAMPLE data' : /World Bank/.test(st) ? 'World Bank WGI' : 'no data yet';
+}
+
+function buildGovernance_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.governance);
+  writeBanner_(sh, 'governance');
+  const T = top_('governance');
+  const R = region_();
+  sh.getRange(T, 1, 3, 2).setValues([['Indicator', GOV_INDICATORS[0][1]], ['Country', R.defaults.country], ['Compare within', R.name]]);
+  sh.getRange(T, 1, 3, 1).setFontWeight('bold');
+  sh.getRange(T, 2, 3, 1).setBackground(APP.color.input).setFontWeight('bold');
+  dropdown_(sh.getRange(T, 2), GOV_INDICATORS.map(g => g[1]));
+  sh.getRange(T, 2, 3, 1).setNote('Pick from the list. The charts, tables and facts below redraw within a second; the green NOW SHOWING line confirms it.');
+  steps_(sh, T, 4, ['Step 1: choose an indicator, a country and where to compare it (yellow cells).',
+    'Step 2: the green NOW SHOWING line confirms your choice; the charts and the facts below redraw.',
+    'Step 3: copy the facts in section 3 into a post. Never post SAMPLE numbers.']);
+  const ind = `MATCH($B$${T},{${GOV_INDICATORS.map(g => `"${g[1]}"`).join(',')}},0)`;
+  const g = c => `Governance_Data!$${c}$${L.govFirst}:$${c}`;
+  nowShowing_(sh.getRange(T + 3, 1), `=IF(COUNTA(${g('A')})=0,"No governance data yet: run ${R.menu} → 2e. Fetch World Bank governance indicators (or 2a for sample data).",` +
+    `IFERROR("NOW SHOWING: "&$B$${T}&" · "&$B$${T + 1}&" · compared within "&$B$${T + 2}&" — percentile rank "&` +
+    `TEXT(INDEX(Governance_Data!$D$${L.govFirst}:$I,MATCH($B$${T + 1},${g('B')},0),${ind}),"0")&" of 100.",` +
+    `"NOW SHOWING: "&$B$${T + 1}&" — no value for "&$B$${T}&" in the World Bank data. Try another country or indicator."))`);
+  sh.getRange(T + 5, 1).setValue(`Run ${R.menu} → 3. Compute (or 2e) to draw the charts.`).setFontStyle('italic');
+  [24, 200, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 260, 120, 120].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+}
+
+/**
+ * Draws everything below the pickers on Governance: the ranking chart (chosen country in amber), the country
+ * profile against the median, and "Facts for a post". Called by Compute, 2e and onEdit when a picker changes.
+ */
+function drawGovernance_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.governance);
+  if (!sh) return;
+  const T = top_('governance');
+  const R = region_();
+  sh.getCharts().forEach(c => sh.removeChart(c));
+  const area = sh.getRange(T + 5, 1, Math.max(sh.getMaxRows() - T - 4, 1), sh.getMaxColumns());
+  area.breakApart();
+  area.clear();
+  const gov = readGov_();
+  const isos = Object.keys(gov);
+  if (!isos.length) {
+    sh.getRange(T + 5, 1).setValue(`No governance data yet: run ${R.menu} → 2e. Fetch World Bank governance indicators (or 2a for sample data).`)
+      .setFontStyle('italic');
+    return;
+  }
+  const scopes = govScopes_(gov);
+  const names = isos.map(k => gov[k].name).sort((a, b) => a.localeCompare(b));
+  dropdown_(sh.getRange(T + 1, 2), names.slice(0, 500));
+  dropdown_(sh.getRange(T + 2, 2), scopes);
+  const pick = sh.getRange(T, 2, 3, 1).getValues().map(r => String(r[0]));
+  let j = GOV_INDICATORS.findIndex(g => g[1] === pick[0]);
+  if (j < 0) j = 0;
+  const country = isos.map(k => gov[k]).find(c => c.name === pick[1]) || null;
+  const scope = scopes.indexOf(pick[2]) >= 0 ? pick[2] : R.name;
+  const inScope = govScope_(gov, scope);
+  const year = govYear_(inScope.length ? inScope : isos.map(k => gov[k]));
+  const label = GOV_INDICATORS[j][1];
+  const ranked = inScope.filter(c => c.v[j] !== null).sort((a, b) => b.v[j] - a.v[j] || a.name.localeCompare(b.name));
+  const chosenName = country ? country.name : '(no country)';
+
+  // Ranking: every country when there are up to 45, else the top 12 plus the chosen country.
+  let show = ranked;
+  if (ranked.length > 45) {
+    show = ranked.slice(0, 12);
+    if (country && show.indexOf(country) < 0 && country.v[j] !== null) show = show.concat([country]);
+  } else if (country && ranked.indexOf(country) < 0 && country.v[j] !== null) {
+    show = ranked.concat([country]).sort((a, b) => b.v[j] - a.v[j]);
+  }
+  const rankOf = c => ranked.indexOf(c) + 1;
+  const rows = show.map(c => [shortLabel_(c === country && rankOf(c) > 12 && ranked.length > 45 ? `${c.name} (#${rankOf(c)})` : c.name, 32),
+    c === country ? '' : c.v[j], c === country ? c.v[j] : '']);
+  const DC = 14;
+  const r0 = T + 5;
+  const heading = (row, text) => sh.getRange(row, 1).setValue(text).setFontWeight('bold').setFontSize(12)
+    .setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  heading(r0, `1. ${label} across ${scope} (percentile rank, 0 = lowest and 100 = highest worldwide)`);
+  sh.getRange(r0 + 1, 2).setValue(`How to read it: longer bar = better governance on this indicator. Amber = ${chosenName}.` +
+    (ranked.length > 45 ? ' Only the top 12 are shown, plus the chosen country.' : ''))
+    .setFontStyle('italic').setFontColor('#555555').setFontSize(9).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  header_(sh.getRange(r0, DC, 1, 3), ['Country', 'Other countries', chosenName]);
+  ensureRows_(sh, r0 + rows.length + 120);
+  if (rows.length) {
+    sh.getRange(r0 + 1, DC, rows.length, 3).setValues(rows);
+    sh.getRange(r0 + 1, DC + 1, rows.length, 2).setNumberFormat(FMT.rank);
+  }
+  const h1 = barHeight_(Math.max(rows.length, 1));
+  if (rows.length) {
+    sh.insertChart(chart_(sh, { kind: 'bar', ranges: [sh.getRange(r0, DC, rows.length + 1, 3)], series: 2, stacked: true,
+      colors: [PALETTE.blue, PALETTE.amber], axisMax: 120, labelChars: longest_(rows, 0),
+      title: `${label} in ${shortLabel_(scope, 26)}, percentile rank 0–100, ${year}`, src: govSource_(),
+      width: 660, height: h1, row: r0 + 2, col: 2 }));
+  }
+
+  // Profile: the chosen country on all six indicators against the median of the scope.
+  const r1 = r0 + 3 + Math.ceil(h1 / 21) + 2;
+  heading(r1, `2. ${chosenName} on all six indicators, compared with the median of ${scope}`);
+  sh.getRange(r1 + 1, 2).setValue('How to read it: amber = the chosen country, grey = the middle country of the comparison group.')
+    .setFontStyle('italic').setFontColor('#555555').setFontSize(9).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const medians = GOV_INDICATORS.map((g, k) => median_(inScope.map(c => c.v[k])));
+  const prof = GOV_INDICATORS.map((g, k) => [g[1], country && country.v[k] !== null ? country.v[k] : '',
+    medians[k] === null ? '' : Math.round(medians[k] * 10) / 10]);
+  const medLabel = `Median: ${shortLabel_(scope, 24)}`;
+  header_(sh.getRange(r1, DC, 1, 3), ['Indicator', chosenName, medLabel]);
+  sh.getRange(r1 + 1, DC, prof.length, 3).setValues(prof);
+  sh.getRange(r1 + 1, DC + 1, prof.length, 2).setNumberFormat(FMT.rank);
+  const h2 = barHeight_(prof.length, 2);
+  sh.insertChart(chart_(sh, { kind: 'bar', ranges: [sh.getRange(r1, DC, prof.length + 1, 3)], series: 2,
+    colors: [PALETTE.amber, PALETTE.slate], axisMax: 120, labelChars: longest_(prof, 0),
+    title: `${shortLabel_(chosenName, 24)} vs median of ${shortLabel_(scope, 22)}, percentile, ${year}`, src: govSource_(),
+    width: 660, height: h2, row: r1 + 2, col: 2 }));
+
+  // Facts for a post: plain sentences built only from the data above.
+  const r2 = r1 + 3 + Math.ceil(h2 / 21) + 2;
+  heading(r2, '3. Facts for a post (built only from the data above; check them before posting)');
+  const facts = [];
+  if (/SAMPLE/.test(String(getParam_('P_GOV_STATUS')))) facts.push('SAMPLE data: synthetic numbers for testing. Do not post them; run 2e for real World Bank data.');
+  const fmt1 = v => (Math.round(v * 10) / 10).toString();
+  if (ranked.length) {
+    const top = ranked[0], bottom = ranked[ranked.length - 1];
+    facts.push(`${label}, ${year}: in ${scope}, ${top.name} ranks highest (percentile ${fmt1(top.v[j])}) and ${bottom.name} lowest ` +
+      `(${fmt1(bottom.v[j])}); the median is ${fmt1(medians[j])} (${ranked.length} countries).`);
+  }
+  if (country && country.v[j] !== null) {
+    const k = rankOf(country), d = country.v[j] - medians[j];
+    facts.push(`${country.name}: percentile ${fmt1(country.v[j])} on ${label.toLowerCase()}` +
+      (k ? `, rank ${k} of ${ranked.length} in ${scope}` : ` (not in ${scope})`) +
+      `, ${fmt1(Math.abs(d))} points ${d >= 0 ? 'above' : 'below'} the median.`);
+    const hi = [], lo = [];
+    GOV_INDICATORS.forEach((g, i) => {
+      if (country.v[i] === null || medians[i] === null) return;
+      (country.v[i] >= medians[i] ? hi : lo).push(g[1].toLowerCase());
+    });
+    facts.push(`${country.name} compared with the median of ${scope}: at or above on ${hi.join(', ') || 'none'}; below on ${lo.join(', ') || 'none'}.`);
+  } else if (country) {
+    facts.push(`${country.name}: no value for ${label.toLowerCase()} in the World Bank data.`);
+  }
+  facts.push(`Quality angle (a discussion prompt, not data): ${GOV_INDICATORS[j][4]}`);
+  facts.push(`Source line for the post: World Bank, Worldwide Governance Indicators (WGI), ${GOV_INDICATORS[j][2]}, ${year}.`);
+  facts.push('What a percentile rank means: the share of countries in the world that score lower (0 = lowest, 100 = highest).');
+  sh.getRange(r2 + 1, 1, facts.length, 1).setValues(facts.map(f => [f]))
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  if (/^SAMPLE/.test(facts[0])) sh.getRange(r2 + 1, 1).setBackground(APP.color.warn).setFontColor('#a50e0e').setFontWeight('bold');
+}
+
+function buildGovCompare_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.govCompare);
+  writeBanner_(sh, 'govCompare');
+  const T = top_('govCompare');
+  const R = region_();
+  const picks = [R.name, GOV_WORLD, R.defaults.country, R.defaults.needs, GOV_NONE];
+  sh.getRange(T, 1, GOV_PICKS, 2).setValues(picks.map((p, i) => [`Selection ${i + 1}`, p]));
+  sh.getRange(T, 1, GOV_PICKS, 1).setFontWeight('bold');
+  sh.getRange(T, 2, GOV_PICKS, 1).setBackground(APP.color.input).setFontWeight('bold')
+    .setNote('Pick a country, a World Bank region, this workbook\'s region or the world; (none) leaves the row out. Regions show their median country.');
+  steps_(sh, T, 4, ['Step 1: choose up to five countries or regions (yellow cells).',
+    'Step 2: the green NOW SHOWING line repeats your choice; the chart, table and facts below redraw.',
+    'Regions and the world show their median country, so a small and a large region compare fairly.']);
+  nowShowing_(sh.getRange(T + GOV_PICKS, 1), `=IF(COUNTA(Governance_Data!$A$${L.govFirst}:$A)=0,"No governance data yet: run ${R.menu} → 2e (or 2a for sample data).",` +
+    `"NOW SHOWING: "&TEXTJOIN("  ·  ",TRUE,FILTER($B$${T}:$B$${T + GOV_PICKS - 1},$B$${T}:$B$${T + GOV_PICKS - 1}<>"${GOV_NONE}"))&"  — six governance indicators, percentile rank 0–100.")`);
+  sh.getRange(T + GOV_PICKS + 2, 1).setValue(`Run ${R.menu} → 3. Compute (or 2e) to draw the comparison.`).setFontStyle('italic');
+  [24, 240, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 200, 110, 110, 110, 110, 110].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+}
+
+/** Draws the comparison chart, table and facts on Governance_Compare. */
+function drawGovCompare_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.govCompare);
+  if (!sh) return;
+  const T = top_('govCompare');
+  const R = region_();
+  sh.getCharts().forEach(c => sh.removeChart(c));
+  const top = T + GOV_PICKS + 2;
+  const area = sh.getRange(top, 1, Math.max(sh.getMaxRows() - top + 1, 1), sh.getMaxColumns());
+  area.breakApart();
+  area.clear();
+  const gov = readGov_();
+  const isos = Object.keys(gov);
+  if (!isos.length) {
+    sh.getRange(top, 1).setValue(`No governance data yet: run ${R.menu} → 2e. Fetch World Bank governance indicators (or 2a for sample data).`)
+      .setFontStyle('italic');
+    return;
+  }
+  const scopes = govScopes_(gov);
+  const names = isos.map(k => gov[k].name).sort((a, b) => a.localeCompare(b));
+  dropdown_(sh.getRange(T, 2, GOV_PICKS, 1), [GOV_NONE].concat(scopes).concat(names).slice(0, 500));
+  const picks = sh.getRange(T, 2, GOV_PICKS, 1).getValues().map(r => String(r[0]).trim()).filter(p => p && p !== GOV_NONE);
+  const series = [];
+  picks.forEach(p => {
+    const c = isos.map(k => gov[k]).find(x => x.name === p);
+    if (c) series.push({ name: shortLabel_(c.name, 24), vals: c.v, n: 1, country: c });
+    else if (scopes.indexOf(p) >= 0) {
+      const list = govScope_(gov, p);
+      series.push({ name: shortLabel_(`${p} (median)`, 30), vals: GOV_INDICATORS.map((g, k) => median_(list.map(x => x.v[k]))), n: list.length, list });
+    }
+  });
+  const all = isos.map(k => gov[k]);
+  const year = govYear_(all);
+  const heading = (row, text) => sh.getRange(row, 1).setValue(text).setFontWeight('bold').setFontSize(12)
+    .setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  if (!series.length) {
+    sh.getRange(top, 1).setValue('Choose at least one country or region in the yellow cells.').setFontStyle('italic');
+    return;
+  }
+  heading(top, `Six governance indicators compared: ${series.map(x => x.name).join(', ')}`);
+  sh.getRange(top + 1, 2).setValue('How to read it: longer bar = better governance (percentile rank: share of countries worldwide that score lower).')
+    .setFontStyle('italic').setFontColor('#555555').setFontSize(9).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const DC = 14;
+  const rows = GOV_INDICATORS.map((g, k) => [g[1]].concat(series.map(x => (x.vals[k] === null ? '' : Math.round(x.vals[k] * 10) / 10))));
+  header_(sh.getRange(top, DC, 1, 1 + series.length), ['Indicator'].concat(series.map(x => x.name)));
+  sh.getRange(top + 1, DC, rows.length, 1 + series.length).setValues(rows);
+  sh.getRange(top + 1, DC + 1, rows.length, series.length).setNumberFormat(FMT.rank);
+  const h = barHeight_(rows.length, series.length);
+  const colors = [PALETTE.amber, PALETTE.blue, PALETTE.teal, PALETTE.slate, '#7A5C9E'];
+  sh.insertChart(chart_(sh, { kind: 'bar', ranges: [sh.getRange(top, DC, rows.length + 1, 1 + series.length)], series: series.length,
+    colors: colors.slice(0, series.length), axisMax: 120, labelChars: longest_(rows, 0),
+    title: series.length === 1 ? `${series[0].name}: governance indicators, percentile 0–100, ${year}`
+      : `Governance indicators compared, percentile rank 0–100, ${year}`, src: govSource_(),
+    width: 760, height: h, row: top + 2, col: 2 }));
+
+  const r2 = top + 3 + Math.ceil(h / 21) + 2;
+  heading(r2, 'Facts for a post (built only from the table; check them before posting)');
+  const facts = [];
+  if (/SAMPLE/.test(String(getParam_('P_GOV_STATUS')))) facts.push('SAMPLE data: synthetic numbers for testing. Do not post them; run 2e for real World Bank data.');
+  if (series.length > 1) {
+    GOV_INDICATORS.forEach((g, k) => {
+      const have = series.filter(x => x.vals[k] !== null);
+      if (have.length < 2) return;
+      const best = have.reduce((a, b) => (b.vals[k] > a.vals[k] ? b : a)), worst = have.reduce((a, b) => (b.vals[k] < a.vals[k] ? b : a));
+      const gap = Math.round((best.vals[k] - worst.vals[k]) * 10) / 10;
+      facts.push(`${g[1]}: highest ${best.name} (${Math.round(best.vals[k] * 10) / 10}), lowest ${worst.name} (${Math.round(worst.vals[k] * 10) / 10}), a gap of ${gap} points.`);
+    });
+  } else {
+    facts.push('Add a second selection to compare.');
+  }
+  series.filter(x => x.list).forEach(x => facts.push(`${x.name} is the middle value of ${x.n} countries.`));
+  facts.push(`Source line for the post: World Bank, Worldwide Governance Indicators (WGI), percentile ranks, ${year}.`);
+  facts.push('Quality angle (a discussion prompt, not data): pick the indicator with the widest gap and ask what controls a supplier audit would need there.');
+  sh.getRange(r2 + 1, 1, facts.length, 1).setValues(facts.map(f => [f])).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  if (/^SAMPLE/.test(facts[0])) sh.getRange(r2 + 1, 1).setBackground(APP.color.warn).setFontColor('#a50e0e').setFontWeight('bold');
 }
 
 // ------------------------------------------------------------------
@@ -4297,6 +5059,12 @@ function healthChecks_() {
       'SAMPLE = synthetic numbers. Use 2b (UN Comtrade) for real data before sharing results.', 'Settings'],
     ['Enabler data source', '=P_WB_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B})),ISNUMBER(SEARCH("No enabler",{B}))),"CHECK","OK")',
       'Run menu 2d to load real World Bank indicators.', 'Enablers'],
+    ['Countries with governance data', `=COUNTA(Governance_Data!$A$${L.govFirst}:$A)`, '=IF({B}>0,"OK","CHECK")',
+      'Run menu 2e (World Bank governance indicators, free, all countries) or 2a (sample).', 'Governance_Data'],
+    ['Governance data source', '=P_GOV_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B})),ISNUMBER(SEARCH("No governance",{B}))),"CHECK","OK")',
+      'Run menu 2e to load real World Bank governance indicators before posting any chart.', 'Governance_Data'],
+    ['Chart credit fits the subtitle (up to 20 characters)', '=LEN(P_CREDIT)', '=IF({B}<=20,"OK","CHECK")',
+      'Shorten Settings → Chart credit to 20 characters or less, so the chart subtitles never get cut.', 'Settings'],
     ['Last computed', '=P_LAST_REFRESH', '=IF(OR({B}="",{B}="—"),"CHECK","OK")', 'Run menu 3 (Compute).', 'Settings'],
     ['Monthly auto-refresh', '=P_AUTO', '="INFO"', 'Switch with the menu: Monthly auto-refresh ON / OFF.', 'Settings'],
   ];
@@ -4451,9 +5219,10 @@ function runFullAudit() {
     if (found > 20) problems.push([s[k], '…', `${found - 20} more error cells`, 'See above.']);
   });
   if (rawCount_() > 0) {
-    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7]].forEach(([name, n]) => {
+    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.governance, 2], [s.govCompare, 1]].forEach(([name, n]) => {
       const sh = ss.getSheetByName(name);
       if (sh && hs4Count_() === 0 && (name === s.vaSummary || name === s.vaCharts)) return;
+      if (sh && !Object.keys(readGov_()).length && (name === s.governance || name === s.govCompare)) return;
       if (sh && sh.getCharts().length < n) {
         problems.push([name, '—', `${sh.getCharts().length} of ${n} charts drawn`, 'Run menu 3 (Compute).']);
       }

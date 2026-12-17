@@ -42,6 +42,20 @@ function values(env, name, firstRow, cols) {
 // ------------------------------------------------------------------
 function hash(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0); }
 
+// A small test world: the countries of every region block plus a few from other World Bank regions.
+let WORLD = [];
+function setWorld(T) {
+  const seen = {};
+  WORLD = [];
+  Object.keys(T.REGIONS).forEach(k => T.REGIONS[k].countries.forEach(c => {
+    if (seen[c[0]]) return;
+    seen[c[0]] = true;
+    WORLD.push([c[0], c[3], k === 'EUROPE' ? 'Europe & Central Asia' : 'Sub-Saharan Africa']);
+  }));
+  WORLD.push(['BRA', 'Brazil', 'Latin America & Caribbean'], ['IND', 'India', 'South Asia'], ['JPN', 'Japan', 'East Asia & Pacific'],
+    ['USA', 'United States', 'North America'], ['JOR', 'Jordan', 'Middle East & North Africa'], ['KAZ', 'Kazakhstan', 'Europe & Central Asia']);
+}
+
 function fakeNetwork(env, mode) {
   env.state.fetchHandler = (url, o) => {
     if (url.indexOf('comtradeapi.un.org') >= 0) {
@@ -64,8 +78,16 @@ function fakeNetwork(env, mode) {
       }))));
       return { code: 200, body: JSON.stringify({ data }) };
     }
+    if (url.indexOf('api.worldbank.org/v2/country?') >= 0) {
+      // World Bank country list: every country of the test world plus aggregates that must be left out.
+      const list = WORLD.map(([iso, name, region]) => ({ id: iso, name, region: { id: 'X', value: region } }))
+        .concat([{ id: 'WLD', name: 'World', region: { id: 'NA', value: 'Aggregates' } },
+          { id: 'EUU', name: 'European Union', region: { id: 'NA', value: 'Aggregates' } }]);
+      return { code: 200, body: JSON.stringify([{ page: 1 }, list]) };
+    }
     if (url.indexOf('api.worldbank.org') >= 0) {
-      const isoList = url.split('/country/')[1].split('/')[0].split(';');
+      const part = url.split('/country/')[1].split('/')[0];
+      const isoList = part === 'all' ? WORLD.map(w => w[0]).concat(['WLD', 'EUU']) : part.split(';');
       const ind = url.split('/indicator/')[1].split('?')[0];
       const rows = isoList.filter(iso => hash(iso + ind) % 11 !== 0)
         .map(iso => ({ countryiso3code: iso, value: (hash(iso + ind) % 900) / 10 + 0.5, date: String(2019 + hash(iso) % 5) }));
@@ -112,7 +134,7 @@ function checkFormulas(env, T, label) {
     // Functions used must be real Google Sheets functions.
     const known = ['IF', 'IFERROR', 'INDEX', 'MATCH', 'SUM', 'SUMIFS', 'SUMIF', 'COUNTIFS', 'COUNTIF', 'COUNT', 'COUNTA', 'COUNTUNIQUE',
       'FILTER', 'SORT', 'ARRAY_CONSTRAIN', 'ARRAYFORMULA', 'ISNUMBER', 'ROW', 'QUERY', 'VLOOKUP', 'TEXT', 'RANK', 'LOWER', 'SPARKLINE',
-      'MAX', 'MIN', 'MAXIFS', 'MEDIAN', 'ROUND', 'TEXTJOIN', 'LEFT', 'SEARCH', 'AND', 'OR', 'TRUE', 'FALSE'];
+      'MAX', 'MIN', 'MAXIFS', 'MEDIAN', 'ROUND', 'TEXTJOIN', 'LEFT', 'SEARCH', 'AND', 'OR', 'TRUE', 'FALSE', 'LEN'];
     (code.match(/\b([A-Z_0-9]+)\(/g) || []).forEach(fn => {
       const name = fn.slice(0, -1);
       if (known.indexOf(name) < 0) bad.push(`${sheet}!${cell}: unknown function ${name}`);
@@ -123,8 +145,9 @@ function checkFormulas(env, T, label) {
   return n;
 }
 
-function allTexts(env) {
-  return env.state.texts.map(x => x.t)
+function allTexts(env, skipSheets) {
+  const skip = new Set(skipSheets || []);
+  return env.state.texts.filter(x => !skip.has(x.sheet)).map(x => x.t)
     .concat(env.state.formulas.map(x => x.f))
     .concat(env.state.menus.map(m => m.title + ' ' + m.items.map(i => i[0]).join(' ')))
     .concat(env.state.toasts).concat(env.state.alerts);
@@ -132,6 +155,11 @@ function allTexts(env) {
 
 function checkTexts(env, label, regionName) {
   const texts = allTexts(env);
+  // Governance_Data covers every country in the world on purpose, so its country and region names are left out
+  // of the "no Africa wording" check (they are data, not wording).
+  const wording = allTexts(env, ['Governance_Data', 'Governance', 'Governance_Compare'])
+      .concat(env.state.texts.filter(x => (x.sheet === 'Governance' || x.sheet === 'Governance_Compare') &&
+        !/Sub-Saharan Africa|Middle East & North Africa|Nigeria/.test(x.t)).map(x => x.t));
   const emoji = texts.filter(t => /\p{Extended_Pictographic}/u.test(t.replace(/[→−–—·×÷≥≤…Σ½]/g, '')));
   emoji.slice(0, 5).forEach(t => console.log('   emoji: ' + t.slice(0, 100)));
   check(emoji.length === 0, `${label}: no emojis in ${texts.length} texts`);
@@ -143,7 +171,7 @@ function checkTexts(env, label, regionName) {
   check(junk.length === 0, `${label}: no "undefined", "NaN" or "[object Object]" in texts`);
   if (regionName === 'Europe') {
     // Listing the other regions you can switch to is allowed; anything else is not.
-    const afr = texts.filter(t => /Afric|AfCFTA|\bAU\b|REC\b|ECOWAS|SADC/.test(t.replace(/Available: [^.]*\./, '').replace(/e\.g\. EUROPE, AFRICA/, '')));
+    const afr = wording.filter(t => /Afric|AfCFTA|\bAU\b|REC\b|ECOWAS|SADC/.test(t.replace(/Available: [^.]*\./, '').replace(/e\.g\. EUROPE, AFRICA/, '')));
     afr.slice(0, 8).forEach(t => console.log('   africa wording: ' + t.slice(0, 140)));
     check(afr.length === 0, `${label}: no Africa wording anywhere in the Europe workbook`);
   }
@@ -151,7 +179,8 @@ function checkTexts(env, label, regionName) {
 
 function checkAbbreviations(env, T, R, label) {
   const known = new Set(T.BASE_ABBREVIATIONS.concat(R.abbreviations || []).map(a => a[0]).join(' / ').split(/[\s/]+/));
-  R.countries.forEach(c => known.add(c[0]));
+  Object.keys(T.REGIONS).forEach(k => T.REGIONS[k].countries.forEach(c => known.add(c[0])));
+  WORLD.forEach(w => known.add(w[0]));
   const plain = ['OK', 'CHECK', 'INFO', 'GAP', 'NOW', 'SHOWING', 'SAMPLE', 'DATA', 'WHAT', 'YOU', 'SEE', 'HOW', 'TO', 'READ', 'IT', 'SAY',
     'LIKE', 'THIS', 'WATCH', 'OUT', 'START', 'HERE', 'NOT', 'RESET', 'DELETES', 'ALL', 'RAW', 'MATERIAL', 'LEAVES', 'PROCESSED', 'ABROAD',
     'PRODUCT', 'COMES', 'BACK', 'VALUE', 'LOST', 'FIND', 'GAPS', 'SCORE', 'WEIGHT', 'RANK', 'SELL', 'ASSUMPTION', 'ESTIMATE', 'REAL',
@@ -248,6 +277,101 @@ function checkRegionData(T) {
 // ------------------------------------------------------------------
 // Flows
 // ------------------------------------------------------------------
+
+// ------------------------------------------------------------------
+// Chart standards: every chart is read back and checked against the five rules.
+// ------------------------------------------------------------------
+const BRIGHT_RED = ['#a50e0e', '#ff0000', '#cc0000', '#e06666', '#db4437', '#ea4335'];
+function chartData(sh, spec) {
+  // Columns of all ranges side by side: [header, values...] per column.
+  const cols = [];
+  spec.ranges.forEach(p => {
+    for (let c = p.c; c < p.c + p.nc; c++) {
+      const col = [];
+      for (let r = p.r; r < p.r + p.nr; r++) col.push(sh.cells.get(`${r},${c}`));
+      cols.push(col);
+    }
+  });
+  return cols;
+}
+function checkCharts(env, label) {
+  let n = 0;
+  const bad = [];
+  env.state.sheets.forEach(s => s.__sh.charts.forEach(ch => {
+    n++;
+    const sh = s.__sh, spec = ch.__spec, o = spec.options, where = `${sh.name}: "${o.title}"`;
+    const fail = m => bad.push(`${where}: ${m}`);
+    // 1. Title and subtitle.
+    if (typeof o.title !== 'string' || !o.title) fail('no title');
+    else {
+      if (!/\b(19|20)\d{2}\b|sample year/.test(o.title)) fail('title has no calendar year');
+      if (!/USD|%|percentile|0–100|number|share/.test(o.title)) fail('title has no unit');
+      if (/chosen above|\(live\)|last year|\{|\}/.test(o.title)) fail('title contains template text');
+      if (o.title.length > 95) fail(`title too long (${o.title.length})`);
+    }
+    if (!/^Source: [^\n]+$/.test(String(o.subtitle || ''))) fail('subtitle does not start with "Source: " on one line');
+    if (String(o.subtitle || '').length > 70) fail(`subtitle over 70 characters (${String(o.subtitle).length})`);
+    (o.colors || []).forEach(c => { if (BRIGHT_RED.indexOf(String(c).toLowerCase()) >= 0) fail('bright red colour'); });
+    const cols = chartData(sh, spec);
+    // Live charts read formula results that only Google Sheets calculates; their labels are checked in evaluate.js / Sheets.
+    const cats = cols[0].slice(1).filter(v => v !== undefined && v !== '' && !(typeof v === 'string' && v.charAt(0) === '='));
+    const series = cols.slice(1);
+    if (spec.type === 'BAR' || spec.type === 'COLUMN') {
+      // 2. Data labels on every series.
+      const ns = series.length;
+      for (let i = 0; i < ns; i++) {
+        const sr = (o.series || {})[i];
+        if (!sr || sr.dataLabel !== 'value') { fail(`series ${i} has no data labels`); continue; }
+        const want = o.isStacked ? 'insideEnd' : 'outsideEnd';
+        if (sr.dataLabelPlacement !== want) fail(`series ${i} labels are not ${want}`);
+        if (!o.isStacked && sr.dataLabelTextStyle.color !== '#1F2933') fail('labels are not dark text');
+      }
+      // 3. Legend.
+      const pos = o.legend && o.legend.position;
+      if (ns === 1 && pos !== 'none') fail('legend shown for one series');
+      if (ns > 1 && pos !== 'top') fail('legend not at the top for several series');
+      series.forEach(col => { if (typeof col[0] === 'string' && /USD|\(%\)|percent/i.test(col[0])) fail(`series name repeats a unit: ${col[0]}`); });
+      // 4. Axes: zero baseline, headroom, no gridlines.
+      const ax = spec.type === 'BAR' ? o.hAxis : o.vAxis;
+      if (!ax || !ax.viewWindow || ax.viewWindow.min !== 0) fail('value axis does not start at zero');
+      const vals = [];
+      series.forEach(col => col.slice(1).forEach(v => { if (typeof v === 'number') vals.push(v); }));
+      const dmax = vals.length ? Math.max.apply(null, vals) : 0;
+      if (dmax > 0) {
+        if (!(ax.viewWindow.max >= dmax * 1.15)) fail(`axis max ${ax.viewWindow.max} is not 15% above the largest value ${dmax}`);
+      }
+      if (!ax.gridlines || ax.gridlines.count !== 0) fail('value-axis gridlines not removed');
+      // 5. Sorting: largest first, except natural orders (score bands, indicator profiles and comparisons).
+      const natural = /score band|vs median|compared|governance indicators/.test(o.title);
+      if (!natural && cats.length > 1) {
+        const tot = cats.map((c, i) => series.reduce((a, col) => a + (typeof col[i + 1] === 'number' ? col[i + 1] : 0), 0));
+        const firstOnly = cats.map((c, i) => (typeof series[0][i + 1] === 'number' ? series[0][i + 1] : 0));
+        const sorted = arr => arr.every((v, i) => i === 0 || arr[i - 1] >= v - 1e-9);
+        if (!sorted(tot) && !sorted(firstOnly) && !/Raw vs processed|Round trip|Top 12 exporters/.test(o.title)) fail('bars not sorted largest first');
+      }
+      // Clean category labels and room for them.
+      cats.forEach(c => {
+        if (String(c).length > 45) fail(`category label over 45 characters: ${c}`);
+        if (/…|\.\.\./.test(String(c))) fail(`category label truncated: ${c}`);
+      });
+      if (spec.type === 'BAR') {
+        const longest = cats.reduce((m, c) => Math.max(m, String(c).length), 0);
+        const need = Math.min(Math.round(longest * 6.5) + 16, Math.round(o.width * 0.45));
+        if (!o.chartArea || o.chartArea.left < need - 1) fail(`label margin ${o.chartArea && o.chartArea.left} too small for ${longest} characters`);
+        const per = Math.max(24, ns * 17);
+        if (o.height < Math.min(110 + cats.length * per, 260)) fail(`chart too short for ${cats.length} bars`);
+      }
+    } else if (spec.type === 'PIE') {
+      if (!o.legend || o.legend.position !== 'labeled') fail('pie legend is not labelled');
+    } else if (spec.type === 'SCATTER') {
+      if (!o.hAxis || !o.hAxis.title || !o.vAxis || !o.vAxis.title) fail('scatter axes have no titles');
+    }
+  }));
+  bad.slice(0, 20).forEach(b => console.log('   ' + b));
+  check(n > 0 && bad.length === 0, `${label}: ${n} charts follow the five chart rules (${bad.length} problems)`);
+  return n;
+}
+
 function tabsOk(env, T, label) {
   const names = env.state.sheets.map(s => s.getName());
   const want = Object.values(T.APP.sheets);
@@ -302,6 +426,60 @@ function europeFlows(T0) {
   check(charts('Dashboard') === 2 && charts('Charts') === 6 && charts('Value_Addition') === 3 && charts('Value_Lost_Charts') === 7,
     `charts drawn: Dashboard ${charts('Dashboard')}, Charts ${charts('Charts')}, Value_Addition ${charts('Value_Addition')}, Value_Lost_Charts ${charts('Value_Lost_Charts')}`);
   check(env.sheet('Settings').getRange(env.state.named.P_REGION.r, 2).getValue() === 'Europe', 'Settings shows Region = Europe');
+  check(charts('Governance') === 2 && charts('Governance_Compare') === 1, `governance charts drawn (Governance ${charts('Governance')}, Compare ${charts('Governance_Compare')})`);
+  checkCharts(env, 'EUROPE sample data');
+
+  section('EUROPE — live charts redraw when a picker changes; chart credit');
+  const V = g.vlcLayout_();
+  const vlc = env.sheet('Value_Lost_Charts');
+  vlc.getRange(V.country + 1, 2).setValue('Poland');
+  g.onEdit({ range: vlc.getRange(V.country + 1, 2), source: env.ss });
+  const vlcTitles = vlc.getCharts().map(ch => ch.__spec.options.title);
+  check(vlcTitles.filter(t => /: Poland, /.test(t)).length === 2, 'both live value-lost charts now name Poland in the title');
+  check(vlc.getCharts().length === 7, 'still 7 charts on Value_Lost_Charts after the redraw');
+  const credit = env.state.named.P_CREDIT;
+  env.sheet('Settings').getRange(credit.r, 2).setValue('Murdock Emisembe');
+  g.onEdit({ range: env.sheet('Settings').getRange(credit.r, 2), source: env.ss });
+  const subs = [];
+  env.state.sheets.forEach(sh => sh.__sh.charts.forEach(ch => subs.push(String(ch.__spec.options.subtitle))));
+  check(subs.length > 15 && subs.every(x => / \| Chart by Murdock Emisembe$/.test(x) && x.length <= 70),
+    `every chart subtitle ends with "Chart by Murdock Emisembe" and stays within 70 characters (${subs.length} charts)`);
+  env.sheet('Settings').getRange(credit.r, 2).setValue('A Very Long Name For A Credit Line Here');
+  g.onEdit({ range: env.sheet('Settings').getRange(credit.r, 2), source: env.ss });
+  const subs2 = [];
+  env.state.sheets.forEach(sh => sh.__sh.charts.forEach(ch => subs2.push(String(ch.__spec.options.subtitle))));
+  check(subs2.every(x => x.length <= 70), 'a long credit is shortened so no subtitle passes 70 characters');
+  env.sheet('Settings').getRange(credit.r, 2).setValue('Murdock Emisembe');
+  g.onEdit({ range: env.sheet('Settings').getRange(credit.r, 2), source: env.ss });
+
+  section('EUROPE — Governance and Governance_Compare (sample data)');
+  const gT = g.top_('governance');
+  const gov = env.sheet('Governance');
+  const govData = values(env, 'Governance_Data', L.govFirst, 10);
+  const nAll = Object.keys(T.REGIONS).reduce((a, k) => a + T.REGIONS[k].countries.length, 0);
+  check(govData.length === nAll, `sample governance data for every country in the code (${govData.length} of ${nAll})`);
+  check(govData.every(r => r.slice(3, 9).every(v => typeof v === 'number' && v >= 0 && v <= 100)), 'sample percentile ranks are between 0 and 100');
+  gov.getRange(gT, 2, 3, 1).setValues([['Control of corruption'], ['Ukraine'], ['World (all countries)']]);
+  g.onEdit({ range: gov.getRange(gT + 2, 2), source: env.ss });
+  const gTitles = gov.getCharts().map(ch => ch.__spec.options.title);
+  check(gTitles.some(t => /^Control of corruption in World \(all countries\), percentile rank 0–100, /.test(t)), 'ranking chart follows the indicator and scope pickers');
+  check(gTitles.some(t => /^Ukraine vs median of World/.test(t)), 'profile chart names the chosen country and scope');
+  const rank = gov.getCharts()[0].__spec;
+  const rankRows = rank.ranges[0].nr - 1;
+  check(rankRows <= 13, `world ranking shows the top 12 plus the chosen country (${rankRows} bars)`);
+  const facts = values(env, 'Governance', 1, 1).map(r => String(r[0]));
+  check(facts.some(t => /^SAMPLE data: synthetic numbers/.test(t)), 'facts warn that SAMPLE numbers must not be posted');
+  check(facts.some(t => /^Ukraine: percentile \d/.test(t)) && facts.some(t => /^Source line for the post: World Bank, Worldwide Governance Indicators/.test(t)),
+    'facts for a post name the country, its percentile and the source line');
+  check(facts.some(t => /^Quality angle \(a discussion prompt, not data\): Vendor accountability/.test(t)), 'quality angle matches the chosen indicator');
+  const cT = g.top_('govCompare');
+  const cmp = env.sheet('Governance_Compare');
+  cmp.getRange(cT, 2, 5, 1).setValues([['Europe'], ['Sub-Saharan Africa'], ['Germany'], ['Nigeria'], ['(none)']]);
+  g.onEdit({ range: cmp.getRange(cT + 1, 2), source: env.ss });
+  const cspec = cmp.getCharts()[0].__spec;
+  check(cmp.getCharts().length === 1 && cspec.ranges[0].nc === 5, 'comparison chart has one series per selection (4 selections)');
+  check(env.sheet('Governance_Compare').getRange(cspec.ranges[0].r, 15).getValue() === 'Europe (median)', 'regions are shown as their median country');
+  checkCharts(env, 'EUROPE after picker changes');
   check(env.state.named.P_ACC_5 && !env.state.named.P_ACC_6, 'five access-score parameters (P_ACC_1…P_ACC_5)');
 
   // Explain_Score picks the top opportunity.
@@ -392,6 +570,14 @@ function europeFlows(T0) {
   check(values(env, 'Scorecard', L.scoreFirst, 23).length > 0, 'Scorecard recomputed from Comtrade data');
   check(env.state.fetchLog.some(u2 => /indicator\/GB\.XPD\.RSDV\.GD\.ZS/.test(u2)) && env.state.fetchLog.some(u2 => /country\/[^/]*XKX/.test(u2)),
     'World Bank request includes the Europe indicators and Kosovo (XKX)');
+  const govRows = values(env, 'Governance_Data', L.govFirst, 10);
+  check(govRows.length === WORLD.length, `World Bank governance data for every country in the world list (${govRows.length} of ${WORLD.length}), aggregates left out`);
+  check(!govRows.some(r => r[0] === 'WLD' || r[0] === 'EUU'), 'World Bank aggregates (World, European Union) are not countries');
+  check(/World Bank WGI/.test(String(env.sheet('Settings').getRange(env.state.named.P_GOV_STATUS.r, 2).getValue())), 'governance status says World Bank WGI');
+  check(env.state.fetchLog.some(u2 => /country\/all\/indicator\/RL\.PER\.RNK\?source=3/.test(u2)), 'governance indicators requested from WGI (source 3) for all countries');
+  const scopes = env.sheet('Governance').getRange(g.top_('governance') + 2, 2).getValue();
+  void scopes;
+  checkCharts(env, 'EUROPE with UN Comtrade and World Bank data');
 
   section('EUROPE — refresh with Comtrade as source, World Bank alone, stop, bad key');
   g.refreshData();
@@ -481,6 +667,7 @@ function africaFlows() {
   g.quickStart();
   tabsOk(envNew, T, 'Africa quick start');
   checkFormulas(envNew, T, 'AFRICA');
+  checkCharts(envNew, 'AFRICA sample data');
   checkTexts(envNew, 'AFRICA', 'Africa');
   checkAbbreviations(envNew, T, T.REGIONS.AFRICA, 'AFRICA');
   g.runFullAudit();
@@ -559,6 +746,7 @@ function africaFlows() {
 
 // ------------------------------------------------------------------
 const t0 = load(createEnv(), CODE, true).__T;
+setWorld(t0);
 checkRegionData(t0);
 europeFlows(t0);
 switchFlow();

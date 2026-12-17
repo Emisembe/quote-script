@@ -17,7 +17,7 @@ const REAL = {
     'getRangeByName', 'setNamedRange', 'removeNamedRange', 'getName'],
   Sheet: ['getRange', 'getMaxRows', 'getMaxColumns', 'getLastRow', 'getLastColumn', 'insertRowsAfter', 'setColumnWidth',
     'setRowHeight', 'setRowHeights', 'setFrozenRows', 'setFrozenColumns', 'setHiddenGridlines', 'setTabColor', 'getCharts',
-    'removeChart', 'insertChart', 'newChart', 'clear', 'clearConditionalFormatRules', 'setConditionalFormatRules',
+    'removeChart', 'insertChart', 'updateChart', 'newChart', 'clear', 'clearConditionalFormatRules', 'setConditionalFormatRules',
     'getRowGroup', 'setRowGroupControlPosition', 'activate', 'getName'],
   Range: ['setValue', 'setValues', 'getValue', 'getValues', 'getDisplayValues', 'setFormula', 'setFormulas', 'setNote', 'setNotes',
     'clearNote', 'setBackground', 'setFontWeight', 'setFontColor', 'setFontSize', 'setFontStyle', 'setWrap', 'setWrapStrategy',
@@ -34,6 +34,9 @@ const REAL = {
   ConditionalFormatRuleBuilder: ['setGradientMaxpoint', 'setGradientMinpoint', 'setRanges', 'whenFormulaSatisfied',
     'whenTextStartsWith', 'whenTextEqualTo', 'setBackground', 'setFontColor', 'build'],
   EmbeddedChartBuilder: ['setChartType', 'addRange', 'setNumHeaders', 'setOption', 'setPosition', 'build'],
+  EmbeddedChart: ['getOptions', 'modify', 'getContainerInfo'],
+  ChartOptions: ['get'],
+  ContainerInfo: ['getAnchorRow', 'getAnchorColumn'],
   PropertiesService: ['getDocumentProperties'],
   Properties: ['getProperty', 'setProperty', 'deleteProperty'],
   ScriptApp: ['newTrigger', 'getProjectTriggers', 'deleteTrigger'],
@@ -156,6 +159,12 @@ function createEnv(opts) {
     api.getCharts = () => sh.charts.slice();
     api.removeChart = ch => { sh.charts = sh.charts.filter(x => x !== ch); };
     api.insertChart = ch => { if (!ch || !ch.__chart) throw new Error('insertChart needs a built chart'); sh.charts.push(ch); state.chartsBuilt++; };
+    api.updateChart = ch => {
+      if (!ch || !ch.__chart || !ch.__from) throw new Error('updateChart needs a chart built with modify()');
+      const i = sh.charts.indexOf(ch.__from);
+      if (i < 0) throw new Error('updateChart: the original chart is not on this sheet');
+      sh.charts[i] = ch;
+    };
     api.newChart = () => chartBuilder(name);
     api.clear = () => { sh.cells.clear(); return proxy_sheet; };
     api.getRowGroup = () => { if (sh.groups > 0) { return strict('RowGroup', { remove: () => { sh.groups = 0; } }); } return null; };
@@ -166,8 +175,8 @@ function createEnv(opts) {
     return proxy_sheet;
   }
 
-  function chartBuilder(sheetName) {
-    const c = { ranges: [], options: {}, type: null, pos: null };
+  function chartBuilder(sheetName, from) {
+    const c = from ? JSON.parse(JSON.stringify(from.__spec)) : { ranges: [], options: {}, type: null, pos: null };
     const b = {};
     b.setChartType = t => { if (!t) throw new Error('chart type undefined'); c.type = t; return proxy; };
     b.addRange = r => { if (!r || !r.__pos) throw new Error('addRange needs a Range'); c.ranges.push(r.__pos); return proxy; };
@@ -177,7 +186,14 @@ function createEnv(opts) {
     b.build = () => {
       if (!c.type || !c.ranges.length || !c.pos) throw new Error(`Incomplete chart on ${sheetName}`);
       c.ranges.forEach(p => { if (p.sheet !== sheetName) throw new Error(`Chart on ${sheetName} uses data from ${p.sheet}`); });
-      return { __chart: true, sheet: sheetName, spec: c };
+      const chart = {
+        __chart: true, __sheet: sheetName, __spec: c, __from: from || null,
+        getOptions: () => strict('ChartOptions', { get: k => (k in c.options ? c.options[k] : null) }),
+        modify: () => chartBuilder(sheetName, proxyChart),
+        getContainerInfo: () => strict('ContainerInfo', { getAnchorRow: () => c.pos[0], getAnchorColumn: () => c.pos[1] }),
+      };
+      const proxyChart = strict('EmbeddedChart', chart);
+      return proxyChart;
     };
     const proxy = strict('EmbeddedChartBuilder', b);
     return proxy;

@@ -4,7 +4,7 @@
  *   npm install hyperformula   (once, in any folder on NODE_PATH)
  *   node region-trade-scorecard/test/evaluate.js [EUROPE|AFRICA]
  *
- * Google-only functions (QUERY, SORT, ARRAY_CONSTRAIN, SPARKLINE, COUNTUNIQUE) are not in
+ * Google-only functions (QUERY, SORT, ARRAY_CONSTRAIN, SPARKLINE, COUNTUNIQUE, TEXTJOIN) are not in
  * HyperFormula; formulas using them are counted as "Google-only" and checked by run.js only.
  */
 'use strict';
@@ -27,7 +27,7 @@ let failures = 0, passes = 0;
 const check = (c, m) => { if (c) passes++; else { failures++; console.log('FAIL: ' + m); } };
 
 // ------------------------------------------------------------------ build HyperFormula sheets
-const GOOGLE_ONLY = /\b(QUERY|SORT|ARRAY_CONSTRAIN|SPARKLINE|COUNTUNIQUE)\(/;
+const GOOGLE_ONLY = /\b(QUERY|SORT|ARRAY_CONSTRAIN|SPARKLINE|COUNTUNIQUE|TEXTJOIN)\(/;
 const sheets = env.state.sheets.map(s => s.__sh);
 const maxRow = {};
 sheets.forEach(sh => {
@@ -168,13 +168,13 @@ const summary = findRow('Health_Check', /ALL CHECKS|need attention/);
 console.log('   Health_Check summary: ' + (summary ? summary.v : '(not found)'));
 hc.forEach(([l, v, s]) => console.log(`   Health_Check: ${String(l).padEnd(52)} ${String(isErr(v) ? v.type : v).slice(0, 60).padEnd(62)} ${isErr(s) ? s.type : s}`));
 const evaluable = hc.filter(h => !isErr(h[2]));
-const expectCheck = ['Trade data source', 'Enabler data source']; // SAMPLE data is flagged on purpose
+const expectCheck = ['Trade data source', 'Enabler data source', 'Governance data source']; // SAMPLE data is flagged on purpose
 evaluable.forEach(([l, , s]) => check(s === 'OK' || s === 'INFO' || expectCheck.indexOf(l) >= 0,
   `Health_Check "${l}" is OK (got ${s})`));
 check(evaluable.filter(h => expectCheck.indexOf(h[0]) >= 0).every(h => h[2] === 'CHECK'), 'SAMPLE data is flagged CHECK on the data-source lines, as intended');
 
 // NOW SHOWING lines.
-['Country_View', 'Country_Needs', 'Top_Gaps', 'Explain_Score', 'Value_Lost_Charts'].forEach(tab => {
+['Country_View', 'Country_Needs', 'Top_Gaps', 'Explain_Score', 'Value_Lost_Charts', 'Governance', 'Governance_Compare'].forEach(tab => {
   const f = formulaCells.find(x => x.sheet === tab && /NOW SHOWING/.test(x.f));
   if (!f) { check(false, `${tab} has a NOW SHOWING line`); return; }
   const v = val(tab, f.r, f.c);
@@ -258,7 +258,7 @@ check(Math.abs(shareSum - 1) < 1e-9, `Charts: live weight shares add up to 100% 
 let chartCount = 0;
 env.state.sheets.forEach(s => s.__sh.charts.forEach(ch => {
   chartCount++;
-  const spec = ch.spec;
+  const spec = ch.__spec;
   const title = spec.options.title || `chart at row ${spec.pos[0]}`;
   spec.ranges.forEach((p, i) => {
     const head = s.__sh.cells.get(`${p.r},${p.c}`);
