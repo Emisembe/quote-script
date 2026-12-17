@@ -16,6 +16,7 @@ is a European country a realistic destination for African professionals?
 - Professions: shortage status per profession and country, links to official shortage lists, most-needed ranking on the Dashboard.
 - Discrimination, Discrimination Analysis: tracker of 15 real discrimination studies (FRA, meta-analyses, national CV experiments) with per-country analysis, evidence gaps and charts; results can be sent to indicator F3.
 - Data Library: extra datasets and indexes (Eurostat, MIPEX, FRA, OECD) added as indicators with one tick.
+- Fair scoring: R3 price level is a helper (no double counting), R2 salary scored in EU-average prices, A2 Blue Card threshold as % of average wage (helper H1), S4 African-born population as % of population (helper H2); Indicators columns Use in score / Divide by / Multiply by.
 - Charts follow one standard: exact-year titles, source subtitles, data labels, sorted bars, colour-blind-friendly palette.
 - Policies, Policy Activity, Policy Analysis: tracker of ~20 policies (barrier, effect, stage, strength score), a log of what bodies do, and charts incl. a need-vs-attention gap analysis.
 - Organisations: starter list of EU, global and national bodies that shape migration, labour and anti-discrimination policy, with engagement tracking.

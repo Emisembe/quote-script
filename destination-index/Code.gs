@@ -23,7 +23,7 @@
 // ============================================================================
 
 var APP_NAME = 'Destination Index';
-var VERSION = '1.8.0';
+var VERSION = '1.9.0';
 
 // Where "Update code" downloads the newest version from (changeable in the menu).
 var DEFAULT_UPDATE_URL =
@@ -516,7 +516,7 @@ function guideLines_() {
     ['Evidence - one row per value: country, indicator code, value, data year, source title, link, date accessed, notes. Auto-fetched values are logged here automatically.', 'text'],
     ['Weights - row 2 = weight of each pillar. B5 = minimum score for "Destination", B6 = minimum for "Conditional", B7 = minimum share of indicators that must be filled before a verdict is given.', 'text'],
     ['Scores - calculations only (green cells). One column per indicator (0-100), then the four pillar scores, the Destination Score, coverage, verdict and rank. Do not type here; it is rebuilt on Refresh.', 'text'],
-    ['Indicators - the list of indicators: code, pillar, name, direction, unit, how to get it, source, link. This tab is yours: edit names, directions or links, add rows. Then click Refresh.', 'text'],
+    ['Indicators - the list of indicators: code, pillar, name, direction, unit, how to get it, source, link. This tab is yours: edit names, directions or links, add rows. Columns I-K: Use in score (Yes/No), Divide by (another indicator code), Multiply by - see section 10. Then click Refresh.', 'text'],
     ['Sources - the links the script downloads from. One row per link. Columns: Indicator, Type, Link, Filters A, Filters B, Since year, CSV country/value/year column, Enabled (tick box), Note, Last status (written by the script).', 'text'],
     ['Rubrics - the fixed rules for 0-10 ratings (A1, A3, S3). Use them so every country is judged the same way.', 'text'],
     ['Policy Analysis - charts and findings on which policies help African talent uptake, who drives them and which barriers are neglected (section 23).', 'text'],
@@ -637,6 +637,12 @@ function guideLines_() {
     ['   Higher is better:  score = (value - lowest) / (highest - lowest) x 100', 'code'],
     ['   Lower is better:   score = (highest - value) / (highest - lowest) x 100', 'code'],
     ['   If all countries have the same value, everyone gets 100. Empty cells get no score (they are skipped).', 'code'],
+    ['Fair comparisons (Indicators tab, columns I-K): before scaling, some values are adjusted so rich, expensive or large countries are not favoured by accident:', 'text'],
+    ['   R2 salary in your profession is scored in EU-average prices: R2 / R3 (price level) x 100. R3 itself is a helper ("Use in score" = No) - R1 is already price-adjusted, so counting R3 again would punish expensive countries twice.', 'code'],
+    ['   A2 Blue Card threshold is scored as % of the average wage: A2 / H1 x 100. A EUR 50,000 threshold is normal where wages are high and very hard where they are low.', 'code'],
+    ['   S4 African-born population is scored as % of the population: S4 / H2 x 100,000. Otherwise large countries always win.', 'code'],
+    ['   H1 (average salary) and H2 (population) are helpers fetched from Eurostat. If a helper is missing for a country, that indicator counts as missing for it.', 'code'],
+    ['   The Scores tab shows each "Value scored" to the right of Rank, so every adjustment is visible. You can set "Use in score", "Divide by" and "Multiply by" for any indicator yourself.', 'code'],
     ['Step 2 - pillar score = average of that pillar\'s indicator scores (only the ones that have data).', 'text'],
     ['Step 3 - Destination Score = weighted average of the pillar scores, using the Weights tab. Pillars with no data are left out and the remaining weights are re-scaled.', 'text'],
     ['Step 4 - Data coverage = share of indicators filled for that country. Below the minimum (Weights B7, default 60%) the verdict is "Insufficient data".', 'text'],
@@ -914,12 +920,14 @@ function guideLines_() {
 
 function buildIndicators_(ss) {
   var sh = freshSheet_(ss, SHEETS.INDICATORS);
-  writeTable_(sh, ['Code', 'Pillar', 'Indicator', 'Direction', 'Unit', 'How to get it', 'Source', 'Link'], DEFAULT_INDICATORS);
+  writeTable_(sh, IND_HEAD.slice(0, 8), DEFAULT_INDICATORS);
   formatIndicatorRows_(sh, 2, DEFAULT_INDICATORS.length);
   [7, 12, 50, 16, 16, 28, 42, 55].forEach(function (w, i) { sh.setColumnWidth(i + 1, w * 7); });
 }
 
 function formatIndicatorRows_(sh, firstRow, n) {
+  sh.getRange(firstRow, 9, n, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['Yes', 'No'], true).build());
   sh.getRange(firstRow, 2, n, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(PILLARS, true).build());
   sh.getRange(firstRow, 4, n, 1).setDataValidation(
@@ -1076,17 +1084,87 @@ function buildLog_(ss) {
 // INDICATORS (read from the Indicators tab)
 // ============================================================================
 
+var IND_COLS = 11;
+var IND_HEAD = ['Code', 'Pillar', 'Indicator', 'Direction', 'Unit', 'How to get it', 'Source', 'Link',
+                'Use in score', 'Divide by (indicator code)', 'Multiply by'];
+
+// Scoring fixes (v1.9.0): helpers that make three indicators fair. Applied once to new and existing sheets.
+var HELPER_INDICATORS = [
+  ['H1', 'Reward', 'Helper: average full-time adjusted salary per employee', DIR_HIGHER, 'EUR per year',
+   'Auto (Sources tab) or manual', 'Eurostat nama_10_fte', dbLink_('nama_10_fte'), 'No', '', ''],
+  ['H2', 'Settlement', 'Helper: population on 1 January', DIR_HIGHER, 'persons',
+   'Auto (Sources tab) or manual', 'Eurostat demo_pjan', dbLink_('demo_pjan'), 'No', '', '']
+];
+var HELPER_SOURCES = [
+  ['H1', 'Eurostat', dbLink_('nama_10_fte'), 'unit=EUR', '', 2018, '', '', '', true, 'Helper for A2 (Blue Card threshold as % of average wage). Verify filters.'],
+  ['H2', 'Eurostat', dbLink_('demo_pjan'), 'age=TOTAL&sex=T', '', 2018, '', '', '', true, 'Helper for S4 (African-born population as % of population). Verify filters.']
+];
+// code -> [use, divide by, multiply by, new unit text]
+var SCORING_FIXES = {
+  R3: ['No', '', '', 'index (helper: converts R2 into EU-average prices; not scored on its own, R1 is already price-adjusted)'],
+  R2: ['Yes', 'R3', 100, 'EUR per year (scored in EU-average prices: R2 / R3 x 100)'],
+  A2: ['Yes', 'H1', 100, 'EUR per year (scored as % of the average wage: A2 / H1 x 100)'],
+  S4: ['Yes', 'H2', 100000, 'thousands (scored as % of the population: S4 / H2 x 100,000)']
+};
+
+/** Adds the three scoring columns and the helper indicators/sources once; safe to run every time. */
+function upgradeIndicators_(ss) {
+  var sh = ss.getSheetByName(SHEETS.INDICATORS);
+  if (!sh) return;
+  if (String(sh.getRange(1, 9).getValue()).trim() === IND_HEAD[8]) return; // already upgraded
+  sh.getRange(1, 9, 1, 3).setValues([IND_HEAD.slice(8)]);
+  styleHeader_(sh.getRange(1, 1, 1, IND_COLS));
+  var last = sh.getLastRow();
+  if (last >= 2) {
+    var vals = sh.getRange(2, 1, last - 1, IND_COLS).getValues();
+    vals.forEach(function (r, i) {
+      var fix = SCORING_FIXES[String(r[0]).trim()];
+      var row = 2 + i;
+      if (fix) {
+        sh.getRange(row, 9, 1, 3).setValues([[fix[0], fix[1], fix[2]]]);
+        sh.getRange(row, 5).setValue(fix[3]);
+      } else if (String(r[0]).trim()) {
+        sh.getRange(row, 9).setValue('Yes');
+      }
+    });
+  }
+  var codes = getIndicators_().map(function (x) { return x.code; });
+  HELPER_INDICATORS.forEach(function (h) {
+    if (codes.indexOf(h[0]) >= 0) return;
+    var row = sh.getLastRow() + 1;
+    sh.getRange(row, 1, 1, IND_COLS).setValues([h]).setWrap(true);
+  });
+  formatIndicatorRows_(sh, 2, Math.max(sh.getLastRow() - 1, 1));
+  [7, 12, 50, 16, 16, 28, 42, 55, 13, 16, 12].forEach(function (w, i) { sh.setColumnWidth(i + 1, w * 7); });
+
+  var src = ss.getSheetByName(SHEETS.SOURCES);
+  if (src) {
+    var have = src.getLastRow() >= 2 ? src.getRange(2, 1, src.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]).trim(); }) : [];
+    HELPER_SOURCES.forEach(function (h) {
+      if (have.indexOf(h[0]) >= 0) return;
+      var row = firstEmptyRow_(src);
+      src.getRange(row, 1, 1, SRC_HEAD.length).setValues([h.concat([''])]);
+      formatSourceRows_(src, row, 1);
+      src.getRange(row, SRC.ENABLED).setValue(true);
+    });
+  }
+  log_('Scoring fixes', 'R3 is now a helper (not scored), R2 is scored in EU-average prices, A2 as % of average wage (H1), S4 as % of population (H2).');
+}
+
 function getIndicators_() {
   var sh = SpreadsheetApp.getActive().getSheetByName(SHEETS.INDICATORS);
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues()
+  return sh.getRange(2, 1, sh.getLastRow() - 1, IND_COLS).getValues()
     .filter(function (r) { return String(r[0]).trim() !== ''; })
     .map(function (r) {
       var dirText = String(r[3]).toLowerCase();
       return {
         code: String(r[0]).trim(), pillar: String(r[1]).trim(), name: String(r[2]).trim(),
         direction: (dirText.indexOf('lower') >= 0 || dirText === '-1') ? -1 : 1,
-        unit: String(r[4]).trim(), source: String(r[6]).trim(), link: String(r[7]).trim()
+        unit: String(r[4]).trim(), source: String(r[6]).trim(), link: String(r[7]).trim(),
+        use: String(r[8]).trim().toLowerCase() !== 'no',          // "Use in score"
+        divBy: String(r[9]).trim(),                                // "Divide by" (indicator code)
+        mult: Number(r[10]) || 1                                   // "Multiply by"
       };
     });
 }
@@ -1099,15 +1177,17 @@ function rebuildFormulas() {
   var ss = SpreadsheetApp.getActive();
   var data = ss.getSheetByName(SHEETS.DATA);
   if (!data || !ss.getSheetByName(SHEETS.INDICATORS)) { return setupIndex(); }
+  upgradeIndicators_(ss);
   var indicators = getIndicators_();
   var map = syncDataColumns_(data, indicators);
+  var scored = indicators.filter(function (x) { return x.use; });
   var n = countryCount_(data);
   if (ss.getSheetByName(SHEETS.WEIGHTS)) ensureWeightsOptions_(ss.getSheetByName(SHEETS.WEIGHTS));
-  buildScores_(ss, n, indicators, map);
+  buildScores_(ss, n, scored, map);
   var profCountCol = syncProfessions_(ss);
-  buildDashboard_(ss, n, indicators.length, profCountCol);
-  buildFindings_(ss, n, indicators.length, profCountCol);
-  if (ss.getSheetByName(SHEETS.POLICIES) && ss.getSheetByName(SHEETS.ACTIVITY)) buildPolicyAnalysis_(ss, n, indicators.length);
+  buildDashboard_(ss, n, scored.length, profCountCol);
+  buildFindings_(ss, n, scored.length, profCountCol);
+  if (ss.getSheetByName(SHEETS.POLICIES) && ss.getSheetByName(SHEETS.ACTIVITY)) buildPolicyAnalysis_(ss, n, scored.length);
   if (ss.getSheetByName(SHEETS.DISCRIM)) buildDiscriminationAnalysis_(ss, n);
   ss.toast('Scores refreshed: ' + n + ' countries, ' + indicators.length + ' indicators.', APP_NAME, 4);
   return 'Scores refreshed: ' + n + ' countries, ' + indicators.length + ' indicators.';
@@ -1132,9 +1212,11 @@ function scoreLayout_(nI) {
 function buildScores_(ss, n, indicators, map) {
   var sh = freshSheet_(ss, SHEETS.SCORES);
   var L = scoreLayout_(indicators.length);
+  var adjStart = L.rank + 2; // adjusted values (what is actually scored) to the right of Rank
   var head = ['Country'].concat(indicators.map(function (x) { return x.code; }))
     .concat(PILLARS.map(function (p) { return p + ' score'; }))
-    .concat(['Destination Score', 'Data coverage', 'Verdict', 'Rank']);
+    .concat(['Destination Score', 'Data coverage', 'Verdict', 'Rank', '']);
+  head = head.concat(indicators.map(function (x) { return 'Value scored: ' + x.code; }));
   sh.getRange(1, 1, 1, head.length).setValues([head]);
   styleHeader_(sh.getRange(1, 1, 1, head.length));
   sh.getRange(2, 1).setValue('Indicator scores 0-100 (100 = best of the listed countries). Calculated - do not edit.')
@@ -1143,18 +1225,33 @@ function buildScores_(ss, n, indicators, map) {
 
   var first = DATA_FIRST_ROW, last = DATA_FIRST_ROW + n - 1;
   var D = SHEETS.DATA, W = SHEETS.WEIGHTS;
-  var formulas = [];
+  var formulas = [], adjusted = [];
   for (var r = first; r <= last; r++) {
-    var row = ['=' + D + '!A' + r];
+    var row = ['=' + D + '!A' + r], adjRow = [];
 
-    // Indicator scores (min-max across countries; direction from Data row 2)
+    // Value scored = Data value, optionally divided by a helper indicator and multiplied (Indicators tab, columns I-K)
     indicators.forEach(function (x) {
-      var c = colLetter_(map[x.code]);
-      var v = D + '!' + c + r;
-      var rng = D + '!' + c + '$' + first + ':' + c + '$' + last;
+      var v = D + '!' + colLetter_(map[x.code]) + r;
+      if (x.divBy && map[x.divBy]) {
+        var d = D + '!' + colLetter_(map[x.divBy]) + r;
+        adjRow.push('=IFERROR(IF(OR(' + v + '="",' + d + '="",' + d + '=0),"",' + v + '/' + d + '*' + x.mult + '),"")');
+      } else if (x.divBy) {
+        adjRow.push('=""'); // helper indicator missing: treat as no data
+      } else {
+        adjRow.push('=IF(' + v + '="","",' + v + (x.mult !== 1 ? '*' + x.mult : '') + ')');
+      }
+    });
+    adjusted.push(adjRow);
+
+    // Indicator scores (min-max across countries on the value scored)
+    indicators.forEach(function (x, i) {
+      var c = colLetter_(adjStart + i);
+      var v = c + r;
+      var rng = c + '$' + first + ':' + c + '$' + last;
       row.push('=IFERROR(IF(OR(' + v + '="",COUNT(' + rng + ')=0),"",IF(MAX(' + rng + ')=MIN(' + rng + '),100,' +
-        'IF(' + D + '!' + c + '$2=-1,(MAX(' + rng + ')-' + v + ')/(MAX(' + rng + ')-MIN(' + rng + ')),' +
-        '(' + v + '-MIN(' + rng + '))/(MAX(' + rng + ')-MIN(' + rng + ')))*100)),"")');
+        (x.direction === -1
+          ? '(MAX(' + rng + ')-' + v + ')/(MAX(' + rng + ')-MIN(' + rng + '))'
+          : '(' + v + '-MIN(' + rng + '))/(MAX(' + rng + ')-MIN(' + rng + '))') + '*100)),"")');
     });
 
     // Pillar scores = average of that pillar's indicator scores (cells may be anywhere)
@@ -1174,8 +1271,7 @@ function buildScores_(ss, n, indicators, map) {
     });
     row.push('=IF((' + den.join('+') + ')=0,"",(' + num.join('+') + ')/(' + den.join('+') + '))');
 
-    var dataCells = indicators.map(function (x) { return D + '!' + colLetter_(map[x.code]) + r; });
-    row.push(indicators.length ? '=COUNT(' + dataCells.join(',') + ')/' + indicators.length : '=0');
+    row.push(indicators.length ? '=COUNT(' + colLetter_(adjStart) + r + ':' + colLetter_(adjStart + indicators.length - 1) + r + ')/' + indicators.length : '=0');
 
     var t = colLetter_(L.total) + r, cv = colLetter_(L.coverage) + r;
     var gaps = PILLARS.map(function (p, k) {
@@ -1188,6 +1284,11 @@ function buildScores_(ss, n, indicators, map) {
     formulas.push(row);
   }
   sh.getRange(first, 1, n, formulas[0].length).setFormulas(formulas);
+  if (indicators.length) {
+    sh.getRange(first, adjStart, n, indicators.length).setFormulas(adjusted).setNumberFormat('#,##0.0#').setFontColor('#555555');
+    sh.getRange(2, adjStart).setValue('Value scored = your Data value, adjusted where the Indicators tab says "Divide by" (e.g. A2 as % of average wage).')
+      .setFontStyle('italic').setFontColor('#666666');
+  }
   sh.getRange(first, 2, n, formulas[0].length - 1).setBackground(COLORS.calc);
   sh.getRange(first, 2, n, L.coverage - 2).setNumberFormat('0');
   sh.getRange(first, L.coverage, n, 1).setNumberFormat('0%');
