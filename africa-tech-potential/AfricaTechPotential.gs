@@ -43,12 +43,13 @@ const SHEETS = {
   TEST: 'Chart Test'
 };
 
-// Chart style (Settings tab). "Simple" uses only title, subtitle, colours and legend:
-// the safest set if a Google Sheets account renders the full style as an empty frame.
-const CHART_STYLES = ['Standard', 'Simple'];
+// Chart style (Settings tab). "Simple" (default) uses only title, subtitle, colours and
+// legend: proven to draw. "Styled" adds data labels and fitted axes, but some Google
+// accounts draw it as an empty frame (tested in v1.6). An old saved "Standard" falls back to Simple.
+const CHART_STYLES = ['Simple', 'Styled'];
 
 // Bump with every change; shown on Settings and Read Me.
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 
 // Charts each tab should have (used by the health check).
 const EXPECTED_CHARTS = { 'Population': 2, 'Global Firms': 2, 'Africa Potential': 2, 'Dashboard': 6 };
@@ -253,10 +254,10 @@ function onOpen() {
     .addItem('Build / rebuild dashboard (keeps your inputs)', 'buildAll')
     .addItem('Refresh charts (so axes fit the numbers)', 'refreshCharts')
     .addItem('Change chart credit name…', 'changeCreditName')
-    .addSubMenu(ui.createMenu('Charts blank? Fix it')
-      .addItem('1. Run chart test (shows what works)', 'runChartTest')
-      .addItem('2. Use simple charts', 'useSimpleCharts')
-      .addItem('Use standard charts', 'useStandardCharts'))
+    .addSubMenu(ui.createMenu('Chart style')
+      .addItem('Simple charts (recommended, always draw)', 'useSimpleCharts')
+      .addItem('Styled charts (number labels; may be blank)', 'useStyledCharts')
+      .addItem('Run chart test (finds what blanks styled charts)', 'runChartTest'))
     .addSeparator()
     .addSubMenu(ui.createMenu('Assumption presets')
       .addItem('Cautious (slower growth, 5% share)', 'presetCautious')
@@ -375,7 +376,7 @@ function changeCreditName() {
 }
 
 function useSimpleCharts() { setChartStyle_('Simple'); }
-function useStandardCharts() { setChartStyle_('Standard'); }
+function useStyledCharts() { setChartStyle_('Styled'); }
 function setChartStyle_(style) {
   const ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName(SHEETS.SETTINGS)) { SpreadsheetApp.getUi().alert('Run "Build / rebuild dashboard" first.'); return; }
@@ -633,8 +634,8 @@ function buildSettings_(ss, saved) {
   sh.getRange('B6:B7').setFontColor(COLORS.green).setFontWeight('bold');
   const style = CHART_STYLES.indexOf(saved.style) >= 0 ? saved.style : CHART_STYLES[0];
   sh.getRange('A8:C8').setValues([['Chart style', style,
-    'Standard = data labels, fitted axes, no gridlines. Simple = plain Google charts. ' +
-    'If charts show only a title, pick Simple (or use 🌍 Africa Tech ▸ Charts blank? Fix it).']]);
+    'Simple = plain Google charts (always draw). Styled = number labels and fitted axes, ' +
+    'but on some accounts the charts show only a title. Change it via 🌍 Africa Tech ▸ Chart style.']]);
   const st = sh.getRange('B8');
   st.setBackground(COLORS.input).setFontWeight('bold')
     .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(CHART_STYLES, true).setAllowInvalid(false).build());
@@ -652,7 +653,7 @@ function creditName_(ss) {
   try { return String(nr.getRange().getValue() || '').trim(); } catch (e) { return DEFAULT_CREDIT; }
 }
 
-/** Current chart style from the Settings tab: 'Standard' or 'Simple'. */
+/** Current chart style from the Settings tab: 'Simple' or 'Styled'. */
 function chartStyle_(ss) {
   const nr = ss.getNamedRanges().filter(n => n.getName() === 'CHART_STYLE')[0];
   if (!nr) return CHART_STYLES[0];
@@ -989,7 +990,7 @@ function buildReadMe_(ss) {
     ['• Assumption presets: Cautious / Default / Ambitious set internet reach, income 2050, valuation and market share in one click.'],
     ['• Run health check lists any error cells, missing charts or names, and what to do. The "Last action" line on Settings says "Done" when a menu action has finished.'],
     ['• Charts stay blank while a script is running. Wait for the "Done" message before judging them.'],
-    ['• Still blank after "Done"? Use 🌍 Africa Tech ▸ Charts blank? Fix it ▸ Run chart test, then Use simple charts.'],
+    ['• Charts use the Simple style by default. 🌍 Africa Tech ▸ Chart style switches between Simple and Styled.'],
     ['• If numbers or text look odd, set File ▸ Settings ▸ Locale to "United States" or "United Kingdom".'],
     [''],
     ['CAVEATS'],
@@ -1079,7 +1080,7 @@ function dashLayout_() {
 
 /** Charts planned by chart_() and waiting to be inserted (see drawAllCharts_). */
 let PLANNED_CHARTS = [];
-let CHART_MODE = 'Standard';   // set from Settings by drawAllCharts_ / runChartTest
+let CHART_MODE = 'Simple';   // set from Settings by drawAllCharts_ / runChartTest
 
 /**
  * Remove and redraw every chart, in three phases so Google recalculates only once:

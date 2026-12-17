@@ -128,7 +128,7 @@ global.Charts = { ChartType: { LINE: 'line', BAR: 'bar', COLUMN: 'column', PIE: 
 
 // ---- 1. build three times ----
 const api = new Function(fs.readFileSync(SRC, 'utf8') +
-  '\nreturn { build_, refreshCharts, runChartTest, useSimpleCharts, useStandardCharts, onOpen, onEdit, changeCreditName, applyPreset_, runHealthCheck, updateChartCredits_, PRESETS, APP_VERSION, EXPECTED_CHARTS, fns: name => typeof eval(name) === "function", subtitle_, niceMax_, FIRMS, ASSUMPTIONS, COUNTRIES, CHART, TOP_N, SUBTITLE_MAX, CREDIT_MAX, DEFAULT_CREDIT };')();
+  '\nreturn { build_, refreshCharts, runChartTest, useSimpleCharts, useStyledCharts, onOpen, onEdit, changeCreditName, applyPreset_, runHealthCheck, updateChartCredits_, PRESETS, APP_VERSION, EXPECTED_CHARTS, fns: name => typeof eval(name) === "function", subtitle_, niceMax_, FIRMS, ASSUMPTIONS, COUNTRIES, CHART, TOP_N, SUBTITLE_MAX, CREDIT_MAX, DEFAULT_CREDIT };')();
 api.build_(false); api.build_(false); api.build_(true); api.refreshCharts();
 console.log(`1. BUILD OK x3 — sheets: ${Object.keys(sheets).join(', ')} | charts: ${charts.length} | named ranges: ${Object.keys(named).length} | models: ${api.FIRMS.length}`);
 
@@ -155,7 +155,14 @@ for (let r = 5; r < tot; r++) if (val('Global Firms', r, 2) !== val('Africa Pote
 const T = c => val('Africa Potential', tot, c);
 console.log(`3. Rows aligned Firms↔Africa: ${aligned} | West revenue $${val('Global Firms', tot, 8).toFixed(0)} bn | Africa 2024 cons/base/bull $${[7, 8, 9].map(c => T(c).toFixed(1)).join(' / ')} bn | base 2050 $${T(10).toFixed(1)} bn | value 2050 $${T(11).toFixed(0)} bn`);
 
-// ---- 4. chart standards audit ----
+// ---- 4. chart standards audit (Styled style; the default is Simple) ----
+const defaultSimple = charts.length === 12 && charts.every(c => !c[2].opts.series && c[2].opts.subtitle) && named.CHART_STYLE.getValue() === 'Simple';
+named.CHART_STYLE.setValue('Standard');   // value saved by v1.6 must fall back to Simple
+api.build_(false);
+const oldFallsBack = named.CHART_STYLE.getValue() === 'Simple';
+console.log(`   Default style Simple: ${defaultSimple ? 'ok' : 'FAIL'} | old "Standard" falls back to Simple: ${oldFallsBack ? 'ok' : 'FAIL'}`);
+if (!defaultSimple || !oldFallsBack) failures++;
+api.useStyledCharts();
 const BRIGHT = /^#(f00|ff0000|e53935|d32f2f|c2410c|db2777|7c3aed|ff00ff)$/i;
 const LIGHT_TEXT = /^#(b8c4cf|c0c6cc|d0d5db|ffffff|eeeeee)$/i;
 const credit = api.DEFAULT_CREDIT;
@@ -248,7 +255,7 @@ const main = charts.filter(c => c[0] !== 'Chart Test');
 ok5('Use simple charts: 12 charts, no axis/label options, style saved', main.length === 12 && main.every(c => !c[2].opts.series && !c[2].opts.hAxis && !c[2].opts.vAxis && c[2].opts.width > 0) && named.CHART_STYLE.getValue() === 'Simple');
 api.build_(false);
 ok5('Rebuild keeps the Simple style', named.CHART_STYLE.getValue() === 'Simple' && charts.filter(c => c[0] !== 'Chart Test').every(c => !c[2].opts.series));
-api.useStandardCharts();
-ok5('Use standard charts restores full style', named.CHART_STYLE.getValue() === 'Standard' && charts.filter(c => c[0] !== 'Chart Test').every(c => !!c[2].opts.series));
+api.useStyledCharts();
+ok5('Use styled charts restores full style', named.CHART_STYLE.getValue() === 'Styled' && charts.filter(c => c[0] !== 'Chart Test').every(c => !!c[2].opts.series));
 console.log(bad5 ? `   ${bad5} feature check(s) FAIL` : '   ALL FEATURES PASS');
 process.exit(missing.length || !aligned || failures || bad5 ? 1 : 0);

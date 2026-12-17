@@ -43,7 +43,7 @@ The **Settings** tab holds the chart credit (default: Murdock Emisembe, max 30 c
 | Refresh charts | Redraws only the charts, so each axis fits the current numbers. Run it after changing inputs. |
 | Change chart credit name… | Asks for a name (max 30 characters) and updates every subtitle. |
 | Assumption presets ▸ Cautious / Default / Ambitious | Sets internet reach 2050, income 2050, valuation multiple and market share in one go (asks first), then redraws the charts. |
-| Charts blank? Fix it ▸ Run chart test / Use simple charts / Use standard charts | The test draws 4 small charts on a **Chart Test** tab, which shows whether the style or the data is the problem. Simple charts drop the extra styling (data labels, fitted axes). The choice is saved on Settings (Chart style). |
+| Chart style ▸ Simple / Styled / Run chart test | **Simple** (default) draws plain Google charts and always works. **Styled** adds number labels and fitted axes, but some accounts draw it as an empty frame. The chart test adds one option per chart to find the cause. The choice is saved on Settings. |
 | Go to ▸ … | Jumps to Dashboard, Africa Potential, Assumptions or Settings. |
 | Run health check | Writes a **Health Check** tab: missing tabs, error cells (#DIV/0!, #REF!, #N/A …), named inputs, chart counts and subtitles, with what to do. |
 | Reset everything to default numbers | Rebuilds with the default inputs. |
