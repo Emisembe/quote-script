@@ -39,11 +39,16 @@ const SHEETS = {
   ASSUME: 'Assumptions',
   SETTINGS: 'Settings',
   README: 'Read Me',
-  HEALTH: 'Health Check'
+  HEALTH: 'Health Check',
+  TEST: 'Chart Test'
 };
 
+// Chart style (Settings tab). "Simple" uses only title, subtitle, colours and legend:
+// the safest set if a Google Sheets account renders the full style as an empty frame.
+const CHART_STYLES = ['Standard', 'Simple'];
+
 // Bump with every change; shown on Settings and Read Me.
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 
 // Charts each tab should have (used by the health check).
 const EXPECTED_CHARTS = { 'Population': 2, 'Global Firms': 2, 'Africa Potential': 2, 'Dashboard': 6 };
@@ -248,6 +253,10 @@ function onOpen() {
     .addItem('Build / rebuild dashboard (keeps your inputs)', 'buildAll')
     .addItem('Refresh charts (so axes fit the numbers)', 'refreshCharts')
     .addItem('Change chart credit name…', 'changeCreditName')
+    .addSubMenu(ui.createMenu('Charts blank? Fix it')
+      .addItem('1. Run chart test (shows what works)', 'runChartTest')
+      .addItem('2. Use simple charts', 'useSimpleCharts')
+      .addItem('Use standard charts', 'useStandardCharts'))
     .addSeparator()
     .addSubMenu(ui.createMenu('Assumption presets')
       .addItem('Cautious (slower growth, 5% share)', 'presetCautious')
@@ -278,6 +287,8 @@ function onEdit(e) {
     if (name === SHEETS.SETTINGS && e.range.getA1Notation() === 'B5') {
       const n = updateChartCredits_(ss);
       status_(ss, `Credit updated on ${n} charts`);
+    } else if (name === SHEETS.SETTINGS && e.range.getA1Notation() === 'B8') {
+      status_(ss, 'Chart style changed: run 🌍 Africa Tech ▸ Refresh charts to redraw');
     } else if ([SHEETS.ASSUME, SHEETS.FIRMS, SHEETS.POP].indexOf(name) >= 0) {
       status_(ss, 'Inputs changed: run 🌍 Africa Tech ▸ Refresh charts so every axis fits the new values');
     }
@@ -312,7 +323,7 @@ function showAbout() {
 
 function build_(resetInputs) {
   const ss = SpreadsheetApp.getActive();
-  const saved = resetInputs ? { inputs: {}, firms: {}, credit: null } : readSaved_(ss);
+  const saved = resetInputs ? { inputs: {}, firms: {}, credit: null, style: null } : readSaved_(ss);
   let charts = 0;
   const steps = [
     ['Assumptions', () => buildAssumptions_(ss, saved)],
@@ -329,7 +340,7 @@ function build_(resetInputs) {
     fn();
   });
 
-  [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.ASSUME, SHEETS.SETTINGS, SHEETS.README, SHEETS.HEALTH]
+  [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.ASSUME, SHEETS.SETTINGS, SHEETS.README, SHEETS.HEALTH, SHEETS.TEST]
     .forEach((name, i) => { const sh = ss.getSheetByName(name); if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(i + 1); } });
   ss.setActiveSheet(ss.getSheetByName(SHEETS.DASH));
   status_(ss, `Done: workbook built with ${charts} charts (version ${APP_VERSION})`);
@@ -361,6 +372,58 @@ function changeCreditName() {
   const n = updateChartCredits_(ss);
   status_(ss, `Credit set to "${name || '(none)'}" on ${n} charts`);
   ss.toast(`Credit updated on ${n} charts.`, '🌍 Africa Tech', 5);
+}
+
+function useSimpleCharts() { setChartStyle_('Simple'); }
+function useStandardCharts() { setChartStyle_('Standard'); }
+function setChartStyle_(style) {
+  const ss = SpreadsheetApp.getActive();
+  if (!ss.getSheetByName(SHEETS.SETTINGS)) { SpreadsheetApp.getUi().alert('Run "Build / rebuild dashboard" first.'); return; }
+  ss.getRangeByName('CHART_STYLE').setValue(style);
+  ss.toast(`Redrawing charts in the ${style} style…`, '🌍 Africa Tech', 20);
+  const n = drawAllCharts_(ss);
+  status_(ss, `Done: ${n} charts redrawn (${style} style)`);
+  ss.setActiveSheet(ss.getSheetByName(SHEETS.DASH));
+  ss.toast(`Done: ${n} charts in the ${style} style.`, '🌍 Africa Tech', 6);
+}
+
+/**
+ * Menu: draws 4 small test charts on a "Chart Test" tab so one screenshot shows the cause of blank charts.
+ *   A plain chart + typed numbers     B standard style + typed numbers
+ *   C plain chart + Dashboard data    D standard style + Dashboard data
+ * A blank → Google Sheets itself is not drawing charts (reload the tab / try another browser).
+ * Only B and D blank → the standard style is the problem: use simple charts.
+ * Only C and D blank → the Dashboard numbers are the problem: run the health check.
+ */
+function runChartTest() {
+  const ss = SpreadsheetApp.getActive();
+  if (!ss.getSheetByName(SHEETS.DASH)) { SpreadsheetApp.getUi().alert('Run "Build / rebuild dashboard" first.'); return; }
+  const sh = ss.getSheetByName(SHEETS.TEST) || ss.insertSheet(SHEETS.TEST);
+  sh.getCharts().forEach(c => sh.removeChart(c));
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart();
+  sh.clear();
+  sh.getRange('A1').setValue('Chart test — which charts show bars?').setFontSize(14).setFontWeight('bold');
+  sh.getRange('A2').setValue('A blank: Sheets is not drawing charts (reload the tab or try Chrome).  Only B and D blank: use ' +
+    '🌍 Africa Tech ▸ Charts blank? Fix it ▸ Use simple charts.  Only C and D blank: run the health check.').setFontColor('#52606D');
+  sh.getRange('W1:X5').setValues([['Item', 'Value'], ['North', 30], ['South', 50], ['East', 20], ['West', 40]]);
+  const typed = sh.getRange('W1:X5');
+  const dash = ss.getSheetByName(SHEETS.DASH).getRange('O15:P25');
+  SpreadsheetApp.flush();
+  const before = CHART_MODE;
+  PLANNED_CHARTS = [];
+  const base = { type: Charts.ChartType.BAR, width: 480, height: 300, sources: ['test'], colors: [CHART.teal] };
+  [['A', 'Simple', typed, 4, 1], ['B', 'Standard', typed, 4, 7], ['C', 'Simple', dash, 21, 1], ['D', 'Standard', dash, 21, 7]]
+    .forEach(([id, mode, range, row, col]) => {
+      CHART_MODE = mode;
+      chart_(sh, creditName_(ss), Object.assign({}, base, { ranges: [range], row, col,
+        title: `${id}: ${mode} style, ${range === typed ? 'typed numbers' : 'Dashboard data'} (2024)` }));
+    });
+  CHART_MODE = before;
+  PLANNED_CHARTS.forEach(p => sh.insertChart(p.chart));
+  PLANNED_CHARTS = [];
+  ss.setActiveSheet(sh);
+  status_(ss, 'Chart test drawn: check which of A–D show bars');
+  ss.toast('Chart test drawn. Take a screenshot of this tab.', '🌍 Africa Tech', 8);
 }
 
 function presetCautious() { applyPreset_('Cautious'); }
@@ -431,7 +494,7 @@ function runHealthCheck() {
   });
   const have = {};
   ss.getNamedRanges().forEach(nr => { have[nr.getName()] = true; });
-  const needNames = ASSUMPTIONS.map(a => a.name).concat(['CREDIT_NAME', 'BUILD_STATUS']);
+  const needNames = ASSUMPTIONS.map(a => a.name).concat(['CREDIT_NAME', 'BUILD_STATUS', 'CHART_STYLE']);
   const lost = needNames.filter(n => !have[n]);
   add('Named inputs', lost.length ? 'Missing: ' + lost.join(', ') : `${needNames.length} found`, !lost.length,
     'Run 🌍 Africa Tech ▸ Build / rebuild dashboard (your inputs are kept).');
@@ -449,6 +512,7 @@ function runHealthCheck() {
   const badSubs = subs.filter(t => !/^Source: /.test(t) || t.length > SUBTITLE_MAX || (credit && !t.endsWith('Chart by ' + credit)));
   add('Chart subtitles (Source … | Chart by …, ≤ 70 characters)', badSubs.length ? `${badSubs.length} of ${subs.length} need updating` : `${subs.length} ok`,
     !badSubs.length, 'Run 🌍 Africa Tech ▸ Refresh charts.');
+  add('Chart style', chartStyle_(ss), true, '');
   add('Credit name length', `${credit.length} of ${CREDIT_MAX} characters`, credit.length <= CREDIT_MAX, `Shorten the name on Settings to ${CREDIT_MAX} characters or fewer.`);
 
   const sh = ss.getSheetByName(SHEETS.HEALTH) || ss.insertSheet(SHEETS.HEALTH);
@@ -480,11 +544,14 @@ function colLetter_(n) {
 
 /** Keep the user's edited inputs when rebuilding. */
 function readSaved_(ss) {
-  const out = { inputs: {}, firms: {}, credit: null };
+  const out = { inputs: {}, firms: {}, credit: null, style: null };
   const names = {};
   ss.getNamedRanges().forEach(nr => { names[nr.getName()] = nr; });
   if (names.CREDIT_NAME) {
     try { out.credit = String(names.CREDIT_NAME.getRange().getValue()); } catch (e) { /* use default */ }
+  }
+  if (names.CHART_STYLE) {
+    try { out.style = String(names.CHART_STYLE.getRange().getValue()); } catch (e) { /* use default */ }
   }
   ASSUMPTIONS.forEach(a => {
     if (!names[a.name]) return;
@@ -557,8 +624,16 @@ function buildSettings_(ss, saved) {
     ['Code version', APP_VERSION, 'The version of the pasted code that built this workbook.']]);
   setName_(ss, 'BUILD_STATUS', sh.getRange('B6'));
   sh.getRange('B6:B7').setFontColor(COLORS.green).setFontWeight('bold');
-  sh.getRange('A5:C7').setVerticalAlignment('middle').setWrap(true);
-  sh.getRange('A4:C7').setBorder(true, true, true, true, true, true, '#D0D5DB', SpreadsheetApp.BorderStyle.SOLID);
+  const style = CHART_STYLES.indexOf(saved.style) >= 0 ? saved.style : CHART_STYLES[0];
+  sh.getRange('A8:C8').setValues([['Chart style', style,
+    'Standard = data labels, fitted axes, no gridlines. Simple = plain Google charts. ' +
+    'If charts show only a title, pick Simple (or use 🌍 Africa Tech ▸ Charts blank? Fix it).']]);
+  const st = sh.getRange('B8');
+  st.setBackground(COLORS.input).setFontWeight('bold')
+    .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(CHART_STYLES, true).setAllowInvalid(false).build());
+  setName_(ss, 'CHART_STYLE', st);
+  sh.getRange('A5:C8').setVerticalAlignment('middle').setWrap(true);
+  sh.getRange('A4:C8').setBorder(true, true, true, true, true, true, '#D0D5DB', SpreadsheetApp.BorderStyle.SOLID);
   sh.setColumnWidth(1, 200); sh.setColumnWidth(2, 240); sh.setColumnWidth(3, 560);
   sh.setRowHeight(5, 48);
 }
@@ -568,6 +643,14 @@ function creditName_(ss) {
   const nr = ss.getNamedRanges().filter(n => n.getName() === 'CREDIT_NAME')[0];
   if (!nr) return DEFAULT_CREDIT;
   try { return String(nr.getRange().getValue() || '').trim(); } catch (e) { return DEFAULT_CREDIT; }
+}
+
+/** Current chart style from the Settings tab: 'Standard' or 'Simple'. */
+function chartStyle_(ss) {
+  const nr = ss.getNamedRanges().filter(n => n.getName() === 'CHART_STYLE')[0];
+  if (!nr) return CHART_STYLES[0];
+  try { const v = String(nr.getRange().getValue()); return CHART_STYLES.indexOf(v) >= 0 ? v : CHART_STYLES[0]; }
+  catch (e) { return CHART_STYLES[0]; }
 }
 
 /* --------------------------- Population ----------------------------------- */
@@ -899,6 +982,7 @@ function buildReadMe_(ss) {
     ['• Assumption presets: Cautious / Default / Ambitious set internet reach, income 2050, valuation and market share in one click.'],
     ['• Run health check lists any error cells, missing charts or names, and what to do. The "Last action" line on Settings says "Done" when a menu action has finished.'],
     ['• Charts stay blank while a script is running. Wait for the "Done" message before judging them.'],
+    ['• Still blank after "Done"? Use 🌍 Africa Tech ▸ Charts blank? Fix it ▸ Run chart test, then Use simple charts.'],
     ['• If numbers or text look odd, set File ▸ Settings ▸ Locale to "United States" or "United Kingdom".'],
     [''],
     ['CAVEATS'],
@@ -988,6 +1072,7 @@ function dashLayout_() {
 
 /** Charts planned by chart_() and waiting to be inserted (see drawAllCharts_). */
 let PLANNED_CHARTS = [];
+let CHART_MODE = 'Standard';   // set from Settings by drawAllCharts_ / runChartTest
 
 /**
  * Remove and redraw every chart, in three phases so Google recalculates only once:
@@ -999,6 +1084,7 @@ let PLANNED_CHARTS = [];
 function drawAllCharts_(ss) {
   SpreadsheetApp.flush();
   const credit = creditName_(ss);
+  CHART_MODE = chartStyle_(ss);
   PLANNED_CHARTS = [];
   chartsPopulation_(ss.getSheetByName(SHEETS.POP), credit);
   chartsFirms_(ss.getSheetByName(SHEETS.FIRMS), credit);
@@ -1179,6 +1265,12 @@ function chart_(sh, credit, spec) {
     fontName: 'Arial', backgroundColor: '#ffffff', colors: spec.colors, width: W, height: H,
     legend: legend ? { position: 'top', alignment: 'center', textStyle: { color: dark, fontSize: 10 } } : { position: 'none' }
   };
+  if (CHART_MODE === 'Simple') {
+    // Plain chart: nothing beyond what Sheets' own chart editor sets by default.
+    delete opts.width; delete opts.height; delete opts.fontName;
+    if (spec.stacked) opts.isStacked = true;
+    return finishChart_(sh, spec, opts, peak, W, H);
+  }
   const value = { viewWindow: { min: 0 }, format: 'short', gridlines: { count: 0 }, minorGridlines: { count: 0 },
     baselineColor: '#9AA5B1', textStyle: { color: CHART.slate, fontSize: 9 } };
   if (peak > 0) value.viewWindow.max = niceMax_(peak * (isBar ? 1.25 : 1.2));
@@ -1202,9 +1294,15 @@ function chart_(sh, credit, spec) {
     opts.chartArea = { left: 50, top, width: W - 70, height: H - top - 70 };
   }
 
-  let b = sh.newChart().setChartType(type).setNumHeaders(1);
+  return finishChart_(sh, spec, opts, peak, W, H);
+}
+
+/** Build the chart object from its options and queue it (with its note) for drawAllCharts_. */
+function finishChart_(sh, spec, opts, peak, W, H) {
+  let b = sh.newChart().setChartType(spec.type).setNumHeaders(1);
   spec.ranges.forEach(r => { b = b.addRange(r); });
   Object.keys(opts).forEach(k => { if (opts[k] !== undefined) b = b.setOption(k, opts[k]); });
+  if (opts.width === undefined) b = b.setOption('width', W).setOption('height', H);
   const plan = { sh, chart: b.setPosition(spec.row, spec.col, 0, 0).build(), peak };
 
   // Method & full sources under the chart; the credit updates live from Settings

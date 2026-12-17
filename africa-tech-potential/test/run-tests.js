@@ -128,7 +128,7 @@ global.Charts = { ChartType: { LINE: 'line', BAR: 'bar', COLUMN: 'column', PIE: 
 
 // ---- 1. build three times ----
 const api = new Function(fs.readFileSync(SRC, 'utf8') +
-  '\nreturn { build_, refreshCharts, onOpen, onEdit, changeCreditName, applyPreset_, runHealthCheck, updateChartCredits_, PRESETS, APP_VERSION, EXPECTED_CHARTS, fns: name => typeof eval(name) === "function", subtitle_, niceMax_, FIRMS, ASSUMPTIONS, COUNTRIES, CHART, TOP_N, SUBTITLE_MAX, CREDIT_MAX, DEFAULT_CREDIT };')();
+  '\nreturn { build_, refreshCharts, runChartTest, useSimpleCharts, useStandardCharts, onOpen, onEdit, changeCreditName, applyPreset_, runHealthCheck, updateChartCredits_, PRESETS, APP_VERSION, EXPECTED_CHARTS, fns: name => typeof eval(name) === "function", subtitle_, niceMax_, FIRMS, ASSUMPTIONS, COUNTRIES, CHART, TOP_N, SUBTITLE_MAX, CREDIT_MAX, DEFAULT_CREDIT };')();
 api.build_(false); api.build_(false); api.build_(true); api.refreshCharts();
 console.log(`1. BUILD OK x3 — sheets: ${Object.keys(sheets).join(', ')} | charts: ${charts.length} | named ranges: ${Object.keys(named).length} | models: ${api.FIRMS.length}`);
 
@@ -240,5 +240,16 @@ ok5('Health check finds a #DIV/0! cell', hc2.includes('CHECK') && /1 item/.test(
 delete sheets.Population._raw.cells['30,3'];
 api.build_(false);
 ok5('Rebuild with Health Check tab present still works', charts.length === 12 && /^Done/.test(named.BUILD_STATUS.getValue()));
+api.runChartTest();
+const tc = charts.filter(c => c[0] === 'Chart Test');
+const simpleKeys = tc.length === 4 ? Object.keys(tc[0][2].opts).sort().join(',') : '';
+ok5('Chart test draws 4 charts (A–D), A/C plain, B/D standard', tc.length === 4 && !tc[0][2].opts.hAxis && !!tc[1][2].opts.hAxis && !tc[2][2].opts.series && !!tc[3][2].opts.series, simpleKeys);
+api.useSimpleCharts();
+const main = charts.filter(c => c[0] !== 'Chart Test');
+ok5('Use simple charts: 12 charts, no axis/label options, style saved', main.length === 12 && main.every(c => !c[2].opts.series && !c[2].opts.hAxis && !c[2].opts.vAxis && c[2].opts.width > 0) && named.CHART_STYLE.getValue() === 'Simple');
+api.build_(false);
+ok5('Rebuild keeps the Simple style', named.CHART_STYLE.getValue() === 'Simple' && charts.filter(c => c[0] !== 'Chart Test').every(c => !c[2].opts.series));
+api.useStandardCharts();
+ok5('Use standard charts restores full style', named.CHART_STYLE.getValue() === 'Standard' && charts.filter(c => c[0] !== 'Chart Test').every(c => !!c[2].opts.series));
 console.log(bad5 ? `   ${bad5} feature check(s) FAIL` : '   ALL FEATURES PASS');
 process.exit(missing.length || !aligned || failures || bad5 ? 1 : 0);
