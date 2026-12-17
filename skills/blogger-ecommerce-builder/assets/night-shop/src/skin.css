@@ -1798,3 +1798,33 @@ body#layout .ticker, body#layout .branches { display: block; }
 @media (min-width: 1700px) { html { zoom: 1.125; } }
 @media (min-width: 2200px) { html { zoom: 1.333; } }
 @media (min-width: 3000px) { html { zoom: 1.75; } }
+
+/* ------------------------------------------------------------------
+   Bold type: heavier, bigger headings, capital-letter buttons, heavier
+   prices. Same colours and layout. To go back to the lighter look,
+   delete this block (up to the end of the file).
+   ------------------------------------------------------------------ */
+
+html body .hero-title { font-weight: 700 !important; font-size: clamp(56px, 10.5vw, 128px) !important; line-height: .92 !important; }
+html body .hero-eyebrow { font-weight: 800; letter-spacing: .22em; }
+html body .widget > h2.title, html body .section-title, html body .shop-lane-title, html body .shop-campaign-title, html body .topics .widget > h2 {
+  font-weight: 700 !important; line-height: 1 !important; }
+html body .services .widget > h2.title, html body .steps .widget > h2.title, html body .testimonials .widget > h2.title, html body .faq .widget > h2.title,
+html body .newsletter .widget > h2.title, html body .branches .widget > h2.title, html body .promo .widget > h2.title, html body .section-title, html body .topics .widget > h2 {
+  font-size: clamp(32px, 3.4vw + 18px, 60px) !important; }
+html body .shop-lane-title { font-size: clamp(1.4rem, 1vw + 1.1rem, 2rem) !important; }
+html body .btn, html body .shop-btn, html body .header-cta .widget-content a, html body .hero-main .widget-content li a {
+  text-transform: uppercase; letter-spacing: .07em; font-weight: 800; }
+html body .btn, html body .hero-main .widget-content li a { padding: 15px 30px; font-size: 15px; }
+html body .shop-card-title, html body .shop-pcard-title { font-weight: 600 !important; font-size: clamp(16px, 0.5vw + 14px, 20px) !important; }
+html body .shop-price, html body .shop-pcard-price, html body .shop-card .shop-price-now { font-weight: 800 !important; font-size: 1.15em; }
+html body .site-header { border-bottom-width: 4px; }
+html body .shop .brand-name { font-weight: 700; }
+html body .services .widget > h2.title::after, html body .steps .widget > h2.title::after { content: '.'; }
+html body .hero-title::after { height: 6px !important; width: 120px !important; }
+html body .shop-service, html body .shop-pcard, html body .shop-item, html body .shop-quote { border-width: 2px; }
+/* Arabic letters must stay joined, and Chinese/Ge'ez scripts need no extra spacing */
+html body :lang(ar) .btn, html body :lang(ar) .shop-btn, html body :lang(ar) .hero-eyebrow, html body :lang(ar) .header-cta .widget-content a, html body :lang(ar) .hero-main .widget-content li a,
+html body :lang(zh) .btn, html body :lang(zh) .shop-btn, html body :lang(zh) .hero-eyebrow, html body :lang(zh) .header-cta .widget-content a, html body :lang(zh) .hero-main .widget-content li a,
+html body :lang(am) .btn, html body :lang(am) .shop-btn, html body :lang(am) .hero-eyebrow, html body :lang(am) .header-cta .widget-content a, html body :lang(am) .hero-main .widget-content li a,
+html body :lang(ti) .btn, html body :lang(ti) .shop-btn, html body :lang(ti) .hero-eyebrow, html body :lang(ti) .header-cta .widget-content a, html body :lang(ti) .hero-main .widget-content li a { letter-spacing: normal; }

@@ -20,7 +20,7 @@ is the "Night Shop: complete setup guide" document.
 5c. Our partners and accreditation symbols
 5d. Delivery partners, delivery time and weight
 5e. Digital products (download link after payment)
-5f. Logo and browser icon
+5f. Logo, browser icon and the bold look
 5g. Announcement bar
 5h. Trust row above the footer
 5i. Team page (photos, names, phone numbers, social icons)
@@ -447,7 +447,7 @@ This needs the newest `Code.gs` (section 7) and running **setup** once more (it 
 permission to watch the Status column). Honest limit: a Drive link can be passed on. For valuable files,
 make a separate copy and link per buyer.
 
-## 5f. Logo and browser icon
+## 5f. Logo, browser icon and the bold look
 
 **Logo:** Layout → **Header** (top) → Edit → Image → upload your logo → choose
 - **"Instead of title and description"**: only the logo shows. Best for a wide logo with your name in it
@@ -462,6 +462,13 @@ the black header). Browser icon: `03 Favicon` → the "512px" PNG.
 **Browser icon (favicon):** Settings → **Favicon** → upload a square image (at least 48 × 48 px, under
 100 KB). It shows in the browser tab and in Google search results. The theme also colours the phone's
 browser bar black to match the header.
+
+**The bold look (built in):** the theme uses the "Bold type" style: heavier, bigger headings, buttons in capital
+letters (SHOP NOW, ADD TO CART), heavier prices and a thicker orange line under the header. Colours and layout
+are the same as before. It adapts by itself: in Arabic, Amharic, Tigrinya and Chinese the buttons keep normal
+letter spacing so the writing stays correct, and on small phones the big titles shrink to fit. Nothing to set.
+If you ever want the lighter look back, ask Claude, or in Edit HTML delete the block that starts with
+`Bold type: heavier, bigger headings` (it is at the very end of the style part).
 
 ## 5g. Announcement bar
 

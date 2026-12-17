@@ -19,10 +19,10 @@ const results = []; const ok = (name, cond, info) => results.push([cond ? 'PASS'
       const st = await p.evaluate(() => { const d = document.getElementById('site-nav').getBoundingClientRect(), h = document.getElementById('site-header').getBoundingClientRect();
         const a = document.querySelector('#site-nav a'), ar = a.getBoundingClientRect(), hit = document.elementFromPoint(ar.left + 5, ar.top + ar.height / 2);
         const bubble = document.querySelector('.shop-chat-bubble');
-        return { y: scrollY, headerTop: Math.round(h.top), drawerTop: Math.round(d.top), drawerBottom: Math.round(d.bottom), vh: innerHeight,
+        return { y: scrollY, headerTop: Math.round(h.top), headerBottom: Math.round(h.bottom), drawerTop: Math.round(d.top), drawerBottom: Math.round(d.bottom), vh: innerHeight,
           tappable: !!hit && (hit === a || a.contains(hit)), bubbleHidden: !bubble || getComputedStyle(bubble).display === 'none' }; });
       const tag = `${dev}, scrolled ${scroll ? 'halfway' : 'to the top'}`;
-      ok(`${tag}: menu opens on screen right under the header`, st.drawerTop >= 0 && st.drawerTop === Math.round(st.headerTop + 70) && st.drawerBottom <= st.vh + 1 && st.y === y0, JSON.stringify(st));
+      ok(`${tag}: menu opens on screen right under the header`, st.drawerTop >= 0 && st.drawerTop === st.headerBottom && st.drawerBottom <= st.vh + 1 && st.y === y0, JSON.stringify(st));
       ok(`${tag}: first menu link is tappable, chat bubble hidden`, st.tappable && st.bubbleHidden, JSON.stringify(st));
       if (scroll) await p.screenshot({ path: `${out}/menu-${dev.replace(/\W/g, '')}.png` });
       await p.mouse.wheel(0, 400); await p.waitForTimeout(250);

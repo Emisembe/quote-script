@@ -187,6 +187,9 @@ controls; it warns on unknown emails/IBANs, vendor licence switches and third-pa
   phones the language `<select>` sits invisible on top of a `.shop-lang-code` badge (EN ▾) so the shop name keeps
   its room; monitors from 1700 px get `html { zoom }` instead of a narrow strip. `tests/browser-responsive.js`
   checks 5 pages × 14 widths × 2 directions.
+- **Bold type look:** the last block of skin.css (heavier, bigger headings, uppercase buttons, heavier prices,
+  4 px header line). It uses `html body … !important` to beat earlier `.shop …` rules; keep `letter-spacing: normal`
+  for `:lang(ar|zh|am|ti)` so Arabic letters stay joined. Tests must measure the header, not assume 70 px.
 - A failing check can be the test: read the reason before changing shop code.
 - Say plainly what was not tested: the live blog, the real Apps Script deployment, real email delivery,
   real phones.
