@@ -35,6 +35,7 @@ function mkRange(sh, r, c, nr = 1, nc = 1) {
     if (p === 'getNumRows') return () => nr;
     if (p === 'getNumColumns') return () => nc;
     if (p === 'getValue') return () => sh.cells[r + ',' + c];
+    if (p === 'getFormulas') return () => { const o = []; for (let i = 0; i < nr; i++) { o.push([]); for (let j = 0; j < nc; j++) { const x = sh.cells[(r + i) + ',' + (c + j)]; o[i].push(typeof x === 'string' && x[0] === '=' ? x : ''); } } return o; };
     if (p === 'getA1Notation') return () => String.fromCharCode(64 + c) + r;
     if (p === 'getSheet') return () => sheets[sh.name];
     if (p === 'getDisplayValues') return () => { const o = []; for (let i = 0; i < nr; i++) { o.push([]); for (let j = 0; j < nc; j++) { const x = sh.cells[(r + i) + ',' + (c + j)]; o[i].push(x === undefined ? '' : String(x)); } } return o; };
@@ -155,8 +156,10 @@ for (let r = 5; r < tot; r++) if (val('Global Firms', r, 2) !== val('Africa Pote
 const T = c => val('Africa Potential', tot, c);
 console.log(`3. Rows aligned Firms↔Africa: ${aligned} | West revenue $${val('Global Firms', tot, 8).toFixed(0)} bn | Africa 2024 cons/base/bull $${[7, 8, 9].map(c => T(c).toFixed(1)).join(' / ')} bn | base 2050 $${T(10).toFixed(1)} bn | value 2050 $${T(11).toFixed(0)} bn`);
 
+let failures = 0;
+const NCH = Object.values(api.EXPECTED_CHARTS).reduce((a, b) => a + b, 0);
 // ---- 4. chart standards audit (Styled style; the default is Simple) ----
-const defaultSimple = charts.length === 12 && charts.every(c => !c[2].opts.series && c[2].opts.subtitle) && named.CHART_STYLE.getValue() === 'Simple';
+const defaultSimple = charts.length === NCH && charts.every(c => !c[2].opts.series && c[2].opts.subtitle) && named.CHART_STYLE.getValue() === 'Simple';
 named.CHART_STYLE.setValue('Standard');   // value saved by v1.6 must fall back to Simple
 api.build_(false);
 const oldFallsBack = named.CHART_STYLE.getValue() === 'Simple';
@@ -166,7 +169,6 @@ api.useStyledCharts();
 const BRIGHT = /^#(f00|ff0000|e53935|d32f2f|c2410c|db2777|7c3aed|ff00ff)$/i;
 const LIGHT_TEXT = /^#(b8c4cf|c0c6cc|d0d5db|ffffff|eeeeee)$/i;
 const credit = api.DEFAULT_CREDIT;
-let failures = 0;
 console.log(`4. Chart standards (${charts.length} charts):`);
 charts.forEach(([sh, t, o]) => {
   const O = o.opts, nS = Object.keys(O.series || {}).length;
@@ -209,6 +211,17 @@ console.log(`   Settings tab with CREDIT_NAME: ${settingsOk ? 'ok' : 'FAIL'}`);
 if (longCats.length || worst > api.SUBTITLE_MAX || !settingsOk) failures++;
 console.log(failures ? `   ${failures} check group(s) FAIL` : `   ALL CHARTS PASS`);
 
+// ---- 4b. Markets tab ----
+A.MK_SPEND = val('Markets', 15, 2);
+const mkRows = Object.keys(sheets.Markets._raw.cells).filter(k => k.endsWith(',1') && +k.split(',')[0] >= 26 && +k.split(',')[0] <= 72).length;
+const mkAfr = val('Markets', 26, 11), mkWest = val('Markets', 32, 11), mkAfrAge = val('Markets', 26, 10);
+const mkOk = mkRows === 47 && Math.abs(mkAfr - T(8)) < 0.01 && Math.abs(mkWest - val('Global Firms', tot, 8)) < 0.01 && named.TARGET && named.TARGET.getValue() === 'Africa';
+console.log(`4b. Markets: ${mkRows} places | Africa potential $${mkAfr.toFixed(1)} bn (Africa tab $${T(8).toFixed(1)}) | West $${mkWest.toFixed(1)} bn | Africa median age ${mkAfrAge} | target ${named.TARGET && named.TARGET.getValue()} ${mkOk ? 'ok' : 'FAIL'}`);
+if (!mkOk) failures++;
+named.TARGET.setValue('Nigeria'); api.build_(false);
+console.log(`    Target kept on rebuild: ${named.TARGET.getValue() === 'Nigeria' ? 'ok' : 'FAIL'}`);
+if (named.TARGET.getValue() !== 'Nigeria') failures++;
+
 // ---- 5. menu and safety features ----
 console.log('5. Menu and safety features:');
 let bad5 = 0;
@@ -220,19 +233,19 @@ ok5('status line says Done after build', /^Done: /.test(named.BUILD_STATUS && na
 uiReplies.push('Jane Doe');
 api.changeCreditName();
 const subs = () => charts.map(c => c[2].opts.subtitle);
-ok5('Change credit name updates all 12 subtitles', charts.length === 12 && subs().every(t => t.endsWith('Chart by Jane Doe') && t.length <= 70));
+ok5('Change credit name updates all subtitles', charts.length === NCH && subs().every(t => t.endsWith('Chart by Jane Doe') && t.length <= 70));
 uiReplies.push('Y'.repeat(31)); const before = named.CREDIT_NAME.getValue();
 api.changeCreditName();
 ok5('Credit name over 30 characters is refused', named.CREDIT_NAME.getValue() === before);
 named.CREDIT_NAME.setValue('Murdock Emisembe');
 api.onEdit({ source: ss, range: named.CREDIT_NAME });
-ok5('onEdit on Settings!B5 updates subtitles without redraw', charts.length === 12 && subs().every(t => t.endsWith('Chart by Murdock Emisembe')));
+ok5('onEdit on Settings!B5 updates subtitles without redraw', charts.length === NCH && subs().every(t => t.endsWith('Chart by Murdock Emisembe')));
 api.onEdit({ source: ss, range: sheets.Assumptions.getRange('C5') });
 ok5('onEdit on inputs shows a refresh reminder', /Refresh charts/.test(named.BUILD_STATUS.getValue()));
 api.onEdit(undefined);
 ok5('onEdit with no event does not throw', true);
 api.applyPreset_('Ambitious');
-ok5('Ambitious preset sets inputs and redraws 12 charts', named.MKT_SHARE.getValue() === 0.15 && named.AFR_NET_2050.getValue() === 0.9 && charts.length === 12);
+ok5('Ambitious preset sets inputs and redraws all charts', named.MKT_SHARE.getValue() === 0.15 && named.AFR_NET_2050.getValue() === 0.9 && charts.length === NCH);
 api.applyPreset_('Default');
 ok5('Default preset restores defaults', named.MKT_SHARE.getValue() === 0.10 && named.VAL_MULT.getValue() === 5);
 alerts = [];
@@ -246,13 +259,13 @@ const hc2 = Object.keys(hc._raw.cells).filter(k => k.endsWith(',3') && +k.split(
 ok5('Health check finds a #DIV/0! cell', hc2.includes('CHECK') && /1 item/.test(alerts[1] || ''), alerts[1]);
 delete sheets.Population._raw.cells['30,3'];
 api.build_(false);
-ok5('Rebuild with Health Check tab present still works', charts.length === 12 && /^Done/.test(named.BUILD_STATUS.getValue()));
+ok5('Rebuild with Health Check tab present still works', charts.length === NCH && /^Done/.test(named.BUILD_STATUS.getValue()));
 api.runChartTest();
 const tc = charts.filter(c => c[0] === 'Chart Test');
 ok5('Chart test draws 10 charts, each adding one option', tc.length === 10 && !!tc[9][2].opts.chartArea && !tc[0][2].opts.hAxis && tc[9][2].opts.hAxis.format === 'short' && tc[9][2].opts.hAxis.viewWindow.max === 60);
 api.useSimpleCharts();
 const main = charts.filter(c => c[0] !== 'Chart Test');
-ok5('Use simple charts: 12 charts, no axis/label options, style saved', main.length === 12 && main.every(c => !c[2].opts.series && !c[2].opts.hAxis && !c[2].opts.vAxis && c[2].opts.width > 0) && named.CHART_STYLE.getValue() === 'Simple');
+ok5('Use simple charts: all charts, no axis/label options, style saved', main.length === NCH && main.every(c => !c[2].opts.series && !c[2].opts.hAxis && !c[2].opts.vAxis && c[2].opts.width > 0) && named.CHART_STYLE.getValue() === 'Simple');
 api.build_(false);
 ok5('Rebuild keeps the Simple style', named.CHART_STYLE.getValue() === 'Simple' && charts.filter(c => c[0] !== 'Chart Test').every(c => !c[2].opts.series));
 api.useStyledCharts();

@@ -39,6 +39,7 @@ const SHEETS = {
   ASSUME: 'Assumptions',
   SETTINGS: 'Settings',
   README: 'Read Me',
+  MARKETS: 'Markets',
   HEALTH: 'Health Check',
   TEST: 'Chart Test'
 };
@@ -49,10 +50,10 @@ const SHEETS = {
 const CHART_STYLES = ['Simple', 'Styled'];
 
 // Bump with every change; shown on Settings and Read Me.
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 
 // Charts each tab should have (used by the health check).
-const EXPECTED_CHARTS = { 'Population': 2, 'Global Firms': 2, 'Africa Potential': 2, 'Dashboard': 6 };
+const EXPECTED_CHARTS = { 'Population': 2, 'Global Firms': 2, 'Africa Potential': 2, 'Dashboard': 6, 'Markets': 5 };
 
 // Assumption presets (menu ▸ Assumption presets). Only these inputs change.
 const PRESETS = {
@@ -235,6 +236,48 @@ const COUNTRIES = [
   ['Canada', 'West', 41, 0.94, 41]
 ].sort((a, b) => b[2] - a[2]);
 
+/* --- Markets tab: continents and 40 countries (rounded public estimates).
+ *  [name, type, continent, people 2024 (m), people 2050 (m), share online 2024,
+ *   income per person (GDP per capita, USD 2024), median age]
+ *  Sources: UN World Population Prospects 2024, ITU / DataReportal, IMF WEO 2024.
+ *  Africa and the West link to the Assumptions tab so every tab agrees. */
+const PLACES_CONTINENTS = [
+  ['Africa', 'Continent', 'Africa', '=AFR_POP', '=AFR_POP_2050', '=AFR_NET', '=AFR_GDP', 19],
+  ['Asia', 'Continent', 'Asia', 4800, 5290, 0.67, 8300, 32],
+  ['Europe', 'Continent', 'Europe', 742, 703, 0.91, 36000, 42],
+  ['Latin America & Caribbean', 'Continent', 'Latin America & Caribbean', 666, 749, 0.78, 10500, 31],
+  ['Northern America', 'Continent', 'Northern America', 384, 421, 0.93, 82000, 39],
+  ['Oceania', 'Continent', 'Oceania', 46, 58, 0.74, 45000, 33],
+  ['The West (USA, Canada, EU, UK)', 'Region', 'Several', '=WEST_POP', '=WEST_POP_2050', '=WEST_NET', '=WEST_GDP', 42]
+];
+const PLACES_COUNTRIES = [
+  ['India', 'Asia', 1450, 1670, 0.56, 2700, 28], ['China', 'Asia', 1410, 1260, 0.78, 13000, 39],
+  ['USA', 'Northern America', 341, 380, 0.92, 85000, 38], ['Indonesia', 'Asia', 283, 317, 0.69, 5000, 30],
+  ['Pakistan', 'Asia', 251, 386, 0.45, 1500, 20], ['Nigeria', 'Africa', 229, 377, 0.45, 1100, 18],
+  ['Brazil', 'Latin America & Caribbean', 212, 217, 0.84, 10500, 34], ['Bangladesh', 'Asia', 174, 204, 0.45, 2600, 26],
+  ['Russia', 'Europe', 145, 133, 0.90, 14000, 40], ['Mexico', 'Latin America & Caribbean', 131, 144, 0.78, 13700, 30],
+  ['Ethiopia', 'Africa', 129, 214, 0.21, 1300, 19], ['Japan', 'Asia', 124, 105, 0.87, 33000, 49],
+  ['Egypt', 'Africa', 116, 160, 0.72, 3400, 24], ['Philippines', 'Asia', 116, 140, 0.73, 4000, 25],
+  ['DR Congo', 'Africa', 109, 218, 0.27, 650, 16], ['Vietnam', 'Asia', 101, 107, 0.79, 4700, 33],
+  ['Turkey', 'Asia', 87, 95, 0.86, 15000, 33], ['Germany', 'Europe', 84, 80, 0.93, 54000, 45],
+  ['UK', 'Europe', 69, 74, 0.97, 52000, 40], ['France', 'Europe', 68, 68, 0.92, 47000, 42],
+  ['Tanzania', 'Africa', 68, 130, 0.32, 1200, 18], ['South Africa', 'Africa', 64, 75, 0.75, 6000, 28],
+  ['Italy', 'Europe', 59, 52, 0.86, 39000, 48], ['Kenya', 'Africa', 56, 86, 0.41, 2200, 20],
+  ['Colombia', 'Latin America & Caribbean', 53, 56, 0.75, 7000, 32], ['South Korea', 'Asia', 52, 45, 0.97, 34000, 45],
+  ['Uganda', 'Africa', 50, 88, 0.27, 1000, 16], ['Spain', 'Europe', 48, 46, 0.95, 34000, 45],
+  ['Algeria', 'Africa', 47, 59, 0.77, 5600, 28], ['Argentina', 'Latin America & Caribbean', 46, 50, 0.89, 13000, 32],
+  ['Canada', 'Northern America', 41, 49, 0.94, 54000, 41], ['Morocco', 'Africa', 38, 43, 0.90, 4000, 29],
+  ['Ghana', 'Africa', 34, 52, 0.70, 2400, 21], ['Saudi Arabia', 'Asia', 34, 40, 0.99, 33000, 30],
+  ["Côte d'Ivoire", 'Africa', 32, 52, 0.40, 2700, 19], ['Australia', 'Oceania', 27, 34, 0.97, 65000, 38],
+  ['Senegal', 'Africa', 18, 31, 0.60, 1800, 19], ['Rwanda', 'Africa', 14, 23, 0.34, 1000, 20],
+  ['United Arab Emirates', 'Asia', 11, 15, 0.99, 50000, 33], ['New Zealand', 'Oceania', 5, 6, 0.95, 48000, 38]
+].sort((a, b) => b[2] - a[2]);
+const MK = { CARD: 6, TABLE_HEAD: 25 };     // results card starts row 6; places table header row 25
+MK.FIRST = MK.TABLE_HEAD + 1;                // first place row (Africa)
+MK.CONT_LAST = MK.FIRST + 5;                 // last of the 6 continents
+MK.LAST = MK.FIRST + PLACES_CONTINENTS.length + PLACES_COUNTRIES.length - 1;
+const MK_CATCHUP = 0.65;                     // 2050 online share = today + 65% of the gap to 95%
+
 /* --- Population over time (millions). 2024/2050 come from Assumptions. --- */
 const TRAJECTORY = [
   ['1950', 228, 576], ['1975', 416, 700], ['2000', 819, 801],
@@ -266,6 +309,7 @@ function onOpen() {
     .addSubMenu(ui.createMenu('Go to')
       .addItem('Dashboard', 'goDashboard')
       .addItem('Africa Potential', 'goAfrica')
+      .addItem('Markets (pick a country or continent)', 'goMarkets')
       .addItem('Assumptions (inputs)', 'goAssumptions')
       .addItem('Settings (credit name)', 'goSettings'))
     .addSeparator()
@@ -288,6 +332,8 @@ function onEdit(e) {
     if (name === SHEETS.SETTINGS && e.range.getA1Notation() === 'B5') {
       const n = updateChartCredits_(ss);
       status_(ss, `Credit updated on ${n} charts`);
+    } else if (name === SHEETS.MARKETS && e.range.getA1Notation() === 'B4') {
+      status_(ss, `Target market: ${e.range.getValue()} (Markets tab and its charts updated)`);
     } else if (name === SHEETS.SETTINGS && e.range.getA1Notation() === 'B8') {
       status_(ss, 'Chart style changed: run 🌍 Africa Tech ▸ Refresh charts to redraw');
     } else if ([SHEETS.ASSUME, SHEETS.FIRMS, SHEETS.POP].indexOf(name) >= 0) {
@@ -324,7 +370,7 @@ function showAbout() {
 
 function build_(resetInputs) {
   const ss = SpreadsheetApp.getActive();
-  const saved = resetInputs ? { inputs: {}, firms: {}, credit: null, style: null } : readSaved_(ss);
+  const saved = resetInputs ? { inputs: {}, firms: {}, credit: null, style: null, target: null, places: {} } : readSaved_(ss);
   let charts = 0;
   const steps = [
     ['Assumptions', () => buildAssumptions_(ss, saved)],
@@ -333,6 +379,7 @@ function build_(resetInputs) {
     ['Global Firms', () => buildFirms_(ss, saved)],
     ['Africa Potential', () => buildAfrica_(ss)],
     ['Dashboard', () => buildDashboard_(ss)],
+    ['Markets', () => buildMarkets_(ss, saved)],
     ['Read Me', () => buildReadMe_(ss)],
     ['Charts', () => { charts = drawAllCharts_(ss); }]
   ];
@@ -341,7 +388,7 @@ function build_(resetInputs) {
     fn();
   });
 
-  [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.ASSUME, SHEETS.SETTINGS, SHEETS.README, SHEETS.HEALTH, SHEETS.TEST]
+  [SHEETS.DASH, SHEETS.MARKETS, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.ASSUME, SHEETS.SETTINGS, SHEETS.README, SHEETS.HEALTH, SHEETS.TEST]
     .forEach((name, i) => { const sh = ss.getSheetByName(name); if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(i + 1); } });
   ss.setActiveSheet(ss.getSheetByName(SHEETS.DASH));
   status_(ss, `Done: workbook built with ${charts} charts (version ${APP_VERSION})`);
@@ -351,7 +398,7 @@ function build_(resetInputs) {
 /** Redraw only the charts: picks up new values (axis headroom) and the credit name. */
 function refreshCharts() {
   const ss = SpreadsheetApp.getActive();
-  const missing = [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.SETTINGS].filter(n => !ss.getSheetByName(n));
+  const missing = [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.SETTINGS, SHEETS.MARKETS].filter(n => !ss.getSheetByName(n));
   if (missing.length) { build_(false); return; }   // first run, or a sheet was deleted
   ss.toast('Redrawing charts…', '🌍 Africa Tech', 20);
   const n = drawAllCharts_(ss);
@@ -464,6 +511,7 @@ function goDashboard() { goTo_(SHEETS.DASH); }
 function goAfrica() { goTo_(SHEETS.AFRICA); }
 function goAssumptions() { goTo_(SHEETS.ASSUME); }
 function goSettings() { goTo_(SHEETS.SETTINGS); }
+function goMarkets() { goTo_(SHEETS.MARKETS); }
 function goTo_(name) {
   const sh = SpreadsheetApp.getActive().getSheetByName(name);
   if (sh) SpreadsheetApp.getActive().setActiveSheet(sh);
@@ -488,7 +536,7 @@ function runHealthCheck() {
   SpreadsheetApp.flush();
   const rows = [];
   const add = (check, result, ok, fix) => rows.push([check, String(result), ok ? 'OK' : 'CHECK', ok ? '' : fix]);
-  const tabs = [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.ASSUME, SHEETS.SETTINGS, SHEETS.README];
+  const tabs = [SHEETS.DASH, SHEETS.MARKETS, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.ASSUME, SHEETS.SETTINGS, SHEETS.README];
   const missingTabs = tabs.filter(n => !ss.getSheetByName(n));
   add('All tabs present', missingTabs.length ? 'Missing: ' + missingTabs.join(', ') : `${tabs.length} tabs`, !missingTabs.length,
     'Run 🌍 Africa Tech ▸ Build / rebuild dashboard.');
@@ -502,7 +550,7 @@ function runHealthCheck() {
   });
   const have = {};
   ss.getNamedRanges().forEach(nr => { have[nr.getName()] = true; });
-  const needNames = ASSUMPTIONS.map(a => a.name).concat(['CREDIT_NAME', 'BUILD_STATUS', 'CHART_STYLE']);
+  const needNames = ASSUMPTIONS.map(a => a.name).concat(['CREDIT_NAME', 'BUILD_STATUS', 'CHART_STYLE', 'TARGET', 'MK_SPEND']);
   const lost = needNames.filter(n => !have[n]);
   add('Named inputs', lost.length ? 'Missing: ' + lost.join(', ') : `${needNames.length} found`, !lost.length,
     'Run 🌍 Africa Tech ▸ Build / rebuild dashboard (your inputs are kept).');
@@ -552,11 +600,24 @@ function colLetter_(n) {
 
 /** Keep the user's edited inputs when rebuilding. */
 function readSaved_(ss) {
-  const out = { inputs: {}, firms: {}, credit: null, style: null };
+  const out = { inputs: {}, firms: {}, credit: null, style: null, target: null, places: {} };
   const names = {};
   ss.getNamedRanges().forEach(nr => { names[nr.getName()] = nr; });
   if (names.CREDIT_NAME) {
     try { out.credit = String(names.CREDIT_NAME.getRange().getValue()); } catch (e) { /* use default */ }
+  }
+  if (names.TARGET) {
+    try { out.target = String(names.TARGET.getRange().getValue()); } catch (e) { /* use default */ }
+  }
+  const mk = ss.getSheetByName(SHEETS.MARKETS);
+  if (mk && mk.getLastRow() >= MK.FIRST) {
+    try {
+      mk.getRange(MK.FIRST, 1, MK.LAST - MK.FIRST + 1, 10).getFormulas().forEach((f, i) => {
+        const r = mk.getRange(MK.FIRST + i, 1, 1, 10).getValues()[0];
+        if (!r[0] || f[3]) return;            // formula rows (Africa, the West) stay linked
+        if ([3, 4, 6, 8, 9].every(c => typeof r[c] === 'number')) out.places[r[0]] = { p24: r[3], p50: r[4], net: r[6], inc: r[8], age: r[9] };
+      });
+    } catch (e) { /* layout changed — use defaults */ }
   }
   if (names.CHART_STYLE) {
     try { out.style = String(names.CHART_STYLE.getRange().getValue()); } catch (e) { /* use default */ }
@@ -966,7 +1027,7 @@ function buildDashboard_(ss) {
 
 function buildReadMe_(ss) {
   const sh = resetSheet_(ss, SHEETS.README);
-  title_(sh, 'A1:A1', 'A2:A2', '📖 Read Me — method, sources, caveats', 'How the numbers are built, so you can explain and defend them.');
+  title_(sh, 'A1:A1', 'A2:A2', '📖 Guide — how to use, fix problems, method', 'How to use the workbook, what to do when something goes wrong, and how the numbers are built.');
   const lines = [
     ['THE IDEA'],
     ['Western tech giants built huge businesses on simple models: marketplaces, payments, ads, streaming, ride-hailing, cloud. Africa has more people than the whole West, is younger, and is coming online fast. This workbook estimates what the same models could be worth in Africa.'],
@@ -984,14 +1045,37 @@ function buildReadMe_(ss) {
     ['HOW TO USE'],
     ['• Change yellow cells on "Assumptions" (population, internet, income, scenarios, valuation, market share).'],
     ['• Change yellow revenue / West-share cells on "Global Firms", or population / internet cells on "Population".'],
-    ['• Menu 🌍 Africa Tech ▸ Build / rebuild re-draws everything and keeps your Assumptions, firm numbers and credit name.'],
+    ['• Menu 🌍 Africa Tech ▸ Build / rebuild re-draws everything and keeps your Assumptions, firm numbers, market choice and credit name.'],
     ['• Chart credit: type your name on the "Settings" tab (charts update at once), or use 🌍 Africa Tech ▸ Change chart credit name….'],
-    ['• After changing inputs, run Refresh charts so each axis keeps ~20% headroom above the tallest bar.'],
     ['• Assumption presets: Cautious / Default / Ambitious set internet reach, income 2050, valuation and market share in one click.'],
-    ['• Run health check lists any error cells, missing charts or names, and what to do. The "Last action" line on Settings says "Done" when a menu action has finished.'],
-    ['• Charts stay blank while a script is running. Wait for the "Done" message before judging them.'],
-    ['• Charts use the Simple style by default. 🌍 Africa Tech ▸ Chart style switches between Simple and Styled.'],
-    ['• If numbers or text look odd, set File ▸ Settings ▸ Locale to "United States" or "United Kingdom".'],
+    ['• The "Last action" line on Settings says "Done" when a menu action has finished.'],
+    [''],
+    ['MARKETS TAB (COUNTRY OR CONTINENT)'],
+    ['• Open "Markets" and pick a target in the yellow cell B4: one of 6 continents, the West, or 40 countries (Nigeria, India, Brazil …).'],
+    ['• The card shows people, internet users, income, median age and what the 33 business models could earn there, compared with Africa.'],
+    ['• The table below compares all continents (median age, growth to 2050, internet share, income, potential). Yellow cells can be edited.'],
+    ['• The charts on Markets update by themselves when you pick a new target. No menu click is needed.'],
+    [''],
+    ['UPDATING THE CODE (DO THESE STEPS IN ORDER)'],
+    ['1. Copy the whole new code file.'],
+    ['2. Extensions ▸ Apps Script ▸ click in the code ▸ select all (Ctrl+A) ▸ delete ▸ paste.'],
+    ['3. Click the save icon (or Ctrl+S). Wait until the "unsaved changes" mark next to the file name disappears.'],
+    ['4. Close the Apps Script tab and reload the sheet (the 🌍 Africa Tech menu reloads with the new items).'],
+    ['5. Run 🌍 Africa Tech ▸ Build / rebuild dashboard and wait for "Done".'],
+    ['6. Check Settings ▸ Code version. It must show the new number (now ' + APP_VERSION + '). An older number means step 3 did not save.'],
+    [''],
+    ['TROUBLESHOOTING'],
+    ['• Charts show only a title and an empty box: use 🌍 Africa Tech ▸ Chart style ▸ Simple charts. Simple is the default from version 1.8.'],
+    ['• Charts are blank or cells show errors WHILE "Running script" is on screen: this is normal. Wait for "Done", then look again.'],
+    ['• "Function DIVIDE parameter 2 cannot be zero" during a build: normal while the Assumptions tab is rewritten. If it stays after "Done", run the health check.'],
+    ['• "The named range … does not exist": run Build / rebuild dashboard once. It re-creates every name and keeps your inputs.'],
+    ['• The 🌍 Africa Tech menu is missing: reload the sheet. Still missing: open Apps Script, pick onOpen in the function list and press Run.'],
+    ['• Google asks for permission the first time: choose your account ▸ Advanced ▸ Go to project ▸ Allow. The script only edits this spreadsheet.'],
+    ['• A menu item does nothing new: the old code is still running. Do the six "Updating the code" steps again and check the version.'],
+    ['• Numbers changed but bars look cut off (Styled charts only): run Refresh charts so the axes fit the new numbers.'],
+    ['• Anything else: run 🌍 Africa Tech ▸ Run health check. The "Health Check" tab lists each problem and what to do.'],
+    ['• Numbers or text look odd: set File ▸ Settings ▸ Locale to "United States" or "United Kingdom".'],
+    ['• "Exceeded maximum execution time": run Build again. Each build takes under a minute on a normal connection.'],
     [''],
     ['CAVEATS'],
     ['• All figures are rounded public estimates. Verify before using them in a pitch or investment decision.'],
@@ -1067,6 +1151,157 @@ function block_(sh, row, label, headers, rows, fmt) {
   }
 }
 
+/* --------------------------- Markets -------------------------------------- */
+
+/**
+ * Markets tab: pick any continent or country (drop-down in B4) and see what the 33 business
+ * models could earn there, next to the West; plus every continent compared (people,
+ * internet, income, median age, potential). Same formula as the Africa tab:
+ *   potential = Western spend per internet user × people online × (local ÷ Western income) × Base multiplier
+ */
+function buildMarkets_(ss, saved) {
+  const sh = resetSheet_(ss, SHEETS.MARKETS);
+  const tot = FIRST_ROW + FIRMS.length;
+  const AP = `'${SHEETS.AFRICA}'!`, GF = `'${SHEETS.FIRMS}'!`;
+  const T = `$A$${MK.FIRST}:$K$${MK.LAST}`;
+  const look = c => `=IFERROR(VLOOKUP($B$4,${T},${c},FALSE),"")`;
+  title_(sh, 'A1:K1', 'A2:K2', '🗺️ Markets — pick a country or continent',
+    'Choose a target market in the yellow cell. Every number and chart on this tab updates for that market. Same method as the Africa tab, base case.');
+
+  sh.getRange('A4:C4').setValues([['Target market (choose)', '', '← click the cell, then the small arrow, to pick a continent or one of 40 countries']]);
+  const pick = sh.getRange('B4');
+  const names = PLACES_CONTINENTS.concat(PLACES_COUNTRIES).map(p => p[0]);
+  const target = names.indexOf(saved.target) >= 0 ? saved.target : 'Africa';
+  pick.setValue(target).setBackground(COLORS.input).setFontWeight('bold').setFontSize(12)
+    .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(sh.getRange(`A${MK.FIRST}:A${MK.LAST}`), true)
+      .setAllowInvalid(false).setHelpText('Pick a continent or a country from the list.').build());
+  setName_(ss, 'TARGET', pick);
+  sh.getRange('A4').setFontWeight('bold');
+  sh.getRange('C4').setFontColor('#52606D').setFontStyle('italic');
+
+  const c = MK.CARD;
+  const card = [
+    ['Type', look(2), 'Continent, region or country'],
+    ['Continent', look(3), ''],
+    ['People 2024 (millions)', look(4), 'UN World Population Prospects 2024'],
+    ['People 2050 (millions)', look(5), 'UN medium variant'],
+    ['Share of people online, 2024', look(7), 'ITU / DataReportal'],
+    ['People online 2024 (millions)', look(8), 'People × share online'],
+    ['Income per person (USD/yr)', look(9), 'GDP per person, IMF 2024 (rounded)'],
+    ['Median age (years)', look(10), 'Half the people are younger than this'],
+    ['Affordability factor (local ÷ West income)', `=IFERROR(B${c + 6}/WEST_GDP,"")`, 'How much less people can spend in dollars'],
+    ['Western spend per internet user, all models (USD/yr)', `=${GF}H${tot}/(WEST_POP*WEST_NET)*1000`, `All ${FIRMS.length} models together (Global Firms tab)`],
+    ['Revenue potential 2024, base (USD bn/yr)', `=IFERROR(MK_SPEND*B${c + 5}*B${c + 8}*MULT_BASE/1000,"")`, 'Spend per user × people online × affordability'],
+    ['Compared with Africa', `=IFERROR(B${c + 10}/${AP}H${tot},"")`, '1.0× = the same as Africa'],
+    ['People online 2050 (millions, estimate)', `=IFERROR(B${c + 3}*(B${c + 4}+(0.95-B${c + 4})*${MK_CATCHUP}),"")`,
+      `Online share closes ${MK_CATCHUP * 100}% of the gap to 95%`],
+    ['Revenue potential 2050 at today\'s income (USD bn/yr)', `=IFERROR(MK_SPEND*B${c + 12}*B${c + 8}*MULT_BASE/1000,"")`, 'More people online, income kept at 2024 level'],
+    ['One startup at your target share: revenue 2024 (USD bn/yr)', `=IFERROR(B${c + 10}*MKT_SHARE,"")`, 'Market share from the Assumptions tab'],
+    ['One startup: company value (USD bn)', `=IFERROR(B${c + 14}*VAL_MULT,"")`, 'Revenue × valuation multiple (Assumptions)']
+  ];
+  sh.getRange(c, 1, card.length, 3).setValues(card);
+  setName_(ss, 'MK_SPEND', sh.getRange(c + 9, 2));
+  const fm = ['@', '@', '#,##0', '#,##0', '0%', '#,##0', '"$"#,##0', '0', '0.000"×"', '"$"#,##0', '"$"#,##0.0" bn"', '0.00"×"',
+    '#,##0', '"$"#,##0.0" bn"', '"$"#,##0.00" bn"', '"$"#,##0.0" bn"'];
+  fm.forEach((f, i) => { if (f !== '@') sh.getRange(c + i, 2).setNumberFormat(f); });
+  sh.getRange(c, 1, card.length, 3).setVerticalAlignment('middle').setWrap(true)
+    .setBorder(true, true, true, true, true, true, '#D0D5DB', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(c, 2, card.length, 1).setFontWeight('bold').setHorizontalAlignment('right');
+  sh.getRange(c + 10, 1, 1, 3).setBackground(COLORS.goldLight);
+  sh.getRange(c, 3, card.length, 1).setFontColor('#52606D').setFontSize(9);
+
+  // Places table: continents (and the West) first, then 40 countries
+  sh.getRange(MK.TABLE_HEAD - 1, 1).setValue('Continents compared (rows 1–6), the West, then 40 countries. Yellow cells can be edited.')
+    .setFontWeight('bold').setFontColor(COLORS.green);
+  header_(sh.getRange(MK.TABLE_HEAD, 1, 1, 11).setValues([['Place', 'Type', 'Continent', 'People 2024 (m)', 'People 2050 (m)',
+    'Growth 2024→2050', 'Share online 2024', 'Online 2024 (m)', 'Income per person (USD)', 'Median age', 'Revenue potential 2024 (USD bn, base)']]));
+  const rows = PLACES_CONTINENTS.map(p => p.slice())
+    .concat(PLACES_COUNTRIES.map(p => [p[0], 'Country', p[1], p[2], p[3], p[4], p[5], p[6]]));
+  const out = rows.map((p, i) => {
+    const r = MK.FIRST + i, sv = saved.places[p[0]];
+    const v = sv && typeof p[3] === 'number' ? [sv.p24, sv.p50, sv.net, sv.inc, sv.age] : [p[3], p[4], p[5], p[6], p[7]];
+    return [p[0], p[1], p[2], v[0], v[1], `=E${r}/D${r}-1`, v[2], `=D${r}*G${r}`, v[3], v[4],
+      `=MK_SPEND*H${r}*(I${r}/WEST_GDP)*MULT_BASE/1000`];
+  });
+  sh.getRange(MK.FIRST, 1, out.length, 11).setValues(out);
+  zebra_(sh.getRange(MK.FIRST, 1, out.length, 11));
+  sh.getRange(MK.FIRST, 1, PLACES_CONTINENTS.length, 11).setBackground(COLORS.greenLight).setFontWeight('bold');
+  const n = out.length;
+  sh.getRange(MK.FIRST, 4, n, 2).setNumberFormat('#,##0');
+  sh.getRange(MK.FIRST, 6, n, 1).setNumberFormat('+0%;-0%');
+  sh.getRange(MK.FIRST, 7, n, 1).setNumberFormat('0%');
+  sh.getRange(MK.FIRST, 8, n, 1).setNumberFormat('#,##0');
+  sh.getRange(MK.FIRST, 9, n, 1).setNumberFormat('"$"#,##0');
+  sh.getRange(MK.FIRST, 10, n, 1).setNumberFormat('0');
+  sh.getRange(MK.FIRST, 11, n, 1).setNumberFormat('"$"#,##0.0');
+  // editable inputs: countries and the 5 continents without a formula
+  [[MK.FIRST + 1, PLACES_CONTINENTS.length - 2], [MK.FIRST + PLACES_CONTINENTS.length, PLACES_COUNTRIES.length]].forEach(([r0, k]) => {
+    [4, 5, 7, 9, 10].forEach(col => sh.getRange(r0, col, k, 1).setBackground(COLORS.input));
+  });
+  sh.getRange(MK.TABLE_HEAD, 1, n + 1, 11).setBorder(true, true, true, true, true, true, '#D0D5DB', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(MK.LAST + 1, 1, 1, 11).merge()
+    .setValue('Sources: UN World Population Prospects 2024, ITU / DataReportal, IMF World Economic Outlook 2024 (rounded estimates). ' +
+      'Africa and the West link to the Assumptions tab. Continents use UN regions (Turkey, Saudi Arabia and UAE count as Asia).')
+    .setFontStyle('italic').setFontColor('#52606D').setWrap(true);
+  sh.setRowHeight(MK.LAST + 1, 34);
+
+  // Chart data (right-hand side)
+  const H = 20;   // column T
+  sh.getRange(3, H).setValue('Chart data (auto-calculated — do not edit)').setFontWeight('bold').setFontColor('#52606D');
+  sh.getRange(4, H, 1, 3).setValues([['', '=B4', 'The West']]).setFontWeight('bold').setBackground(COLORS.greyLight);
+  sh.getRange(5, H, 4, 3).setValues([
+    ['People 2024', `=N(B${c + 2})`, '=WEST_POP'], ['Online 2024', `=N(B${c + 5})`, '=WEST_POP*WEST_NET'],
+    ['People 2050', `=N(B${c + 3})`, '=WEST_POP_2050'], ['Online 2050', `=N(B${c + 12})`, '=WEST_POP_2050*WEST_NET']]);
+  chartHead_(sh, 11, H, ['Business model', 'USD bn/yr']);
+  sh.getRange(12, H).setFormula(`=ARRAYFORMULA(SORTN({${AP}A${FIRST_ROW}:A${tot - 1},${AP}D${FIRST_ROW}:D${tot - 1}*N($B$${c + 5})*N($B$${c + 8})*MULT_BASE/1000},10,0,2,FALSE))`);
+  const cont = `A${MK.FIRST}:A${MK.CONT_LAST}`;
+  chartHead_(sh, 24, H, ['Continent', '2024', '2050']);
+  sh.getRange(25, H).setFormula(`=SORT({${cont},D${MK.FIRST}:D${MK.CONT_LAST},E${MK.FIRST}:E${MK.CONT_LAST}},3,FALSE)`);
+  chartHead_(sh, 33, H, ['Continent', 'Median age']);
+  sh.getRange(34, H).setFormula(`=SORT({${cont},J${MK.FIRST}:J${MK.CONT_LAST}},2,FALSE)`);
+  chartHead_(sh, 42, H, ['Continent', 'USD bn/yr']);
+  sh.getRange(43, H).setFormula(`=SORT({${cont},K${MK.FIRST}:K${MK.CONT_LAST}},2,FALSE)`);
+  sh.getRange(5, H + 1, 50, 2).setNumberFormat('#,##0.0');
+
+  sh.setColumnWidth(1, 300); sh.setColumnWidth(2, 150); sh.setColumnWidth(3, 330);
+  for (let k = 4; k <= 11; k++) sh.setColumnWidth(k, 105);
+  sh.setColumnWidth(20, 200);
+  sh.setFrozenRows(2);
+}
+
+function chartsMarkets_(sh, credit) {
+  const src = ['UN WPP 2024', 'ITU', 'IMF'];
+  const chartRow = MK.LAST + 4;
+  chart_(sh, credit, {
+    type: Charts.ChartType.COLUMN, ranges: [sh.getRange(4, 20, 5, 3)], row: 4, col: 4, width: 560, height: 360,
+    title: 'Your target market vs the West: people & online, 2024 & 2050 (millions)', sources: [SRC_WPP, SRC_ITU],
+    note: 'Note: the target is the market picked in B4. 2050 online share is an estimate. ' + NOTE_WEST,
+    colors: [CHART.accent, CHART.blue]
+  });
+  chart_(sh, credit, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(11, 20, 11, 2)], row: 4, col: 10, width: 560, height: 360,
+    title: 'Top 10 models in your target market: revenue potential, 2024 (USD bn)', sources: ['Company reports', 'UN', 'IMF'],
+    note: 'Note: base case, market picked in B4. ' + NOTE_MODEL, colors: [CHART.teal]
+  });
+  chart_(sh, credit, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(24, 20, 7, 3)], row: chartRow, col: 1, width: 620, height: 360,
+    title: 'People by continent, 2024 vs 2050 (millions)', sources: [SRC_WPP],
+    note: 'Note: UN medium-variant projection for 2050. Sorted by 2050.', colors: [CHART.light, CHART.accent]
+  });
+  chart_(sh, credit, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(33, 20, 7, 2)], row: chartRow, col: 5, width: 560, height: 360,
+    title: 'Median age by continent, 2024 (years)', sources: [SRC_WPP],
+    note: 'Note: half of the people are younger than the median age. A low median age = a young, growing customer base.',
+    colors: [CHART.teal]
+  });
+  chart_(sh, credit, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(42, 20, 7, 2)], row: chartRow + 20, col: 1, width: 620, height: 360,
+    title: 'Tech revenue potential by continent, 2024 (USD bn, base case)', sources: src,
+    note: 'Note: what the 33 Western business models could earn on each continent, adjusted for internet use and income. ' + NOTE_MODEL,
+    colors: [CHART.accent]
+  });
+}
+
 /* ============================== CHARTS ===================================== */
 
 /** Row positions of the Dashboard chart-data blocks (shared by build and charts). */
@@ -1098,8 +1333,9 @@ function drawAllCharts_(ss) {
   chartsFirms_(ss.getSheetByName(SHEETS.FIRMS), credit);
   chartsAfrica_(ss.getSheetByName(SHEETS.AFRICA), credit);
   chartsDashboard_(ss.getSheetByName(SHEETS.DASH), credit);
+  chartsMarkets_(ss.getSheetByName(SHEETS.MARKETS), credit);
 
-  [SHEETS.POP, SHEETS.FIRMS, SHEETS.AFRICA, SHEETS.DASH].forEach(n => {
+  [SHEETS.POP, SHEETS.FIRMS, SHEETS.AFRICA, SHEETS.DASH, SHEETS.MARKETS].forEach(n => {
     const sh = ss.getSheetByName(n);
     sh.getCharts().forEach(c => sh.removeChart(c));
   });
@@ -1327,7 +1563,7 @@ function finishChart_(sh, spec, opts, peak, W, H) {
 function updateChartCredits_(ss) {
   const credit = creditName_(ss);
   let n = 0;
-  [SHEETS.POP, SHEETS.FIRMS, SHEETS.AFRICA, SHEETS.DASH].forEach(name => {
+  [SHEETS.POP, SHEETS.FIRMS, SHEETS.AFRICA, SHEETS.DASH, SHEETS.MARKETS].forEach(name => {
     const sh = ss.getSheetByName(name);
     if (!sh) return;
     sh.getCharts().forEach(c => {

@@ -51,5 +51,19 @@ The **Settings** tab holds the chart credit (default: Murdock Emisembe, max 30 c
 
 Charts stay blank while a script is running, and cells can briefly show an error such as "DIVIDE parameter 2 cannot be zero" while the Assumptions tab is being rewritten. Wait for the "Done" message.
 
+## Markets tab (country or continent)
+
+Pick a target in the yellow cell **B4**: one of 6 continents, the West, or 40 countries. The card shows people, internet users, income, median age, and what the 33 business models could earn there, compared with Africa. The table compares every continent, and the charts (target vs the West, top 10 models, people 2024 vs 2050, median age, potential by continent) update by themselves when you change the target.
+
+Potential = Western spend per internet user × people online × (local ÷ Western income) × Base multiplier. Africa and the West link to the Assumptions tab, so the Markets numbers match the Africa tab. 2050 online share is estimated as today's share plus 65% of the gap to 95%; the 2050 potential keeps income at the 2024 level.
+
+## Troubleshooting
+
+The **Read Me** tab (titled "Guide") has the full list. In short:
+- After pasting new code, **save** (Ctrl+S), reload the sheet, rebuild, and check **Settings ▸ Code version**.
+- Charts with only a title: **Chart style ▸ Simple charts** (the default from 1.8).
+- Blank charts or a DIVIDE error while "Running script" is on screen are normal; wait for "Done".
+- Anything else: **Run health check**.
+
 ## Tests
 `node africa-tech-potential/test/run-tests.js` builds the workbook three times and refreshes the charts against a strict mock of Google Sheets, evaluates the model's formulas, and checks every chart against the rules above (subtitle length and credit, axis headroom, item count, label length, legend, baseline, palette). It cannot render charts, so check how they look in Sheets.
