@@ -250,8 +250,15 @@ function renderProfile_(R) {
   sh.getRange(L.CONTENT, L.CHART_COL + 3, hd.length, 1).setNumberFormat('@');
   sh.getRange(L.CONTENT, L.CHART_COL + 3, hd.length, 3).setValues(hd);
   sh.getRange(L.CONTENT, L.CHART_COL, Math.max(cd.length, hd.length), 6).setFontColor('#999999');
-  setChartTitle_(sh, 0, 'Opportunity score by business - ' + c.name);
-  setChartTitle_(sh, 1, 'Human Development Index - ' + c.name + ' and Africa median');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, cd.length - 1, 1).setNumberFormat(CHART_FORMATS.score);
+  var yr = chartDataYear_();
+  styleChart_(sh, 0, { title: 'Opportunity score by business, ' + c.name + ', ' + yr + ' (0-100)',
+    subtitle: 'Source: this workbook\'s scores from World Bank, UNDP, FAO and UN Comtrade data. 100 = the most favourable in Africa.',
+    series: [{ color: CHART_COLORS.main }], max: chartMax_(cd.slice(1), 1, 1), horizontal: true });
+  var hy = hd.slice(1).filter(function (r) { return r[1] !== '' || r[2] !== ''; }).map(function (r) { return r[0]; });
+  styleChart_(sh, 1, { title: 'Human Development Index, ' + (hy.length ? hy[0] + '-' + hy[hy.length - 1] : '') + ': ' + c.name + ' and the Africa median',
+    subtitle: 'Source: UNDP Human Development Report. From 0 to 1; higher is better. Dashed = the middle African country.',
+    series: [{ color: CHART_COLORS.country }, { color: CHART_COLORS.world, dashed: true }], line: true });
   setNow_(sh, c.name + ' - ' + bizRows.length + ' businesses scored; best fit: ' + bizRows[0].b.short + ' (' + Math.round(bizRows[0].x.total) + '). ' +
     countData_(R, iso) + ' indicators have data. Charts are to the right of the page.');
 }
@@ -434,11 +441,14 @@ function renderRanking_(R) {
   C.blank();
   C.text('Imports come from UN Comtrade as reported by each country (newest year available). "-" = the country did not report. Suggested model: see Start_Here.', 'note');
   C.flush();
-  var cd = [['Country', b.short + ' score']];
-  list.slice(0, 15).forEach(function (c) { cd.push([c.name, R.biz[c.iso][b.id].total]); });
-  while (cd.length < 16) cd.push(['', '']);
-  sh.getRange(L.CONTENT, L.CHART_COL, 16, 2).setValues(cd).setFontColor('#999999');
-  setChartTitle_(sh, 0, 'Top 15 countries for ' + b.short.toLowerCase() + ' - ' + region);
+  var cd = [['Country', 'No risk flag', 'High risk or conflict']];
+  list.slice(0, 15).forEach(function (c) { var x = R.biz[c.iso][b.id]; cd.push(x.risk ? [c.name, '', x.total] : [c.name, x.total, '']); });
+  while (cd.length < 16) cd.push(['', '', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, 16, 3).setValues(cd).setFontColor('#999999');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 15, 2).setNumberFormat(CHART_FORMATS.score);
+  styleChart_(sh, 0, { title: 'Top 15 countries for ' + b.short.toLowerCase() + ', ' + region + ', ' + chartDataYear_() + ' (opportunity score, 0-100)',
+    subtitle: 'Source: this workbook\'s scores (need, unmet need, ability to pay, stability, ease of operating). Amber = flagged high risk or conflict.',
+    series: [{ color: CHART_COLORS.main }, { color: CHART_COLORS.country }], max: chartMax_(cd.slice(1), 1, 2), horizontal: true, stacked: true });
   setNow_(sh, b.name + ' in ' + region + ': ' + list.length + ' countries ranked. Number 1: ' + (list[0] ? list[0].name + ' (' + Math.round(R.biz[list[0].iso][b.id].total) + ')' : 'none') + '. Chart to the right.');
 }
 
@@ -586,7 +596,10 @@ function renderTrends_() {
     'No target line: this indicator has no region target (or the region figures are not downloaded yet).', 'note', 110);
   if (ind.id === 'HDI') C.text('Reading HDI: 0.80+ very high, 0.70-0.79 high, 0.55-0.69 medium, under 0.55 low. Libya fell after the 2011 war but stayed among the higher African scores; its business risk shows in the Stability pillar, not in HDI.', 'note', 110);
   C.flush(6);
-  setChartTitle_(sh, 0, ind.name + ' (' + ind.unit + ')');
+  var ty = blk.years.filter(function (y) { return cs.some(function (c) { return c && blk.byIso[c.iso] && isNum_(blk.byIso[c.iso][y]); }); });
+  styleChart_(sh, 0, { title: ind.name + ', ' + (ty.length ? ty[0] + '-' + ty[ty.length - 1] : blk.years[0] + '-' + blk.years[blk.years.length - 1]) + ' (' + ind.unit + ')',
+    subtitle: 'Source: ' + (SOURCE_NAMES[ind.src] || ind.src) + ' (' + ind.code + '). Dashed: the Africa median and the ' + reg.name + ' target.',
+    series: [{ color: CHART_COLORS.country }, { color: CHART_COLORS.main }, { color: CHART_COLORS.africa }, { color: CHART_COLORS.world, dashed: true }, { color: CHART_COLORS.soft, dashed: true }], line: true });
   setNow_(sh, ind.name + ' for ' + cs.filter(function (c) { return c; }).map(function (c) { return c.name; }).join(', ') + ' - ' + found + ' values found. Chart to the right of the table.',
     found > 0 ? true : false);
 }

@@ -635,7 +635,7 @@ function renderLadder_() {
   C.blank();
   var ladders = lad ? [lad] : LADDERS;
   C.text('B. ' + (lad ? 'THE ' + lad.name.toUpperCase() + ' LADDER, STEP BY STEP' : 'ALL ' + LADDERS.length + ' LADDERS IN ONE LINE EACH') + ' (' + (c ? c.name + ', ' : '') + 'Africa and the world)', 'h2');
-  var chart = [['Step', 'World price per kg', (c ? c.name : 'Country') + ' price per kg']];
+  var chart = [['Step', 'World', c ? c.name : 'Country']], chartYear = null, chartYearC = null;
   ladders.forEach(function (l) {
     var za = ladderSummary_(LD, l, null), zc = c ? ladderSummary_(LD, l, c.iso) : null;
     if (!za) { C.text(l.name + ': no export figures.', 'note'); return; }
@@ -654,6 +654,7 @@ function renderLadder_() {
       C.style(i === 0 ? 'amber' : (i === za.steps.length - 1 ? 'green' : 'grey'), r, 1);
       chart.push([s.name, isNum_(o.wp) ? round_(o.wp, 2) : '', oc && isNum_(oc.cp) ? round_(oc.cp, 2) : '']);
     });
+    if (lad) { chartYear = za.year; chartYearC = zc ? zc.year : null; }
     if (zc && zc.year !== za.year) C.text(c.name + ' figures are for ' + zc.year + ' (its newest year); Africa and the world are for ' + za.year + '.', 'note');
     C.text('Note: ' + l.note, 'note', 130);
   });
@@ -701,7 +702,11 @@ function renderLadder_() {
 
   while (chart.length < 6) chart.push(['', '', '']);
   sh.getRange(L.CONTENT, L.CHART_COL, 6, 3).setValues(chart.slice(0, 6)).setFontColor('#999999');
-  setChartTitle_(sh, 0, lad ? lad.name + ': price per kg at each step (world and ' + (c ? c.name : 'country') + ')' : 'Choose a product to see its price ladder');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 5, 2).setNumberFormat(CHART_FORMATS.usd2);
+  styleChart_(sh, 0, { title: lad ? lad.name + ': price per kg at each step, ' + (chartYear || '') + ' (US$ per kg)' : 'Choose one product at the top to see its price ladder',
+    subtitle: lad ? 'Source: UN Comtrade exports (value / weight). World = all exporting countries; ' + (c ? c.name : 'the country') + ' = its own exports' +
+      (chartYearC && chartYearC !== chartYear ? ' (' + chartYearC + ')' : '') + '. Steps run from raw to finished.' : '',
+    series: [{ color: CHART_COLORS.world }, { color: CHART_COLORS.country }], max: chartMax_(chart.slice(1), 1, 2) });
   var first = cz[0];
   setNow_(sh, (c ? c.name : 'no country') + (lad ? ', ' + lad.name : ', all products') + '. ' +
     (first && isNum_(first.extra) && first.extra > 0 ? 'Biggest value lost: ' + first.l.name + ' (' + money_(first.extra) + ' a year one step up).' : '') + ' Chart to the right of the page.');

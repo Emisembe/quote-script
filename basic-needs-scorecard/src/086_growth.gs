@@ -371,11 +371,15 @@ function renderGrowth_() {
   C.flush();
 
   // chart data: the top 20
-  var cd = [['Country', 'Growth % (' + m.short + ')']];
-  R.list.slice(0, 20).forEach(function (z) { cd.push([z.row.name, round_(z.v, 1)]); });
-  while (cd.length < 21) cd.push(['', '']);
-  sh.getRange(L.CONTENT, L.CHART_COL, cd.length, 2).setValues(cd).setFontColor('#999999');
-  setChartTitle_(sh, 0, 'Fastest-growing economies: ' + m.short);
+  var cd = [['Country', 'Africa', 'Rest of the world']];
+  R.list.slice(0, 20).forEach(function (z) { var v = round_(z.v, 1); cd.push(z.row.africa ? [z.row.name, v, ''] : [z.row.name, '', v]); });
+  while (cd.length < 21) cd.push(['', '', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, cd.length, 3).setValues(cd).setFontColor('#999999');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 20, 2).setNumberFormat(CHART_FORMATS.pct);
+  var gy = R.list.length ? R.list[0].years : '', fc = /^(NOW|NEXT|FUT5)$/.test(m.id), avg = /^(AVG5|FUT5)$/.test(m.id);
+  styleChart_(sh, 0, { title: 'Fastest-growing economies, ' + gy + (fc ? ' (IMF forecast)' : '') + ': real GDP growth' + (avg ? ', average a year' : '') + ' (%)',
+    subtitle: 'Source: ' + (m.id === 'WB' ? 'World Bank World Development Indicators' : 'IMF World Economic Outlook (DataMapper)') + '. Teal = African countries.',
+    series: [{ color: CHART_COLORS.africa }, { color: CHART_COLORS.world }], max: chartMax_(cd.slice(1), 1, 2), horizontal: true, stacked: true });
   setNow_(sh, 'ranked by ' + m.short + '. ' + top20 + ' of the world\'s 20 fastest-growing economies are African.' +
     (c ? ' ' + c.name + ': ' + (R.byIso[c.iso] ? 'rank ' + R.byIso[c.iso].rank + ' of ' + R.n + '.' : 'no figure for this measure.') : '') + ' Chart to the right of the page.');
 }

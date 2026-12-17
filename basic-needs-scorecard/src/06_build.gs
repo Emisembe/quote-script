@@ -188,7 +188,8 @@ function buildPickers_(sh, fresh) {
 
 // ---------- Charts (created once; pages update their data and titles) ----------
 function chartTitleOptions_(b, title) {
-  return b.setOption('title', title).setOption('titleTextStyle', COLORS.chartTitle).setOption('legend', { position: 'bottom' });
+  return b.setOption('title', title).setOption('titleTextStyle', COLORS.chartTitle).setOption('legend', { position: 'top' })
+    .setOption('colors', [CHART_COLORS.main, CHART_COLORS.country, CHART_COLORS.africa, CHART_COLORS.world, CHART_COLORS.soft]);
 }
 function buildCharts_() {
   var years = dataYears_().length;
@@ -197,7 +198,7 @@ function buildCharts_() {
   p.insertChart(chartTitleOptions_(p.newChart().setChartType(Charts.ChartType.BAR)
     .addRange(p.getRange(L.CONTENT, L.CHART_COL, BUSINESSES.length + 1, 2)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 320)
-    .setOption('hAxis', { minValue: 0, maxValue: 100 }), 'Opportunity score by business').build());
+    , 'Opportunity score by business').build());
   p.insertChart(chartTitleOptions_(p.newChart().setChartType(Charts.ChartType.LINE)
     .addRange(p.getRange(L.CONTENT, L.CHART_COL + 3, years + 1, 3)).setNumHeaders(1)
     .setPosition(L.CONTENT + 17, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 320), 'Human Development Index over time').build());
@@ -205,43 +206,39 @@ function buildCharts_() {
   var r = sh_(T.RANK);
   r.getCharts().forEach(function (c) { r.removeChart(c); });
   r.insertChart(chartTitleOptions_(r.newChart().setChartType(Charts.ChartType.BAR)
-    .addRange(r.getRange(L.CONTENT, L.CHART_COL, 16, 2)).setNumHeaders(1)
+    .addRange(r.getRange(L.CONTENT, L.CHART_COL, 16, 3)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 480)
-    .setOption('hAxis', { minValue: 0, maxValue: 100 }), 'Top 15 countries').build());
+    .setOption('isStacked', true), 'Top 15 countries').build());
 
   var g = sh_(T.GROWTH);
   g.getCharts().forEach(function (c) { g.removeChart(c); });
   g.insertChart(chartTitleOptions_(g.newChart().setChartType(Charts.ChartType.BAR)
-    .addRange(g.getRange(L.CONTENT, L.CHART_COL, 21, 2)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 520), 'Fastest-growing economies').build());
+    .addRange(g.getRange(L.CONTENT, L.CHART_COL, 21, 3)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 520).setOption('isStacked', true), 'Fastest-growing economies').build());
 
   var v = sh_(T.LADDER);
   v.getCharts().forEach(function (c) { v.removeChart(c); });
   v.insertChart(chartTitleOptions_(v.newChart().setChartType(Charts.ChartType.COLUMN)
     .addRange(v.getRange(L.CONTENT, L.CHART_COL, 6, 3)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
-    .setOption('vAxis', { title: 'US$ per kg', minValue: 0 }), 'Price per kg at each step').build());
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380), 'Price per kg at each step').build());
 
   var ca = sh_(T.CARS);
   ca.getCharts().forEach(function (c) { ca.removeChart(c); });
   ca.insertChart(chartTitleOptions_(ca.newChart().setChartType(Charts.ChartType.BAR)
     .addRange(ca.getRange(L.CONTENT, L.CHART_COL, 11, 3)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 420).setOption('isStacked', true)
-    .setOption('hAxis', { title: 'US$ million', minValue: 0 }), 'Where the cars come from').build());
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 420).setOption('isStacked', true), 'Where the cars come from').build());
 
   var sk = sh_(T.SKILLS);
   sk.getCharts().forEach(function (c) { sk.removeChart(c); });
   sk.insertChart(chartTitleOptions_(sk.newChart().setChartType(Charts.ChartType.COLUMN)
     .addRange(sk.getRange(L.CONTENT, L.CHART_COL, 6, 4)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
-    .setOption('vAxis', { title: '%', minValue: 0 }), 'Skills and industry').build());
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380), 'Skills and industry').build());
 
   var id = sh_(T.IDEAS);
   id.getCharts().forEach(function (c) { id.removeChart(c); });
   id.insertChart(chartTitleOptions_(id.newChart().setChartType(Charts.ChartType.BAR)
     .addRange(id.getRange(L.CONTENT, L.CHART_COL, IDEA_CHART + 1, 2)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 440)
-    .setOption('hAxis', { title: 'US$ million a year', minValue: 0 }), 'Biggest ideas').build());
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 440), 'Biggest ideas').build());
 
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });
@@ -250,12 +247,71 @@ function buildCharts_() {
     .setPosition(L.CONTENT, 7, 0, 0).setOption('width', 760).setOption('height', 440), 'Trend').build());
 }
 
-/** Changes a chart title (and keeps the rest). */
-function setChartTitle_(sh, index, title) {
+// ---------- One look for every chart ----------
+// Muted, colour-blind-friendly colours. Amber is the accent: the chosen country, or the point to notice.
+var CHART_COLORS = { main: '#3B6EA5', country: '#D9962B', africa: '#2A9D8F', world: '#7A8794', soft: '#B8C2CC', grid: '#EEEEEE', text: '#333333', sub: '#666666' };
+var CHART_FORMATS = { pct: '0.0"%"', usd2: '$0.00', usdm: '$#,##0.0"m"', score: '0', dec3: '0.000' };
+var SOURCE_NAMES = { WB: 'World Bank', WGI: 'World Bank governance indicators', OWID: 'Our World in Data', FAO: 'FAO food balance sheets',
+  CT: 'UN Comtrade', CALC: 'calculated from World Bank data', REF: 'Country_Reference tab' };
+
+/** The top of the value axis: the biggest value plus room for the labels, rounded. */
+function niceMax_(v) {
+  if (!(v > 0)) return 1;
+  var t = v * 1.15, p = Math.pow(10, Math.floor(Math.log(t) / Math.LN10));
+  return Math.ceil(t / p * 5) / 5 * p;
+}
+/** "2026" (the year of the last download), or "sample data". */
+function chartDataYear_() {
+  if (dataMode_() === 'SAMPLE') return 'SAMPLE data';
+  var t = props_().getProperty('LAST_DOWNLOAD_TEXT') || '';
+  return /^\d{4}/.test(t) ? t.slice(0, 4) : String(thisYear_());
+}
+/** Biggest value in some rows of chart data (columns from..to; stacked = add the columns of a row). */
+function chartMax_(rows, from, to, stacked) {
+  var m = 0;
+  rows.forEach(function (r) {
+    var sum = 0;
+    for (var i = from; i <= to; i++) { var v = Number(r[i]); if (isNum_(r[i]) && isFinite(v)) { sum = stacked ? sum + v : v; if (!stacked) m = Math.max(m, v); } }
+    if (stacked) m = Math.max(m, sum);
+  });
+  return m;
+}
+/**
+ * Styles a chart (index on the sheet) after its data is written.
+ * s = { title, subtitle, series: [{ color, dashed }], max, horizontal, line, stacked }
+ * (stacked bars that hold one value per row, as Africa or the rest of the world, line up as one bar each)
+ * Bar and column charts: a value label at the end of each bar, no gridlines, the value axis from 0 to just above
+ * the biggest bar. Line charts: no labels (they would cover the lines), soft gridlines. One series: no legend.
+ */
+function styleChart_(sh, index, s) {
   var charts = sh.getCharts();
   if (!charts[index]) return;
-  sh.updateChart(charts[index].modify().setOption('title', title).build());
+  var b = charts[index].modify();
+  b.setOption('title', s.title).setOption('titleTextStyle', COLORS.chartTitle)
+    .setOption('subtitle', s.subtitle || '').setOption('subtitleTextStyle', { color: CHART_COLORS.sub, fontSize: 11, italic: false });
+  b.setOption('legend', s.series.length > 1 ? { position: 'top', alignment: 'start', textStyle: { color: CHART_COLORS.text, fontSize: 11 } } : { position: 'none' });
+  var series = {};
+  s.series.forEach(function (x, i) {
+    var o = { color: x.color };
+    if (s.line) { o.lineWidth = x.dashed ? 2 : 3; if (x.dashed) o.lineDashStyle = [6, 4]; o.pointSize = 0; }
+    else if (s.stacked) {
+      // Sheets offers no label outside a stacked bar: put it inside, in a colour that reads on the bar
+      o.dataLabel = 'value'; o.dataLabelPlacement = 'insideEnd';
+      o.textStyle = { color: x.color === CHART_COLORS.country || x.color === CHART_COLORS.soft ? '#1A1A1A' : '#FFFFFF', fontSize: 10, bold: true };
+    } else { o.dataLabel = 'value'; o.dataLabelPlacement = 'outsideEnd'; o.textStyle = { color: CHART_COLORS.text, fontSize: 10 }; }
+    series[i] = o;
+  });
+  b.setOption('series', series).setOption('colors', s.series.map(function (x) { return x.color; }));
+  var text = { color: CHART_COLORS.text, fontSize: 11 };
+  var val = s.line ? { gridlines: { color: CHART_COLORS.grid, count: 5 }, minorGridlines: { count: 0 }, textStyle: text, baselineColor: '#CCCCCC' } :
+    { gridlines: { count: 0 }, minorGridlines: { count: 0 }, textPosition: 'none', baselineColor: '#BBBBBB', viewWindow: { min: 0, max: niceMax_(s.max) } };
+  var cat = { textStyle: text, gridlines: { count: 0 }, minorGridlines: { count: 0 } };
+  if (s.line) cat.baselineColor = '#CCCCCC';
+  b.setOption(s.horizontal ? 'hAxis' : 'vAxis', val).setOption(s.horizontal ? 'vAxis' : 'hAxis', cat);
+  b.setOption('isStacked', !!s.stacked).setOption('backgroundColor', '#FFFFFF');
+  sh.updateChart(b.build());
 }
+
 
 // ---------- Settings, Reference, Log ----------
 function buildSettings_(sh, fresh) {

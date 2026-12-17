@@ -2709,7 +2709,8 @@ function buildPickers_(sh, fresh) {
 
 // ---------- Charts (created once; pages update their data and titles) ----------
 function chartTitleOptions_(b, title) {
-  return b.setOption('title', title).setOption('titleTextStyle', COLORS.chartTitle).setOption('legend', { position: 'bottom' });
+  return b.setOption('title', title).setOption('titleTextStyle', COLORS.chartTitle).setOption('legend', { position: 'top' })
+    .setOption('colors', [CHART_COLORS.main, CHART_COLORS.country, CHART_COLORS.africa, CHART_COLORS.world, CHART_COLORS.soft]);
 }
 function buildCharts_() {
   var years = dataYears_().length;
@@ -2718,7 +2719,7 @@ function buildCharts_() {
   p.insertChart(chartTitleOptions_(p.newChart().setChartType(Charts.ChartType.BAR)
     .addRange(p.getRange(L.CONTENT, L.CHART_COL, BUSINESSES.length + 1, 2)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 320)
-    .setOption('hAxis', { minValue: 0, maxValue: 100 }), 'Opportunity score by business').build());
+    , 'Opportunity score by business').build());
   p.insertChart(chartTitleOptions_(p.newChart().setChartType(Charts.ChartType.LINE)
     .addRange(p.getRange(L.CONTENT, L.CHART_COL + 3, years + 1, 3)).setNumHeaders(1)
     .setPosition(L.CONTENT + 17, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 320), 'Human Development Index over time').build());
@@ -2726,43 +2727,39 @@ function buildCharts_() {
   var r = sh_(T.RANK);
   r.getCharts().forEach(function (c) { r.removeChart(c); });
   r.insertChart(chartTitleOptions_(r.newChart().setChartType(Charts.ChartType.BAR)
-    .addRange(r.getRange(L.CONTENT, L.CHART_COL, 16, 2)).setNumHeaders(1)
+    .addRange(r.getRange(L.CONTENT, L.CHART_COL, 16, 3)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 480)
-    .setOption('hAxis', { minValue: 0, maxValue: 100 }), 'Top 15 countries').build());
+    .setOption('isStacked', true), 'Top 15 countries').build());
 
   var g = sh_(T.GROWTH);
   g.getCharts().forEach(function (c) { g.removeChart(c); });
   g.insertChart(chartTitleOptions_(g.newChart().setChartType(Charts.ChartType.BAR)
-    .addRange(g.getRange(L.CONTENT, L.CHART_COL, 21, 2)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 520), 'Fastest-growing economies').build());
+    .addRange(g.getRange(L.CONTENT, L.CHART_COL, 21, 3)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 520).setOption('isStacked', true), 'Fastest-growing economies').build());
 
   var v = sh_(T.LADDER);
   v.getCharts().forEach(function (c) { v.removeChart(c); });
   v.insertChart(chartTitleOptions_(v.newChart().setChartType(Charts.ChartType.COLUMN)
     .addRange(v.getRange(L.CONTENT, L.CHART_COL, 6, 3)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
-    .setOption('vAxis', { title: 'US$ per kg', minValue: 0 }), 'Price per kg at each step').build());
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380), 'Price per kg at each step').build());
 
   var ca = sh_(T.CARS);
   ca.getCharts().forEach(function (c) { ca.removeChart(c); });
   ca.insertChart(chartTitleOptions_(ca.newChart().setChartType(Charts.ChartType.BAR)
     .addRange(ca.getRange(L.CONTENT, L.CHART_COL, 11, 3)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 420).setOption('isStacked', true)
-    .setOption('hAxis', { title: 'US$ million', minValue: 0 }), 'Where the cars come from').build());
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 420).setOption('isStacked', true), 'Where the cars come from').build());
 
   var sk = sh_(T.SKILLS);
   sk.getCharts().forEach(function (c) { sk.removeChart(c); });
   sk.insertChart(chartTitleOptions_(sk.newChart().setChartType(Charts.ChartType.COLUMN)
     .addRange(sk.getRange(L.CONTENT, L.CHART_COL, 6, 4)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
-    .setOption('vAxis', { title: '%', minValue: 0 }), 'Skills and industry').build());
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380), 'Skills and industry').build());
 
   var id = sh_(T.IDEAS);
   id.getCharts().forEach(function (c) { id.removeChart(c); });
   id.insertChart(chartTitleOptions_(id.newChart().setChartType(Charts.ChartType.BAR)
     .addRange(id.getRange(L.CONTENT, L.CHART_COL, IDEA_CHART + 1, 2)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 440)
-    .setOption('hAxis', { title: 'US$ million a year', minValue: 0 }), 'Biggest ideas').build());
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 440), 'Biggest ideas').build());
 
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });
@@ -2771,12 +2768,71 @@ function buildCharts_() {
     .setPosition(L.CONTENT, 7, 0, 0).setOption('width', 760).setOption('height', 440), 'Trend').build());
 }
 
-/** Changes a chart title (and keeps the rest). */
-function setChartTitle_(sh, index, title) {
+// ---------- One look for every chart ----------
+// Muted, colour-blind-friendly colours. Amber is the accent: the chosen country, or the point to notice.
+var CHART_COLORS = { main: '#3B6EA5', country: '#D9962B', africa: '#2A9D8F', world: '#7A8794', soft: '#B8C2CC', grid: '#EEEEEE', text: '#333333', sub: '#666666' };
+var CHART_FORMATS = { pct: '0.0"%"', usd2: '$0.00', usdm: '$#,##0.0"m"', score: '0', dec3: '0.000' };
+var SOURCE_NAMES = { WB: 'World Bank', WGI: 'World Bank governance indicators', OWID: 'Our World in Data', FAO: 'FAO food balance sheets',
+  CT: 'UN Comtrade', CALC: 'calculated from World Bank data', REF: 'Country_Reference tab' };
+
+/** The top of the value axis: the biggest value plus room for the labels, rounded. */
+function niceMax_(v) {
+  if (!(v > 0)) return 1;
+  var t = v * 1.15, p = Math.pow(10, Math.floor(Math.log(t) / Math.LN10));
+  return Math.ceil(t / p * 5) / 5 * p;
+}
+/** "2026" (the year of the last download), or "sample data". */
+function chartDataYear_() {
+  if (dataMode_() === 'SAMPLE') return 'SAMPLE data';
+  var t = props_().getProperty('LAST_DOWNLOAD_TEXT') || '';
+  return /^\d{4}/.test(t) ? t.slice(0, 4) : String(thisYear_());
+}
+/** Biggest value in some rows of chart data (columns from..to; stacked = add the columns of a row). */
+function chartMax_(rows, from, to, stacked) {
+  var m = 0;
+  rows.forEach(function (r) {
+    var sum = 0;
+    for (var i = from; i <= to; i++) { var v = Number(r[i]); if (isNum_(r[i]) && isFinite(v)) { sum = stacked ? sum + v : v; if (!stacked) m = Math.max(m, v); } }
+    if (stacked) m = Math.max(m, sum);
+  });
+  return m;
+}
+/**
+ * Styles a chart (index on the sheet) after its data is written.
+ * s = { title, subtitle, series: [{ color, dashed }], max, horizontal, line, stacked }
+ * (stacked bars that hold one value per row, as Africa or the rest of the world, line up as one bar each)
+ * Bar and column charts: a value label at the end of each bar, no gridlines, the value axis from 0 to just above
+ * the biggest bar. Line charts: no labels (they would cover the lines), soft gridlines. One series: no legend.
+ */
+function styleChart_(sh, index, s) {
   var charts = sh.getCharts();
   if (!charts[index]) return;
-  sh.updateChart(charts[index].modify().setOption('title', title).build());
+  var b = charts[index].modify();
+  b.setOption('title', s.title).setOption('titleTextStyle', COLORS.chartTitle)
+    .setOption('subtitle', s.subtitle || '').setOption('subtitleTextStyle', { color: CHART_COLORS.sub, fontSize: 11, italic: false });
+  b.setOption('legend', s.series.length > 1 ? { position: 'top', alignment: 'start', textStyle: { color: CHART_COLORS.text, fontSize: 11 } } : { position: 'none' });
+  var series = {};
+  s.series.forEach(function (x, i) {
+    var o = { color: x.color };
+    if (s.line) { o.lineWidth = x.dashed ? 2 : 3; if (x.dashed) o.lineDashStyle = [6, 4]; o.pointSize = 0; }
+    else if (s.stacked) {
+      // Sheets offers no label outside a stacked bar: put it inside, in a colour that reads on the bar
+      o.dataLabel = 'value'; o.dataLabelPlacement = 'insideEnd';
+      o.textStyle = { color: x.color === CHART_COLORS.country || x.color === CHART_COLORS.soft ? '#1A1A1A' : '#FFFFFF', fontSize: 10, bold: true };
+    } else { o.dataLabel = 'value'; o.dataLabelPlacement = 'outsideEnd'; o.textStyle = { color: CHART_COLORS.text, fontSize: 10 }; }
+    series[i] = o;
+  });
+  b.setOption('series', series).setOption('colors', s.series.map(function (x) { return x.color; }));
+  var text = { color: CHART_COLORS.text, fontSize: 11 };
+  var val = s.line ? { gridlines: { color: CHART_COLORS.grid, count: 5 }, minorGridlines: { count: 0 }, textStyle: text, baselineColor: '#CCCCCC' } :
+    { gridlines: { count: 0 }, minorGridlines: { count: 0 }, textPosition: 'none', baselineColor: '#BBBBBB', viewWindow: { min: 0, max: niceMax_(s.max) } };
+  var cat = { textStyle: text, gridlines: { count: 0 }, minorGridlines: { count: 0 } };
+  if (s.line) cat.baselineColor = '#CCCCCC';
+  b.setOption(s.horizontal ? 'hAxis' : 'vAxis', val).setOption(s.horizontal ? 'vAxis' : 'hAxis', cat);
+  b.setOption('isStacked', !!s.stacked).setOption('backgroundColor', '#FFFFFF');
+  sh.updateChart(b.build());
 }
+
 
 // ---------- Settings, Reference, Log ----------
 function buildSettings_(sh, fresh) {
@@ -3735,11 +3791,15 @@ function renderGrowth_() {
   C.flush();
 
   // chart data: the top 20
-  var cd = [['Country', 'Growth % (' + m.short + ')']];
-  R.list.slice(0, 20).forEach(function (z) { cd.push([z.row.name, round_(z.v, 1)]); });
-  while (cd.length < 21) cd.push(['', '']);
-  sh.getRange(L.CONTENT, L.CHART_COL, cd.length, 2).setValues(cd).setFontColor('#999999');
-  setChartTitle_(sh, 0, 'Fastest-growing economies: ' + m.short);
+  var cd = [['Country', 'Africa', 'Rest of the world']];
+  R.list.slice(0, 20).forEach(function (z) { var v = round_(z.v, 1); cd.push(z.row.africa ? [z.row.name, v, ''] : [z.row.name, '', v]); });
+  while (cd.length < 21) cd.push(['', '', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, cd.length, 3).setValues(cd).setFontColor('#999999');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 20, 2).setNumberFormat(CHART_FORMATS.pct);
+  var gy = R.list.length ? R.list[0].years : '', fc = /^(NOW|NEXT|FUT5)$/.test(m.id), avg = /^(AVG5|FUT5)$/.test(m.id);
+  styleChart_(sh, 0, { title: 'Fastest-growing economies, ' + gy + (fc ? ' (IMF forecast)' : '') + ': real GDP growth' + (avg ? ', average a year' : '') + ' (%)',
+    subtitle: 'Source: ' + (m.id === 'WB' ? 'World Bank World Development Indicators' : 'IMF World Economic Outlook (DataMapper)') + '. Teal = African countries.',
+    series: [{ color: CHART_COLORS.africa }, { color: CHART_COLORS.world }], max: chartMax_(cd.slice(1), 1, 2), horizontal: true, stacked: true });
   setNow_(sh, 'ranked by ' + m.short + '. ' + top20 + ' of the world\'s 20 fastest-growing economies are African.' +
     (c ? ' ' + c.name + ': ' + (R.byIso[c.iso] ? 'rank ' + R.byIso[c.iso].rank + ' of ' + R.n + '.' : 'no figure for this measure.') : '') + ' Chart to the right of the page.');
 }
@@ -4393,7 +4453,7 @@ function renderLadder_() {
   C.blank();
   var ladders = lad ? [lad] : LADDERS;
   C.text('B. ' + (lad ? 'THE ' + lad.name.toUpperCase() + ' LADDER, STEP BY STEP' : 'ALL ' + LADDERS.length + ' LADDERS IN ONE LINE EACH') + ' (' + (c ? c.name + ', ' : '') + 'Africa and the world)', 'h2');
-  var chart = [['Step', 'World price per kg', (c ? c.name : 'Country') + ' price per kg']];
+  var chart = [['Step', 'World', c ? c.name : 'Country']], chartYear = null, chartYearC = null;
   ladders.forEach(function (l) {
     var za = ladderSummary_(LD, l, null), zc = c ? ladderSummary_(LD, l, c.iso) : null;
     if (!za) { C.text(l.name + ': no export figures.', 'note'); return; }
@@ -4412,6 +4472,7 @@ function renderLadder_() {
       C.style(i === 0 ? 'amber' : (i === za.steps.length - 1 ? 'green' : 'grey'), r, 1);
       chart.push([s.name, isNum_(o.wp) ? round_(o.wp, 2) : '', oc && isNum_(oc.cp) ? round_(oc.cp, 2) : '']);
     });
+    if (lad) { chartYear = za.year; chartYearC = zc ? zc.year : null; }
     if (zc && zc.year !== za.year) C.text(c.name + ' figures are for ' + zc.year + ' (its newest year); Africa and the world are for ' + za.year + '.', 'note');
     C.text('Note: ' + l.note, 'note', 130);
   });
@@ -4459,7 +4520,11 @@ function renderLadder_() {
 
   while (chart.length < 6) chart.push(['', '', '']);
   sh.getRange(L.CONTENT, L.CHART_COL, 6, 3).setValues(chart.slice(0, 6)).setFontColor('#999999');
-  setChartTitle_(sh, 0, lad ? lad.name + ': price per kg at each step (world and ' + (c ? c.name : 'country') + ')' : 'Choose a product to see its price ladder');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 5, 2).setNumberFormat(CHART_FORMATS.usd2);
+  styleChart_(sh, 0, { title: lad ? lad.name + ': price per kg at each step, ' + (chartYear || '') + ' (US$ per kg)' : 'Choose one product at the top to see its price ladder',
+    subtitle: lad ? 'Source: UN Comtrade exports (value / weight). World = all exporting countries; ' + (c ? c.name : 'the country') + ' = its own exports' +
+      (chartYearC && chartYearC !== chartYear ? ' (' + chartYearC + ')' : '') + '. Steps run from raw to finished.' : '',
+    series: [{ color: CHART_COLORS.world }, { color: CHART_COLORS.country }], max: chartMax_(chart.slice(1), 1, 2) });
   var first = cz[0];
   setNow_(sh, (c ? c.name : 'no country') + (lad ? ', ' + lad.name : ', all products') + '. ' +
     (first && isNum_(first.extra) && first.extra > 0 ? 'Biggest value lost: ' + first.l.name + ' (' + money_(first.extra) + ' a year one step up).' : '') + ' Chart to the right of the page.');
@@ -5139,11 +5204,15 @@ function renderCars_() {
   C.flush();
 
   // chart: the 10 biggest sellers to the chosen country, likely used and likely new
-  var cd = [['Seller', 'Likely used (US$ m)', 'Likely new or unknown (US$ m)']];
-  if (z) z.partners.slice(0, 10).forEach(function (p) { cd.push([p.name, p.used === true ? round_(p.v / 1e6, 1) : 0, p.used === true ? 0 : round_(p.v / 1e6, 1)]); });
+  var cd = [['Seller', 'Likely used', 'Likely new or unknown']];
+  if (z) z.partners.slice(0, 10).forEach(function (p) { var v = round_(p.v / 1e6, 1); cd.push([p.name, p.used === true ? v : '', p.used === true ? '' : v]); });
   while (cd.length < 11) cd.push(['', '', '']);
   sh.getRange(L.CONTENT, L.CHART_COL, cd.length, 3).setValues(cd).setFontColor('#999999');
-  setChartTitle_(sh, 0, 'Where ' + (c ? c.name : 'the country') + '\'s cars come from (US$ million)');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 10, 2).setNumberFormat(CHART_FORMATS.usdm);
+  var cn = c ? c.name : 'the country';
+  styleChart_(sh, 0, { title: 'Where ' + cn + '\'s cars came from, ' + (z ? z.year : '') + ' (US$ million)',
+    subtitle: 'Source: UN Comtrade, passenger cars (HS 8703), as reported by ' + (z && z.mirror ? 'the selling countries' : cn) + '. Amber = likely used (under half the seller\'s usual price per car).',
+    series: [{ color: CHART_COLORS.country }, { color: CHART_COLORS.main }], max: chartMax_(cd.slice(1), 1, 2, true), horizontal: true, stacked: true });
   setNow_(sh, c ? c.name + ': ' + (z ? carNumText_(z.n, z.est) + ' cars for ' + money_(z.v) + ' in ' + z.year + ', ' + (isNum_(z.usedNShare) ? Math.round(z.usedNShare) + '% likely used' : 'new or used unknown') + '.' : 'no car figures.') +
     ' Africa: ' + money_(A.v) + ' of cars. Chart to the right of the page.' : 'choose a country.');
 }
@@ -5382,14 +5451,17 @@ function renderSkills_() {
   C.text('A. ' + (c ? c.name.toUpperCase() : 'THE COUNTRY') + ' COMPARED WITH AFRICA AND ' + reg.name.toUpperCase(), 'h2');
   var h = C.line(['Figure', (c ? c.name : 'Country'), 'Year', 'Middle African country (median)', reg.name + ' (median)', 'Best in Africa', 'What it tells you']);
   C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 7, 1, L.WIDTH - 6); C.height(h, 48);
-  var chart = [['Figure', c ? c.name : 'Country', 'Africa (median)', reg.name + ' (median)']];
+  var chart = [['Figure', c ? c.name : 'Country', 'Africa', reg.name]], chartYears = [];
   SKILLS_WB.forEach(function (w) {
     var e = x && x.v[w.k], am = skillsMedian_(SK, w.k, isAf), rm = skillsMedian_(SK, w.k, inReg);
     var best = SK.list.filter(function (q) { return q.africa && q.v[w.k]; }).sort(function (a, b) { return b.v[w.k].v - a.v[w.k].v; })[0];
     var r = C.line([w.name, e ? skillsVal_(w, e.v) : '-', e ? String(e.y) : '-', skillsVal_(w, am), skillsVal_(w, rm), best ? best.name + ' ' + skillsVal_(w, best.v[w.k].v) : '-', w.means]);
     C.merge(r, 7, 1, L.WIDTH - 6); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 48); C.fmt('text', r, 2, 1, 5);
     if (e) C.style(isNum_(rm) && e.v >= rm ? 'green' : (isNum_(am) && e.v >= am ? 'amber' : 'red'), r, 2);
-    if (SKILLS_CHART.indexOf(w.k) >= 0) chart.push([w.name.replace(/ \(.*$/, ''), e ? round_(e.v, 1) : 0, isNum_(am) ? round_(am, 1) : 0, isNum_(rm) ? round_(rm, 1) : 0]);
+    if (SKILLS_CHART.indexOf(w.k) >= 0) {
+      chart.push([w.name.replace(/ \(.*$/, ''), e ? round_(e.v, 1) : '', isNum_(am) ? round_(am, 1) : '', isNum_(rm) ? round_(rm, 1) : '']);
+      if (e) chartYears.push(Number(e.y));
+    }
   });
   var lp = c ? ladderProcessedShare_(c.iso) : null, la = ladderProcessedShare_(null);
   if (lp || la) {
@@ -5452,7 +5524,12 @@ function renderSkills_() {
 
   while (chart.length < 6) chart.push(['', '', '', '']);
   sh.getRange(L.CONTENT, L.CHART_COL, 6, 4).setValues(chart.slice(0, 6)).setFontColor('#999999');
-  setChartTitle_(sh, 0, (c ? c.name : 'Country') + ' compared with Africa and ' + reg.name + ' (%)');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 5, 3).setNumberFormat(CHART_FORMATS.pct);
+  chartYears.sort();
+  var yrs = chartYears.length ? (chartYears[0] === chartYears[chartYears.length - 1] ? String(chartYears[0]) : chartYears[0] + '-' + chartYears[chartYears.length - 1]) : 'newest year';
+  styleChart_(sh, 0, { title: (c ? c.name : 'Country') + ' compared with Africa and ' + reg.name + ', ' + yrs + ' (%)',
+    subtitle: 'Source: World Bank World Development Indicators (from UNIDO, UNESCO and the ILO), newest figure of each country. Africa and ' + reg.name + ' = the middle country (median).',
+    series: [{ color: CHART_COLORS.country }, { color: CHART_COLORS.africa }, { color: CHART_COLORS.world }], max: chartMax_(chart.slice(1), 1, 3) });
   setNow_(sh, (c ? c.name + ': manufacturing ' + (me ? skillsVal_(mf, me.v) + ' of the economy' : 'not reported') : 'choose a country') + ', compared with ' + reg.name + '. ' +
     MK.length + ' African countries export cars or car parts. Chart to the right of the page.');
 }
@@ -5769,7 +5846,10 @@ function renderIdeas_() {
     .slice(0, IDEA_CHART).forEach(function (o) { chart.push([o.title.length > 48 ? o.title.slice(0, 46) + '...' : o.title, round_(o.size / 1e6, 1)]); });
   while (chart.length < IDEA_CHART + 1) chart.push(['', '']);
   sh.getRange(L.CONTENT, L.CHART_COL, IDEA_CHART + 1, 2).setValues(chart).setFontColor('#999999');
-  setChartTitle_(sh, 0, (c ? c.name : 'Country') + ': biggest ideas (US$ million a year; value-ladder figures are ceilings)');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, IDEA_CHART, 1).setNumberFormat(CHART_FORMATS.usdm);
+  styleChart_(sh, 0, { title: (c ? c.name : 'Country') + ': biggest business ideas, ' + chartDataYear_() + ' data (US$ million a year)',
+    subtitle: 'Source: Business_Ideas page (UN Comtrade, FAO, World Bank, IMF). Sizes are markets or values at stake, not profits; value-ladder sizes are ceilings.',
+    series: [{ color: CHART_COLORS.main }], max: chartMax_(chart.slice(1), 1, 1), horizontal: true });
   setNow_(sh, (c ? c.name + ': ' + mine.length + ' ideas' : 'choose a country') + (th ? ' (' + th.name + ')' : '') + '. ' + all.length + ' sized ideas across Africa; the biggest: ' +
     (all[0] ? all[0].country + ', ' + all[0].title.toLowerCase() + ' (' + money_(all[0].size) + ')' : 'none') + '. Chart to the right of the page.');
 }
@@ -6039,8 +6119,15 @@ function renderProfile_(R) {
   sh.getRange(L.CONTENT, L.CHART_COL + 3, hd.length, 1).setNumberFormat('@');
   sh.getRange(L.CONTENT, L.CHART_COL + 3, hd.length, 3).setValues(hd);
   sh.getRange(L.CONTENT, L.CHART_COL, Math.max(cd.length, hd.length), 6).setFontColor('#999999');
-  setChartTitle_(sh, 0, 'Opportunity score by business - ' + c.name);
-  setChartTitle_(sh, 1, 'Human Development Index - ' + c.name + ' and Africa median');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, cd.length - 1, 1).setNumberFormat(CHART_FORMATS.score);
+  var yr = chartDataYear_();
+  styleChart_(sh, 0, { title: 'Opportunity score by business, ' + c.name + ', ' + yr + ' (0-100)',
+    subtitle: 'Source: this workbook\'s scores from World Bank, UNDP, FAO and UN Comtrade data. 100 = the most favourable in Africa.',
+    series: [{ color: CHART_COLORS.main }], max: chartMax_(cd.slice(1), 1, 1), horizontal: true });
+  var hy = hd.slice(1).filter(function (r) { return r[1] !== '' || r[2] !== ''; }).map(function (r) { return r[0]; });
+  styleChart_(sh, 1, { title: 'Human Development Index, ' + (hy.length ? hy[0] + '-' + hy[hy.length - 1] : '') + ': ' + c.name + ' and the Africa median',
+    subtitle: 'Source: UNDP Human Development Report. From 0 to 1; higher is better. Dashed = the middle African country.',
+    series: [{ color: CHART_COLORS.country }, { color: CHART_COLORS.world, dashed: true }], line: true });
   setNow_(sh, c.name + ' - ' + bizRows.length + ' businesses scored; best fit: ' + bizRows[0].b.short + ' (' + Math.round(bizRows[0].x.total) + '). ' +
     countData_(R, iso) + ' indicators have data. Charts are to the right of the page.');
 }
@@ -6223,11 +6310,14 @@ function renderRanking_(R) {
   C.blank();
   C.text('Imports come from UN Comtrade as reported by each country (newest year available). "-" = the country did not report. Suggested model: see Start_Here.', 'note');
   C.flush();
-  var cd = [['Country', b.short + ' score']];
-  list.slice(0, 15).forEach(function (c) { cd.push([c.name, R.biz[c.iso][b.id].total]); });
-  while (cd.length < 16) cd.push(['', '']);
-  sh.getRange(L.CONTENT, L.CHART_COL, 16, 2).setValues(cd).setFontColor('#999999');
-  setChartTitle_(sh, 0, 'Top 15 countries for ' + b.short.toLowerCase() + ' - ' + region);
+  var cd = [['Country', 'No risk flag', 'High risk or conflict']];
+  list.slice(0, 15).forEach(function (c) { var x = R.biz[c.iso][b.id]; cd.push(x.risk ? [c.name, '', x.total] : [c.name, x.total, '']); });
+  while (cd.length < 16) cd.push(['', '', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, 16, 3).setValues(cd).setFontColor('#999999');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 15, 2).setNumberFormat(CHART_FORMATS.score);
+  styleChart_(sh, 0, { title: 'Top 15 countries for ' + b.short.toLowerCase() + ', ' + region + ', ' + chartDataYear_() + ' (opportunity score, 0-100)',
+    subtitle: 'Source: this workbook\'s scores (need, unmet need, ability to pay, stability, ease of operating). Amber = flagged high risk or conflict.',
+    series: [{ color: CHART_COLORS.main }, { color: CHART_COLORS.country }], max: chartMax_(cd.slice(1), 1, 2), horizontal: true, stacked: true });
   setNow_(sh, b.name + ' in ' + region + ': ' + list.length + ' countries ranked. Number 1: ' + (list[0] ? list[0].name + ' (' + Math.round(R.biz[list[0].iso][b.id].total) + ')' : 'none') + '. Chart to the right.');
 }
 
@@ -6375,7 +6465,10 @@ function renderTrends_() {
     'No target line: this indicator has no region target (or the region figures are not downloaded yet).', 'note', 110);
   if (ind.id === 'HDI') C.text('Reading HDI: 0.80+ very high, 0.70-0.79 high, 0.55-0.69 medium, under 0.55 low. Libya fell after the 2011 war but stayed among the higher African scores; its business risk shows in the Stability pillar, not in HDI.', 'note', 110);
   C.flush(6);
-  setChartTitle_(sh, 0, ind.name + ' (' + ind.unit + ')');
+  var ty = blk.years.filter(function (y) { return cs.some(function (c) { return c && blk.byIso[c.iso] && isNum_(blk.byIso[c.iso][y]); }); });
+  styleChart_(sh, 0, { title: ind.name + ', ' + (ty.length ? ty[0] + '-' + ty[ty.length - 1] : blk.years[0] + '-' + blk.years[blk.years.length - 1]) + ' (' + ind.unit + ')',
+    subtitle: 'Source: ' + (SOURCE_NAMES[ind.src] || ind.src) + ' (' + ind.code + '). Dashed: the Africa median and the ' + reg.name + ' target.',
+    series: [{ color: CHART_COLORS.country }, { color: CHART_COLORS.main }, { color: CHART_COLORS.africa }, { color: CHART_COLORS.world, dashed: true }, { color: CHART_COLORS.soft, dashed: true }], line: true });
   setNow_(sh, ind.name + ' for ' + cs.filter(function (c) { return c; }).map(function (c) { return c.name; }).join(', ') + ' - ' + found + ' values found. Chart to the right of the table.',
     found > 0 ? true : false);
 }

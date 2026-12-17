@@ -459,6 +459,27 @@ console.log('4d. Car imports, recycling, skills and business ideas');
   const ish = env.sheet(T.IDEAS);
   const cdata = ish.getRange(L.CONTENT + 1, L.CHART_COL, ctx.IDEA_CHART, 2).getValues().filter(r => r[0] !== '');
   check(ish.getCharts().length === 1 && cdata.length >= 5 && cdata.every((r, i) => r[1] > 0 && (i === 0 || r[1] <= cdata[i - 1][1])), 'Business_Ideas chart: ' + cdata.length + ' Kenya ideas, biggest first (' + (cdata[0] && cdata[0][0]) + ' ' + (cdata[0] && cdata[0][1]) + 'm)');
+  // every chart follows the chart rules: exact year, source, labels, legend, tight axis, muted colours
+  const chartProblems = [];
+  [T.PROFILE, T.RANK, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS].forEach(tab => env.sheet(tab).getCharts().forEach((ch, i) => {
+    const o = ch.spec.options, n = tab + ' chart ' + (i + 1), line = ch.spec.type === 'LINE';
+    const series = Object.keys(o.series || {}).map(k => o.series[k]);
+    if (!/\b20\d\d\b/.test(o.title || '') || /last year|this year|next year/i.test(o.title)) chartProblems.push(n + ': no exact year in "' + o.title + '"');
+    if (!/^Source: /.test(o.subtitle || '')) chartProblems.push(n + ': no source in the subtitle');
+    if (series.length === 1 ? o.legend.position !== 'none' : o.legend.position !== 'top') chartProblems.push(n + ': legend ' + o.legend.position + ' for ' + series.length + ' series');
+    if ((o.colors || []).some(c => /^#(ea4335|ff0000|db4437)$/i.test(c))) chartProblems.push(n + ': bright red');
+    if (line) { if (series.some(x => x.dataLabel)) chartProblems.push(n + ': labels on a line chart'); return; }
+    if (!series.every(x => x.dataLabel === 'value')) chartProblems.push(n + ': a series without labels');
+    const val = o.hAxis && o.hAxis.viewWindow ? o.hAxis : o.vAxis;
+    if (!val || !val.viewWindow || val.viewWindow.min !== 0 || val.gridlines.count !== 0) chartProblems.push(n + ': axis not from 0 or gridlines left');
+    const [, r, c, nr, nc] = ch.spec.ranges[0];
+    const rows = env.sheet(tab).getRange(r + 1, c + 1, nr - 1, nc - 1).getValues();
+    const big = Math.max(0, ...rows.map(x => o.isStacked ? x.reduce((a, v) => a + (Number(v) || 0), 0) : Math.max(...x.map(v => Number(v) || 0))));
+    if (!(val.viewWindow.max >= big && val.viewWindow.max <= big * 1.5 + 1)) chartProblems.push(n + ': axis to ' + val.viewWindow.max + ' for a biggest bar of ' + big);
+  }));
+  check(chartProblems.length === 0, 'all 9 charts: exact year, source, labels, legend, tight axis from 0, no bright red. ' + chartProblems.slice(0, 4).join(' | '));
+  const gch = env.sheet(T.GROWTH).getRange(L.CONTENT + 1, L.CHART_COL, 20, 3).getValues();
+  check(gch.every(x => (x[1] === '') !== (x[2] === '')) && gch.every((x, i) => i === 0 || (Number(x[1]) || Number(x[2])) <= (Number(gch[i - 1][1]) || Number(gch[i - 1][2]))), 'growth chart: each country in one colour (Africa or the rest), fastest first');
   const prof = pageText(T.PROFILE);
   check(/D5\. CARS, RECYCLING AND SKILLS/.test(prof) && /D6\. BUSINESS IDEAS/.test(prof), 'country profile has the car and ideas sections');
   noJunk(env, 'car, skills and ideas pages');
