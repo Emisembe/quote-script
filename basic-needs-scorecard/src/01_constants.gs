@@ -64,7 +64,8 @@ var T = {
   DETAIL: 'Scores_Detail',
   LOG: 'Log'
 };
-var IDEA_ALL = 'All themes'; // first choice of the Theme picker on Business_Ideas
+var IDEA_ALL = 'All themes';
+var IDEA_CHART = 10; // ideas in the Business_Ideas chart // first choice of the Theme picker on Business_Ideas
 var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
   T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.CARDATA, T.SKILLDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};

@@ -236,6 +236,13 @@ function buildCharts_() {
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
     .setOption('vAxis', { title: '%', minValue: 0 }), 'Skills and industry').build());
 
+  var id = sh_(T.IDEAS);
+  id.getCharts().forEach(function (c) { id.removeChart(c); });
+  id.insertChart(chartTitleOptions_(id.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(id.getRange(L.CONTENT, L.CHART_COL, IDEA_CHART + 1, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 440)
+    .setOption('hAxis', { title: 'US$ million a year', minValue: 0 }), 'Biggest ideas').build());
+
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });
   t.insertChart(chartTitleOptions_(t.newChart().setChartType(Charts.ChartType.LINE)

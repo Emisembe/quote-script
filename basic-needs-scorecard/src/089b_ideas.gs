@@ -304,8 +304,16 @@ function renderIdeas_() {
     'Nothing on this page changes a score. The detail of each idea is on the page named in the last column.'
   ].forEach(function (t) { C.text(t, null, 150); });
   C.flush();
+
+  // chart data (to the right of the page): the chosen country's ideas with a size in money, biggest first
+  var chart = [['Idea', 'US$ million a year']];
+  mine.filter(function (o) { return isNum_(o.size) && o.size > 0 && o.k !== 'BEST'; }).sort(function (a, b) { return b.size - a.size; })
+    .slice(0, IDEA_CHART).forEach(function (o) { chart.push([o.title.length > 48 ? o.title.slice(0, 46) + '...' : o.title, round_(o.size / 1e6, 1)]); });
+  while (chart.length < IDEA_CHART + 1) chart.push(['', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, IDEA_CHART + 1, 2).setValues(chart).setFontColor('#999999');
+  setChartTitle_(sh, 0, (c ? c.name : 'Country') + ': biggest ideas (US$ million a year; value-ladder figures are ceilings)');
   setNow_(sh, (c ? c.name + ': ' + mine.length + ' ideas' : 'choose a country') + (th ? ' (' + th.name + ')' : '') + '. ' + all.length + ' sized ideas across Africa; the biggest: ' +
-    (all[0] ? all[0].country + ', ' + all[0].title.toLowerCase() + ' (' + money_(all[0].size) + ')' : 'none') + '.');
+    (all[0] ? all[0].country + ', ' + all[0].title.toLowerCase() + ' (' + money_(all[0].size) + ')' : 'none') + '. Chart to the right of the page.');
 }
 
 /** Section D6 of the Country_Profile: the five biggest ideas for the country. */

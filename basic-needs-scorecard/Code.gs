@@ -64,7 +64,8 @@ var T = {
   DETAIL: 'Scores_Detail',
   LOG: 'Log'
 };
-var IDEA_ALL = 'All themes'; // first choice of the Theme picker on Business_Ideas
+var IDEA_ALL = 'All themes';
+var IDEA_CHART = 10; // ideas in the Business_Ideas chart // first choice of the Theme picker on Business_Ideas
 var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
   T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.CARDATA, T.SKILLDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};
@@ -2755,6 +2756,13 @@ function buildCharts_() {
     .addRange(sk.getRange(L.CONTENT, L.CHART_COL, 6, 4)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
     .setOption('vAxis', { title: '%', minValue: 0 }), 'Skills and industry').build());
+
+  var id = sh_(T.IDEAS);
+  id.getCharts().forEach(function (c) { id.removeChart(c); });
+  id.insertChart(chartTitleOptions_(id.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(id.getRange(L.CONTENT, L.CHART_COL, IDEA_CHART + 1, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 440)
+    .setOption('hAxis', { title: 'US$ million a year', minValue: 0 }), 'Biggest ideas').build());
 
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });
@@ -5754,8 +5762,16 @@ function renderIdeas_() {
     'Nothing on this page changes a score. The detail of each idea is on the page named in the last column.'
   ].forEach(function (t) { C.text(t, null, 150); });
   C.flush();
+
+  // chart data (to the right of the page): the chosen country's ideas with a size in money, biggest first
+  var chart = [['Idea', 'US$ million a year']];
+  mine.filter(function (o) { return isNum_(o.size) && o.size > 0 && o.k !== 'BEST'; }).sort(function (a, b) { return b.size - a.size; })
+    .slice(0, IDEA_CHART).forEach(function (o) { chart.push([o.title.length > 48 ? o.title.slice(0, 46) + '...' : o.title, round_(o.size / 1e6, 1)]); });
+  while (chart.length < IDEA_CHART + 1) chart.push(['', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, IDEA_CHART + 1, 2).setValues(chart).setFontColor('#999999');
+  setChartTitle_(sh, 0, (c ? c.name : 'Country') + ': biggest ideas (US$ million a year; value-ladder figures are ceilings)');
   setNow_(sh, (c ? c.name + ': ' + mine.length + ' ideas' : 'choose a country') + (th ? ' (' + th.name + ')' : '') + '. ' + all.length + ' sized ideas across Africa; the biggest: ' +
-    (all[0] ? all[0].country + ', ' + all[0].title.toLowerCase() + ' (' + money_(all[0].size) + ')' : 'none') + '.');
+    (all[0] ? all[0].country + ', ' + all[0].title.toLowerCase() + ' (' + money_(all[0].size) + ')' : 'none') + '. Chart to the right of the page.');
 }
 
 /** Section D6 of the Country_Profile: the five biggest ideas for the country. */
@@ -6429,7 +6445,7 @@ function runAudit_() {
     if (String(sh.getRange(L.PICK, L.KEY_COL).getValue()) !== pickerValues_(sh).join('|')) probs.push('the page was not redrawn after the last dropdown change');
     add('Page ' + n, probs.length ? 'FAIL' : 'PASS', probs.length ? probs.join('; ') + '. Use menu > Refresh the page I am looking at.' : 'Dropdowns work and the page matches the selection.');
   });
-  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1; charts[T.CARS] = 1; charts[T.SKILLS] = 1;
+  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1; charts[T.CARS] = 1; charts[T.SKILLS] = 1; charts[T.IDEAS] = 1;
   Object.keys(charts).forEach(function (n) {
     var k = sh_(n).getCharts().length;
     add('Charts on ' + n, k === charts[n] ? 'PASS' : 'WARN', k + ' of ' + charts[n] + ' charts found.' + (k === charts[n] ? '' : ' Use menu > Update workbook to redraw them.'));
