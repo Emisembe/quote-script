@@ -166,6 +166,19 @@ for (const name of names) {
     ok(!long.length, `${name} chart labels short: ${long[0] || ''}`); }
   // Country_View
   ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.')).test(V('Country_View', TC + 2, 1)), `${name} Country_View NOW SHOWING`);
+  { // Country_View chart data: export split equals the totals; one short opportunity label per opportunity row.
+    const KC = TC + 3, CD = K('CV_DATA_COL'), O = TC + 38;
+    const toAf = V('Country_View', KC + 1, CD + 1), rest = V('Country_View', KC + 2, CD + 1);
+    ok(Math.abs(toAf - V('Country_View', KC + 3, 2)) < 1 && Math.abs(toAf + rest - Math.max(V('Country_View', KC, 2), toAf)) < 1, `${name} Country_View export split`);
+    let opps = 0, labels = 0, long = 0;
+    for (let i = 0; i < 10; i++) {
+      if (typeof V('Country_View', O + 2 + i, 3) === 'number') opps++;
+      const lab = V('Country_View', KC + 5 + i, CD);
+      if (typeof lab === 'string' && lab) { labels++; if (lab.length > 40) long++; }
+      if (typeof lab === 'string' && lab) ok(V('Country_View', KC + 5 + i, CD + 1) === V('Country_View', O + 2 + i, 3), `${name} opportunity gap ${i}`);
+    }
+    ok(labels === opps && !long, `${name} Country_View opportunity labels ${labels} vs ${opps}, ${long} too long`);
+  }
   // Market_Opportunity section 1
   ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.')).test(V('Market_Opportunity', PM + 3, 1)), `${name} Market NOW SHOWING`);
   let mr = 0; const revs = []; while (typeof V('Market_Opportunity', PM + 7 + mr, 6) === 'number') { revs.push(V('Market_Opportunity', PM + 7 + mr, 6)); mr++; }

@@ -23,7 +23,7 @@
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '3.9.1',
+  version: '3.10.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -629,7 +629,8 @@ const TAB_HELP = {
   },
   country: {
     title: 'Country_View — one country in detail',
-    what: ['A profile of ONE country (pick it in the yellow cell): trade totals, top products, main African partners, best opportunities both ways.'],
+    what: ['A profile of ONE country (pick it in the yellow cell): trade totals, top products, main African partners, best opportunities both ways.',
+      'Six charts to the right of the tables (from column K) show the same figures; they redraw with the country\'s name when you pick one.'],
     read: ['Top-10 tables are by value in USD. "Best opportunities to SELL" = African markets it could supply more.',
       '"Best African suppliers" = African countries that could supply what it now imports, often from outside Africa.'],
     say: ['"Here is this country at a glance: what it sells, what it buys, who it already trades with in Africa, and where the untapped',
@@ -1062,6 +1063,7 @@ function onEdit(e) {
     if (!e || !e.range) return;
     const sh = e.range.getSheet(), name = sh.getName(), r = e.range.getRow(), c = e.range.getColumn();
     if (name === APP.sheets.needs && r === top_('needs') && c === 2) insertNeedsCharts_(sh);
+    else if (name === APP.sheets.country && r === top_('country') && c === 2) insertCountryViewCharts_(sh);
     else if (name === APP.sheets.vaCharts && r === vlcLayout_().country + 1 && c === 2) insertVlcLiveCharts_(sh);
     else if (name === APP.sheets.market && r === top_('market') + 4 && c === 2) insertMarketLiveChart_(sh);
     else if (name === APP.sheets.settings) {
@@ -1077,6 +1079,7 @@ function onEdit(e) {
 function redrawCharts() {
   requireBuilt_();
   insertNeedsCharts_();
+  insertCountryViewCharts_();
   if (hs4Count_() > 0) { insertVlcLiveCharts_(); insertMarketLiveChart_(); }
   refreshChartCredits_();
   notify_('Charts redrawn. For the Africa-wide charts with new data, run 3. Compute.');
@@ -1831,6 +1834,60 @@ function buildCountryView_(ss) {
 
   sh.setColumnWidth(1, 330); sh.setColumnWidth(2, 150); sh.setColumnWidth(3, 200);
   sh.setColumnWidth(5, 110); sh.setColumnWidth(6, 170); sh.setColumnWidth(7, 200);
+
+  // Chart data that the tables above do not hold directly (columns Y–Z): exports split, and short opportunity labels.
+  const CD = CV_DATA_COL;
+  header_(sh.getRange(K, CD, 1, 2), ['Exports', 'Value (USD)']);
+  sh.getRange(K + 1, CD, 2, 2).setValues([['To African countries', `=B${K + 3}`], ['To rest of world', `=MAX(B${K}-B${K + 3},0)`]]);
+  header_(sh.getRange(K + 4, CD, 1, 2), ['Opportunity (chart)', 'Gap (USD)']);
+  for (let i = 0; i < 10; i++) {
+    const r = O + 2 + i;
+    sh.getRange(K + 5 + i, CD, 1, 2).setValues([[
+      `=IF(OR(A${r}="",A${r}="—"),"",IFERROR(INDEX(Countries!$A$${L.ctryFirst}:$A,MATCH(A${r},Countries!$C$${L.ctryFirst}:$C,0)),A${r})&": "&B${r})`,
+      `=IF(OR(A${r}="",A${r}="—"),"",C${r})`]]);
+  }
+  sh.getRange(K + 1, CD + 1, 15, 1).setNumberFormat(FMT.usd);
+  sh.getRange(K, CD, 15, 2).setFontSize(9);
+  sh.setColumnWidth(CD, 200);
+  insertCountryViewCharts_(sh);
+}
+
+// Country_View charts sit in columns K–V, beside the tables; their extra data is in columns Y–Z.
+const CV_DATA_COL = 25;
+
+/** The 6 live charts of Country_View. Drawn when the tab is built, after Compute, and when the country is changed. */
+function insertCountryViewCharts_(sh) {
+  sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.country);
+  if (!sh) return;
+  const T = top_('country'), K = T + 3, CD = CV_DATA_COL, Y = chartYear_();
+  sh.getCharts().forEach(ch => sh.removeChart(ch));
+  const country = String(sh.getRange(T, 2).getValue() || 'no country chosen');
+  const r = (row, col, rows) => sh.getRange(row, col, rows || 11, 1);
+  const put = (row, col, caption, spec) => {
+    sh.getRange(row, col).setValue(caption).setFontStyle('italic').setFontSize(9).setFontColor('#555555')
+      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+    sh.insertChart(chart_(sh, Object.assign({ width: 600, height: 400, row: row + 1, col }, spec)));
+  };
+  const L1 = 11, L2 = 17, R1 = T + 3, R2 = R1 + 22, R3 = R2 + 22; // charts: columns K and Q, 22 rows apart
+  const bars = (chartRow, col, dataRow, colour, title, caption, nameCol, valueCol) => {
+    const value = r(dataRow + 1, valueCol);
+    put(chartRow, col, caption, { kind: 'bar', colors: [colour], ranges: [r(dataRow + 1, nameCol), value], max: rangeMax_([value]), title });
+  };
+  bars(R1, L1, T + 10, PALETTE.blue, `Top 10 exports to the world, ${country}, USD, ${Y}`,
+    'Products by 2-digit HS chapter. Longest bar = what this country mainly sells.', 3, 2);
+  bars(R1, L2, T + 10, PALETTE.slate, `Top 10 imports from the world, ${country}, USD, ${Y}`,
+    'What this country buys most: possible markets for African suppliers.', 7, 6);
+  bars(R2, L1, T + 24, PALETTE.teal, `Top African buyers of its exports, ${country}, USD, ${Y}`,
+    'African countries that already buy from this country.', 3, 2);
+  bars(R2, L2, T + 24, PALETTE.teal, `Top African suppliers to ${country}, USD, ${Y}`,
+    'African countries that already sell to it (as they report it: partner-reported).', 7, 6);
+  put(R3, L1, 'Teal = exports to other African countries, grey = exports to the rest of the world.',
+    { kind: 'pie', colors: [PALETTE.teal, PALETTE.slate], ranges: [sh.getRange(K, CD, 3, 2)],
+      title: `Exports to Africa vs rest of world, ${country}, share of USD value, ${Y}` });
+  const gap = r(K + 4, CD + 1);
+  put(R3, L2, 'Buyer (ISO3 code): product. Largest untapped gap first; the table on the left has the scores.',
+    { kind: 'bar', colors: [PALETTE.amber], ranges: [r(K + 4, CD), gap], max: rangeMax_([gap]),
+      title: `Best opportunities to sell in Africa, ${country}, untapped gap, USD, ${Y}` });
 }
 
 function buildDashboard_(ss) {
@@ -2818,6 +2875,7 @@ function computeTrade_() {
   writeScorecard_(result.rows);
   writeDashboard_(result.summary);
   writeCharts_(result.summary);
+  insertCountryViewCharts_();
   selectTopForExplain_(result.rows);
   return result.rows.length;
 }
@@ -4477,7 +4535,7 @@ function runFullAudit() {
     if (found > 20) problems.push([s[k], '…', `${found - 20} more error cells`, 'See above.']);
   });
   if (rawCount_() > 0) {
-    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 4]].forEach(([name, n]) => {
+    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 4], [s.country, 6]].forEach(([name, n]) => {
       const sh = ss.getSheetByName(name);
       if (sh && hs4Count_() === 0 && (name === s.vaSummary || name === s.vaCharts)) return;
       if (sh && sh.getCharts().length < n) {

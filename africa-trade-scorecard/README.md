@@ -32,7 +32,7 @@ Colour code of the tabs: blue = explanation · green = results · orange = your 
 | Dashboard | Results | Africa-wide totals, a table per country, charts of intra-African share and gap by sector |
 | Charts | Results | Flow diagram of the method, live weights diagram, the "untapped gap" illustrated, and 6 charts (sectors, top exporters, regions, top opportunities, market access, score spread) |
 | Top_Gaps | Results | Ranked opportunities, filtered by exporter, importer and sector |
-| Country_View | Results | One country: top exports and imports, African buyers and suppliers, best opportunities |
+| Country_View | Results | One country: top exports and imports, African buyers and suppliers, best opportunities, plus 6 charts beside the tables (exports, imports, African buyers, African suppliers, exports to Africa vs rest of world, best opportunities) that redraw for the chosen country |
 | Explain_Score | Results | One opportunity explained: a written summary, points per criterion, and a picture of the gap |
 | Scorecard | Results | The full index: raw inputs, 7 sub-scores (0–1), composite (0–100) |
 | Settings | Input | Weights and parameters (yellow cells), data status, last refresh time, auto-refresh status |
@@ -56,7 +56,7 @@ Colour code of the tabs: blue = explanation · green = results · orange = your 
 
 ## Charts
 
-All 25 charts follow the same rules:
+All 31 charts follow the same rules:
 - **Titles** name the exact country or region, the metric, the unit and the year. Charts that follow a picker are redrawn the moment you pick a country, so their title names it.
 - **Subtitles** are one line: `Source: UN Comtrade | Chart by <name>`. The name is **Chart credit** on Settings: change it and every chart updates. While you use sample data, the source reads "SAMPLE data, not real". Method notes sit in the grey line above each chart.
 - **Values** are written outside the end of every bar, in dark text. The axis goes at least 20% past the largest value, so no label is cut off.
