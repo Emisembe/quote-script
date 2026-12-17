@@ -33,7 +33,22 @@ All 12 charts are drawn by one helper (`chart_`), so every chart follows the sam
 5. **Legend & axes:** no legend for one series; for several, short names at the top. Zero baseline, no gridlines, rankings sorted descending, muted palette with amber as the accent.
 
 ### Credit name (Settings tab)
-The **Settings** tab holds the chart credit (default: Murdock Emisembe, max 30 characters). The note under each chart updates as soon as you change the name. The subtitle inside each chart updates when you run **🌍 Africa Tech ▸ Refresh charts**, which redraws only the charts. Run it after changing inputs too, so the axis headroom fits the new values.
+The **Settings** tab holds the chart credit (default: Murdock Emisembe, max 30 characters). Type a new name there and every chart subtitle updates as soon as you press Enter, or use **🌍 Africa Tech ▸ Change chart credit name…**. Settings also shows **Last action** ("Done: … charts") and the code version.
+
+## Menu (🌍 Africa Tech)
+
+| Item | What it does |
+|---|---|
+| Build / rebuild dashboard | Builds every tab and chart. Keeps your inputs and credit name. |
+| Refresh charts | Redraws only the charts, so each axis fits the current numbers. Run it after changing inputs. |
+| Change chart credit name… | Asks for a name (max 30 characters) and updates every subtitle. |
+| Assumption presets ▸ Cautious / Default / Ambitious | Sets internet reach 2050, income 2050, valuation multiple and market share in one go (asks first), then redraws the charts. |
+| Go to ▸ … | Jumps to Dashboard, Africa Potential, Assumptions or Settings. |
+| Run health check | Writes a **Health Check** tab: missing tabs, error cells (#DIV/0!, #REF!, #N/A …), named inputs, chart counts and subtitles, with what to do. |
+| Reset everything to default numbers | Rebuilds with the default inputs. |
+| How the model works | Short explanation of the formula. |
+
+Charts stay blank while a script is running, and cells can briefly show an error such as "DIVIDE parameter 2 cannot be zero" while the Assumptions tab is being rewritten. Wait for the "Done" message.
 
 ## Tests
 `node africa-tech-potential/test/run-tests.js` builds the workbook three times and refreshes the charts against a strict mock of Google Sheets, evaluates the model's formulas, and checks every chart against the rules above (subtitle length and credit, axis headroom, item count, label length, legend, baseline, palette). It cannot render charts, so check how they look in Sheets.

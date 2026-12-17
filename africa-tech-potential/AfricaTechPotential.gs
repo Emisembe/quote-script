@@ -38,7 +38,21 @@ const SHEETS = {
   POP: 'Population',
   ASSUME: 'Assumptions',
   SETTINGS: 'Settings',
-  README: 'Read Me'
+  README: 'Read Me',
+  HEALTH: 'Health Check'
+};
+
+// Bump with every change; shown on Settings and Read Me.
+const APP_VERSION = '1.5';
+
+// Charts each tab should have (used by the health check).
+const EXPECTED_CHARTS = { 'Population': 2, 'Global Firms': 2, 'Africa Potential': 2, 'Dashboard': 6 };
+
+// Assumption presets (menu ▸ Assumption presets). Only these inputs change.
+const PRESETS = {
+  Cautious:  { AFR_NET_2050: 0.60, AFR_GDP_2050: 3000, MKT_SHARE: 0.05, VAL_MULT: 3 },
+  Default:   null,   // = the default values in ASSUMPTIONS
+  Ambitious: { AFR_NET_2050: 0.90, AFR_GDP_2050: 5500, MKT_SHARE: 0.15, VAL_MULT: 8 }
 };
 
 const COLORS = {
@@ -229,14 +243,45 @@ const POP_C_LAST = POP_C_FIRST + COUNTRIES.length - 1;
 /* ============================== MENU ======================================= */
 
 function onOpen() {
-  SpreadsheetApp.getUi()
-    .createMenu('🌍 Africa Tech')
+  const ui = SpreadsheetApp.getUi();
+  ui.createMenu('🌍 Africa Tech')
     .addItem('Build / rebuild dashboard (keeps your inputs)', 'buildAll')
-    .addItem('Refresh charts (after changing inputs or the credit name)', 'refreshCharts')
-    .addItem('Reset everything to default numbers', 'resetToDefaults')
+    .addItem('Refresh charts (so axes fit the numbers)', 'refreshCharts')
+    .addItem('Change chart credit name…', 'changeCreditName')
     .addSeparator()
+    .addSubMenu(ui.createMenu('Assumption presets')
+      .addItem('Cautious (slower growth, 5% share)', 'presetCautious')
+      .addItem('Default', 'presetDefault')
+      .addItem('Ambitious (faster growth, 15% share)', 'presetAmbitious'))
+    .addSubMenu(ui.createMenu('Go to')
+      .addItem('Dashboard', 'goDashboard')
+      .addItem('Africa Potential', 'goAfrica')
+      .addItem('Assumptions (inputs)', 'goAssumptions')
+      .addItem('Settings (credit name)', 'goSettings'))
+    .addSeparator()
+    .addItem('Run health check', 'runHealthCheck')
+    .addItem('Reset everything to default numbers', 'resetToDefaults')
     .addItem('How the model works', 'showAbout')
     .addToUi();
+}
+
+/**
+ * Simple trigger: runs on every edit.
+ *  - Credit name changed on Settings → rewrite every chart subtitle at once (no redraw).
+ *  - An input changed → remind to refresh charts so the axes fit the new values.
+ */
+function onEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    const ss = e.source || SpreadsheetApp.getActive();
+    const name = e.range.getSheet().getName();
+    if (name === SHEETS.SETTINGS && e.range.getA1Notation() === 'B5') {
+      const n = updateChartCredits_(ss);
+      status_(ss, `Credit updated on ${n} charts`);
+    } else if ([SHEETS.ASSUME, SHEETS.FIRMS, SHEETS.POP].indexOf(name) >= 0) {
+      status_(ss, 'Inputs changed: run 🌍 Africa Tech ▸ Refresh charts so every axis fits the new values');
+    }
+  } catch (err) { /* simple triggers must never show an error to the user */ }
 }
 
 function buildAll() { build_(false); }
@@ -268,22 +313,27 @@ function showAbout() {
 function build_(resetInputs) {
   const ss = SpreadsheetApp.getActive();
   const saved = resetInputs ? { inputs: {}, firms: {}, credit: null } : readSaved_(ss);
-  ss.toast('Building your Africa tech dashboard…', '🌍 Africa Tech', 10);
+  let charts = 0;
+  const steps = [
+    ['Assumptions', () => buildAssumptions_(ss, saved)],
+    ['Settings', () => buildSettings_(ss, saved)],
+    ['Population', () => buildPopulation_(ss)],
+    ['Global Firms', () => buildFirms_(ss, saved)],
+    ['Africa Potential', () => buildAfrica_(ss)],
+    ['Dashboard', () => buildDashboard_(ss)],
+    ['Read Me', () => buildReadMe_(ss)],
+    ['Charts', () => { charts = drawAllCharts_(ss); }]
+  ];
+  steps.forEach(([label, fn], k) => {
+    ss.toast(`Step ${k + 1} of ${steps.length}: ${label}…`, '🌍 Africa Tech', 30);
+    fn();
+  });
 
-  buildAssumptions_(ss, saved);
-  buildSettings_(ss, saved);
-  buildPopulation_(ss);
-  buildFirms_(ss, saved);
-  buildAfrica_(ss);
-  buildDashboard_(ss);
-  buildReadMe_(ss);
-  drawAllCharts_(ss);
-
-  [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.ASSUME, SHEETS.SETTINGS, SHEETS.README]
-    .forEach((name, i) => { ss.setActiveSheet(ss.getSheetByName(name)); ss.moveActiveSheet(i + 1); });
+  [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.ASSUME, SHEETS.SETTINGS, SHEETS.README, SHEETS.HEALTH]
+    .forEach((name, i) => { const sh = ss.getSheetByName(name); if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(i + 1); } });
   ss.setActiveSheet(ss.getSheetByName(SHEETS.DASH));
-  SpreadsheetApp.flush();
-  ss.toast('Done! Change the yellow cells on "Assumptions" to explore.', '🌍 Africa Tech', 8);
+  status_(ss, `Done: workbook built with ${charts} charts (version ${APP_VERSION})`);
+  ss.toast(`Done: ${charts} charts drawn. Change the yellow cells on "Assumptions" to explore.`, '🌍 Africa Tech', 8);
 }
 
 /** Redraw only the charts: picks up new values (axis headroom) and the credit name. */
@@ -291,9 +341,141 @@ function refreshCharts() {
   const ss = SpreadsheetApp.getActive();
   const missing = [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.SETTINGS].filter(n => !ss.getSheetByName(n));
   if (missing.length) { build_(false); return; }   // first run, or a sheet was deleted
-  ss.toast('Redrawing charts…', '🌍 Africa Tech', 5);
-  drawAllCharts_(ss);
-  ss.toast('Charts refreshed.', '🌍 Africa Tech', 5);
+  ss.toast('Redrawing charts…', '🌍 Africa Tech', 20);
+  const n = drawAllCharts_(ss);
+  status_(ss, `Done: ${n} charts refreshed`);
+  ss.toast(`Done: ${n} charts refreshed.`, '🌍 Africa Tech', 5);
+}
+
+/** Menu: ask for a new credit name, save it on Settings and update every chart subtitle. */
+function changeCreditName() {
+  const ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
+  if (!ss.getSheetByName(SHEETS.SETTINGS)) { ui.alert('Run "Build / rebuild dashboard" first.'); return; }
+  const res = ui.prompt('Chart credit name',
+    `Shown as "Chart by …" on every chart. Up to ${CREDIT_MAX} characters. Leave empty for no credit.\n\nNow: ${creditName_(ss) || '(none)'}`,
+    ui.ButtonSet.OK_CANCEL);
+  if (res.getSelectedButton() !== ui.Button.OK) return;
+  const name = res.getResponseText().trim();
+  if (name.length > CREDIT_MAX) { ui.alert(`That name has ${name.length} characters. Please use ${CREDIT_MAX} or fewer.`); return; }
+  ss.getRangeByName('CREDIT_NAME').setValue(name);
+  const n = updateChartCredits_(ss);
+  status_(ss, `Credit set to "${name || '(none)'}" on ${n} charts`);
+  ss.toast(`Credit updated on ${n} charts.`, '🌍 Africa Tech', 5);
+}
+
+function presetCautious() { applyPreset_('Cautious'); }
+function presetDefault() { applyPreset_('Default'); }
+function presetAmbitious() { applyPreset_('Ambitious'); }
+
+/** Set a group of assumptions at once (after confirming), then refresh the charts. */
+function applyPreset_(key) {
+  const ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
+  if (!ss.getSheetByName(SHEETS.ASSUME)) { ui.alert('Run "Build / rebuild dashboard" first.'); return; }
+  const values = PRESETS[key] || {};
+  const names = Object.keys(PRESETS.Cautious);
+  const rows = names.map(n => {
+    const a = ASSUMPTIONS.filter(x => x.name === n)[0];
+    const v = values[n] !== undefined ? values[n] : a.value;
+    return { a, v };
+  });
+  const show = r => r.a.unit === 'share' ? Math.round(r.v * 100) + '%' : r.a.unit === 'usd' ? '$' + r.v : r.v + '×';
+  const ok = ui.alert(`Apply the ${key} preset?`,
+    rows.map(r => `• ${r.a.label}: ${show(r)}`).join('\n') + '\n\nOther inputs stay as they are. Charts are redrawn afterwards.',
+    ui.ButtonSet.OK_CANCEL);
+  if (ok !== ui.Button.OK) return;
+  rows.forEach(r => ss.getRangeByName(r.a.name).setValue(r.v));
+  const n = drawAllCharts_(ss);
+  status_(ss, `${key} preset applied; ${n} charts refreshed`);
+  ss.setActiveSheet(ss.getSheetByName(SHEETS.DASH));
+}
+
+function goDashboard() { goTo_(SHEETS.DASH); }
+function goAfrica() { goTo_(SHEETS.AFRICA); }
+function goAssumptions() { goTo_(SHEETS.ASSUME); }
+function goSettings() { goTo_(SHEETS.SETTINGS); }
+function goTo_(name) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(name);
+  if (sh) SpreadsheetApp.getActive().setActiveSheet(sh);
+  else SpreadsheetApp.getUi().alert('Run "Build / rebuild dashboard" first.');
+}
+
+/** Write a short status line on Settings (and never fail because of it). */
+function status_(ss, text) {
+  try {
+    const r = ss.getRangeByName('BUILD_STATUS');
+    if (r) r.setValue(`${text} — ${Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm')}`);
+  } catch (e) { /* status is informational only */ }
+}
+
+/**
+ * Menu: check the workbook and list every problem with the fix, on a "Health Check" tab.
+ * Checks: missing tabs, error values (#DIV/0!, #REF!, #N/A …), named inputs, chart count,
+ * chart subtitles (format, length, credit) and the credit name length.
+ */
+function runHealthCheck() {
+  const ss = SpreadsheetApp.getActive();
+  SpreadsheetApp.flush();
+  const rows = [];
+  const add = (check, result, ok, fix) => rows.push([check, String(result), ok ? 'OK' : 'CHECK', ok ? '' : fix]);
+  const tabs = [SHEETS.DASH, SHEETS.AFRICA, SHEETS.FIRMS, SHEETS.POP, SHEETS.ASSUME, SHEETS.SETTINGS, SHEETS.README];
+  const missingTabs = tabs.filter(n => !ss.getSheetByName(n));
+  add('All tabs present', missingTabs.length ? 'Missing: ' + missingTabs.join(', ') : `${tabs.length} tabs`, !missingTabs.length,
+    'Run 🌍 Africa Tech ▸ Build / rebuild dashboard.');
+  tabs.filter(n => ss.getSheetByName(n)).forEach(n => {
+    const sh = ss.getSheetByName(n);
+    const vals = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), Math.max(sh.getLastColumn(), 1)).getDisplayValues();
+    const bad = [];
+    vals.forEach((row, r) => row.forEach((v, c) => { if (/^#(DIV\/0!|REF!|N\/A|VALUE!|NAME\?|NUM!|ERROR!)/.test(v)) bad.push(colLetter_(c + 1) + (r + 1)); }));
+    add(`No error values on ${n}`, bad.length ? `${bad.length} cell(s): ${bad.slice(0, 8).join(', ')}${bad.length > 8 ? '…' : ''}` : 'none', !bad.length,
+      'Check the yellow input cells (a zero or text where a number belongs), then rebuild.');
+  });
+  const have = {};
+  ss.getNamedRanges().forEach(nr => { have[nr.getName()] = true; });
+  const needNames = ASSUMPTIONS.map(a => a.name).concat(['CREDIT_NAME', 'BUILD_STATUS']);
+  const lost = needNames.filter(n => !have[n]);
+  add('Named inputs', lost.length ? 'Missing: ' + lost.join(', ') : `${needNames.length} found`, !lost.length,
+    'Run 🌍 Africa Tech ▸ Build / rebuild dashboard (your inputs are kept).');
+  Object.keys(EXPECTED_CHARTS).forEach(n => {
+    const sh = ss.getSheetByName(n);
+    const got = sh ? sh.getCharts().length : 0;
+    add(`Charts on ${n}`, `${got} of ${EXPECTED_CHARTS[n]}`, got === EXPECTED_CHARTS[n], 'Run 🌍 Africa Tech ▸ Refresh charts.');
+  });
+  const credit = creditName_(ss);
+  const subs = [];
+  Object.keys(EXPECTED_CHARTS).forEach(n => {
+    const sh = ss.getSheetByName(n);
+    if (sh) sh.getCharts().forEach(c => subs.push(String(c.getOptions().get('subtitle') || '')));
+  });
+  const badSubs = subs.filter(t => !/^Source: /.test(t) || t.length > SUBTITLE_MAX || (credit && !t.endsWith('Chart by ' + credit)));
+  add('Chart subtitles (Source … | Chart by …, ≤ 70 characters)', badSubs.length ? `${badSubs.length} of ${subs.length} need updating` : `${subs.length} ok`,
+    !badSubs.length, 'Run 🌍 Africa Tech ▸ Refresh charts.');
+  add('Credit name length', `${credit.length} of ${CREDIT_MAX} characters`, credit.length <= CREDIT_MAX, `Shorten the name on Settings to ${CREDIT_MAX} characters or fewer.`);
+
+  const sh = ss.getSheetByName(SHEETS.HEALTH) || ss.insertSheet(SHEETS.HEALTH);
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart();
+  sh.clear();
+  sh.setHiddenGridlines(true);
+  const problems = rows.filter(r => r[2] !== 'OK').length;
+  title_(sh, 'A1:D1', 'A2:D2', '🩺 Health Check',
+    `${problems ? problems + ' item(s) to check' : 'Everything looks fine'} — run from 🌍 Africa Tech ▸ Run health check. Version ${APP_VERSION}.`);
+  header_(sh.getRange('A4:D4').setValues([['Check', 'Result', 'Status', 'What to do']]));
+  sh.getRange(5, 1, rows.length, 4).setValues(rows).setWrap(true).setVerticalAlignment('middle');
+  sh.getRange(5, 3, rows.length, 1).setBackgrounds(rows.map(r => [r[2] === 'OK' ? COLORS.greenLight : COLORS.goldLight]))
+    .setFontWeight('bold').setHorizontalAlignment('center');
+  sh.getRange(4, 1, rows.length + 1, 4).setBorder(true, true, true, true, true, true, '#D0D5DB', SpreadsheetApp.BorderStyle.SOLID);
+  [300, 330, 80, 420].forEach((w, k) => sh.setColumnWidth(k + 1, w));
+  ss.setActiveSheet(sh);
+  status_(ss, problems ? `Health check: ${problems} item(s) to check` : 'Health check: all OK');
+  SpreadsheetApp.getUi().alert('Health check', problems
+    ? `${problems} item(s) need attention. See the "Health Check" tab for what to do.`
+    : `All ${rows.length} checks passed.`, SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+/** Column number → letters (1 → A, 27 → AA). */
+function colLetter_(n) {
+  let t = '';
+  while (n > 0) { const m = (n - 1) % 26; t = String.fromCharCode(65 + m) + t; n = Math.floor((n - 1) / 26); }
+  return t;
 }
 
 /** Keep the user's edited inputs when rebuilding. */
@@ -363,15 +545,20 @@ function buildSettings_(ss, saved) {
   const credit = saved.credit !== null && saved.credit !== undefined ? saved.credit : DEFAULT_CREDIT;
   sh.getRange('A5:C5').setValues([['Chart credit name', credit,
     `Appears as "Source: … | Chart by ${credit || '<name>'}" in every chart subtitle and in the note under each chart. ` +
-    `Max ${CREDIT_MAX} characters. Leave empty for no credit. After a change, run 🌍 Africa Tech ▸ Refresh charts.`]]);
+    `Max ${CREDIT_MAX} characters. Leave empty for no credit. Every chart updates as soon as you press Enter.`]]);
   const cell = sh.getRange('B5');
   cell.setNumberFormat('@').setBackground(COLORS.input).setFontWeight('bold');
   cell.setDataValidation(SpreadsheetApp.newDataValidation()
     .requireFormulaSatisfied(`=LEN(B5)<=${CREDIT_MAX}`).setAllowInvalid(false)
     .setHelpText(`Up to ${CREDIT_MAX} characters so chart subtitles stay on one line.`).build());
   setName_(ss, 'CREDIT_NAME', cell);
-  sh.getRange('A5:C5').setVerticalAlignment('middle').setWrap(true);
-  sh.getRange('A4:C5').setBorder(true, true, true, true, true, true, '#D0D5DB', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange('A6:C7').setValues([
+    ['Last action', 'Building…', 'What the last menu action did, and when. "Done" means it finished.'],
+    ['Code version', APP_VERSION, 'The version of the pasted code that built this workbook.']]);
+  setName_(ss, 'BUILD_STATUS', sh.getRange('B6'));
+  sh.getRange('B6:B7').setFontColor(COLORS.green).setFontWeight('bold');
+  sh.getRange('A5:C7').setVerticalAlignment('middle').setWrap(true);
+  sh.getRange('A4:C7').setBorder(true, true, true, true, true, true, '#D0D5DB', SpreadsheetApp.BorderStyle.SOLID);
   sh.setColumnWidth(1, 200); sh.setColumnWidth(2, 240); sh.setColumnWidth(3, 560);
   sh.setRowHeight(5, 48);
 }
@@ -707,8 +894,11 @@ function buildReadMe_(ss) {
     ['• Change yellow cells on "Assumptions" (population, internet, income, scenarios, valuation, market share).'],
     ['• Change yellow revenue / West-share cells on "Global Firms", or population / internet cells on "Population".'],
     ['• Menu 🌍 Africa Tech ▸ Build / rebuild re-draws everything and keeps your Assumptions, firm numbers and credit name.'],
-    ['• Chart credit: change your name on the "Settings" tab, then run 🌍 Africa Tech ▸ Refresh charts.'],
+    ['• Chart credit: type your name on the "Settings" tab (charts update at once), or use 🌍 Africa Tech ▸ Change chart credit name….'],
     ['• After changing inputs, run Refresh charts so each axis keeps ~20% headroom above the tallest bar.'],
+    ['• Assumption presets: Cautious / Default / Ambitious set internet reach, income 2050, valuation and market share in one click.'],
+    ['• Run health check lists any error cells, missing charts or names, and what to do. The "Last action" line on Settings says "Done" when a menu action has finished.'],
+    ['• Charts stay blank while a script is running. Wait for the "Done" message before judging them.'],
     ['• If numbers or text look odd, set File ▸ Settings ▸ Locale to "United States" or "United Kingdom".'],
     [''],
     ['CAVEATS'],
@@ -796,18 +986,38 @@ function dashLayout_() {
   return { sectors, scenRow, trajRow, onRow };
 }
 
-/** Remove and redraw every chart. Values are read first, so axis headroom fits the data. */
+/** Charts planned by chart_() and waiting to be inserted (see drawAllCharts_). */
+let PLANNED_CHARTS = [];
+
+/**
+ * Remove and redraw every chart, in three phases so Google recalculates only once:
+ *  1. plan: read every chart's values (reads only — no writes in between)
+ *  2. insert: remove old charts and insert the new ones
+ *  3. notes: write the method/credit line under each chart
+ * A read straight after a write forces a full recalculation, which made charts slow and blank.
+ */
 function drawAllCharts_(ss) {
   SpreadsheetApp.flush();
   const credit = creditName_(ss);
-  [SHEETS.POP, SHEETS.FIRMS, SHEETS.AFRICA, SHEETS.DASH].forEach(n => {
-    const sh = ss.getSheetByName(n);
-    sh.getCharts().forEach(c => sh.removeChart(c));
-  });
+  PLANNED_CHARTS = [];
   chartsPopulation_(ss.getSheetByName(SHEETS.POP), credit);
   chartsFirms_(ss.getSheetByName(SHEETS.FIRMS), credit);
   chartsAfrica_(ss.getSheetByName(SHEETS.AFRICA), credit);
   chartsDashboard_(ss.getSheetByName(SHEETS.DASH), credit);
+
+  [SHEETS.POP, SHEETS.FIRMS, SHEETS.AFRICA, SHEETS.DASH].forEach(n => {
+    const sh = ss.getSheetByName(n);
+    sh.getCharts().forEach(c => sh.removeChart(c));
+  });
+  PLANNED_CHARTS.forEach(p => p.sh.insertChart(p.chart));
+  PLANNED_CHARTS.forEach(p => {
+    if (!p.note) return;
+    p.sh.getRange(p.noteRow, p.noteCol).setFormula(p.note)
+      .setFontSize(8).setFontStyle('italic').setFontColor(CHART.slate);
+  });
+  const count = PLANNED_CHARTS.length;
+  PLANNED_CHARTS = [];
+  return count;
 }
 
 const SRC_WPP = 'UN WPP 2024', SRC_ITU = 'ITU', SRC_CO = 'Company reports 2024';
@@ -927,13 +1137,13 @@ function niceMax_(x) {
 }
 
 /**
- * One place that applies the chart standards to every chart:
+ * Plans one chart that follows the chart standards (it reads values but writes nothing):
  *  1. title: metric, unit, exact period; subtitle "Source: … | Chart by <credit>", ≤ 70 chars
- *  2. value axis max = 20–25% above the largest value (or stacked total): no clipped labels
+ *  2. value axis viewWindow.max = 20–25% above the largest value (or stacked total): no clipped labels
  *  3. outside-end data labels in dark text; at most TOP_N categories; height grows with rows
  *  4. fixed left margin sized to the longest category label (no "…" truncation)
  *  5. legend hidden for one series, at the top otherwise; zero baseline; no gridlines
- * The method/source note goes in the cell under the chart and updates live with the credit.
+ * Options follow the chart helper proven in a live Google Sheet (sheets-scorecard-app).
  * spec: {type, ranges, row, col, width, height, title, sources, note, colors, stacked}
  */
 function chart_(sh, credit, spec) {
@@ -949,71 +1159,80 @@ function chart_(sh, credit, spec) {
   const rows = domain.getNumRows() - 1;
   const perRow = [];
   for (let i = 0; i < rows; i++) perRow.push([]);
+  const skip = spec.ranges.length === 1 ? 1 : 0;
   dataRanges.forEach(r => {
-    const v = r.getValues().slice(1);
-    const skip = spec.ranges.length === 1 ? 1 : 0;
-    v.forEach((row, i) => row.slice(skip).forEach(x => { if (typeof x === 'number' && isFinite(x)) perRow[i].push(x); }));
+    r.getValues().slice(1).forEach((row, i) => row.slice(skip).forEach(x => {
+      if (typeof x === 'number' && isFinite(x)) perRow[i].push(x);
+    }));
   });
-  const peak = Math.max(0, ...perRow.map(a => a.length ? (spec.stacked ? a.reduce((s, x) => s + x, 0) : Math.max(...a)) : 0));
+  const peak = Math.max(0, ...perRow.map(a => a.length ? (spec.stacked ? a.reduce((t, x) => t + x, 0) : Math.max(...a)) : 0));
   const labels = domain.getValues().slice(1).map(r => String(r[0] === undefined || r[0] === null ? '' : r[0]));
   const longest = Math.max(8, ...labels.map(l => l.length));
 
+  const W = spec.width, H = spec.height;
+  const dark = CHART.text;
+  const legend = series > 1;
+  const top = legend ? 78 : 60;
+  const opts = {
+    title: spec.title, titleTextStyle: { fontSize: 12, bold: true, color: dark },
+    subtitle: subtitle_(spec.sources, credit), subtitleTextStyle: { fontSize: 10, color: CHART.slate },
+    fontName: 'Arial', backgroundColor: '#ffffff', colors: spec.colors, width: W, height: H,
+    legend: legend ? { position: 'top', alignment: 'center', textStyle: { color: dark, fontSize: 10 } } : { position: 'none' }
+  };
+  const value = { viewWindow: { min: 0 }, format: 'short', gridlines: { count: 0 }, minorGridlines: { count: 0 },
+    baselineColor: '#9AA5B1', textStyle: { color: CHART.slate, fontSize: 9 } };
+  if (peak > 0) value.viewWindow.max = niceMax_(peak * (isBar ? 1.25 : 1.2));
+  const cat = { textStyle: { color: dark, fontSize: 10 }, gridlines: { count: 0 } };
+  opts[isBar ? 'hAxis' : 'vAxis'] = value;
+  opts[isBar ? 'vAxis' : 'hAxis'] = cat;
   const seriesOpt = {};
   for (let i = 0; i < series; i++) {
-    seriesOpt[i] = {
-      color: spec.colors[i % spec.colors.length], dataLabel: 'value',
-      dataLabelPlacement: spec.stacked ? 'center' : (isLine ? 'above' : 'outsideEnd'),
-      dataLabelTextStyle: { fontSize: 9, bold: true, color: CHART.text }
-    };
+    seriesOpt[i] = { dataLabel: 'value', dataLabelPlacement: spec.stacked ? 'center' : (isLine ? 'above' : 'outsideEnd'),
+      dataLabelTextStyle: { fontSize: 9, color: dark } };
   }
-  const valueAxis = {
-    minValue: 0, viewWindow: { min: 0 },
-    gridlines: { count: 0, color: '#FFFFFF' }, minorGridlines: { count: 0 },
-    baselineColor: CHART.slate, textStyle: { fontSize: 9, color: CHART.slate }
-  };
-  if (peak > 0) {
-    const top = niceMax_(peak * (isBar ? 1.25 : 1.2));   // bars need room for horizontal labels
-    valueAxis.maxValue = top;
-    valueAxis.viewWindow.max = top;
-  }
-  const categoryAxis = { textStyle: { fontSize: 10, color: CHART.text }, gridlines: { color: '#FFFFFF' } };
-
-  const top = series > 1 ? 80 : 60;   // title + subtitle (+ legend)
-  const chartArea = isBar
-    ? { left: Math.min(280, 16 + Math.round(longest * 6.6)), top, width: 0, height: spec.height - top - 30 }
-    : { left: 56, top, width: spec.width - 80, height: spec.height - top - 56 };
-  if (isBar) chartArea.width = spec.width - chartArea.left - 24;
-
-  const opts = {
-    title: spec.title,
-    subtitle: subtitle_(spec.sources, credit),
-    titleTextStyle: { fontSize: 12, bold: true, color: CHART.text },
-    subtitleTextStyle: { fontSize: 10, color: CHART.slate },
-    colors: spec.colors,
-    series: seriesOpt,
-    legend: series > 1 ? { position: 'top', alignment: 'start', textStyle: { fontSize: 10, color: CHART.text } } : { position: 'none' },
-    hAxis: isBar ? valueAxis : categoryAxis,
-    vAxis: isBar ? categoryAxis : valueAxis,
-    chartArea,
-    backgroundColor: COLORS.white,
-    width: spec.width, height: spec.height
-  };
+  opts.series = seriesOpt;
   if (spec.stacked) opts.isStacked = true;
-  if (isLine) { opts.pointSize = 5; opts.lineWidth = 3; }
-  if (isBar) opts.bar = { groupWidth: '70%' };
+  if (isLine) { opts.pointSize = 5; opts.lineWidth = 3; opts.chartArea = { left: 60, top, width: W - 90, height: H - top - 60 }; }
+  else if (isBar) {
+    opts.bar = { groupWidth: series > 1 ? '80%' : '65%' };
+    const left = Math.min(Math.max(Math.round(longest * 6.5) + 16, 90), Math.round(W * 0.45));
+    opts.chartArea = { left, top, width: W - left - 30, height: H - top - 30 };
+  } else {
+    opts.bar = { groupWidth: series > 1 ? '80%' : '65%' };
+    opts.chartArea = { left: 50, top, width: W - 70, height: H - top - 70 };
+  }
 
-  let b = sh.newChart().setChartType(type).setPosition(spec.row, spec.col, 0, 0).setNumHeaders(1);
+  let b = sh.newChart().setChartType(type).setNumHeaders(1);
   spec.ranges.forEach(r => { b = b.addRange(r); });
-  Object.keys(opts).forEach(k => { b = b.setOption(k, opts[k]); });
-  sh.insertChart(b.build());
+  Object.keys(opts).forEach(k => { if (opts[k] !== undefined) b = b.setOption(k, opts[k]); });
+  const plan = { sh, chart: b.setPosition(spec.row, spec.col, 0, 0).build(), peak };
 
   // Method & full sources under the chart; the credit updates live from Settings
   if (spec.note) {
-    const note = spec.note.replace(/"/g, '""');
-    sh.getRange(spec.row + Math.ceil(spec.height / 21), spec.col)
-      .setFormula(`="${note}"&IF(CREDIT_NAME="",""," | Chart by "&CREDIT_NAME)`)
-      .setFontSize(8).setFontStyle('italic').setFontColor(CHART.slate);
+    plan.note = `="${spec.note.replace(/"/g, '""')}"&IF(CREDIT_NAME="",""," | Chart by "&CREDIT_NAME)`;
+    plan.noteRow = spec.row + Math.ceil(H / 21);
+    plan.noteCol = spec.col;
   }
+  PLANNED_CHARTS.push(plan);
+  return plan;
+}
+
+/** Rewrite "| Chart by …" in every chart subtitle without redrawing (used when the credit changes). */
+function updateChartCredits_(ss) {
+  const credit = creditName_(ss);
+  let n = 0;
+  [SHEETS.POP, SHEETS.FIRMS, SHEETS.AFRICA, SHEETS.DASH].forEach(name => {
+    const sh = ss.getSheetByName(name);
+    if (!sh) return;
+    sh.getCharts().forEach(c => {
+      const old = String(c.getOptions().get('subtitle') || '');
+      if (!/^Source: /.test(old)) return;
+      const sources = old.replace(/^Source: /, '').split(' | Chart by ')[0].split(', ');
+      sh.updateChart(c.modify().setOption('subtitle', subtitle_(sources, credit)).build());
+      n++;
+    });
+  });
+  return n;
 }
 
 /** Header row for a chart-data helper table (kept as text so "2024" stays a label). */
