@@ -254,6 +254,8 @@ table · `03` sale item with lifestyle photo grid · `04` sold out · `05` bag w
 - `language: en` is what visitors see first; `languages: en, de, fr, es, sw, ar, am, ti, zh` shows the picker
   in the header, with each language in its own name (Español, Kiswahili, العربية, አማርኛ, ትግርኛ, 中文). The visitor's choice is
   remembered on their device. Leave out any language you don't want.
+- **On phones** the picker shows as a small badge with the language code (**EN ▾**, **DE ▾**) so your shop name keeps its
+  room in the header. Tap it and the full list appears. From tablet size up you see the normal menu with full names.
 - **Built in:** all shop buttons and messages, the menu and gadget titles of this theme, and fixed theme
   text (search, pages, 404) in **English, German, French, Spanish, Swahili, Arabic, Amharic, Tigrinya and Chinese
   (simplified)**.
