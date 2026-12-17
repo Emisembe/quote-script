@@ -56,6 +56,30 @@ Every "Africa / African" wording is now the region's own wording. That covers ti
 - **Indicators can point either way.** A region can set its own World Bank indicators, and each can be "higher is better" or "lower is better".
 - **Update works on old workbooks.** "Update workbook" also works on a workbook built with the Africa Trade Scorecard v3.x. It stays Africa, keeps its data, weights, API key and membership edits, and moves the old access scores to the new tiers.
 
+## Long jobs run in steps (version 4.2): no more "Exceeded maximum execution time"
+
+Google stops any script run after 6 minutes. Building about 30 tabs, loading data, scoring and drawing 21 charts
+in one run went past that limit. These menu actions now run as a list of steps:
+- Quick start, Update workbook, Reset, Switch region
+- 3. Compute, Refresh data and the monthly auto-refresh
+- 2d and 2e (World Bank)
+- the finish of a UN Comtrade download
+
+**How it works:**
+1. A run does up to about 2 minutes of steps and saves its place.
+2. A trigger continues about a minute later.
+3. **Settings → Workbook update status** shows "In progress: step 6 of 21 …" and then "Done".
+4. If Google stops a run anyway, a safety-net trigger restarts the same step. A step that fails 3 times stops with a clear message.
+
+**What else changed:**
+- **Update workbook keeps your data in place.** Raw_Trade, Raw_HS4, Enablers and Governance_Data are never copied out and back. Only the header area above the data is rebuilt.
+- **Your settings are saved in a hidden tab during the job,** and it is removed when the job finishes.
+- **Slow cell-by-cell writes are batched:** the blue boxes, the explanation pages, the striped table rows, the value ladder and the Health_Check rows.
+- **Picker redraws stay inside Google's 30-second limit for simple triggers** (Google's name for the automatic code that runs when you edit a cell).
+- **Changing your chart credit** updates the charts that fit in that time. A message points to the new menu item **Apply chart credit to all charts** for the rest.
+
+**What you do:** click the menu item once, then wait until the status on Settings says Done (about 5 to 12 minutes for Quick start or Update). Don't edit the tabs meanwhile.
+
 ## Charts: one standard for all 21 charts (version 4.1)
 
 Every chart is drawn by one helper in `Code.gs`, so they all follow the same five rules:
@@ -63,7 +87,7 @@ Every chart is drawn by one helper in `Code.gs`, so they all follow the same fiv
 1. **Finished title and subtitle.**
    - The title names the metric, the unit and the exact year, for example "Top 12 countries by estimated value lost, USD per year, 2023".
    - The subtitle reads "Source: UN Comtrade | Chart by Murdock Emisembe": one line, never more than 70 characters. While sample data is loaded it says "Source: SAMPLE data".
-   - The live country charts name the chosen country in the title. They redraw within a second when you change the picker.
+   - The live country charts name the chosen country in the title. They redraw within a few seconds when you change the picker.
 2. **Data labels** sit at the outside end of every bar, in dark text, formatted as $B, $M, % or a plain number. On the one stacked chart (the governance ranking, where a single bar is highlighted) they sit inside the bar end.
 3. **Legend:** hidden when there is one series; at the top, with short names, when there are several.
 4. **Axes:** start at zero, with at least 25% headroom above the largest bar so no label is cut, and no gridlines.
@@ -71,7 +95,7 @@ Every chart is drawn by one helper in `Code.gs`, so they all follow the same fiv
 
 **Room for labels:** long rankings show the top 12. Value-chain names are shortened to 32 characters without "…". The label margin and the chart height grow with the labels and the number of bars.
 
-**Your name on the charts:** type it in **Settings → Chart credit (your name)**, up to 20 characters. Every subtitle updates within a second. Health_Check flags a name that is too long.
+**Your name on the charts:** type it in **Settings → Chart credit (your name)**, up to 20 characters. The subtitles update within about 20 seconds; if a message says some still show the old name, run **Apply chart credit to all charts**. Health_Check flags a name that is too long.
 
 | Tab | Charts |
 |---|---|
@@ -195,11 +219,11 @@ No other code needs to change.
 ## How it was tested
 
 `node --check` passes. A static check confirms that `Code.gs` is self-contained:
-- 170 functions, none defined twice
+- 185 functions, none defined twice
 - every helper and every menu item points to a function in the same file
 - no libraries, HTML files or other services beyond Sheets, Properties, Triggers, UrlFetch and Utilities
 
-The suite `test/run.js` runs **1,938 checks, all passing**:
+The suite `test/run.js` runs **1,968 checks, all passing**:
 
 ```
 node region-trade-scorecard/test/run.js path/to/africa-trade-scorecard/Code.gs
@@ -225,6 +249,18 @@ The optional path is the old Africa v3.2 `Code.gs`. It enables the comparison an
 - World Bank governance download for every country, with aggregates such as "World" and "European Union" left out
 - Picker changes: the live value-lost charts, the Governance charts and the comparison chart redraw and name the new choice
 - Chart credit: every subtitle ends "Chart by <name>" and stays within 70 characters, even with a very long name
+
+**Timing (against "Exceeded maximum execution time"):** the mock charges simulated time for every Apps Script call. Charts, sheet inserts and downloads cost the most, and big reads and writes cost more per cell. It is calibrated so the old one-run Africa v3.2 Quick start takes about 475 seconds, past Google's 360-second limit, as it did in a real sheet. With the same costs:
+
+| Action | Runs | Longest run |
+|---|---|---|
+| Quick start | 4 | 141 s |
+| Update workbook | 4 | 141 s |
+| Compute | 2 | 141 s |
+| Switch region | 2 | 154 s |
+| Update from Africa v3.2 | 4 | under 5 minutes |
+
+The picker redraws take 12–20 s and the credit update 21 s, all under the 30-second simple-trigger limit. The test fails if any run passes 5 minutes, or any redraw passes 25 seconds. These are estimates: only a real sheet gives exact times.
 
 **Chart rules:** every one of the 21 charts is read back and checked against all five rules, in Europe, in Africa, with real-shaped data and after picker changes:
 - title with year and unit, and no template text

@@ -18,12 +18,13 @@ const REAL = {
   Sheet: ['getRange', 'getMaxRows', 'getMaxColumns', 'getLastRow', 'getLastColumn', 'insertRowsAfter', 'setColumnWidth',
     'setRowHeight', 'setRowHeights', 'setFrozenRows', 'setFrozenColumns', 'setHiddenGridlines', 'setTabColor', 'getCharts',
     'removeChart', 'insertChart', 'updateChart', 'newChart', 'clear', 'clearConditionalFormatRules', 'setConditionalFormatRules',
-    'getRowGroup', 'setRowGroupControlPosition', 'activate', 'getName'],
+    'getRowGroup', 'setRowGroupControlPosition', 'activate', 'getName', 'insertRowsBefore', 'deleteRows', 'hideSheet'],
   Range: ['setValue', 'setValues', 'getValue', 'getValues', 'getDisplayValues', 'setFormula', 'setFormulas', 'setNote', 'setNotes',
     'clearNote', 'setBackground', 'setFontWeight', 'setFontColor', 'setFontSize', 'setFontStyle', 'setWrap', 'setWrapStrategy',
     'setHorizontalAlignment', 'setVerticalAlignment', 'setNumberFormat', 'merge', 'breakApart', 'clear', 'clearContent',
     'clearDataValidations', 'setDataValidation', 'insertCheckboxes', 'setBorder', 'setRichTextValue', 'shiftRowGroupDepth',
-    'getA1Notation', 'activate', 'getRow', 'getColumn', 'getNumRows', 'getNumColumns', 'getSheet'],
+    'getA1Notation', 'activate', 'getRow', 'getColumn', 'getNumRows', 'getNumColumns', 'getSheet',
+    'setRichTextValues', 'setBackgrounds', 'mergeAcross'],
   RowGroup: ['remove'],
   Ui: ['createMenu', 'alert', 'prompt', 'ButtonSet', 'Button'],
   Menu: ['addItem', 'addSeparator', 'addToUi'],
@@ -52,6 +53,27 @@ const REAL = {
 
 const calls = {}; // class.method → count (for the report)
 
+// Optional cost model: simulated milliseconds per Apps Script call, so tests can check that no single run
+// gets near Google's 6-minute limit. Set by createEnv({ cost: true }).
+let costHook = null;
+const COST_MS = {
+  'Sheet.insertChart': 1500, 'Sheet.removeChart': 300, 'Sheet.updateChart': 800,
+  'Spreadsheet.insertSheet': 400, 'Spreadsheet.deleteSheet': 300, 'Spreadsheet.moveActiveSheet': 150,
+  'Sheet.clear': 80, 'Sheet.setRowHeights': 40, 'Sheet.insertRowsAfter': 60, 'Sheet.insertRowsBefore': 60, 'Sheet.deleteRows': 60,
+  'UrlFetchApp.fetch': 1500,
+};
+const CHEAP = new Set(['Properties', 'PropertiesService', 'ScriptApp', 'TriggerBuilder', 'ClockTriggerBuilder', 'Trigger',
+  'Utilities', 'Session', 'Charts', 'TextStyleBuilder', 'RichTextValueBuilder', 'DataValidationBuilder',
+  'ConditionalFormatRuleBuilder', 'EmbeddedChartBuilder', 'ChartOptions', 'ContainerInfo', 'PromptResponse', 'Menu', 'Ui']);
+function costOf(kind, prop) {
+  const k = `${kind}.${prop}`;
+  if (COST_MS[k] !== undefined) return COST_MS[k];
+  if (CHEAP.has(kind)) return 0;
+  if (kind === 'Sheet' && prop === 'getRange') return 1;
+  if (kind === 'Range') return /^(get|set|clear|insert|merge|break)/.test(prop) ? 25 : 2;
+  return 10;
+}
+
 function strict(kind, target) {
   const allowed = new Set(REAL[kind]);
   return new Proxy(target, {
@@ -62,6 +84,7 @@ function strict(kind, target) {
       if (!allowed.has(prop)) throw new Error(`Not a real Apps Script member (or not whitelisted): ${kind}.${String(prop)}`);
       if (!(prop in t)) throw new Error(`Mock does not implement ${kind}.${String(prop)}`);
       calls[`${kind}.${prop}`] = (calls[`${kind}.${prop}`] || 0) + 1;
+      if (costHook) costHook(kind, prop);
       return t[prop];
     },
   });
@@ -75,6 +98,7 @@ function colLetter(n) {
 
 function createEnv(opts) {
   opts = opts || {};
+  costHook = null;
   const state = {
     sheets: [], named: {}, props: {}, triggers: [], toasts: [], alerts: [], formulas: [], texts: [],
     menus: [], clock: 0, fetchLog: [], chartsBuilt: 0,
@@ -108,6 +132,7 @@ function createEnv(opts) {
       const self = () => proxy;
       R.setValue = v => { put(r, c, v); return self(); };
       R.setValues = vals => {
+        state.clock += state.cellCost * nr * nc;
         if (!Array.isArray(vals) || vals.length !== nr) throw new Error(`setValues: ${vals && vals.length} rows for a ${nr}-row range on ${name}`);
         vals.forEach((row, i) => {
           if (row.length !== nc) throw new Error(`setValues: row ${i} has ${row.length} cells for a ${nc}-column range on ${name}`);
@@ -121,7 +146,8 @@ function createEnv(opts) {
       };
       R.setFormulas = fs => { each((rr, cc, i, j) => put(rr, cc, fs[i][j])); return self(); };
       R.getValue = () => read(r, c);
-      R.getValues = () => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(read(r + i, c + j)); out.push(row); } return out; };
+      R.getValues = () => {
+        state.clock += state.cellCost * nr * nc; const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push(read(r + i, c + j)); out.push(row); } return out; };
       R.getDisplayValues = () => R.getValues().map(row => row.map(v => String(v)));
       R.setNote = n => { if (n) state.texts.push({ sheet: name, cell: 'note', t: String(n) }); return self(); };
       R.setNotes = ns => {
@@ -137,6 +163,16 @@ function createEnv(opts) {
       R.clearContent = R.clear;
       R.insertCheckboxes = () => { each((rr, cc) => { const v = sh.cells.get(key(rr, cc)); if (v === undefined || v === '') sh.cells.set(key(rr, cc), false); }); return self(); };
       R.setRichTextValue = rt => { put(r, c, rt.text); return self(); };
+      R.setRichTextValues = rts => {
+        if (rts.length !== nr || rts[0].length !== nc) throw new Error(`setRichTextValues size mismatch on ${name}`);
+        each((rr, cc, i, j) => put(rr, cc, rts[i][j].text));
+        return self();
+      };
+      R.setBackgrounds = bgs => {
+        if (bgs.length !== nr || bgs.some(row => row.length !== nc)) throw new Error(`setBackgrounds size mismatch on ${name}`);
+        return self();
+      };
+      R.mergeAcross = () => self();
       R.getA1Notation = () => (nr === 1 && nc === 1 ? colLetter(c) + r : `${colLetter(c)}${r}:${colLetter(c + nc - 1)}${r + nr - 1}`);
       R.getRow = () => r; R.getColumn = () => c; R.getNumRows = () => nr; R.getNumColumns = () => nc;
       R.getSheet = () => proxy_sheet;
@@ -152,6 +188,23 @@ function createEnv(opts) {
     api.getMaxColumns = () => sh.maxCols;
     api.getLastRow = () => { let m = 0; sh.cells.forEach((v, k) => { const rr = Number(k.split(',')[0]); if (rr > m) m = rr; }); return m; };
     api.getLastColumn = () => { let m = 0; sh.cells.forEach((v, k) => { const cc = Number(k.split(',')[1]); if (cc > m) m = cc; }); return m; };
+    const shiftRows = (from, by) => {
+      const moved = new Map();
+      sh.cells.forEach((v, k) => {
+        const [rr, cc] = k.split(',').map(Number);
+        if (rr >= from) moved.set((rr + by) + ',' + cc, v);
+        else moved.set(k, v);
+      });
+      sh.cells = moved;
+    };
+    api.insertRowsBefore = (before, n) => { shiftRows(before, n); sh.maxRows += n; return proxy_sheet; };
+    api.deleteRows = (start, n) => {
+      Array.from(sh.cells.keys()).forEach(k => { const rr = Number(k.split(',')[0]); if (rr >= start && rr < start + n) sh.cells.delete(k); });
+      shiftRows(start + n, -n);
+      sh.maxRows -= n;
+      return proxy_sheet;
+    };
+    api.hideSheet = () => { sh.hidden = true; return proxy_sheet; };
     api.insertRowsAfter = (after, n) => { if (after !== sh.maxRows) throw new Error('insertRowsAfter only at the end in the mock'); sh.maxRows += n; return proxy_sheet; };
     ['setColumnWidth', 'setRowHeight', 'setRowHeights', 'setFrozenColumns', 'setHiddenGridlines', 'setTabColor',
       'clearConditionalFormatRules', 'setConditionalFormatRules', 'setRowGroupControlPosition'].forEach(m => { api[m] = () => proxy_sheet; });
@@ -366,6 +419,10 @@ function createEnv(opts) {
     static now() { return RealDate.UTC(2026, 8, 28, 10, 0, 0) + state.clock; }
   }
 
+  // Calibrated so the old one-run Quick start (Africa v3.2) passes 6 minutes, as it did in a real sheet.
+  const scale = opts.costScale || 3;
+  if (opts.cost) costHook = (kind, prop) => { state.clock += scale * costOf(kind, prop); };
+  state.cellCost = opts.cost ? scale * 0.02 : 0; // extra ms per cell read or written in one call
   const globals = { SpreadsheetApp, PropertiesService, ScriptApp, UrlFetchApp, Utilities, Session, Charts, Date: FakeDate,
     console: { log: m => state.alerts.push('[log] ' + m) } };
   return { state, globals, sheet: n => ssProxy.getSheetByName(n), ss: ssProxy };

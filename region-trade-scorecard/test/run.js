@@ -372,6 +372,29 @@ function checkCharts(env, label) {
   return n;
 }
 
+
+/**
+ * Runs pending continuation triggers the way Google would (one run each, a minute apart) until none are left.
+ * Returns the number of runs and the longest run in simulated milliseconds.
+ */
+function drain(env, g, max) {
+  let runs = 0, longest = 0;
+  const pending = () => env.state.triggers.filter(t => ['continueComtradeFetch', 'continueJob'].indexOf(t.getHandlerFunction()) >= 0);
+  while (pending().length && runs < (max || 200)) {
+    // Fire the earliest continuation; a safety-net trigger (8 minutes out) only fires if nothing else is left.
+    const list = pending().sort((a, b) => (a.__raw.spec.after || 0) - (b.__raw.spec.after || 0));
+    const t = list[0];
+    env.state.clock += t.__raw.spec.after || 60000;
+    env.state.noUi = true;
+    const t0 = env.state.clock;
+    g[t.getHandlerFunction()]();
+    longest = Math.max(longest, env.state.clock - t0);
+    env.state.noUi = false;
+    runs++;
+  }
+  return { runs, longest };
+}
+
 function tabsOk(env, T, label) {
   const names = env.state.sheets.map(s => s.getName());
   const want = Object.values(T.APP.sheets);
@@ -541,14 +564,8 @@ function europeFlows(T0) {
   const u = env.globals.Utilities.__raw;
   u.sleep = ms => { env.state.clock += Math.max(ms, 40000); };
   g.fetchComtradeData();
-  let rounds = 1;
-  while (env.state.triggers.some(t => t.getHandlerFunction() === 'continueComtradeFetch') && rounds < 60) {
-    env.state.clock += 60000;
-    env.state.noUi = true;
-    g.continueComtradeFetch();
-    env.state.noUi = false;
-    rounds++;
-  }
+  const dr = drain(env, g, 80);
+  const rounds = 1 + dr.runs;
   u.sleep = origSleep.__raw || (ms => { env.state.clock += ms; });
   console.log(`   fetch finished after ${rounds} runs`);
   check(rounds > 2, 'the fetch ran in several background chunks');
@@ -582,7 +599,7 @@ function europeFlows(T0) {
   section('EUROPE — refresh with Comtrade as source, World Bank alone, stop, bad key');
   g.refreshData();
   let r2 = 0;
-  while (env.state.triggers.some(t => t.getHandlerFunction() === 'continueComtradeFetch') && r2 < 60) { g.continueComtradeFetch(); r2++; }
+  r2 = drain(env, g, 80).runs;
   check(/^UN Comtrade/.test(String(env.sheet('Settings').getRange(env.state.named.P_STATUS.r, 2).getValue())), 'Refresh (COMTRADE) re-downloads');
   g.fetchWorldBankData();
   check(/World Bank WDI/.test(String(env.sheet('Settings').getRange(env.state.named.P_WB_STATUS.r, 2).getValue())), 'menu 2d loads World Bank data');
@@ -744,6 +761,78 @@ function africaFlows() {
   check(values(envOld, 'Health_Check', 1, 4).some(r => /^Audit run .*no problems found/.test(String(r[0]))), 'audit after update finds no problems');
 }
 
+
+function timingFlows() {
+  section('TIMING — no single run near Google\'s 6-minute limit (simulated cost per Apps Script call)');
+  const LIMIT = 6 * 60 * 1000, SAFE = 5 * 60 * 1000;
+  const env = createEnv({ cost: true });
+  const g = load(env, CODE, true);
+  const T = g.__T;
+  const run = (label, fn) => {
+    const t0 = env.state.clock;
+    fn();
+    const first = env.state.clock - t0;
+    const dr = drain(env, g);
+    const longest = Math.max(first, dr.longest);
+    const total = env.state.clock - t0;
+    console.log(`   ${label}: ${1 + dr.runs} runs, longest ${(longest / 1000).toFixed(0)} s, total ${(total / 1000).toFixed(0)} s (incl. waits)`);
+    check(longest < SAFE, `${label}: every run stays under 5 minutes (longest ${(longest / 1000).toFixed(0)} s; Google stops at ${LIMIT / 60000})`);
+    check(!env.state.props.JOB_STATE, `${label}: the job finished and cleaned up`);
+    check(!env.state.triggers.some(t => t.getHandlerFunction() === 'continueJob'), `${label}: no job triggers left behind`);
+    check(/^Done/.test(String(env.sheet('Settings').getRange(env.state.named.P_BUILD.r, 2).getValue())), `${label}: Settings shows "Done"`);
+    return { runs: 1 + dr.runs, longest, total };
+  };
+  // What one run used to cost: the whole Quick start in a single execution.
+  const q = run('Quick start', () => g.quickStart());
+  check(q.runs > 1, `Quick start now runs in ${q.runs} steps-runs instead of one`);
+  check(values(env, 'Scorecard', T.L.scoreFirst, 23).length > 1000 && env.sheet('Charts').getCharts().length === 6, 'Quick start result is complete (Scorecard and charts)');
+  // Picker redraws run as a simple trigger, which Google stops after 30 seconds.
+  const edit = (label, sheet, row, value) => {
+    const sh = env.sheet(sheet);
+    if (value !== undefined) sh.getRange(row, 2).setValue(value);
+    const t0 = env.state.clock;
+    g.onEdit({ range: sh.getRange(row, 2), source: env.ss });
+    const ms = env.state.clock - t0;
+    console.log(`   onEdit ${label}: ${(ms / 1000).toFixed(1)} s`);
+    check(ms < 25 * 1000, `onEdit ${label} finishes within Google's 30-second simple-trigger limit (${(ms / 1000).toFixed(1)} s)`);
+  };
+  edit('Value_Lost_Charts picker', 'Value_Lost_Charts', g.vlcLayout_().country + 1, 'Poland');
+  edit('Governance picker', 'Governance', g.top_('governance') + 1, 'Poland');
+  edit('Governance_Compare picker', 'Governance_Compare', g.top_('govCompare'), undefined);
+  const toastsBefore = env.state.toasts.length;
+  edit('Chart credit', 'Settings', env.state.named.P_CREDIT.r, 'Murdock Emisembe');
+  check(env.state.toasts.slice(toastsBefore).some(t => /Apply chart credit to all charts/.test(t)), 'when not every chart fits in 20 seconds, a message points to the menu item');
+  g.applyChartCredit();
+  const subs = [];
+  env.state.sheets.forEach(sh => sh.__sh.charts.forEach(ch => subs.push(String(ch.__spec.options.subtitle))));
+  check(subs.every(x => / \| Chart by Murdock Emisembe$/.test(x)), 'menu "Apply chart credit to all charts" updates every chart');
+  const rawN = values(env, 'Raw_Trade', T.L.rawFirst, 6).length;
+  run('Update workbook', () => g.upgradeWorkbook());
+  check(values(env, 'Raw_Trade', T.L.rawFirst, 6).length === rawN, 'Update kept every Raw_Trade row in place');
+  check(!env.sheet('_Update_Backup'), 'the hidden backup tab is removed after the update');
+  run('Compute', () => g.computeScorecard());
+  env.state.promptAnswer = 'AFRICA';
+  run('Switch region', () => g.switchRegion());
+  check(env.state.props.REGION === 'AFRICA' && values(env, 'Countries', T.L.ctryFirst, 10).length === 54, 'Switch region finished (54 countries)');
+
+  if (OLD) {
+    const envOld = createEnv({ cost: true });
+    const o = load(envOld, OLD, false);
+    o.quickStart();
+    const before = envOld.state.clock;
+    console.log(`   the Africa v3.2 Quick start, all in one run, would take about ${(before / 1000).toFixed(0)} s in this cost model`);
+    const n2 = load(envOld, CODE, true);
+    const t0 = envOld.state.clock;
+    n2.upgradeWorkbook();
+    const first = envOld.state.clock - t0;
+    const dr = drain(envOld, n2);
+    const longest = Math.max(dr.longest, first);
+    console.log(`   Update from Africa v3.2: ${1 + dr.runs} runs, total ${((envOld.state.clock - t0) / 1000).toFixed(0)} s`);
+    check(!envOld.state.props.JOB_STATE && envOld.state.props.REGION === 'AFRICA', 'update from Africa v3.2 finished in steps and stayed Africa');
+    check(longest < SAFE, `update from Africa v3.2: every continuation run under 5 minutes (longest ${(longest / 1000).toFixed(0)} s)`);
+  }
+}
+
 // ------------------------------------------------------------------
 const t0 = load(createEnv(), CODE, true).__T;
 setWorld(t0);
@@ -751,6 +840,7 @@ checkRegionData(t0);
 europeFlows(t0);
 switchFlow();
 africaFlows();
+timingFlows();
 
 section('Apps Script members used (all on the whitelist of real methods)');
 console.log('   ' + Object.keys(calls).sort().join(', '));

@@ -676,7 +676,7 @@ const REGIONS = {
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '4.1.0',
+  version: '4.2.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -722,6 +722,8 @@ const APP = {
   missingProp: 'CT_MISSING',
   versionProp: 'APP_VERSION',
   regionProp: 'REGION',
+  jobProp: 'JOB_STATE',
+  jobHandler: 'continueJob',
   fetchHandler: 'continueComtradeFetch', // trigger handler names — keep stable across code updates
   autoHandler: 'autoRefresh',
 };
@@ -757,6 +759,7 @@ function params_() {
       ['P_SOURCE', 'Data source', 'NONE', 'Set automatically: SAMPLE, COMTRADE or OWN. Refresh uses it.', false],
       ['P_LAST_REFRESH', 'Last computed', '—', 'Set automatically when step 3 (Compute) finishes.', false],
       ['P_AUTO', 'Monthly auto-refresh', 'OFF', 'Switch with the menu: Monthly auto-refresh ON / OFF.', false],
+      ['P_BUILD', 'Workbook update status', '—', 'Set automatically. Long jobs (Quick start, Update, Compute) run in steps and continue by themselves; this shows where they are.', false],
     ]);
 }
 
@@ -1234,6 +1237,7 @@ function onOpen() {
     .addItem('Update workbook after pasting new code (keeps your data)', 'upgradeWorkbook')
     .addItem('Reset workbook to defaults (deletes data)', 'buildWorkbook')
     .addItem('Run full audit (Health_Check)', 'runFullAudit')
+    .addItem('Apply chart credit to all charts', 'applyChartCredit')
     .addItem('Stop a running Comtrade fetch', 'stopComtradeFetch')
     .addSeparator()
     .addItem('Switch region (rebuilds, clears data)', 'switchRegion')
@@ -1258,11 +1262,9 @@ function checkVersion_() {
 
 function quickStart() {
   if (!confirm_('Quick start will (re)build every tab, load SAMPLE data and compute the scorecard. ' +
-      'Anything already in this workbook\'s app tabs will be replaced. Continue?')) return;
-  buildWorkbook_();
-  loadSampleData_();
-  computeScorecard();
-  SpreadsheetApp.getActive().getSheetByName(APP.sheets.dashboard).activate();
+      'Anything already in this workbook\'s app tabs will be replaced.\n\n' +
+      'It runs in steps and may continue by itself for a few minutes: watch "Workbook update status" on Settings. Continue?')) return;
+  startJob_('quick');
 }
 
 function buildWorkbook() {
@@ -1270,8 +1272,7 @@ function buildWorkbook() {
   if (ss.getSheetByName(APP.sheets.settings) &&
       !confirm_('RESET rebuilds every tab with default settings and DELETES all data (only the API key is kept).\n\n' +
         'To apply new code and keep your data, cancel and use "Update workbook" instead.\n\nReset anyway?')) return;
-  buildWorkbook_();
-  notify_('Workbook reset. Next: load data (menu 2a, 2b or 2c).');
+  startJob_('reset');
 }
 
 function loadSampleData() {
@@ -1307,13 +1308,12 @@ function refreshData() {
   if (source === 'SAMPLE') {
     if (!confirm_('The data source is SAMPLE (synthetic). Regenerate sample data for the analysis year and recompute?\n\n' +
         'For real figures use 2b (UN Comtrade) instead.')) return;
-    loadSampleData_();
-    computeScorecard();
+    startJob_('sample');
     return;
   }
   if (rawCount_() > 0) {
-    computeScorecard();
-    notify_('Recomputed from the rows in Raw_Trade. For new figures, paste them into Raw_Trade first, or use 2b (UN Comtrade).');
+    notify_('Recomputing from the rows in Raw_Trade. For new figures, paste them into Raw_Trade first, or use 2b (UN Comtrade).');
+    startJob_('compute');
     return;
   }
   alert_('There is no data yet. Load data first: 2a (sample), 2b (UN Comtrade) or 2c (your own).');
@@ -1323,7 +1323,7 @@ function refreshData() {
 function autoRefresh() {
   const source = String(getParam_('P_SOURCE'));
   if (source === 'COMTRADE') startComtradeFetch_(false);
-  else if (rawCount_() > 0) computeScorecard();
+  else if (rawCount_() > 0) startJob_('compute', { interactive: false });
 }
 
 function toggleAutoRefresh() {
@@ -1353,21 +1353,15 @@ function autoTriggers_() {
 function upgradeWorkbook() {
   const ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName(APP.sheets.settings)) {
-    buildWorkbook_();
-    notify_('Workbook built. Next: load data (menu 2a, 2b or 2c).');
+    startJob_('reset');
     return;
   }
   if (!confirm_(`Update this workbook to code version ${APP.version}?\n\n` +
       'Rebuilt: every tab\'s layout, explanations and charts.\n' +
-      'Kept: Raw_Trade data, weights, settings, API key, the region, and your Countries, Agreements, Products and Value_Chains edits.\n\n' +
+      'Kept: all your data, weights, settings, API key, the region, and your Countries, Agreements, Products and Value_Chains edits.\n\n' +
+      'It runs in steps and may continue by itself for a few minutes: watch "Workbook update status" on Settings.\n\n' +
       'Tip: File → Version history lets you go back if needed.')) return;
-  const snap = snapshot_(ss);
-  buildWorkbook_();
-  restore_(snap);
-  const filled = fillMissingValueAddition_();
-  if (snap.raw.length) computeScorecard();
-  if (filled) alert_(filled);
-  notify_(`Workbook updated to version ${APP.version} (${region_().name}). Kept ${snap.raw.length.toLocaleString()} data rows and your settings.`);
+  startJob_('update');
 }
 
 /**
@@ -1394,23 +1388,16 @@ function switchRegion() {
     return;
   }
   const ss = SpreadsheetApp.getActive();
-  const snap = ss.getSheetByName(APP.sheets.settings) ? snapshot_(ss) : null;
+  if (ss.getSheetByName(APP.sheets.settings)) backupSettings_(ss, true);
   setRegion_(key);
-  buildWorkbook_();
-  if (snap) {
-    const general = ['P_YEAR', 'P_MIN_GAP', 'P_MAX_ROWS', 'P_LANDLOCK', 'P_API_KEY'];
-    restore_({ weights: snap.weights, params: general.reduce((o, k) => { o[k] = snap.params[k]; return o; }, {}),
-      countries: null, agreements: null, products: snap.products, raw: [], hs4: [], enablers: [], chains: null });
-  }
-  alert_(`Workbook rebuilt for ${region_().name}.\n\nReload the browser tab so the menu is renamed to "${region_().menu}", ` +
-    'then load data: Quick start (sample) or 2b (UN Comtrade).');
+  startJob_('switch');
 }
 
 /**
  * Reads everything worth keeping. Works with the current layout and with workbooks built by
  * the Africa Trade Scorecard v1–v3 (Countries with an AfCFTA column, access scores P_ACC_CU…).
  */
-function snapshot_(ss) {
+function snapshot_(ss, skipData) {
   const findHeader = (sh, text) => {
     if (!sh || sh.getLastRow() === 0) return 0;
     const col = sh.getRange(1, 1, Math.min(sh.getLastRow(), 40), 1).getValues();
@@ -1471,18 +1458,18 @@ function snapshot_(ss) {
     pr.getRange(ph + 1, 1, pr.getLastRow() - ph, 4).getValues()
       .forEach(r => { if (Number(r[0]) > 0) snap.products[Number(r[0])] = r[3] === true; });
   }
-  const rw = ss.getSheetByName(APP.sheets.raw);
+  const rw = skipData ? null : ss.getSheetByName(APP.sheets.raw);
   const rh = findHeader(rw, 'Year');
   if (rh && rw.getLastRow() > rh) {
     snap.raw = rw.getRange(rh + 1, 1, rw.getLastRow() - rh, 6).getValues()
       .filter(r => r[0] !== '' && r[1] !== '');
   }
-  const h4 = ss.getSheetByName(APP.sheets.rawHs4);
+  const h4 = skipData ? null : ss.getSheetByName(APP.sheets.rawHs4);
   const h4h = findHeader(h4, 'Year');
   if (h4h && h4.getLastRow() > h4h) {
     snap.hs4 = h4.getRange(h4h + 1, 1, h4.getLastRow() - h4h, 6).getValues().filter(r => r[0] !== '' && r[1] !== '');
   }
-  const en = ss.getSheetByName(APP.sheets.enablers);
+  const en = skipData ? null : ss.getSheetByName(APP.sheets.enablers);
   const enh = findHeader(en, 'ISO3');
   const nInd = R.indicators.length;
   if (enh && en.getLastRow() > enh && en.getLastColumn() === 3 + nInd) {
@@ -1492,7 +1479,7 @@ function snapshot_(ss) {
         .filter(r => String(r[0]).trim().length === 3);
     }
   }
-  const gd = ss.getSheetByName(APP.sheets.govData);
+  const gd = skipData ? null : ss.getSheetByName(APP.sheets.govData);
   const gdh = findHeader(gd, 'ISO3');
   if (gdh && gd.getLastRow() > gdh && gd.getLastColumn() === govCols_()) {
     snap.gov = gd.getRange(gdh + 1, 1, gd.getLastRow() - gdh, govCols_()).getValues().filter(r => String(r[0]).trim().length === 3);
@@ -1584,15 +1571,243 @@ function restore_(snap) {
 // Build
 // ------------------------------------------------------------------
 
+/** Builds every tab in one run. Only used for a brand-new, empty workbook; menu actions use staged jobs. */
 function buildWorkbook_() {
   const ss = SpreadsheetApp.getActive();
-  const keptKey = ss.getRangeByName('P_API_KEY') ? ss.getRangeByName('P_API_KEY').getValue() : '';
+  const st = { mode: 'reset', messages: [] };
+  jobSteps_('reset').forEach(([label, fn]) => fn(ss, st));
+  ss.getSheetByName(APP.sheets.guide).activate();
+}
+
+// ------------------------------------------------------------------
+// Staged jobs: Google stops any script run after 6 minutes ("Exceeded maximum execution time").
+// Quick start, Update, Reset, Switch region, Compute, Refresh and the World Bank downloads therefore run as a
+// list of steps. Each run does about 3 minutes of steps and saves its place; a trigger continues about a minute
+// later. A safety-net trigger restarts the same step if Google stops a run anyway. Big data tabs stay in place.
+// ------------------------------------------------------------------
+
+/** Steps of a job. mode: quick | reset | update | switch | compute | sample | worldbank | governance | afterFetch. */
+function jobSteps_(mode) {
+  const keep = mode === 'update';
+  const build = ['quick', 'reset', 'update', 'switch'].indexOf(mode) >= 0;
+  const steps = [];
+  if (mode === 'update') steps.push(['Saving your settings', ss => { setRegion_(region_().key); backupSettings_(ss, false); }]);
+  if (build) {
+    steps.push(['Arranging tabs', ss => arrangeTabs_(ss)]);
+    steps.push(['Settings', ss => buildSettings_(ss, ss.getRangeByName('P_API_KEY') ? ss.getRangeByName('P_API_KEY').getValue() : '')]);
+    steps.push(['Countries, Agreements and Products', ss => { buildCountries_(ss); buildAgreements_(ss); buildProducts_(ss); }]);
+    steps.push(['Raw_Trade, Raw_HS4 and Enablers', ss => { buildRawTrade_(ss, keep); buildRawHs4_(ss, keep); buildEnablers_(ss, keep); }]);
+    steps.push(['Value_Chains and Governance_Data', ss => { buildValueChains_(ss); buildGovData_(ss, keep); }]);
+    steps.push(['Scorecard and VA_Scorecard', ss => { buildScorecard_(ss); buildVaScorecard_(ss); }]);
+    steps.push(['Value_Addition and Value_Lost_Charts', ss => { buildValueAddition_(ss); buildValueLostCharts_(ss); }]);
+    steps.push(['Country_Needs, Governance and Governance_Compare', ss => { buildCountryNeeds_(ss); buildGovernance_(ss); buildGovCompare_(ss); }]);
+    steps.push(['Top_Gaps, Country_View and Dashboard', ss => { buildTopGaps_(ss); buildCountryView_(ss); buildDashboard_(ss); }]);
+    steps.push(['Charts and Explain_Score', ss => { buildCharts_(ss); buildExplainScore_(ss); }]);
+    steps.push(['Guide and About', ss => { buildGuide_(ss); buildAbout_(ss); }]);
+    steps.push(['Methodology and Glossary', ss => { buildMethodology_(ss); buildGlossary_(ss); }]);
+    steps.push(['Data_Sources, Refresh_&_Updates, FAQ and Health_Check', ss => {
+      buildDataSources_(ss); buildUpdates_(ss); buildFaq_(ss); buildHealthCheck_(ss); colourTabs_(ss);
+      PropertiesService.getDocumentProperties().setProperty(APP.versionProp, APP.version);
+    }]);
+  }
+  if (mode === 'update') {
+    steps.push(['Restoring your settings', ss => restoreSettings_(ss)]);
+    steps.push(['Checking for missing data', (ss, st) => { const m = fillMissingValueAddition_(); if (m) st.messages.push(m); }]);
+  }
+  if (mode === 'switch') steps.push(['Restoring your general settings', ss => restoreSettings_(ss)]);
+  if (mode === 'quick' || mode === 'sample') steps.push(['Loading sample data', () => loadSampleData_()]);
+  if (mode === 'worldbank') steps.push(['World Bank enabler indicators', () => fetchWorldBank_()]);
+  if (mode === 'afterFetch') {
+    steps.push(['World Bank enabler indicators', () => {
+      try { fetchWorldBank_(); } catch (e) { setParam_('P_WB_STATUS', 'World Bank download failed: ' + e.message); }
+    }]);
+  }
+  if (mode === 'worldbank' || mode === 'afterFetch') {
+    steps.push(['World Bank governance indicators', () => {
+      try { fetchGovernance_(); } catch (e) { setParam_('P_GOV_STATUS', 'World Bank governance download failed: ' + e.message); }
+    }]);
+  }
+  if (mode === 'governance') steps.push(['World Bank governance indicators', () => fetchGovernance_()]);
+  if (['quick', 'update', 'compute', 'sample', 'worldbank', 'afterFetch'].indexOf(mode) >= 0) {
+    steps.push(['Scoring trade gaps (Scorecard)', (ss, st) => { if (rawCount_() > 0) st.scored = computeTrade_('score'); }]);
+    steps.push(['Dashboard and Charts tabs', () => { if (rawCount_() > 0) computeTrade_('charts'); }]);
+    steps.push(['Scoring value addition (VA_Scorecard and Value_Addition)', () => { if (rawCount_() > 0) computeValueAddition_('tables'); }]);
+    steps.push(['Value_Lost_Charts', () => { if (rawCount_() > 0) computeValueAddition_('charts'); }]);
+  }
+  if (['quick', 'update', 'compute', 'sample', 'worldbank', 'afterFetch', 'governance'].indexOf(mode) >= 0) {
+    steps.push(['Governance charts', () => {
+      drawGovernance_();
+      drawGovCompare_();
+      if (mode !== 'governance' && rawCount_() > 0) {
+        setParam_('P_LAST_REFRESH', Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm'));
+      }
+    }]);
+  }
+  return steps;
+}
+
+/** What the user is told when a job finishes. */
+function jobDoneMessage_(st) {
+  const R = region_();
+  const scored = st.scored ? ` ${Number(st.scored).toLocaleString()} opportunities scored.` : '';
+  return {
+    quick: 'Quick start finished: sample data loaded and scored. Open the Dashboard.' + scored,
+    reset: 'Workbook reset. Next: load data (menu 2a, 2b or 2c).',
+    update: `Workbook updated to version ${APP.version} (${R.name}). Your data and settings were kept.` + scored,
+    switch: `Workbook rebuilt for ${R.name}. Reload the browser tab so the menu is renamed to "${R.menu}", then load data: Quick start (sample) or 2b (UN Comtrade).`,
+    compute: 'Scorecard, dashboard and charts are up to date.' + scored,
+    sample: 'Sample data loaded and scored.' + scored,
+    worldbank: 'World Bank indicators loaded and the workbook recomputed.' + scored,
+    governance: 'Governance indicators loaded for every country. See the Governance and Governance_Compare tabs.',
+    afterFetch: 'UN Comtrade download finished; World Bank indicators loaded and everything recomputed.' + scored,
+  }[st.mode] || 'Done.';
+}
+
+/**
+ * Starts a job. opts.interactive = false when called from a trigger (no dialogs);
+ * opts.defer = true starts it about a minute later in a fresh run (used at the end of a long download).
+ */
+function startJob_(mode, opts) {
+  opts = opts || {};
+  const interactive = opts.interactive !== false;
+  const props = PropertiesService.getDocumentProperties();
+  const running = props.getProperty(APP.jobProp);
+  if (running) {
+    if (!interactive) return;
+    if (!confirm_('An update or calculation is already running in the background (see "Workbook update status" on Settings).\n\n' +
+        'Start this one instead? The running one is stopped.')) return;
+  }
+  deleteJobTriggers_();
+  props.setProperty(APP.jobProp, JSON.stringify({ mode, step: 0, tries: 0, messages: [], interactive }));
+  if (opts.defer) {
+    ScriptApp.newTrigger(APP.jobHandler).timeBased().after(60 * 1000).create();
+    jobProgress_(`Waiting: "${mode}" starts in about a minute.`);
+    return;
+  }
+  runJob_();
+}
+
+/** Trigger handler: continues a staged job. Keep the name stable across code updates. */
+function continueJob() {
+  deleteJobTriggers_();
+  runJob_();
+}
+
+function jobProgress_(text) {
+  try { setParam_('P_BUILD', text); } catch (e) { /* Settings not built yet */ }
+}
+
+function runJob_() {
+  const props = PropertiesService.getDocumentProperties();
+  const saved = props.getProperty(APP.jobProp);
+  if (!saved) return;
+  const st = JSON.parse(saved);
+  const steps = jobSteps_(st.mode);
+  const ss = SpreadsheetApp.getActive();
+  const started = Date.now();
+  // Safety net: if Google stops this run at its 6-minute limit, this trigger resumes at the same step.
+  ScriptApp.newTrigger(APP.jobHandler).timeBased().after(8 * 60 * 1000).create();
+  let ran = 0;
+  while (st.step < steps.length) {
+    if (ran > 0 && Date.now() - started > JOB_BUDGET_MS) {
+      deleteJobTriggers_();
+      ScriptApp.newTrigger(APP.jobHandler).timeBased().after(60 * 1000).create();
+      const msg = `In progress: ${st.step} of ${steps.length} steps done. It continues by itself in about a minute; please wait and do not edit.`;
+      jobProgress_(msg);
+      notify_(msg);
+      return;
+    }
+    const [label, fn] = steps[st.step];
+    st.tries = (st.tries || 0) + 1;
+    if (st.tries > 3) {
+      props.deleteProperty(APP.jobProp);
+      deleteJobTriggers_();
+      jobProgress_(`Stopped at step "${label}" after 3 attempts. Run the menu item again; if it repeats, send this line to whoever maintains the code.`);
+      notify_(`Stopped at step "${label}". See "Workbook update status" on Settings.`, true);
+      return;
+    }
+    props.setProperty(APP.jobProp, JSON.stringify(st));
+    jobProgress_(`In progress: step ${st.step + 1} of ${steps.length} (${label})…`);
+    notify_(`Step ${st.step + 1} of ${steps.length}: ${label}…`);
+    try {
+      fn(ss, st);
+    } catch (e) {
+      props.deleteProperty(APP.jobProp);
+      deleteJobTriggers_();
+      jobProgress_(`Stopped at step "${label}": ${e.message}`);
+      notify_(`Stopped at step "${label}": ${e.message}`, true);
+      return;
+    }
+    st.step++;
+    st.tries = 0;
+    ran++;
+    props.setProperty(APP.jobProp, JSON.stringify(st));
+  }
+  props.deleteProperty(APP.jobProp);
+  deleteJobTriggers_();
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  jobProgress_(`Done (${st.mode}, version ${APP.version}, ${stamp})`);
+  const target = ss.getSheetByName(st.mode === 'quick' ? APP.sheets.dashboard
+    : ['reset', 'update', 'switch'].indexOf(st.mode) >= 0 ? APP.sheets.guide : null);
+  try { if (target) target.activate(); } catch (e) { /* no UI in a trigger */ }
+  const done = jobDoneMessage_(st);
+  if (st.mode === 'switch') alert_(done); else notify_(done);
+  st.messages.forEach(m => alert_(m));
+}
+
+/** Time a run spends on steps before it hands over to the next run (Google's limit is 6 minutes). */
+const JOB_BUDGET_MS = 2 * 60 * 1000;
+
+function deleteJobTriggers_() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === APP.jobHandler)
+    .forEach(t => ScriptApp.deleteTrigger(t));
+}
+
+const BACKUP_SHEET = '_Update_Backup';
+
+/**
+ * Saves settings and edits (not the big data tabs, which stay in place) to a hidden tab, because a job spans
+ * several runs. generalOnly = true for Switch region: weights, general parameters, product ticks and the API key.
+ */
+function backupSettings_(ss, generalOnly) {
+  const snap = snapshot_(ss, true);
+  Object.keys(snap.params).forEach(k => {
+    const v = snap.params[k];
+    if (v instanceof Date) snap.params[k] = Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  });
+  delete snap.params.P_BUILD;
+  let keep = snap;
+  if (generalOnly) {
+    const general = ['P_YEAR', 'P_MIN_GAP', 'P_MAX_ROWS', 'P_LANDLOCK', 'P_API_KEY', 'P_CREDIT'];
+    keep = { weights: snap.weights, params: general.reduce((o, k) => { if (snap.params[k] !== undefined) o[k] = snap.params[k]; return o; }, {}),
+      countries: null, agreements: null, products: snap.products, raw: [], hs4: [], enablers: [], chains: null };
+  }
+  const json = JSON.stringify(keep);
+  const chunks = [];
+  for (let i = 0; i < json.length; i += 40000) chunks.push([json.slice(i, i + 40000)]);
+  const sh = ss.getSheetByName(BACKUP_SHEET) || ss.insertSheet(BACKUP_SHEET);
+  sh.clear();
+  ensureRows_(sh, chunks.length);
+  sh.getRange(1, 1, chunks.length, 1).setValues(chunks);
+  sh.hideSheet();
+}
+
+function restoreSettings_(ss) {
+  const sh = ss.getSheetByName(BACKUP_SHEET);
+  if (!sh || sh.getLastRow() === 0) return;
+  const json = sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(r => r[0]).join('');
+  restore_(JSON.parse(json));
+  ss.deleteSheet(sh);
+}
+
+/** Creates the tabs that are missing and puts all tabs in order. */
+function arrangeTabs_(ss) {
   const s = APP.sheets;
   const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.explain, s.score, s.settings,
     s.vaSummary, s.vaCharts, s.needs, s.vaScore, s.governance, s.govCompare, s.method, s.glossary, s.sources, s.updates, s.faq,
     s.countries, s.agreements, s.products, s.chains, s.enablers, s.govData, s.raw, s.rawHs4];
-  const R = region_();
-  PropertiesService.getDocumentProperties().setProperty(APP.regionProp, R.key);
+  PropertiesService.getDocumentProperties().setProperty(APP.regionProp, region_().key);
   order.forEach((name, i) => {
     let sh = ss.getSheetByName(name);
     if (!sh) sh = ss.insertSheet(name, i);
@@ -1601,39 +1816,47 @@ function buildWorkbook_() {
   });
   const stray = ss.getSheetByName('Sheet1');
   if (stray && stray.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(stray);
+}
 
-  buildSettings_(ss, keptKey);
-  buildCountries_(ss);
-  buildAgreements_(ss);
-  buildProducts_(ss);
-  buildRawTrade_(ss);
-  buildValueChains_(ss);
-  buildEnablers_(ss);
-  buildRawHs4_(ss);
-  buildScorecard_(ss);
-  buildVaScorecard_(ss);
-  buildValueAddition_(ss);
-  buildValueLostCharts_(ss);
-  buildCountryNeeds_(ss);
-  buildGovData_(ss);
-  buildGovernance_(ss);
-  buildGovCompare_(ss);
-  buildTopGaps_(ss);
-  buildCountryView_(ss);
-  buildDashboard_(ss);
-  buildCharts_(ss);
-  buildExplainScore_(ss);
-  buildGuide_(ss);
-  buildAbout_(ss);
-  buildMethodology_(ss);
-  buildGlossary_(ss);
-  buildDataSources_(ss);
-  buildUpdates_(ss);
-  buildFaq_(ss);
-  buildHealthCheck_(ss);
-  colourTabs_(ss);
-  PropertiesService.getDocumentProperties().setProperty(APP.versionProp, APP.version);
-  ss.getSheetByName(APP.sheets.guide).activate();
+/** Row of a header cell (text in column A) within the first 40 rows, or 0. */
+function findHeaderRow_(sh, text) {
+  if (!sh || sh.getLastRow() === 0) return 0;
+  const col = sh.getRange(1, 1, Math.min(sh.getLastRow(), 40), 1).getValues();
+  for (let i = 0; i < col.length; i++) if (String(col[i][0]).trim() === text) return i + 1;
+  return 0;
+}
+
+/**
+ * A data tab whose rows are kept in place on Update: rows are inserted or deleted at the top so the old header
+ * lands where the new layout wants it, and only the box above the header is cleared. When the old header does not
+ * match (for example other columns), the tab is reset instead. expectHead = the header cells that must match.
+ */
+function dataSheet_(ss, name, headText, newHead, expectHead) {
+  const sh = ss.getSheetByName(name);
+  const oldHead = findHeaderRow_(sh, headText);
+  if (!oldHead || sh.getLastRow() <= oldHead) return resetSheet_(ss, name);
+  if (expectHead) {
+    const have = sh.getRange(oldHead, 1, 1, expectHead.length).getValues()[0].map(String);
+    if (have.some((h, i) => h !== expectHead[i]) || sh.getLastColumn() > expectHead.length) return resetSheet_(ss, name);
+  }
+  for (let i = 0; i < 5; i++) {
+    try {
+      const g = sh.getRowGroup(2, 1);
+      if (!g) break;
+      g.remove();
+    } catch (e) {
+      break;
+    }
+  }
+  sh.setFrozenRows(0);
+  sh.getRange(1, 1, oldHead, sh.getMaxColumns()).breakApart();
+  if (oldHead < newHead) sh.insertRowsBefore(1, newHead - oldHead);
+  else if (oldHead > newHead) sh.deleteRows(1, oldHead - newHead);
+  const top = sh.getRange(1, 1, newHead, sh.getMaxColumns());
+  top.clear();
+  top.clearNote();
+  sh.setRowHeights(1, newHead, 21);
+  return sh;
 }
 
 /** Blue "how to read this tab" box at the top of a tab. Returns its height in rows. */
@@ -1657,15 +1880,13 @@ function writeBanner_(sh, key) {
 
   const labelStyle = SpreadsheetApp.newTextStyle().setBold(true).setFontSize(9).setForegroundColor(APP.color.bannerText).build();
   const textStyle = SpreadsheetApp.newTextStyle().setFontSize(10).setForegroundColor('#202124').build();
-  lines.forEach(([label, text], i) => {
+  const rich = lines.map(([label, text]) => {
     const lead = label ? label + ':  ' : '        ';
     const full = lead + text;
-    sh.getRange(2 + i, 1).setRichTextValue(SpreadsheetApp.newRichTextValue()
-      .setText(full)
-      .setTextStyle(0, lead.length, labelStyle)
-      .setTextStyle(lead.length, full.length, textStyle).build())
-      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+    return [SpreadsheetApp.newRichTextValue().setText(full)
+      .setTextStyle(0, lead.length, labelStyle).setTextStyle(lead.length, full.length, textStyle).build()];
   });
+  sh.getRange(2, 1, lines.length, 1).setRichTextValues(rich).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
 
   if (DATA_TABS.indexOf(key) < 0) {
     try {
@@ -1775,8 +1996,8 @@ function buildProducts_(ss) {
   sh.setColumnWidth(2, 240); sh.setColumnWidth(3, 190); sh.setColumnWidth(4, 170);
 }
 
-function buildRawTrade_(ss) {
-  const sh = resetSheet_(ss, APP.sheets.raw);
+function buildRawTrade_(ss, keep) {
+  const sh = keep ? dataSheet_(ss, APP.sheets.raw, 'Year', L.rawHead) : resetSheet_(ss, APP.sheets.raw);
   writeBanner_(sh, 'raw');
   header_(sh.getRange(L.rawHead, 1, 1, 6), ['Year', 'Reporter ISO3', 'Partner ISO3 (WLD = world)',
     'Flow (X/M)', 'HS2', 'Value (USD)']);
@@ -2112,7 +2333,7 @@ function buildExplainScore_(ss) {
   sh.getRange(H + 1, 3, CRITERIA.length, 1).setNumberFormat('0.000');
   sh.getRange(H + 1, 5, CRITERIA.length + 1, 1).setNumberFormat('0.0%');
   sh.getRange(H + 1, 6, CRITERIA.length + 1, 1).setNumberFormat('0.0');
-  for (let i = 0; i < CRITERIA.length; i += 2) sh.getRange(H + 1 + i, 1, 1, 8).setBackground(APP.color.band);
+  bandRows_(sh, H + 1, CRITERIA.length, 8);
 
   const f = tot + 2;
   const labels = `A${H + 1}:A${tot - 1}`, subs = `C${H + 1}:C${tot - 1}`;
@@ -2188,35 +2409,58 @@ function writeDocPage_(ss, name, blocks, widths) {
   const sh = resetSheet_(ss, name);
   const w = widths || [24, 230, 430, 320, 260];
   w.forEach((px, i) => sh.setColumnWidth(i + 1, px));
-  let row = 1;
+  // Lay the page out in memory first, then write it with a few calls (one call per cell was too slow).
+  const width = Math.max(w.length - 1, ...blocks.filter(b => b[0] === 'table').map(b => b[1].length));
+  const cells = [], bg = [], tables = [], styled = [];
+  const blank = () => new Array(width).fill('');
   blocks.forEach(b => {
     const kind = b[0];
-    if (kind === 'gap') { row++; return; }
+    if (kind === 'gap') { cells.push(blank()); bg.push(new Array(width).fill(null)); return; }
     if (kind === 'table') {
       const head = b[1], rows = b[2];
-      header_(sh.getRange(row, 2, 1, head.length), head);
-      row++;
-      sh.getRange(row, 2, rows.length, head.length).setValues(rows)
-        .setWrap(true).setVerticalAlignment('top');
-      for (let i = 0; i < rows.length; i += 2) {
-        sh.getRange(row + i, 2, 1, head.length).setBackground(APP.color.band);
-      }
-      sh.getRange(row, 2, rows.length, 1).setFontWeight('bold');
-      row += rows.length + 1;
+      tables.push({ row: cells.length + 1, n: rows.length, cols: head.length });
+      cells.push(head.concat(new Array(width - head.length).fill('')));
+      bg.push(new Array(width).fill(null).map((x, j) => (j < head.length ? APP.color.header : null)));
+      rows.forEach((r, i) => {
+        cells.push(r.concat(new Array(width - r.length).fill('')));
+        bg.push(new Array(width).fill(null).map((x, j) => (j < head.length && i % 2 === 0 ? APP.color.band : null)));
+      });
+      cells.push(blank()); bg.push(new Array(width).fill(null));
       return;
     }
-    const cell = sh.getRange(row, 2).setValue(b[1])
-      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
-    if (kind === 'title') cell.setFontSize(20).setFontWeight('bold').setFontColor(APP.color.title);
-    if (kind === 'sub') cell.setFontSize(11).setFontStyle('italic').setFontColor('#555555');
-    if (kind === 'h') {
-      sh.getRange(row, 2, 1, w.length - 1).setBackground(APP.color.header);
-      cell.setFontSize(12).setFontWeight('bold').setFontColor(APP.color.headerText);
+    const row = blank();
+    row[0] = b[1];
+    cells.push(row);
+    bg.push(new Array(width).fill(null).map(() => (kind === 'h' ? APP.color.header : null)));
+    if (kind !== 'p') styled.push({ row: cells.length, kind });
+  });
+  ensureRows_(sh, cells.length + 2);
+  const page = sh.getRange(1, 2, cells.length, width);
+  page.setValues(cells).setBackgrounds(bg).setVerticalAlignment('top');
+  sh.getRange(1, 2, cells.length, 1).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  tables.forEach(t => {
+    sh.getRange(t.row, 2, 1, t.cols).setFontWeight('bold').setFontColor(APP.color.headerText).setVerticalAlignment('middle');
+    if (t.n) {
+      sh.getRange(t.row + 1, 2, t.n, t.cols).setWrap(true);
+      sh.getRange(t.row + 1, 2, t.n, 1).setFontWeight('bold');
     }
-    row++;
+  });
+  styled.forEach(x => {
+    const cell = sh.getRange(x.row, 2);
+    if (x.kind === 'title') cell.setFontSize(20).setFontWeight('bold').setFontColor(APP.color.title);
+    if (x.kind === 'sub') cell.setFontSize(11).setFontStyle('italic').setFontColor('#555555');
+    if (x.kind === 'h') cell.setFontSize(12).setFontWeight('bold').setFontColor(APP.color.headerText);
   });
   sh.setHiddenGridlines(true);
   return sh;
+}
+
+/** Light band on every other row of a table, in one call. */
+function bandRows_(sh, row, n, cols) {
+  if (n < 1) return;
+  const bg = [];
+  for (let i = 0; i < n; i++) bg.push(new Array(cols).fill(i % 2 === 0 ? APP.color.band : null));
+  sh.getRange(row, 1, n, cols).setBackgrounds(bg);
 }
 
 function buildGuide_(ss) {
@@ -2258,7 +2502,7 @@ function buildGuide_(ss) {
       [s.governance, 'Yellow indicator, country and "compare within" cells', 'The green NOW SHOWING line, the chart titles and the facts name your choice.'],
       [s.govCompare, 'Up to five yellow selection cells', 'The green NOW SHOWING line lists your selections; the chart legend and table use the same names.'],
       [s.settings, 'Yellow weight cells', 'Scores on Scorecard and VA_Scorecard, Top_Gaps order and Explain_Score points and rank change at once.'],
-      [s.settings, 'Yellow "Chart credit" cell', 'Every chart subtitle ends with "Chart by <your name>" within a second.'],
+      [s.settings, 'Yellow "Chart credit" cell', 'Every chart subtitle ends with "Chart by <your name>" within about 20 seconds (menu "Apply chart credit to all charts" finishes any that remain).'],
     ]],
     ['p', `If the green line says there is nothing to show, it also says why (no data for that year, no raw exports in the ${nch} chains, or data not loaded yet).`],
     ['gap'],
@@ -2621,7 +2865,8 @@ function buildFaq_(ss) {
       ['Can I post these charts (for example on LinkedIn)?', 'Yes, with real data: put your name in Settings → Chart credit, check the subtitle names the real source (never SAMPLE), and copy the source line from "Facts for a post".'],
       ['Why does Governance cover the whole world but trade only my region?', 'The World Bank publishes governance indicators for every country in one free download. Trade data needs one UN Comtrade request per country, so it covers the workbook\'s region.'],
       ['Why are there no continents?', 'The World Bank groups countries into regions (e.g. East Asia & Pacific, Europe & Central Asia), the closest official grouping to continents; the Governance tabs use them.'],
-      ['How do I change my name on the charts?', 'Type it in Settings → Chart credit (up to 20 characters). Every chart subtitle updates within a second.'],
+      ['How do I change my name on the charts?', 'Type it in Settings → Chart credit (up to 20 characters). The charts update within about 20 seconds; if a message says some still show the old name, run the menu item "Apply chart credit to all charts".'],
+      ['"Exceeded maximum execution time" — what now?', 'Google stops any script run after 6 minutes. Long jobs (Quick start, Update, Compute, downloads) now run in steps and continue by themselves about a minute later: watch "Workbook update status" on Settings until it says Done. If it says Stopped, run the same menu item again.'],
     ]],
   ], [24, 330, 800, 120, 120]);
 }
@@ -2774,7 +3019,7 @@ function runComtradeFetch_() {
   const started = Date.now();
   const missing = (props.getProperty(APP.missingProp) || '').split(',').filter(String);
 
-  while (cursor < countries.length && Date.now() - started < 4.5 * 60 * 1000) {
+  while (cursor < countries.length && Date.now() - started < 4 * 60 * 1000) {
     const c = countries[cursor];
     let rows, rows4;
     if (!c.ct) {
@@ -2814,17 +3059,9 @@ function runComtradeFetch_() {
   const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   setParam_('P_STATUS', `UN Comtrade (fetched ${stamp}). ` +
     (missing.length ? `No ${year - 1}–${year} data for: ${missing.join(', ')}` : 'All countries reported.'));
-  try {
-    fetchWorldBank_();
-  } catch (e) {
-    setParam_('P_WB_STATUS', 'World Bank download failed: ' + e.message);
-  }
-  try {
-    fetchGovernance_();
-  } catch (e) {
-    setParam_('P_GOV_STATUS', 'World Bank governance download failed: ' + e.message);
-  }
-  computeScorecard();
+  // The download used most of this run's time: World Bank data and scoring continue in a fresh run.
+  startJob_('afterFetch', { interactive: false, defer: true });
+  notify_('UN Comtrade download finished. World Bank data and scoring continue by themselves in about a minute.');
 }
 
 /** One reporter, both years, both flows, partners = world + all countries of the region, HS 2-digit. */
@@ -2873,13 +3110,23 @@ function deleteFetchTriggers_() {
 // Compute
 // ------------------------------------------------------------------
 
+/** Menu 3: scores everything in steps (trade gaps, value addition, governance charts). */
 function computeScorecard() {
   requireBuilt_();
-  const raw = sheet_(APP.sheets.raw);
   if (rawCount_() === 0) {
     notify_('Raw_Trade is empty — load data first (menu 2a, 2b or 2c).', true);
     return;
   }
+  startJob_('compute');
+}
+
+/**
+ * Scores every trade opportunity. part: 'score' (Scorecard and Explain_Score), 'charts' (Dashboard and Charts tabs)
+ * or nothing for both. The scoring itself is plain JavaScript and fast, so each part recomputes it.
+ * Returns the number of opportunities.
+ */
+function computeTrade_(part) {
+  const raw = sheet_(APP.sheets.raw);
   const rawRows = raw.getRange(L.rawFirst, 1, raw.getLastRow() - L.rawFirst + 1, 6).getValues();
   const countries = readCountries_();
   const products = readProducts_();
@@ -2894,15 +3141,15 @@ function computeScorecard() {
   };
 
   const result = scoreOpportunities_(countries, products, rawRows, params);
-  writeScorecard_(result.rows);
-  writeDashboard_(result.summary);
-  writeCharts_(result.summary, result.rows);
-  selectTopForExplain_(result.rows);
-  computeValueAddition_();
-  drawGovernance_();
-  drawGovCompare_();
-  setParam_('P_LAST_REFRESH', Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm'));
-  notify_(`Scorecard ready: ${result.rows.length.toLocaleString()} opportunities scored.`);
+  if (part !== 'charts') {
+    writeScorecard_(result.rows);
+    selectTopForExplain_(result.rows);
+  }
+  if (part !== 'score') {
+    writeDashboard_(result.summary);
+    writeCharts_(result.summary, result.rows);
+  }
+  return result.rows.length;
 }
 
 /**
@@ -3196,7 +3443,7 @@ function writeDashboard_(s) {
   sh.getRange(B, 8, rows.length, 1).setNumberFormat('0.0%');
   sh.getRange(B, 9, rows.length, 1).setNumberFormat('#,##0');
   sh.getRange(B, 13, rows.length, 1).setNumberFormat('0.0');
-  for (let i = 0; i < rows.length; i += 2) sh.getRange(B + i, 1, 1, head.length).setBackground(APP.color.band);
+  bandRows_(sh, B, rows.length, head.length);
 
   // Sector table (sorted by gap, largest first) and a sorted copy of the shares for the second chart.
   const sc = 15; // column O
@@ -3496,22 +3743,40 @@ function onEdit(e) {
     else if (name === APP.sheets.govCompare && c === 2 && r >= top_('govCompare') && r < top_('govCompare') + GOV_PICKS) drawGovCompare_();
     else if (name === APP.sheets.settings) {
       const credit = e.source.getRangeByName('P_CREDIT');
-      if (credit && credit.getRow() === r && credit.getColumn() === c) refreshChartCredits_();
+      if (credit && credit.getRow() === r && credit.getColumn() === c) {
+        // A simple trigger may run only 30 seconds: update what fits in about 12, then point to the menu for the rest.
+        const left = refreshChartCredits_(12 * 1000);
+        if (left) e.source.toast(`${left} chart(s) still show the old credit. Run ${region_().menu} → Apply chart credit to all charts.`, region_().menu, 15);
+      }
     }
   } catch (err) {
     // Not fatal: the charts are redrawn by the next Compute.
   }
 }
 
-/** Puts the current Settings → Chart credit at the end of every chart subtitle. */
-function refreshChartCredits_() {
-  const credit = String(getParam_('P_CREDIT') || '').trim();
+/**
+ * Puts the current Settings → Chart credit at the end of every chart subtitle. budgetMs (optional) stops early,
+ * for the 30-second simple trigger; returns how many charts still need the new credit.
+ */
+function refreshChartCredits_(budgetMs) {
+  const started = Date.now();
+  let left = 0;
   SpreadsheetApp.getActive().getSheets().forEach(sh => sh.getCharts().forEach(ch => {
     const sub = String(ch.getOptions().get('subtitle') || '');
     if (!/^Source: /.test(sub)) return;
     const next = withCredit_(sub.replace(/ \| Chart by .*$/, ''));
-    if (next !== sub) sh.updateChart(ch.modify().setOption('subtitle', next).build());
+    if (next === sub) return;
+    if (budgetMs && Date.now() - started > budgetMs) { left++; return; }
+    sh.updateChart(ch.modify().setOption('subtitle', next).build());
   }));
+  return left;
+}
+
+/** Menu: applies Settings → Chart credit to every chart (no time limit problem: menu runs may take 6 minutes). */
+function applyChartCredit() {
+  requireBuilt_();
+  refreshChartCredits_();
+  notify_('Chart credit applied to every chart.');
 }
 
 // ------------------------------------------------------------------
@@ -3691,11 +3956,11 @@ function buildValueChains_(ss) {
   [260, 150, 140, 200, 260, 120, 230, 700].forEach((w, i) => sh.setColumnWidth(i + 1, w));
 }
 
-function buildEnablers_(ss) {
-  const sh = resetSheet_(ss, APP.sheets.enablers);
-  writeBanner_(sh, 'enablers');
+function buildEnablers_(ss, keep) {
   const INDICATORS = region_().indicators;
   const head = ['ISO3', 'Country'].concat(INDICATORS.map(i => i[1])).concat(['Data years']);
+  const sh = keep ? dataSheet_(ss, APP.sheets.enablers, 'ISO3', L.enHead, head) : resetSheet_(ss, APP.sheets.enablers);
+  writeBanner_(sh, 'enablers');
   header_(sh.getRange(L.enHead, 1, 1, head.length), head);
   sh.getRange(L.enHead, 1, 1, head.length).setWrap(true);
   sh.setRowHeight(L.enHead, 48);
@@ -3707,8 +3972,8 @@ function buildEnablers_(ss) {
   sh.setColumnWidth(2, 190);
 }
 
-function buildRawHs4_(ss) {
-  const sh = resetSheet_(ss, APP.sheets.rawHs4);
+function buildRawHs4_(ss, keep) {
+  const sh = keep ? dataSheet_(ss, APP.sheets.rawHs4, 'Year', L.hs4Head) : resetSheet_(ss, APP.sheets.rawHs4);
   writeBanner_(sh, 'rawHs4');
   header_(sh.getRange(L.hs4Head, 1, 1, 6), ['Year', 'Reporter ISO3', 'Partner ISO3 (WLD = world)',
     'Flow (X/M)', 'HS4', 'Value (USD)']);
@@ -3986,19 +4251,7 @@ function loadSampleValueAddition_() {
 /** Menu: real enabler indicators from the World Bank (free, no key). */
 function fetchWorldBankData() {
   requireBuilt_();
-  try {
-    fetchWorldBank_();
-  } catch (e) {
-    alert_('Could not load World Bank data: ' + e.message);
-    return;
-  }
-  try {
-    fetchGovernance_();
-  } catch (e) {
-    setParam_('P_GOV_STATUS', 'World Bank governance download failed: ' + e.message);
-  }
-  if (rawCount_() > 0) computeScorecard();
-  else notify_('World Bank indicators loaded. Load trade data and run step 3 to use them.');
+  startJob_('worldbank');
 }
 
 function fetchWorldBank_() {
@@ -4197,10 +4450,12 @@ function valueAddition_(countries, chains, hs4Rows, enablers, year, indicators) 
 // Value addition — write results
 // ------------------------------------------------------------------
 
-function computeValueAddition_() {
+/** part: 'tables' (VA_Scorecard and Value_Addition), 'charts' (Value_Lost_Charts) or nothing for both. */
+function computeValueAddition_(part) {
   const vaSheet = SpreadsheetApp.getActive().getSheetByName(APP.sheets.vaScore);
   if (!vaSheet) return;
   if (hs4Count_() === 0) {
+    if (part === 'charts') return;
     clearSheetBody_(vaSheet, L.vaFirst);
     const sh = sheet_(APP.sheets.vaSummary);
     sh.getCharts().forEach(c => sh.removeChart(c));
@@ -4216,9 +4471,11 @@ function computeValueAddition_() {
   const sh4 = sheet_(APP.sheets.rawHs4);
   const rows4 = sh4.getRange(L.hs4First, 1, sh4.getLastRow() - L.hs4First + 1, 6).getValues();
   const res = valueAddition_(readCountries_(), readChains_(), rows4, readEnablers_(), Number(getParam_('P_YEAR')));
-  writeVaScorecard_(res.rows);
-  writeValueAddition_(res.summary);
-  writeValueLostCharts_(res.summary);
+  if (part !== 'charts') {
+    writeVaScorecard_(res.rows);
+    writeValueAddition_(res.summary);
+  }
+  if (part !== 'tables') writeValueLostCharts_(res.summary);
 }
 
 function writeVaScorecard_(rows) {
@@ -4273,7 +4530,7 @@ function writeValueAddition_(s) {
   sh.getRange(B, 6, rows.length, 2).setNumberFormat('#,##0');
   sh.getRange(B, 9, rows.length, 1).setNumberFormat('0.00');
   sh.getRange(B, 12, rows.length, 1).setNumberFormat('0.0');
-  for (let i = 0; i < rows.length; i += 2) sh.getRange(B + i, 1, 1, head.length).setBackground(APP.color.band);
+  bandRows_(sh, B, rows.length, head.length);
 
   const cc = 14; // column N
   sh.getRange(T + 5, cc).setValue(`Value chains, all of ${R.name} (sorted by value lost)`).setFontWeight('bold')
@@ -4392,13 +4649,18 @@ function buildValueLostCharts_(ss) {
   header_(sh.getRange(V.ladder + 1, 6, 1, 1), ['Grey = raw value ($1) · green = value added by processing (lost if exported raw)']);
   const mult = r => `Value_Chains!$F$${r}`;
   const multAll = `Value_Chains!$F$${L.chainsFirst}:$F`;
+  const fB = [], fD = [], fF = [];
   for (let i = 0; i < V.ladderRows; i++) {
     const r = V.ladder + 2 + i, src = L.chainsFirst + i;
-    sh.getRange(r, 2).setFormula(`=IF(Value_Chains!$A$${src}="","",Value_Chains!$A$${src})`);
-    sh.getRange(r, 4).setFormula(`=IF(B${r}="","","1.00 → "&TEXT((1+${mult(src)})/2,"0.00")&" → "&TEXT(${mult(src)},"0.00"))`);
-    sh.getRange(r, 6, 1, 3).merge().setFormula(
-      `=IF(B${r}="","",SPARKLINE({1,MAX(${mult(src)}-1,0)},{"charttype","bar";"max",MAX(${multAll});"color1","#999999";"color2","#1f4e3d"}))`);
+    fB.push([`=IF(Value_Chains!$A$${src}="","",Value_Chains!$A$${src})`]);
+    fD.push([`=IF(B${r}="","","1.00 → "&TEXT((1+${mult(src)})/2,"0.00")&" → "&TEXT(${mult(src)},"0.00"))`]);
+    fF.push([`=IF(B${r}="","",SPARKLINE({1,MAX(${mult(src)}-1,0)},{"charttype","bar";"max",MAX(${multAll});"color1","#999999";"color2","#1f4e3d"}))`]);
   }
+  const L0 = V.ladder + 2, ln = V.ladderRows;
+  sh.getRange(L0, 2, ln, 1).setFormulas(fB);
+  sh.getRange(L0, 4, ln, 1).setFormulas(fD);
+  sh.getRange(L0, 6, ln, 3).mergeAcross();
+  sh.getRange(L0, 6, ln, 1).setFormulas(fF);
   caption(V.ladder + 2 + V.ladderRows, 'Longer green bar = more value added by processing. Multipliers are assumptions — edit them on Value_Chains.');
 
   // 3. Worked example.
@@ -4425,7 +4687,7 @@ function buildValueLostCharts_(ss) {
   sh.getRange(C + 1, 2).setValue(R.defaults.needs).setBackground(APP.color.input).setFontWeight('bold');
   dropdown_(sh.getRange(C + 1, 2), countryNames_());
   steps_(sh, C + 1, 4, ['Step 1: choose a country (yellow). Step 2: the green NOW SHOWING line and the chart legends change to it.',
-    'Step 3: the table and both charts below redraw within a second. Nothing to show? The green line says why.']);
+    'Step 3: the table and both charts below redraw within a few seconds. Nothing to show? The green line says why.']);
   sh.getRange(C + 1, 2).setNote('Pick a country. The table and both charts below redraw automatically — the green NOW SHOWING line and the chart legends confirm it.');
   sh.getRange(C + 2, 2).setFormula(
     `=IFERROR(INDEX(${ctryIso_()},MATCH($B$${C + 1},${ctryName_()},0)),"")`).setFontColor('#888888');
@@ -4602,10 +4864,10 @@ const GOV_PICKS = 5; // selections on Governance_Compare
 /** Governance_Data columns: ISO3 · Country · World Bank region · 6 percentile ranks · Data years. */
 function govCols_() { return 3 + GOV_INDICATORS.length + 1; }
 
-function buildGovData_(ss) {
-  const sh = resetSheet_(ss, APP.sheets.govData);
-  writeBanner_(sh, 'govData');
+function buildGovData_(ss, keep) {
   const head = ['ISO3', 'Country', 'World Bank region'].concat(GOV_INDICATORS.map(g => g[1] + ' (0–100)')).concat(['Data years']);
+  const sh = keep ? dataSheet_(ss, APP.sheets.govData, 'ISO3', L.govHead, head) : resetSheet_(ss, APP.sheets.govData);
+  writeBanner_(sh, 'govData');
   header_(sh.getRange(L.govHead, 1, 1, head.length), head);
   sh.getRange(L.govHead, 1, 1, head.length).setWrap(true);
   sh.setRowHeight(L.govHead, 48);
@@ -4677,15 +4939,7 @@ function loadSampleGov_() {
 /** Menu: real governance indicators for every country from the World Bank (free, no key). */
 function fetchGovernanceData() {
   requireBuilt_();
-  try {
-    fetchGovernance_();
-  } catch (e) {
-    alert_('Could not load the World Bank governance indicators: ' + e.message);
-    return;
-  }
-  drawGovernance_();
-  drawGovCompare_();
-  notify_('Governance indicators loaded for every country. See the Governance and Governance_Compare tabs.');
+  startJob_('governance');
 }
 
 function fetchGovernance_() {
@@ -4775,7 +5029,7 @@ function buildGovernance_(ss) {
   sh.getRange(T, 1, 3, 1).setFontWeight('bold');
   sh.getRange(T, 2, 3, 1).setBackground(APP.color.input).setFontWeight('bold');
   dropdown_(sh.getRange(T, 2), GOV_INDICATORS.map(g => g[1]));
-  sh.getRange(T, 2, 3, 1).setNote('Pick from the list. The charts, tables and facts below redraw within a second; the green NOW SHOWING line confirms it.');
+  sh.getRange(T, 2, 3, 1).setNote('Pick from the list. The charts, tables and facts below redraw within a few seconds; the green NOW SHOWING line confirms it.');
   steps_(sh, T, 4, ['Step 1: choose an indicator, a country and where to compare it (yellow cells).',
     'Step 2: the green NOW SHOWING line confirms your choice; the charts and the facts below redraw.',
     'Step 3: copy the facts in section 3 into a post. Never post SAMPLE numbers.']);
@@ -5080,10 +5334,8 @@ function buildHealthCheck_(ss) {
   heading(T, '1. Live checks (update by themselves)');
   header_(sh.getRange(T + 1, 1, 1, 5), ['Check', 'Result', 'Status', 'What to do if it says CHECK', 'Tab']);
   const checks = healthChecks_();
-  checks.forEach(([label, result, status, fix, where], i) => {
-    const r = T + 2 + i;
-    sh.getRange(r, 1, 1, 5).setValues([[label, result, status.split('{B}').join(`B${r}`), fix, where]]);
-  });
+  sh.getRange(T + 2, 1, checks.length, 5).setValues(checks.map(([label, result, status, fix, where], i) =>
+    [label, result, status.split('{B}').join(`B${T + 2 + i}`), fix, where]));
   const statusRange = sh.getRange(T + 2, 3, checks.length, 1);
   statusRange.setFontWeight('bold').setHorizontalAlignment('center');
   sh.getRange(T + 2, 2, checks.length, 1).setHorizontalAlignment('left');
