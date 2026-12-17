@@ -1,5 +1,4 @@
-// Node mock of the Apps Script services (SpreadsheetApp, Charts, PropertiesService, ScriptApp, Utilities).
-// Unknown Sheet/Range methods throw, so a call the real API lacks fails loudly. Charts record type, ranges, position and options.
+// Node mock of the Apps Script services. Unknown Sheet/Range methods throw. Charts record type, ranges, position and options.
 const fs = require('fs'), vm = require('vm');
 const chain = (base) => new Proxy(base, { get(t, p) { if (p in t) return t[p]; if (p === 'then') return undefined; return (...a) => chain(t); } });
 function colNum(s){let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n;}
@@ -70,11 +69,12 @@ const sheets=[]; const named={}; let active=null; const toasts=[]; const alerts=
 const ss = { getSheetByName:n=>sheets.find(s=>s.name===n)||null, insertSheet:(n,i)=>{const s=new Sheet(n); sheets.push(s); return s;}, getSheets:()=>sheets, deleteSheet:s=>{sheets.splice(sheets.indexOf(s),1);},
   setActiveSheet:s=>{active=s;return s;}, moveActiveSheet:i=>{sheets.splice(sheets.indexOf(active),1);sheets.splice(i-1,0,active);},
   setNamedRange:(n,r)=>{named[n]=r;}, getRangeByName:n=>named[n]||null, toast:(m)=>toasts.push(m) };
-const ui = { alert:(a,b,c)=>{alerts.push(b||a); return 'YES';}, ButtonSet:{YES_NO:1}, Button:{YES:'YES'}, createMenu:()=>chain({}) };
+const ui = { alert:(a,b,c)=>{alerts.push(b||a); return 'YES';}, ButtonSet:{YES_NO:1,OK_CANCEL:2}, Button:{YES:'YES',OK:'OK'}, createMenu:()=>chain({}),
+  prompt:()=>({getSelectedButton:()=>'OK',getResponseText:()=>(ui.nextPrompt||'')}) };
 const rt = () => { const o={text:''}; const p=chain({setText:t=>{o.text=t;return p;}, setTextStyle:(a,b)=>{ if(a<0||b>o.text.length||a>b) throw new Error(`rich text style out of range ${a}-${b} len ${o.text.length}`); return p;}, build:()=>o}); return p; };
 const triggers=[];
 const ctx = {
-  SpreadsheetApp:{ getActive:()=>ss, getUi:()=>ui, newTextStyle:()=>chain({build:()=>({})}), newRichTextValue:rt, newDataValidation:()=>chain({build:()=>({})}),
+  SpreadsheetApp:{ getActive:()=>ss, getUi:()=>ui, flush:()=>{}, newTextStyle:()=>chain({build:()=>({})}), newRichTextValue:rt, newDataValidation:()=>chain({build:()=>({})}),
     newConditionalFormatRule:()=>chain({build:()=>({})}), WrapStrategy:{OVERFLOW:1}, GroupControlTogglePosition:{BEFORE:1}, BorderStyle:{SOLID:1} },
   Charts:{ChartType:{BAR:'BAR',COLUMN:'COLUMN',PIE:'PIE',SCATTER:'SCATTER'}},
   PropertiesService:{ getDocumentProperties:()=>{ ctx._props=ctx._props||{}; const p=ctx._props; return {getProperty:k=>k in p?p[k]:null,setProperty:(k,v)=>{p[k]=String(v);},deleteProperty:k=>{delete p[k];}}; } },
@@ -86,6 +86,5 @@ vm.createContext(ctx);
 // Path to the Apps Script file under test: CODE_GS env var, else ../Code.gs next to the tests folder.
 const codePath = process.env.CODE_GS || require('path').join(__dirname, '..', 'Code.gs');
 vm.runInContext(fs.readFileSync(codePath,'utf8'), ctx);
-// Top-level const/let are not properties of the context; expose the common ones when the project defines them.
 ['L','TAB_HELP','ABBREVIATIONS','APP'].forEach(k=>{ try { ctx[k]=vm.runInContext(k,ctx); } catch (e) { /* not defined in this project */ } });
 module.exports = { ctx, sheets, named, toasts, alerts, triggers, Sheet };

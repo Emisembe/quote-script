@@ -112,7 +112,7 @@ const checkCharts = (m, c, credit) => {
     if (ch.type === 'BAR' || ch.type === 'COLUMN') {
       const value = o[ch.type === 'BAR' ? 'hAxis' : 'vAxis'] || {};
       if (!value.viewWindow || value.viewWindow.min !== 0) problems.push(where + ' value axis not from zero');
-      if (!value.gridlines || value.gridlines.count !== 0) problems.push(where + ' still has gridlines');
+      if (!value.gridlines || !/^#fff(fff)?$/i.test(value.gridlines.color)) problems.push(where + ' gridlines visible');
       const labelled = Object.keys(o.series || {}).filter(k => o.series[k].dataLabel === 'value' &&
         o.series[k].dataLabelPlacement === 'outsideEnd' && /^#1F2933$/i.test(o.series[k].dataLabelTextStyle.color)).length;
       if (labelled !== seriesCols) problems.push(`${where} dark outside-end labels on ${labelled} of ${seriesCols} series`);
@@ -128,7 +128,9 @@ const checkCharts = (m, c, credit) => {
       const max = Math.max.apply(null, [0].concat(nums));
       if (max > 0 && !(value.viewWindow.max >= max * 1.2)) problems.push(`${where} axis max ${value.viewWindow.max} < 1.2 × ${max}`);
       const longest = Math.max.apply(null, [0].concat(cats.map(x => x.length)));
-      if (ch.type === 'BAR' && longest > 0 && !(o.chartArea && o.chartArea.left >= longest * 6.4)) problems.push(`${where} labels of ${longest} characters may be cut`);
+      if (longest > 26) problems.push(`${where} category label of ${longest} characters may be cut`);
+      if (o.chartArea) problems.push(`${where} sets a fixed chartArea (left charts blank in Sheets)`);
+      if (value.gridlines && value.gridlines.count === 0) problems.push(`${where} gridline count 0 (not accepted by every Sheets chart)`);
       if (ch.type === 'BAR' && seriesCols > 1 && cats.length > 13) problems.push(`${where} ${cats.length} categories with ${seriesCols} series`);
       if (ch.type === 'BAR' && o.height < 60 + cats.length * seriesCols * 12) problems.push(`${where} too short for ${cats.length} categories`);
     }
@@ -152,8 +154,13 @@ const checkCharts = (m, c, credit) => {
   mk.set(MP, 2, 'Egypt');
   step('onEdit: country picked on Market_Opportunity', () => c.onEdit({ range: mk.getRange(MP, 2), source: ss }));
   assert(mk.getCharts().length === 3 && mk.getCharts().filter(ch => /Egypt/.test(ch.opts.title)).length === 1, 'Market live title names Egypt');
-  c.setParam_('P_CREDIT', 'EFIC Consultancy');
+  c.setParam_('P_CREDIT', 'Someone Else');
   step('onEdit: chart credit changed on Settings', () => c.onEdit({ range: ss.getRangeByName('P_CREDIT'), source: ss }));
+  assert(m.sheets.every(x => x.getCharts().every(ch => / \| Chart by Someone Else$/.test(ch.opts.subtitle))), 'credit edit updates every subtitle');
+  step('menu: redraw charts', () => c.redrawCharts());
+  c.SpreadsheetApp.getUi().nextPrompt = 'EFIC Consultancy';
+  step('menu: change the chart credit name', () => c.changeChartCredit());
+  assert(c.getParam_('P_CREDIT') === 'EFIC Consultancy', 'credit set from the menu');
   const after = checkCharts(m, c, 'EFIC Consultancy');
   assert(after.charts.length === 25 && !after.problems.length, after.problems.join('\n')); }
 

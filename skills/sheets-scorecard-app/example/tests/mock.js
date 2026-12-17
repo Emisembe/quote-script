@@ -68,11 +68,12 @@ const sheets=[]; const named={}; let active=null; const toasts=[]; const alerts=
 const ss = { getSheetByName:n=>sheets.find(s=>s.name===n)||null, insertSheet:(n,i)=>{const s=new Sheet(n); sheets.push(s); return s;}, getSheets:()=>sheets, deleteSheet:s=>{sheets.splice(sheets.indexOf(s),1);},
   setActiveSheet:s=>{active=s;return s;}, moveActiveSheet:i=>{sheets.splice(sheets.indexOf(active),1);sheets.splice(i-1,0,active);},
   setNamedRange:(n,r)=>{named[n]=r;}, getRangeByName:n=>named[n]||null, toast:(m)=>toasts.push(m) };
-const ui = { alert:(a,b,c)=>{alerts.push(b||a); return 'YES';}, ButtonSet:{YES_NO:1}, Button:{YES:'YES'}, createMenu:()=>chain({}) };
+const ui = { alert:(a,b,c)=>{alerts.push(b||a); return 'YES';}, ButtonSet:{YES_NO:1,OK_CANCEL:2}, Button:{YES:'YES',OK:'OK'}, createMenu:()=>chain({}),
+  prompt:()=>({getSelectedButton:()=>'OK',getResponseText:()=>(ui.nextPrompt||'')}) };
 const rt = () => { const o={text:''}; const p=chain({setText:t=>{o.text=t;return p;}, setTextStyle:(a,b)=>{ if(a<0||b>o.text.length||a>b) throw new Error(`rich text style out of range ${a}-${b} len ${o.text.length}`); return p;}, build:()=>o}); return p; };
 const triggers=[];
 const ctx = {
-  SpreadsheetApp:{ getActive:()=>ss, getUi:()=>ui, newTextStyle:()=>chain({build:()=>({})}), newRichTextValue:rt, newDataValidation:()=>chain({build:()=>({})}),
+  SpreadsheetApp:{ getActive:()=>ss, getUi:()=>ui, flush:()=>{}, newTextStyle:()=>chain({build:()=>({})}), newRichTextValue:rt, newDataValidation:()=>chain({build:()=>({})}),
     newConditionalFormatRule:()=>chain({build:()=>({})}), WrapStrategy:{OVERFLOW:1}, GroupControlTogglePosition:{BEFORE:1}, BorderStyle:{SOLID:1} },
   Charts:{ChartType:{BAR:'BAR',COLUMN:'COLUMN',PIE:'PIE',SCATTER:'SCATTER'}},
   PropertiesService:{ getDocumentProperties:()=>{ ctx._props=ctx._props||{}; const p=ctx._props; return {getProperty:k=>k in p?p[k]:null,setProperty:(k,v)=>{p[k]=String(v);},deleteProperty:k=>{delete p[k];}}; } },

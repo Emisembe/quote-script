@@ -158,6 +158,12 @@ for (const name of names) {
   let steps = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const v = V('Country_Needs', CD + 2 + i, 10 + j); if (typeof v === 'number') steps += v; }
   ok(steps === eqRows, `${name} chart D steps ${steps} vs equipment rows ${eqRows}`);
   if (chartRows) needsStats.charts = (needsStats.charts || 0) + 1;
+  // Names shown on the live charts stay short enough for Google not to cut them.
+  { const names = [];
+    for (let i = 0; i < 10; i++) { names.push(V('Country_Needs', CB + 2 + i, 9), V('Country_Needs', CB + 2 + i, 14), V('Value_Lost_Charts', Vc.country + 5 + i, 10),
+      V('Market_Opportunity', PM + 7 + i, 15)); }
+    const long = names.filter(x => typeof x === 'string' && x.length > 26);
+    ok(!long.length, `${name} chart labels short: ${long[0] || ''}`); }
   // Country_View
   ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.')).test(V('Country_View', TC + 2, 1)), `${name} Country_View NOW SHOWING`);
   // Market_Opportunity section 1
@@ -194,6 +200,10 @@ for (let t = 0; t < 20; t++) {
   ok(got === Math.min(exp, 50), `Top_Gaps ${ex}/${im}/${sec}: ${got} vs ${Math.min(exp, 50)}`);
   ok(new RegExp(exp ? 'NOW SHOWING: ' + Math.min(exp, 50) + ' opportunities' : 'no opportunities').test(V('Top_Gaps', TT + 3, 4)), 'Top_Gaps now showing ' + ex);
 }
+
+// 11b. Top-opportunity labels on the Charts tab are short ("CIV → NGA, HS 18").
+{ let n = 0, bad = 0; for (let r = G0; r < G0 + 140; r++) { const v = V('Charts', r, 14); if (typeof v === 'string' && / → .*, HS \d+$/.test(v)) { n++; if (v.length > 26) bad++; } }
+  ok(n === 15 && !bad, `Charts top-opportunity labels: ${n} found, ${bad} too long`); }
 
 // 12. Health_Check statuses
 const TH = c.top_('health'); c.healthChecks_().forEach((h, i) => {

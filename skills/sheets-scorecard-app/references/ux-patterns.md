@@ -50,7 +50,8 @@ Layout fit (from real screenshots):
 - **Subtitle** = `Source: <short source> | Chart by <Settings → P_CREDIT>`, at most 70 characters. When the credit cell changes, `onEdit` rewrites every subtitle with `chart.modify()` and `updateChart`.
 - **Headroom:** the value axis `viewWindow.max` is at least 1.25 × the largest value (rounded up to a nice number). Fixed scales (0–100 scores, index charts) get 120 or more.
 - **No collisions:** outside-end labels in dark text (`#1F2933`), no stacking, top 12 plus "Other", and height grows with the number of categories.
-- **No "…" truncation:** short category names (under 32 characters), and the bar-chart `chartArea.left` is about 6.5 px per character of the longest label.
+- **No "…" truncation:** keep category names under ~26 characters (short value-chain names, ISO codes for country pairs). Do NOT set a fixed `chartArea` and do NOT set `gridlines.count: 0`: in a real sheet both left charts blank (title drawn, no bars or axes). Hide gridlines with a white gridline colour instead.
+- **Menu:** add "Charts: redraw charts" (redraws the live charts and credits) and "Charts: change the "Chart by" name…" (prompt → P_CREDIT → refresh). Call `SpreadsheetApp.flush()` before reading chart values in `onEdit`.
 - **Test it:** a workflow test reads every chart's options and data, and checks the subtitle format and length, headroom, label margin, category count, label colour and no stacking.
 
 Pies use a labeled legend with percentages. Add a workflow test that reads every chart's options and checks all

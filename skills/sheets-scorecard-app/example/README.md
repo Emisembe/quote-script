@@ -61,7 +61,8 @@ All 25 charts follow the same rules:
 - **Subtitles** are one line: `Source: UN Comtrade | Chart by <name>`. The name is **Chart credit** on Settings: change it and every chart updates. While you use sample data, the source reads "SAMPLE data, not real". Method notes sit in the grey line above each chart.
 - **Values** are written outside the end of every bar, in dark text. The axis goes at least 20% past the largest value, so no label is cut off.
 - **Busy charts** show the top 12 (plus "Other"). Bars sit side by side, not stacked. Charts are taller when they have many categories.
-- **Category names** are short ("Cocoa", not "Cocoa → chocolate"), and the label margin fits the longest name.
+- **Category names** are short (under 26 characters: "Cocoa", not "Cocoa → chocolate"; opportunities as "CIV → NGA, HS 18"), so Google does not cut them.
+- **If a chart looks empty or out of date:** menu **Africa Trade → Charts: redraw charts**. **Charts: change the "Chart by" name…** sets the credit on every chart.
 - **Legends** are hidden for one series and on top for several. Axes start at zero, with no gridlines.
 - **Colours** are muted and colourblind-friendly, with amber marking the key point.
 
