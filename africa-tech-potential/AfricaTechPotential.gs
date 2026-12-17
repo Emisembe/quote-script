@@ -48,7 +48,7 @@ const SHEETS = {
 const CHART_STYLES = ['Standard', 'Simple'];
 
 // Bump with every change; shown on Settings and Read Me.
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 
 // Charts each tab should have (used by the health check).
 const EXPECTED_CHARTS = { 'Population': 2, 'Global Firms': 2, 'Africa Potential': 2, 'Dashboard': 6 };
@@ -388,42 +388,49 @@ function setChartStyle_(style) {
 }
 
 /**
- * Menu: draws 4 small test charts on a "Chart Test" tab so one screenshot shows the cause of blank charts.
- *   A plain chart + typed numbers     B standard style + typed numbers
- *   C plain chart + Dashboard data    D standard style + Dashboard data
- * A blank → Google Sheets itself is not drawing charts (reload the tab / try another browser).
- * Only B and D blank → the standard style is the problem: use simple charts.
- * Only C and D blank → the Dashboard numbers are the problem: run the health check.
+ * Menu: draws 10 small test charts on a "Chart Test" tab. Chart 1 is the plain chart;
+ * each next chart adds ONE styling option. The first blank chart names the option that
+ * this Google account cannot draw, so it can be left out of the standard style.
  */
+const CHART_TEST_STEPS = [
+  ['1 plain', {}],
+  ['2 + font Arial', { fontName: 'Arial' }],
+  ['3 + axis from 0 to 60', { hAxis: { viewWindow: { min: 0, max: 60 } } }],
+  ['4 + short number format', { hAxis: { format: 'short' } }],
+  ['5 + no gridlines', { hAxis: { gridlines: { count: 0 }, minorGridlines: { count: 0 } } }],
+  ['6 + baseline colour, axis text', { hAxis: { baselineColor: '#9AA5B1', textStyle: { color: '#5B6B7A', fontSize: 9 } } }],
+  ['7 + category axis style', { vAxis: { textStyle: { color: '#1F2933', fontSize: 10 }, gridlines: { count: 0 } } }],
+  ['8 + data labels', { series: { 0: { dataLabel: 'value', dataLabelPlacement: 'outsideEnd', dataLabelTextStyle: { fontSize: 9, color: '#1F2933' } } } }],
+  ['9 + bar width', { bar: { groupWidth: '65%' } }],
+  ['10 + label margin (chart area)', { chartArea: { left: 70, top: 60, width: 250, height: 150 } }]
+];
+
 function runChartTest() {
   const ss = SpreadsheetApp.getActive();
-  if (!ss.getSheetByName(SHEETS.DASH)) { SpreadsheetApp.getUi().alert('Run "Build / rebuild dashboard" first.'); return; }
   const sh = ss.getSheetByName(SHEETS.TEST) || ss.insertSheet(SHEETS.TEST);
   sh.getCharts().forEach(c => sh.removeChart(c));
   sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart();
   sh.clear();
-  sh.getRange('A1').setValue('Chart test — which charts show bars?').setFontSize(14).setFontWeight('bold');
-  sh.getRange('A2').setValue('A blank: Sheets is not drawing charts (reload the tab or try Chrome).  Only B and D blank: use ' +
-    '🌍 Africa Tech ▸ Charts blank? Fix it ▸ Use simple charts.  Only C and D blank: run the health check.').setFontColor('#52606D');
-  sh.getRange('W1:X5').setValues([['Item', 'Value'], ['North', 30], ['South', 50], ['East', 20], ['West', 40]]);
-  const typed = sh.getRange('W1:X5');
-  const dash = ss.getSheetByName(SHEETS.DASH).getRange('O15:P25');
+  sh.getRange('A1').setValue(`Chart test ${APP_VERSION}: which numbers show bars?`).setFontSize(14).setFontWeight('bold');
+  sh.getRange('A2').setValue('Chart 1 is plain. Each next chart adds ONE option to the one before. ' +
+    'Please send a screenshot of this whole tab (zoom out to see all 10).').setFontColor('#52606D');
+  sh.getRange('T1:U5').setValues([['Item', 'Value'], ['North', 30], ['South', 50], ['East', 20], ['West', 40]]);
   SpreadsheetApp.flush();
-  const before = CHART_MODE;
-  PLANNED_CHARTS = [];
-  const base = { type: Charts.ChartType.BAR, width: 480, height: 300, sources: ['test'], colors: [CHART.teal] };
-  [['A', 'Simple', typed, 4, 1], ['B', 'Standard', typed, 4, 7], ['C', 'Simple', dash, 21, 1], ['D', 'Standard', dash, 21, 7]]
-    .forEach(([id, mode, range, row, col]) => {
-      CHART_MODE = mode;
-      chart_(sh, creditName_(ss), Object.assign({}, base, { ranges: [range], row, col,
-        title: `${id}: ${mode} style, ${range === typed ? 'typed numbers' : 'Dashboard data'} (2024)` }));
-    });
-  CHART_MODE = before;
-  PLANNED_CHARTS.forEach(p => sh.insertChart(p.chart));
-  PLANNED_CHARTS = [];
+  const data = sh.getRange('T1:U5');
+  const opts = {};
+  const merge = (a, b) => { Object.keys(b).forEach(k => {
+    a[k] = (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k]) ? merge(Object.assign({}, a[k]), b[k]) : b[k]; }); return a; };
+  CHART_TEST_STEPS.forEach(([label, add], k) => {
+    merge(opts, add);
+    let b = sh.newChart().setChartType(Charts.ChartType.BAR).setNumHeaders(1).addRange(data)
+      .setOption('title', label).setOption('colors', [CHART.teal]).setOption('legend', { position: 'none' })
+      .setOption('width', 340).setOption('height', 240);
+    Object.keys(opts).forEach(o => { b = b.setOption(o, opts[o]); });
+    sh.insertChart(b.setPosition(4 + Math.floor(k / 3) * 13, 1 + (k % 3) * 4, 0, 0).build());
+  });
   ss.setActiveSheet(sh);
-  status_(ss, 'Chart test drawn: check which of A–D show bars');
-  ss.toast('Chart test drawn. Take a screenshot of this tab.', '🌍 Africa Tech', 8);
+  status_(ss, 'Chart test drawn: the first blank chart shows the option to drop');
+  ss.toast('Chart test drawn. Zoom out and take a screenshot of this tab.', '🌍 Africa Tech', 8);
 }
 
 function presetCautious() { applyPreset_('Cautious'); }
