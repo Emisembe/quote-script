@@ -122,7 +122,7 @@ for (const name of names) {
   // Country_Needs charts (data tables from column I)
   const CA = TN + 5, CB = CA + 10, CD = CB + 13;
   ok(V('Country_Needs', CA + 1, 10) === name && /European Union median = 100/.test(V('Country_Needs', CA, 13)), `${name} needs chart A legend and base`);
-  ok(V('Country_Needs', CB + 1, 10) === name && V('Country_Needs', CB + 1, 12) === 'Revenue (' + iso + ')' && V('Country_Needs', CB + 1, 15) === name,
+  ok(V('Country_Needs', CB + 1, 10) === name && V('Country_Needs', CB + 1, 12) === 'Revenue' && V('Country_Needs', CB + 1, 15) === name,
     `${name} needs charts B-C legends`);
   { const sorted = []; for (let i = 0; i < 10; i++) { const v = V('Country_Needs', CB + 2 + i, 15); if (typeof v === 'number') sorted.push(v); }
     const scores = []; for (let i = 0; i < 10; i++) { const v = V('Country_Needs', CB + 2 + i, 10); if (typeof v === 'number') scores.push(v); }

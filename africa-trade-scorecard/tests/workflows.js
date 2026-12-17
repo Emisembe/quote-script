@@ -93,35 +93,69 @@ const drain = (m, c) => { let runs = 1, guard = 0;
   const untitled = all.filter(x => !String(x.opts.title || '').trim() || !x.opts.titleTextStyle);
   console.log('   charts:', all.length, 'without a heading inside:', untitled.length);
   assert(all.length >= 25 && !untitled.length, 'every chart has its heading inside: ' + untitled.map(x => x.sheet).join(', ')); }
-// Chart standards: title (metric, unit, year), subtitle (source), data labels, legend rule, zero baseline, soft gridlines, palette.
-{ const m = fresh(), c = m.ctx; c.quickStart();
+// Chart standards: finished titles, one-line source + credit subtitle, headroom, labels that fit, legend and axes.
+const checkCharts = (m, c, credit) => {
   const year = String(c.getParam_('P_YEAR')), red = /^#(a50e0e|e06666|990000|ff0000|cc0000|ea4335)$/i;
   const charts = m.sheets.flatMap(sh => sh.getCharts().map(ch => ({ sheet: sh.name, ...ch })));
   const problems = [];
   charts.forEach(ch => {
-    const o = ch.opts, t = String(o.title || ''), where = `${ch.sheet}: "${t.slice(0, 60)}"`;
+    const o = ch.opts, t = String(o.title || ''), sub = String(o.subtitle || ''), where = `${ch.sheet}: "${t.slice(0, 50)}"`;
     const seriesCols = ch.ranges.reduce((n, r) => n + r.nc, 0) - 1;
-    const noYear = /^Equipment steps|^Enablers, /.test(t);
-    if (!noYear && t.indexOf(year) < 0) problems.push(where + ' has no year');
-    if (/last year|this year|recent/i.test(t)) problems.push(where + ' uses a relative time');
-    if (!/^Source/.test(String(o.subtitle || ''))) problems.push(where + ' has no source subtitle');
-    if (/Source: SAMPLE|SAMPLE/.test(String(o.subtitle)) !== true && !/Equipment/.test(t)) problems.push(where + ' does not say SAMPLE for sample data');
-    if (!o.titleTextStyle || !o.subtitleTextStyle) problems.push(where + ' missing title/subtitle style');
+    if (/country chosen|chosen above|placeholder/i.test(t)) problems.push(where + ' has template text');
+    if (!/^Equipment steps|^Enablers, /.test(t) && t.indexOf(year) < 0) problems.push(where + ' has no year');
+    if (/^Enablers, /.test(t) && !/(data \d{4}|sample values|no data yet)/.test(t)) problems.push(where + ' has no data years');
+    if (!new RegExp('^Source: [^|]+ \\| Chart by ' + credit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$').test(sub))
+      problems.push(where + ' subtitle not "Source: … | Chart by ' + credit + '": ' + sub);
+    if (sub.length > 70) problems.push(where + ` subtitle ${sub.length} characters`);
     (o.colors || []).forEach(col => { if (red.test(col)) problems.push(where + ' uses bright red ' + col); });
+    if (o.isStacked) problems.push(where + ' is stacked');
     if (ch.type === 'BAR' || ch.type === 'COLUMN') {
       const value = o[ch.type === 'BAR' ? 'hAxis' : 'vAxis'] || {};
       if (!value.viewWindow || value.viewWindow.min !== 0) problems.push(where + ' value axis not from zero');
-      if (!value.gridlines || value.gridlines.count > 4) problems.push(where + ' gridlines not soft');
-      const labelled = Object.keys(o.series || {}).filter(k => o.series[k].dataLabel === 'value').length;
-      if (labelled !== seriesCols) problems.push(`${where} data labels on ${labelled} of ${seriesCols} series`);
+      if (!value.gridlines || value.gridlines.count !== 0) problems.push(where + ' still has gridlines');
+      const labelled = Object.keys(o.series || {}).filter(k => o.series[k].dataLabel === 'value' &&
+        o.series[k].dataLabelPlacement === 'outsideEnd' && /^#1F2933$/i.test(o.series[k].dataLabelTextStyle.color)).length;
+      if (labelled !== seriesCols) problems.push(`${where} dark outside-end labels on ${labelled} of ${seriesCols} series`);
       const legendShown = o.legend && o.legend.position === 'top';
-      const single = seriesCols === 1;
-      if (!single && !legendShown) problems.push(where + ' several series but legend not at top');
-      if (single && legendShown && !/country chosen above/.test(t)) problems.push(where + ' one series with a legend');
+      if (seriesCols === 1 && legendShown) problems.push(where + ' one series with a legend');
+      if (seriesCols > 1 && !legendShown) problems.push(where + ' several series but legend not at top');
+      // Data actually in the chart (numbers written by code; live formula cells are checked in verify.js).
+      const nums = [], cats = [];
+      ch.ranges.forEach((r, k) => r.getValues().slice(1).forEach(row => row.forEach((v, j) => {
+        if (k === 0 && j === 0) { if (v !== '' && typeof v === 'string' && v[0] !== '=') cats.push(v); }
+        else if (typeof v === 'number') nums.push(v);
+      })));
+      const max = Math.max.apply(null, [0].concat(nums));
+      if (max > 0 && !(value.viewWindow.max >= max * 1.2)) problems.push(`${where} axis max ${value.viewWindow.max} < 1.2 × ${max}`);
+      const longest = Math.max.apply(null, [0].concat(cats.map(x => x.length)));
+      if (ch.type === 'BAR' && longest > 0 && !(o.chartArea && o.chartArea.left >= longest * 6.4)) problems.push(`${where} labels of ${longest} characters may be cut`);
+      if (ch.type === 'BAR' && seriesCols > 1 && cats.length > 13) problems.push(`${where} ${cats.length} categories with ${seriesCols} series`);
+      if (ch.type === 'BAR' && o.height < 60 + cats.length * seriesCols * 12) problems.push(`${where} too short for ${cats.length} categories`);
     }
   });
+  return { charts, problems };
+};
+{ const m = fresh(), c = m.ctx; c.quickStart();
+  const { charts, problems } = checkCharts(m, c, 'Murdock Emisembe');
   console.log('   charts checked against the standards:', charts.length, 'problems:', problems.length);
-  assert(charts.length === 25 && !problems.length, problems.join('\n')); }
+  assert(charts.length === 25 && !problems.length, problems.join('\n'));
+  // Picking a country redraws the live charts with its name; changing the credit updates every subtitle.
+  const ss = c.SpreadsheetApp.getActive(), needs = m.sheets.find(x => x.name === 'Country_Needs'), T = c.top_('needs');
+  needs.set(T, 2, 'Kenya'); needs.set(T + 1, 2, 'KEN');
+  step('onEdit: country picked on Country_Needs', () => c.onEdit({ range: needs.getRange(T, 2), source: ss }));
+  assert(needs.getCharts().length === 4 && needs.getCharts().slice(0, 3).every(ch => /Kenya/.test(ch.opts.title)), 'Country_Needs titles name Kenya');
+  const vlc = m.sheets.find(x => x.name === 'Value_Lost_Charts'), VC = c.vlcLayout_().country;
+  vlc.set(VC + 1, 2, 'Ghana');
+  step('onEdit: country picked on Value_Lost_Charts', () => c.onEdit({ range: vlc.getRange(VC + 1, 2), source: ss }));
+  assert(vlc.getCharts().length === 7 && vlc.getCharts().filter(ch => /Ghana/.test(ch.opts.title)).length === 2, 'VLC live titles name Ghana');
+  const mk = m.sheets.find(x => x.name === 'Market_Opportunity'), MP = c.top_('market') + 4;
+  mk.set(MP, 2, 'Egypt');
+  step('onEdit: country picked on Market_Opportunity', () => c.onEdit({ range: mk.getRange(MP, 2), source: ss }));
+  assert(mk.getCharts().length === 3 && mk.getCharts().filter(ch => /Egypt/.test(ch.opts.title)).length === 1, 'Market live title names Egypt');
+  c.setParam_('P_CREDIT', 'EFIC Consultancy');
+  step('onEdit: chart credit changed on Settings', () => c.onEdit({ range: ss.getRangeByName('P_CREDIT'), source: ss }));
+  const after = checkCharts(m, c, 'EFIC Consultancy');
+  assert(after.charts.length === 25 && !after.problems.length, after.problems.join('\n')); }
 
 // Staged Update: data stays in place and identical, edits and settings are kept, layout shifts are handled.
 const vmK = (c, n) => require('vm').runInContext(n, c);

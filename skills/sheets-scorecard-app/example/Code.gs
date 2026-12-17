@@ -23,7 +23,7 @@
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '3.8.0',
+  version: '3.9.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -97,6 +97,7 @@ const PARAMS = [
   ['P_SH_HOME', 'Target share: country\'s own imports of the finished product', 0.25, 'ASSUMPTION. Share of its own imports a new processor could replace. Used on Market_Opportunity.', true],
   ['P_SH_AF', 'Target share: what Africa imports from outside Africa', 0.10, 'ASSUMPTION. Share of Africa\'s imports from outside Africa it could win.', true],
   ['P_SH_EXT', 'Target share: outside markets', 0.01, 'ASSUMPTION. Share of the outside markets (list below) it could win.', true],
+  ['P_CREDIT', 'Chart credit (name after "Chart by")', 'Murdock Emisembe', 'Shown at the end of every chart subtitle: "Source: … | Chart by <this name>". Change it and all charts update. Keep it under about 30 characters so subtitles stay on one line; leave empty for no credit.', true],
   ['P_API_KEY', 'UN Comtrade API key', '', 'Free key: comtradedeveloper.un.org → subscribe to "comtrade - v1". API = Application Programming Interface.', true],
   ['P_STATUS', 'Data status', 'No data loaded', 'Set automatically. Shown on the Dashboard.', false],
   ['P_WB_STATUS', 'Enabler data status', 'No enabler data loaded', 'Set automatically: World Bank indicators or SAMPLE.', false],
@@ -173,82 +174,114 @@ const FMT = {
 /**
  * Builds a chart that follows the chart standards above. spec:
  *   kind 'bar' | 'column' | 'pie' | 'scatter'; ranges; series (number of data series);
- *   title; subtitle; colors; stacked; liveLegend (keep the legend for one series: it names the chosen country);
- *   axisTitle (value axis); catAxis (extra category-axis options); hAxis/vAxis (scatter); width; height; row; col.
+ *   title (exact entity, metric, unit, period); src (short source for the subtitle); colors;
+ *   max (largest value shown: the value axis gets 25% headroom above it so labels never clip); axisMax (fixed axis end);
+ *   labelChars (longest category label, in characters: sets the label margin so names are never cut);
+ *   liveLegend (keep the legend for one series); hAxis/vAxis (scatter); width; height; row; col.
  */
 function chart_(sh, spec) {
   const type = { bar: Charts.ChartType.BAR, column: Charts.ChartType.COLUMN, pie: Charts.ChartType.PIE,
     scatter: Charts.ChartType.SCATTER }[spec.kind];
   let b = sh.newChart().setChartType(type).setNumHeaders(1);
   spec.ranges.forEach(r => { b = b.addRange(r); });
-  const n = spec.series || 1;
-  const text = { color: '#3E4C5E', fontSize: 10 };
+  const n = spec.series || 1, W = spec.width || 620, H = spec.height || 420;
+  const dark = '#1F2933', text = { color: '#3E4C5E', fontSize: 10 };
+  const legend = n > 1 || spec.liveLegend;
+  const top = legend ? 78 : 60;
   const opts = {
     title: spec.title, titleTextStyle: CHART_TITLE_STYLE,
-    subtitle: spec.subtitle, subtitleTextStyle: CHART_SUBTITLE_STYLE,
-    fontName: 'Arial', backgroundColor: '#ffffff', colors: spec.colors,
-    width: spec.width || 620, height: spec.height || 420,
-    legend: n > 1 || spec.liveLegend ? { position: 'top', alignment: 'center', textStyle: { color: '#3E4C5E', fontSize: 11 } }
-      : { position: 'none' },
+    subtitle: chartSubtitle_(spec.src), subtitleTextStyle: CHART_SUBTITLE_STYLE,
+    fontName: 'Arial', backgroundColor: '#ffffff', colors: spec.colors, width: W, height: H,
+    legend: legend ? { position: 'top', alignment: 'center', textStyle: { color: '#3E4C5E', fontSize: 11 } } : { position: 'none' },
   };
   if (spec.kind === 'bar' || spec.kind === 'column') {
-    const value = { viewWindow: { min: 0 }, format: 'short', gridlines: { color: '#EEF1F4', count: 3 },
-      minorGridlines: { count: 0 }, baselineColor: '#9AA5B1', textStyle: { color: '#8A97A6', fontSize: 9 } };
-    if (spec.axisTitle) value.title = spec.axisTitle;
-    const cat = Object.assign({ textStyle: text, gridlines: { count: 0 } }, spec.catAxis || {});
+    const max = Math.max(Number(spec.max) || 0, 0);
+    const value = { viewWindow: { min: 0 }, format: 'short', gridlines: { count: 0 }, minorGridlines: { count: 0 },
+      baselineColor: '#9AA5B1', textStyle: { color: '#8A97A6', fontSize: 9 } };
+    if (spec.axisMax) value.viewWindow.max = spec.axisMax;
+    else if (max > 0) value.viewWindow.max = niceMax_(max * 1.25);
+    const cat = { textStyle: text, gridlines: { count: 0 } };
     opts[spec.kind === 'bar' ? 'hAxis' : 'vAxis'] = value;
     opts[spec.kind === 'bar' ? 'vAxis' : 'hAxis'] = cat;
-    if (spec.stacked) opts.isStacked = true;
     const series = {};
     for (let i = 0; i < n; i++) {
-      series[i] = { dataLabel: 'value', dataLabelPlacement: spec.stacked ? 'center' : 'outsideEnd',
-        dataLabelTextStyle: { fontSize: 9, color: spec.stacked ? '#1F2933' : '#3E4C5E' } };
+      series[i] = { dataLabel: 'value', dataLabelPlacement: 'outsideEnd', dataLabelTextStyle: { fontSize: 9, color: dark } };
     }
     opts.series = series;
-    opts.bar = { groupWidth: '70%' };
+    opts.bar = { groupWidth: n > 1 ? '80%' : '65%' };
+    if (spec.kind === 'bar') {
+      // Label margin from the longest category name (about 6.5 px per character at 10 pt) so Google never cuts it.
+      const left = Math.min(Math.max(Math.round((spec.labelChars || 16) * 6.5) + 16, 90), Math.round(W * 0.45));
+      opts.chartArea = { left, top, width: W - left - 30, height: H - top - 30 };
+    } else {
+      opts.chartArea = { left: 50, top, width: W - 70, height: H - top - 70 };
+    }
   } else if (spec.kind === 'pie') {
     opts.pieHole = 0.4;
     opts.legend = { position: 'labeled', labeledValueText: 'percentage', textStyle: text };
     opts.pieSliceText = 'none';
-    opts.sliceVisibilityThreshold = 0.02;
+    opts.sliceVisibilityThreshold = 0.03;
+    opts.chartArea = { left: 20, top: 70, width: W - 40, height: H - 90 };
   } else {
     const axis = extra => Object.assign({ gridlines: { color: '#EEF1F4', count: 4 }, minorGridlines: { count: 0 },
-      baselineColor: '#9AA5B1', textStyle: { color: '#8A97A6', fontSize: 9 } }, extra || {});
+      baselineColor: '#9AA5B1', textStyle: { color: '#5f6b7a', fontSize: 9 } }, extra || {});
     opts.hAxis = axis(spec.hAxis);
     opts.vAxis = axis(spec.vAxis);
     opts.pointSize = 6;
+    opts.chartArea = { left: 80, top: 70, width: W - 110, height: H - 120 };
   }
   Object.keys(opts).forEach(k => { if (opts[k] !== undefined) b = b.setOption(k, opts[k]); });
   return b.setPosition(spec.row, spec.col, 0, 0).build();
 }
 
-/** "UN Comtrade" / "SAMPLE data (synthetic, not real statistics)" … for chart subtitles. */
-function chartSource_() {
-  const src = String(getParam_('P_SOURCE') || '');
-  return { SAMPLE: 'SAMPLE data (synthetic, not real statistics)', COMTRADE: 'UN Comtrade (United Nations trade database)',
-    OWN: 'your own data on Raw_Trade' }[src] || 'no data loaded yet';
+/** A round axis maximum at or above v (1, 2, 2.5 or 5 times a power of ten). */
+function niceMax_(v) {
+  if (!(v > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  const m = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(x => x * p >= v);
+  return m * p;
 }
 
+/** One-line subtitle: "Source: <short source> | Chart by <Settings → Chart credit>". */
+function chartSubtitle_(src) {
+  const credit = String(getParam_('P_CREDIT') || '').trim();
+  return `Source: ${src || chartSource_()}` + (credit ? ` | Chart by ${credit}` : '');
+}
+
+/** Short trade-data source for subtitles. */
+function chartSource_() {
+  const src = String(getParam_('P_SOURCE') || '');
+  return { SAMPLE: 'SAMPLE data, not real', COMTRADE: 'UN Comtrade', OWN: 'own data (Raw_Trade)' }[src] || 'no data loaded yet';
+}
+
+/** Short enabler-data source for subtitles. */
 function chartWbSource_() {
   const st = String(getParam_('P_WB_STATUS') || '');
-  return /SAMPLE/.test(st) ? 'SAMPLE indicators (synthetic, not real statistics)'
-    : /World Bank/.test(st) ? 'World Bank WDI (World Development Indicators)' : 'no enabler data loaded yet';
+  return /SAMPLE/.test(st) ? 'SAMPLE data, not real' : /World Bank/.test(st) ? 'World Bank WDI' : 'no enabler data yet';
 }
+
+/** Largest number in some ranges (for axis headroom). */
+function rangeMax_(ranges) {
+  let max = 0;
+  ranges.forEach(r => r.getValues().forEach(row => row.forEach(v => { if (typeof v === 'number' && v > max) max = v; })));
+  return max;
+}
+
+/** Short value-chain name for chart labels: "Cocoa → chocolate" → "Cocoa". */
+function shortChain_(name) { return String(name).split(' → ')[0]; }
 
 /** Calendar year of the trade data (Settings → Analysis year). */
 function chartYear_() { return String(getParam_('P_YEAR')); }
 
-/** Years of the enabler data, e.g. "2019–2023", from the Enablers tab ("sample values" for sample data). */
-function enablerYears_() {
+/** Years of a country's enabler data, e.g. "data 2021–2023", from the Enablers tab ("sample values" for sample data). */
+function enablerYearsFor_(iso) {
   const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.enablers);
-  if (!sh || sh.getLastRow() < L.enFirst) return 'no data';
-  const ys = [];
-  sh.getRange(L.enFirst, 3 + INDICATORS.length, sh.getLastRow() - L.enFirst + 1, 1).getValues().forEach(r => {
-    (String(r[0]).match(/\d{4}/g) || []).forEach(y => ys.push(Number(y)));
-  });
-  if (!ys.length) return 'sample values';
-  const lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
-  return lo === hi ? String(lo) : `${lo}–${hi}`;
+  if (!sh || sh.getLastRow() < L.enFirst || !iso) return 'no data yet';
+  const rows = sh.getRange(L.enFirst, 1, sh.getLastRow() - L.enFirst + 1, 3 + INDICATORS.length).getValues();
+  const row = rows.find(r => String(r[0]).trim() === iso);
+  const years = row ? String(row[2 + INDICATORS.length]) : '';
+  if (/sample/i.test(years)) return 'sample values';
+  return /\d{4}/.test(years) ? `data ${years}` : 'no data yet';
 }
 
 const NEED_LABELS = {
@@ -1023,6 +1056,37 @@ function onOpen() {
 }
 
 /** Reminds the user to run Update when the pasted code is newer than the workbook. */
+/**
+ * Simple trigger: when a country picker changes, redraw that tab's live charts so their titles name the country
+ * and their axes fit the new values; when the chart credit on Settings changes, update every chart subtitle.
+ */
+function onEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    const sh = e.range.getSheet(), name = sh.getName(), r = e.range.getRow(), c = e.range.getColumn();
+    if (name === APP.sheets.needs && r === top_('needs') && c === 2) insertNeedsCharts_(sh);
+    else if (name === APP.sheets.vaCharts && r === vlcLayout_().country + 1 && c === 2) insertVlcLiveCharts_(sh);
+    else if (name === APP.sheets.market && r === top_('market') + 4 && c === 2) insertMarketLiveChart_(sh);
+    else if (name === APP.sheets.settings) {
+      const credit = e.source.getRangeByName('P_CREDIT');
+      if (credit && credit.getRow() === r && credit.getColumn() === c) refreshChartCredits_();
+    }
+  } catch (err) {
+    // Not fatal: the charts are redrawn by the next Compute.
+  }
+}
+
+/** Puts the current Settings → Chart credit at the end of every chart subtitle. */
+function refreshChartCredits_() {
+  const credit = String(getParam_('P_CREDIT') || '').trim();
+  SpreadsheetApp.getActive().getSheets().forEach(sh => sh.getCharts().forEach(ch => {
+    const sub = String(ch.getOptions().get('subtitle') || '');
+    if (!/^Source: /.test(sub)) return;
+    const next = sub.replace(/ \| Chart by .*$/, '') + (credit ? ` | Chart by ${credit}` : '');
+    if (next !== sub) sh.updateChart(ch.modify().setOption('subtitle', next).build());
+  }));
+}
+
 function checkVersion_() {
   try {
     const ss = SpreadsheetApp.getActive();
@@ -3002,31 +3066,35 @@ function writeDashboard_(s) {
 
   // Sector table.
   const sc = 15; // column O
+  const secH = Math.max(400, 110 + s.sectors.length * 26);
   sh.getRange(T + 5, sc).setValue('Untapped gap by sector').setFontWeight('bold').setFontColor(APP.color.title);
   header_(sh.getRange(H, sc, 1, 3), ['Sector', 'Untapped gap (USD)', 'Opportunities']);
   if (s.sectors.length) {
     sh.getRange(B, sc, s.sectors.length, 3).setValues(s.sectors);
     sh.getRange(B, sc + 1, s.sectors.length, 1).setNumberFormat(FMT.usd);
     sh.getRange(B, sc + 2, s.sectors.length, 1).setNumberFormat(FMT.count);
+    sh.getRange(H - 1, sc + 4).setValue('Gap = min(importer demand, exporter supply) − current trade, summed over all country pairs.')
+      .setFontStyle('italic').setFontSize(9).setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
     sh.insertChart(chart_(sh, { kind: 'bar', ranges: [sh.getRange(H, sc, s.sectors.length + 1, 2)],
       title: `Untapped intra-African trade gap by sector, USD, ${chartYear_()}`,
-      subtitle: `Source: ${chartSource_()}. Gap = min(importer demand, exporter supply) − current trade, summed over all country pairs.`,
-      colors: [PALETTE.amber], width: 620, height: 400, row: H, col: sc + 4 }));
+      max: Math.max.apply(null, s.sectors.map(x => x[1])), labelChars: Math.max.apply(null, s.sectors.map(x => String(x[0]).length)),
+      colors: [PALETTE.amber], width: 640, height: secH, row: H, col: sc + 4 }));
   }
   const shares = s.table.filter(r => r.exp > 0).map(r => [r.name, r.intraShare]).sort((x, y) => y[1] - x[1]);
   if (shares.length) {
     // Sorted copy for the chart (the country table above is sorted by exports).
-    const SH = H + 21;
+    const SH = H + Math.ceil(secH / 21) + 3;
     sh.getRange(SH - 1, sc).setValue('Data for the share chart (sorted)').setFontWeight('bold').setFontColor(APP.color.title);
     header_(sh.getRange(SH, sc, 1, 2), ['Country', 'Share of exports to Africa']);
     ensureRows_(sh, SH + shares.length + 2);
     sh.getRange(SH + 1, sc, shares.length, 2).setValues(shares);
     sh.getRange(SH + 1, sc + 1, shares.length, 1).setNumberFormat(FMT.pct);
+    sh.getRange(SH - 1, sc + 4).setValue('Share = exports to African partners ÷ exports to the world. Highest first.')
+      .setFontStyle('italic').setFontSize(9).setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
     sh.insertChart(chart_(sh, { kind: 'bar', ranges: [sh.getRange(SH, sc, shares.length + 1, 2)],
       title: `Share of each country's exports sold to other African countries, %, ${chartYear_()}`,
-      subtitle: `Source: ${chartSource_()}. Share = exports to African partners ÷ exports to the world. Highest first.`,
-      colors: [PALETTE.teal], width: 640, height: Math.max(420, 60 + shares.length * 19), row: SH, col: sc + 4,
-      catAxis: { textStyle: { color: '#3E4C5E', fontSize: 9 } } }));
+      max: shares[0][1], labelChars: Math.max.apply(null, shares.map(x => x[0].length)),
+      colors: [PALETTE.teal], width: 640, height: 110 + shares.length * 22, row: SH, col: sc + 4 }));
   }
   sh.setColumnWidth(2, 170); sh.setColumnWidth(10, 170); sh.setColumnWidth(11, 170);
   sh.setColumnWidth(sc, 190); sh.setColumnWidth(sc + 1, 150);
@@ -3057,13 +3125,13 @@ function writeCharts_(s) {
     return range;
   };
   const t1 = table('Chart 1 data: exports by sector', ['Sector', 'Exports to world (USD)'], s.sectorExports, [null, FMT.usd]);
-  const top15 = s.table.slice(0, 15).map(x => [x.name, x.intraExp, Math.max(x.exp - x.intraExp, 0)]);
-  const t2 = table('Chart 2 data: top 15 exporters', ['Country', 'To Africa', 'To rest of world'], top15, [null, FMT.usd, FMT.usd]);
+  const top12 = s.table.slice(0, 12).map(x => [x.name, x.intraExp, Math.max(x.exp - x.intraExp, 0)]);
+  const t2 = table('Chart 2 data: top 12 exporters', ['Country', 'To Africa', 'To rest of world'], top12, [null, FMT.usd, FMT.usd]);
   const t3 = table('Chart 3 data: share staying in Africa', ['Region', 'Share of exports to Africa'], s.regions, [null, FMT.pct]);
 
   const liveTop = [['', '']];
   for (let i = 1; i < 15; i++) liveTop.push(['', '']);
-  liveTop[0][0] = `=ARRAYFORMULA(IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({${sc_('B')}&" → "&${sc_('D')}&": "&${sc_('F')},${sc_('U')}},` +
+  liveTop[0][0] = `=ARRAYFORMULA(IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({${sc_('A')}&" → "&${sc_('C')}&": "&${sc_('F')},${sc_('U')}},` +
     `${sc_('A')}<>""),2,FALSE),15,2),""))`;
   const t4 = table('Chart 4 data (live): top 15 opportunities', ['Opportunity', 'Score'], liveTop, [null, FMT.score]);
   const t5 = table('Chart 5 data: opportunities by market access', ['Market access', 'Opportunities'], s.access, [null, FMT.count]);
@@ -3075,28 +3143,27 @@ function writeCharts_(s) {
   const t6 = table('Chart 6 data (live): score bands', ['Score band', 'Opportunities'], bands, [null, FMT.count]);
 
   // Chart grid: two per row, a "how to read it" line above each chart.
-  const Y = chartYear_(), src = `Source: ${chartSource_()}`;
+  const Y = chartYear_();
+  const maxOf = (rows, cols) => Math.max.apply(null, [0].concat(...rows.map(r => cols.map(c => Number(r[c]) || 0))));
+  const lenOf = rows => Math.max.apply(null, [8].concat(rows.map(r => String(r[0]).length)));
   const specs = [
-    [t1, { kind: 'pie', colors: PALETTE.categorical, title: `African exports to the world by sector, share of total USD value, ${Y}`,
-      subtitle: `${src}. Each slice = a sector's share of all African exports.` },
-      'Big slices = what the continent mainly sells.'],
-    [t2, { kind: 'bar', series: 2, stacked: true, colors: [PALETTE.teal, PALETTE.slate],
-      title: `Top 15 African exporters: exports to Africa vs rest of world, USD, ${Y}`,
-      subtitle: `${src}. Countries sorted by total exports.` },
-      'Teal = sold to other African countries, grey = sold outside Africa. A short teal part = little intra-African trade.'],
-    [t3, { kind: 'column', colors: [PALETTE.teal], title: `Share of exports sold to other African countries, by AU region, %, ${Y}`,
-      subtitle: `${src}. AU = African Union. Share = exports to African partners ÷ exports to the world.` },
-      'Higher bar = that region\'s exports go more to other African countries.'],
-    [t4, { kind: 'bar', colors: [PALETTE.blue], title: `Top 15 intra-African trade opportunities by composite score (0–100), ${Y}`,
-      subtitle: `${src}. Score = weighted average of 7 criteria (weights on Settings). Updates live.` },
-      'Longest bar = best-rated opportunity with the current weights. Changes when you change weights.'],
+    [t1, { kind: 'pie', colors: PALETTE.categorical, title: `African exports to the world by sector, share of USD value, ${Y}` },
+      'Each slice = a sector\'s share of all African exports. Sectors under 3% are grouped as Other.'],
+    [t2, { kind: 'bar', series: 2, colors: [PALETTE.teal, PALETTE.slate], max: maxOf(top12, [1, 2]), labelChars: lenOf(top12),
+      title: `Top 12 African exporters: exports to Africa vs rest of world, USD, ${Y}` },
+      'Teal = sold to other African countries, grey = sold outside Africa. Sorted by total exports.'],
+    [t3, { kind: 'column', colors: [PALETTE.teal], max: maxOf(s.regions, [1]),
+      title: `Share of exports sold within Africa, by AU region, %, ${Y}` },
+      'AU = African Union. Share = exports to African partners ÷ exports to the world. Highest first.'],
+    [t4, { kind: 'bar', colors: [PALETTE.blue], axisMax: 120, labelChars: 41,
+      title: `Top 15 intra-African trade opportunities, composite score (0–100), ${Y}` },
+      'Exporter → importer: product. Score = weighted average of 7 criteria (weights on Settings). Updates live.'],
     [t5, { kind: 'pie', colors: [PALETTE.blue, PALETTE.teal, PALETTE.amber, PALETTE.slate],
-      title: `Trade opportunities by market-access tier, share of opportunities, ${Y}`,
-      subtitle: `${src}. Tiers: customs union, same REC (Regional Economic Community), both in AfCFTA, other.` },
-      'How many opportunities are inside a customs union, a REC, AfCFTA (African Continental Free Trade Area) only, or other.'],
-    [t6, { kind: 'column', colors: [PALETTE.blue], title: `Trade opportunities per composite-score band (0–100), number, ${Y}`,
-      subtitle: `${src}. Bands in score order. Updates live when weights change.` },
-      'Few reach the top bands: those are the ones to look at first.'],
+      title: `Trade opportunities by market-access tier, share of opportunities, ${Y}` },
+      'Customs union, same REC (Regional Economic Community), both in AfCFTA (African Continental Free Trade Area), or other.'],
+    [t6, { kind: 'column', colors: [PALETTE.blue], max: rangeMax_([t6]),
+      title: `Trade opportunities per composite-score band (0–100), number, ${Y}` },
+      'Bands in score order. Few reach the top bands: those are the ones to look at first. Updates live.'],
   ];
   specs.forEach(([range, spec, caption], i) => {
     const row = G0 + Math.floor(i / 2) * 22;
@@ -3964,29 +4031,40 @@ function writeValueAddition_(s) {
   sh.getRange(B, cc + 1, s.chainTable.length, 2).setNumberFormat(FMT.usd);
   sh.getRange(B, cc + 3, s.chainTable.length, 1).setNumberFormat(FMT.pct);
   sh.getRange(B, cc + 4, s.chainTable.length, 1).setNumberFormat(FMT.usd);
-  // Sorted copy for the processing-share chart (the chain table is sorted by value lost).
+  // Chart data with short chain names: top 12 by processing share, and top 12 by value lost plus "Other".
   const PS = B + s.chainTable.length + 2;
-  const byShare = s.chainTable.map(r => [r[0], r[3]]).sort((x, y) => y[1] - x[1]);
-  sh.getRange(PS - 1, cc).setValue('Data for the processing-share chart (sorted)').setFontWeight('bold').setFontColor(APP.color.title);
-  header_(sh.getRange(PS, cc, 1, 2), ['Value chain', 'Processing share']);
-  ensureRows_(sh, PS + byShare.length + 2);
-  sh.getRange(PS + 1, cc, byShare.length, 2).setValues(byShare);
-  sh.getRange(PS + 1, cc + 1, byShare.length, 1).setNumberFormat(FMT.pct);
+  const byShare = s.chainTable.map(r => [shortChain_(r[0]), r[3]]).sort((x, y) => y[1] - x[1]).slice(0, 12);
+  const lostTop = s.chainTable.slice(0, 12).map(r => [shortChain_(r[0]), r[4]]);
+  const lostRest = s.chainTable.slice(12).reduce((t, r) => t + r[4], 0);
+  if (lostRest > 0) lostTop.push(['Other chains', lostRest]);
+  const block = (row, title, head, data, fmt) => {
+    sh.getRange(row - 1, cc).setValue(title).setFontWeight('bold').setFontColor(APP.color.title);
+    header_(sh.getRange(row, cc, 1, 2), head);
+    ensureRows_(sh, row + data.length + 2);
+    sh.getRange(row + 1, cc, data.length, 2).setValues(data);
+    sh.getRange(row + 1, cc + 1, data.length, 1).setNumberFormat(fmt);
+    return sh.getRange(row, cc, data.length + 1, 2);
+  };
+  const rShare = block(PS, 'Chart data: top 12 value chains by processing share', ['Value chain', 'Processing share'], byShare, FMT.pct);
+  const rLost = block(PS + byShare.length + 3, 'Chart data: value lost by value chain (top 12 and other)',
+    ['Value chain', 'Value lost (USD)'], lostTop, FMT.usd);
 
-  const top = Math.min(15, s.table.length), Y = chartYear_(), src = `Source: ${chartSource_()}`;
-  const method = 'Value lost = raw exports × (multiplier − 1), half for semi-processed; multipliers are assumptions on Value_Chains.';
+  const top = Math.min(15, s.table.length), Y = chartYear_();
+  sh.getRange(H - 1, 20).setValue('Value lost = raw exports × (multiplier − 1), half for semi-processed. Multipliers are assumptions on Value_Chains.')
+    .setFontStyle('italic').setFontSize(9).setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
   const charts = [
     [[sh.getRange(H, 2, top + 1, 1), sh.getRange(H, 6, top + 1, 1)], PALETTE.amber,
-      `Top 15 countries by estimated value lost from raw exports, USD per year, ${Y}`, `${src}. ${method}`],
-    [[sh.getRange(PS, cc, byShare.length + 1, 2)], PALETTE.teal,
-      `Processing share by value chain, all of Africa, %, ${Y}`,
-      `${src}. Share = (semi-processed + processed exports) ÷ all exports in the chain. Highest first.`],
-    [[sh.getRange(H, cc, s.chainTable.length + 1, 1), sh.getRange(H, cc + 4, s.chainTable.length + 1, 1)], PALETTE.amber,
-      `Estimated value lost by value chain, all of Africa, USD per year, ${Y}`, `${src}. ${method}`],
+      `Top 15 countries by estimated value lost from raw exports, USD per year, ${Y}`,
+      Math.max.apply(null, [0].concat(s.table.slice(0, top).map(x => x.lost))), 24, 480],
+    [[rShare], PALETTE.teal, `Top 12 value chains by processing share, all of Africa, %, ${Y}`,
+      byShare.length ? byShare[0][1] : 0, 22, 440],
+    [[rLost], PALETTE.amber, `Estimated value lost by value chain, all of Africa, USD per year, ${Y}`,
+      Math.max.apply(null, [0].concat(lostTop.map(x => x[1]))), 22, 460],
   ];
-  charts.forEach(([ranges, colour, title, subtitle], i) => {
-    sh.insertChart(chart_(sh, { kind: 'bar', ranges, colors: [colour], title, subtitle, width: 660, height: 440,
-      row: H + i * 23, col: 20 }));
+  let row = H;
+  charts.forEach(([ranges, colour, title, max, labelChars, height]) => {
+    sh.insertChart(chart_(sh, { kind: 'bar', ranges, colors: [colour], title, max, labelChars, width: 680, height, row, col: 20 }));
+    row += Math.ceil(height / 21) + 2;
   });
   sh.setColumnWidth(2, 170); sh.setColumnWidth(8, 260); sh.setColumnWidth(10, 280);
   sh.setColumnWidth(cc, 260);
@@ -4006,7 +4084,7 @@ function groupSum_(items, keyFn, valFn) {
 /** Row positions on the Value_Lost_Charts tab. */
 function vlcLayout_() {
   const T = top_('vaCharts');
-  return { T, ladder: T + 6, ladderRows: 30, example: T + 40, country: T + 48, grid: T + 86 };
+  return { T, ladder: T + 6, ladderRows: 30, example: T + 40, country: T + 48, grid: T + 90 };
 }
 
 function buildValueLostCharts_(ss) {
@@ -4098,6 +4176,15 @@ function buildValueLostCharts_(ss) {
   [[2, 1], [4, 2], [6, 3], [8, 4]].forEach(([col, n]) =>
     sh.getRange(C + 5, col).setFormula(`=ARRAYFORMULA(IFERROR(INDEX(${base},0,${n}),""))`));
   [4, 6, 8].forEach(col => sh.getRange(C + 5, col, 10, 1).setNumberFormat(FMT.usd));
+  // Chart data: short chain names and short series names (columns J–M).
+  header_(sh.getRange(C + 4, 10, 1, 4), ['Chain (chart)', 'Value lost', 'Sold raw', 'Sold processed']);
+  for (let i = 0; i < 10; i++) {
+    const r = C + 5 + i;
+    sh.getRange(r, 10, 1, 4).setValues([[`=IF(B${r}="","",IFERROR(LEFT(B${r},FIND(" → ",B${r})-1),B${r}))`,
+      `=IF(B${r}="","",H${r})`, `=IF(B${r}="","",D${r})`, `=IF(B${r}="","",F${r})`]]);
+  }
+  sh.getRange(C + 5, 11, 10, 3).setNumberFormat(FMT.usd);
+  sh.getRange(C + 4, 10, 11, 4).setFontSize(9);
 
   heading(V.grid - 2, '5. Africa-wide charts about value lost');
   sh.getRange(V.grid - 1, 2).setValue('Run Africa Trade → 3. Compute to draw the charts.').setFontStyle('italic')
@@ -4113,7 +4200,7 @@ function writeValueLostCharts_(s) {
   const area = sh.getRange(V.grid - 1, 1, Math.max(sh.getMaxRows() - V.grid + 2, 1), sh.getMaxColumns());
   area.breakApart();
   area.clear();
-  ensureRows_(sh, V.grid + 70);
+  ensureRows_(sh, V.grid + 80);
   const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
   sh.getRange(V.grid - 1, 2).setValue(`Drawn by step 3 on ${stamp}. The tables from column N are the data behind each chart. Values are estimates.`)
     .setFontStyle('italic').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
@@ -4123,20 +4210,8 @@ function writeValueLostCharts_(s) {
       .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
     sh.insertChart(chart_(sh, Object.assign({ width: 600, height: 380, row: row + 2, col }, spec)));
   };
-  const Y = chartYear_(), src = `Source: ${chartSource_()}`;
-  const method = 'Value lost = raw exports × (multiplier − 1), half for semi-processed (assumptions on Value_Chains).';
-
-  // Section 4 (live) charts — ranges hold formulas that follow the country dropdown.
-  const C = V.country, rows = 11;
-  place(C + 16, 2, 'Longest bar = the chain where this country loses most by exporting raw. The legend names the country.',
-    { kind: 'bar', liveLegend: true, colors: [PALETTE.amber],
-      ranges: [sh.getRange(C + 4, 2, rows, 1), sh.getRange(C + 4, 8, rows, 1)],
-      title: `Estimated value lost by value chain, country chosen above, USD per year, ${Y}`, subtitle: `${src}. ${method}` });
-  place(C + 16, 8, 'Grey = sold raw, teal = sold processed. Mostly grey = little value added at home. The legend names the country.',
-    { kind: 'bar', series: 2, stacked: true, colors: [PALETTE.slate, PALETTE.teal],
-      ranges: [sh.getRange(C + 4, 2, rows, 1), sh.getRange(C + 4, 4, rows, 1), sh.getRange(C + 4, 6, rows, 1)],
-      title: `Raw vs processed exports by value chain, country chosen above, USD, ${Y}`,
-      subtitle: `${src}. Chains sorted by value lost, as in the table.` });
+  const Y = chartYear_();
+  insertVlcLiveCharts_(sh);
 
   // Section 5 data tables (column N onwards).
   const DC = 14;
@@ -4150,41 +4225,61 @@ function writeValueLostCharts_(s) {
     r += data.length + 4;
     return range;
   };
-  const byLost = s.table.filter(x => x.lost > 0).slice(0, 15);
-  const t1 = table('Data: raw vs processed, top 15 by value lost', ['Country', 'Raw exports', 'Processed exports'],
+  const byLost = s.table.filter(x => x.lost > 0).slice(0, 12);
+  const t1 = table('Data: raw vs processed, top 12 by value lost', ['Country', 'Sold raw', 'Sold processed'],
     byLost.map(x => [x.name, x.raw, x.processed]), [null, FMT.usd, FMT.usd]);
   const t2 = table('Data: value lost by sector', ['Sector', 'Value lost (USD)'], s.sectorLost, [null, FMT.usd]);
   const t3 = table('Data: value lost by region', ['AU region', 'Value lost (USD)'], s.regionLost, [null, FMT.usd]);
-  const byRound = s.table.filter(x => x.round > 0).sort((a, b) => b.round - a.round).slice(0, 15);
-  const t4 = table('Data: round trip, top 15', ['Country', 'Raw exports', 'Processed imports'],
+  const byRound = s.table.filter(x => x.round > 0).sort((a, b) => b.round - a.round).slice(0, 12);
+  const t4 = table('Data: round trip, top 12', ['Country', 'Raw exports', 'Processed imports'],
     byRound.map(x => [x.name, x.raw, x.finM]), [null, FMT.usd, FMT.usd]);
   const scatter = s.table.filter(x => x.readiness !== '' && x.lost > 0).map(x => [x.readiness, x.lost]);
   const t5 = table('Data: readiness vs value lost (one row per country)', ['Readiness (0–1)', 'Value lost (USD)'],
-    scatter, ['0.00', '#,##0']);
+    scatter, ['0.00', FMT.usd]);
+  const mx = (rows, keys) => Math.max.apply(null, [0].concat(...rows.map(x => keys.map(k => Number(x[k]) || 0))));
+  const len = rows => Math.max.apply(null, [8].concat(rows.map(x => String(x.name).length)));
 
   const specs = [
     [t1, 'Grey = exported raw, teal = exported processed. Long grey bars = big value lost.',
-      { kind: 'bar', series: 2, stacked: true, colors: [PALETTE.slate, PALETTE.teal],
-        title: `Raw vs processed exports, top 15 countries by value lost, USD, ${Y}`, subtitle: `${src}. Sorted by value lost.` }],
-    [t2, 'Each slice = a sector\'s share of all value lost in Africa (estimate).',
-      { kind: 'pie', colors: PALETTE.categorical, title: `Estimated value lost in Africa by sector, share of total, ${Y}`,
-        subtitle: `${src}. ${method}` }],
-    [t3, 'Which African Union regions lose most by exporting raw materials.',
-      { kind: 'column', colors: [PALETTE.amber], title: `Estimated value lost by AU region, USD per year, ${Y}`,
-        subtitle: `${src}. AU = African Union. ${method}` }],
+      { kind: 'bar', series: 2, colors: [PALETTE.slate, PALETTE.teal], max: mx(byLost, ['raw', 'processed']), labelChars: len(byLost),
+        height: 480, title: `Raw vs processed exports, top 12 countries by value lost, USD, ${Y}` }],
+    [t2, 'Each slice = a sector\'s share of all value lost in Africa (estimate). Sectors under 3% are grouped as Other.',
+      { kind: 'pie', colors: PALETTE.categorical, title: `Estimated value lost in Africa by sector, share of total, ${Y}` }],
+    [t3, 'AU = African Union. Which regions lose most by exporting raw materials.',
+      { kind: 'column', colors: [PALETTE.amber], max: Math.max.apply(null, [0].concat(s.regionLost.map(x => x[1]))),
+        title: `Estimated value lost by AU region, USD per year, ${Y}` }],
     [t4, 'Grey = raw exports, blue = processed goods imported in the same chains. Both high = round-trip trade.',
-      { kind: 'bar', series: 2, colors: [PALETTE.slate, PALETTE.blue],
-        title: `Round trip: raw exports vs processed imports in the same chains, top 15 countries, USD, ${Y}`,
-        subtitle: `${src}. Sorted by round-trip value.` }],
+      { kind: 'bar', series: 2, colors: [PALETTE.slate, PALETTE.blue], max: mx(byRound, ['raw', 'finM']), labelChars: len(byRound),
+        height: 480, title: `Raw exports vs processed imports, top 12 countries, USD, ${Y}` }],
     [t5, 'Right and high = much to gain and fairly ready: quick wins. Left and high = big prize, needs enablers first.',
-      { kind: 'scatter', colors: [PALETTE.blue], title: `Readiness (0–1) vs estimated value lost (USD per year), one dot per country, ${Y}`,
-        subtitle: `${src}; enablers: ${chartWbSource_()}. Readiness = average of the enabler indicators, scaled 0–1.`,
+      { kind: 'scatter', colors: [PALETTE.blue], src: /SAMPLE/.test(chartSource_()) ? chartSource_() : 'UN Comtrade, World Bank',
+        title: `Readiness (0–1) vs estimated value lost (USD per year), by country, ${Y}`,
         hAxis: { title: 'Readiness (0–1)', viewWindow: { min: 0, max: 1 }, format: '0.0' },
         vAxis: { title: 'Value lost (USD per year)', viewWindow: { min: 0 }, format: 'short' } }],
   ];
   specs.forEach(([range, caption, spec], i) => {
-    place(V.grid + 1 + Math.floor(i / 2) * 23, i % 2 === 0 ? 2 : 8, caption, Object.assign({ ranges: [range] }, spec));
+    place(V.grid + 1 + Math.floor(i / 2) * 25, i % 2 === 0 ? 2 : 8, caption, Object.assign({ ranges: [range] }, spec));
   });
+}
+
+/** The 2 live charts of Value_Lost_Charts section 4. Redrawn by Compute and when the country is changed. */
+function insertVlcLiveCharts_(sh) {
+  sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.vaCharts);
+  if (!sh) return;
+  const V = vlcLayout_(), C = V.country, rows = 11;
+  sh.getCharts().filter(ch => ch.getContainerInfo().getAnchorRow() < V.grid).forEach(ch => sh.removeChart(ch));
+  const country = String(sh.getRange(C + 1, 2).getValue() || 'no country chosen'), Y = chartYear_();
+  const cap = (col, text) => sh.getRange(C + 17, col).setValue(text).setFontStyle('italic').setFontSize(9).setFontColor('#555555')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  cap(2, 'Longest bar = the chain where this country loses most by exporting raw.');
+  cap(8, 'Grey = sold raw, teal = sold processed. Mostly grey = little value added at home.');
+  const lost = sh.getRange(C + 4, 11, rows, 1), raw = sh.getRange(C + 4, 12, rows, 1), proc = sh.getRange(C + 4, 13, rows, 1);
+  const names = sh.getRange(C + 4, 10, rows, 1);
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.amber], ranges: [names, lost], max: rangeMax_([lost]), labelChars: 22,
+    title: `Estimated value lost by value chain, ${country}, USD per year, ${Y}`, width: 600, height: 400, row: C + 18, col: 2 }));
+  sh.insertChart(chart_(sh, { kind: 'bar', series: 2, colors: [PALETTE.slate, PALETTE.teal], ranges: [names, raw, proc],
+    max: rangeMax_([raw, proc]), labelChars: 22,
+    title: `Raw vs processed exports by value chain, ${country}, USD, ${Y}`, width: 600, height: 400, row: C + 18, col: 8 }));
 }
 
 /**
@@ -4433,7 +4528,7 @@ function buildSuppliers_(ss) {
 
 /** Country_Needs sections 5–8. S = row of section 4 heading, O = section 2 heading, iso = ISO cell. */
 // Rows reserved at the top of Country_Needs for its 4 live charts.
-const NEEDS_CHART_ROWS = 40;
+const NEEDS_CHART_ROWS = 48;
 
 /** Four live charts at the top of Country_Needs. Data tables from column I follow the picker. */
 function buildNeedsCharts_(sh, T, E, O, Q) {
@@ -4470,7 +4565,7 @@ function buildNeedsCharts_(sh, T, E, O, Q) {
   // B and C. Top value chains from section 2.
   const B = A + nI + 3;
   tableTitle(B, 'Data for charts B and C (top value chains from section 2)');
-  headRow(B + 1, ['Value chain', `=${name}`, `="Value lost ("&$B$${T + 1}&")"`, `="Revenue ("&$B$${T + 1}&")"`]);
+  headRow(B + 1, ['Value chain', `=${name}`, 'Value lost', 'Revenue']);
   for (let i = 0; i < 10; i++) {
     const r = B + 2 + i, src = O + 2 + i;
     sh.getRange(r, DC, 1, 4).setValues([[
@@ -4522,38 +4617,38 @@ function needsLayout_() {
 function insertNeedsCharts_(sh) {
   sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.needs);
   if (!sh) return;
-  const { K, A, B, D, DC } = needsLayout_(), nI = INDICATORS.length;
+  const { T, K, A, B, D, DC } = needsLayout_(), nI = INDICATORS.length;
   sh.getCharts().forEach(c => sh.removeChart(c));
-  const caption = (row, col, text) => sh.getRange(row + 1, col).setValue(text).setFontStyle('italic').setFontSize(9)
-    .setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const country = String(sh.getRange(T, 2).getValue() || 'no country chosen');
+  const iso = String(sh.getRange(T + 1, 2).getValue() || '');
   const range = (row, col, rows, cols) => sh.getRange(row, col, rows, cols || 1);
-  const Y = chartYear_(), src = `Source: ${chartSource_()}`;
-  const eu = euBenchmarkCount_() > 0;
-  const put = (row, col, width, text, spec) => {
-    caption(row, col, text);
-    sh.insertChart(chart_(sh, Object.assign({ width, height: 340, row: row + 2, col }, spec)));
+  const Y = chartYear_(), eu = euBenchmarkCount_() > 0;
+  const put = (row, col, width, height, text, spec) => {
+    sh.getRange(row + 1, col).setValue(text).setFontStyle('italic').setFontSize(9).setFontColor('#555555')
+      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+    sh.insertChart(chart_(sh, Object.assign({ width, height, row: row + 2, col }, spec)));
   };
-  put(K + 2, 1, 560, eu ? 'Dark grey = European Union median (100). Blue shorter than light grey = below the African median (a GAP).'
+  const idx = [range(A + 2, DC + 1, nI), range(A + 2, DC + 2, nI), range(A + 2, DC + 3, nI)];
+  put(K + 2, 1, 560, 400, eu ? 'Dark grey = European Union median (100). Blue shorter than light grey = below the African median (a GAP).'
     : 'European figures not loaded (menu 2d): 100 = African median for now.',
-  { kind: 'bar', series: 3, colors: [PALETTE.blue, PALETTE.lightSlate, PALETTE.darkSlate],
+  { kind: 'bar', series: 3, colors: [PALETTE.blue, PALETTE.lightSlate, PALETTE.darkSlate], src: chartWbSource_(),
     ranges: [range(A + 1, DC, nI + 1), range(A + 1, DC + 1, nI + 1), range(A + 1, DC + 2, nI + 1), range(A + 1, DC + 3, nI + 1)],
-    title: `Enablers, country chosen above vs medians, index (${eu ? 'European Union' : 'African'} median = 100), ` +
-      (/^\d/.test(enablerYears_()) ? `data ${enablerYears_()}` : enablerYears_()),
-    subtitle: `Source: ${chartWbSource_()}, latest year per country. Indicators in the same order as table 1 below.` });
-  put(K + 2, 4, 620, 'Longer bar = better chance: more value at stake, a bigger raw base and market, better readiness.',
-    { kind: 'bar', liveLegend: true, colors: [PALETTE.teal], ranges: [range(B + 1, DC + 5, 11, 2)],
-      title: `Value-addition score (0–100) of the top value chains, country chosen above, ${Y}`,
-      subtitle: `${src}. Score = 5 weighted criteria (weights on Settings). Highest first.` });
-  put(K + 21, 1, 560, 'Amber = lost today by exporting raw. Blue = revenue at the target shares on Settings.',
-    { kind: 'bar', series: 2, colors: [PALETTE.amber, PALETTE.blue],
-      ranges: [range(B + 1, DC, 11), range(B + 1, DC + 2, 11), range(B + 1, DC + 3, 11)],
-      title: `Estimated value lost vs estimated revenue by value chain, country chosen above, USD per year, ${Y}`,
-      subtitle: `${src}. Estimates: multipliers and target shares are assumptions. Largest value lost first.` });
-  put(K + 21, 4, 620, 'Each block = one processing step to equip (section 5). Darker blue = more power needed.',
-    { kind: 'column', series: 4, stacked: true, colors: PALETTE.sequential,
+    max: Math.max(100, rangeMax_(idx)), labelChars: 26,
+    title: `Enablers, ${country} vs medians, index (${eu ? 'EU' : 'African'} median = 100), ${enablerYearsFor_(iso)}` });
+  put(K + 2, 4, 620, 400, 'Longer bar = better chance: more value at stake, a bigger raw base and market, better readiness.',
+    { kind: 'bar', colors: [PALETTE.teal], ranges: [range(B + 1, DC + 5, 11, 2)], axisMax: 120, labelChars: 22,
+      title: `Value-addition score (0–100) of the top value chains, ${country}, ${Y}` });
+  const lr = [range(B + 1, DC + 2, 11), range(B + 1, DC + 3, 11)];
+  put(K + 24, 1, 560, 420, 'Amber = lost today by exporting raw. Blue = revenue at the target shares on Settings. Both are estimates.',
+    { kind: 'bar', series: 2, colors: [PALETTE.amber, PALETTE.blue], ranges: [range(B + 1, DC, 11)].concat(lr),
+      max: rangeMax_(lr), labelChars: 22,
+      title: `Estimated value lost vs revenue by value chain, ${country}, USD per year, ${Y}` });
+  const steps = [2, 3, 4, 5].map(j => range(D + 2, DC + j - 1, 3));
+  put(K + 24, 4, 620, 420, 'Each bar = processing steps to equip (section 5) at that power need. Darker blue = more power.',
+    { kind: 'column', series: 4, colors: PALETTE.sequential, src: 'Equipment tab (reference list)',
       ranges: [range(D + 1, DC, 4), range(D + 1, DC + 1, 4), range(D + 1, DC + 2, 4), range(D + 1, DC + 3, 4), range(D + 1, DC + 4, 4)],
-      title: 'Equipment steps to buy for the top 3 value chains, by power need, number of steps',
-      subtitle: 'Source: Equipment tab (reference list, editable). Chains in section 2 order: largest value lost first.' });
+      max: rangeMax_(steps),
+      title: `Equipment steps to buy for the top 3 value chains, ${country}, by power need` });
 }
 
 function buildNeedsEquipment_(sh, S, O, iso) {
@@ -4795,6 +4890,27 @@ function buildMarketOpportunity_(ss) {
   sh.setHiddenGridlines(true);
 }
 
+/** The live chart of Market_Opportunity section 1. Redrawn by Compute and when the country is changed. */
+function insertMarketLiveChart_(sh) {
+  sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.market);
+  if (!sh) return;
+  const T = top_('market'), P = T + 3, H = P + 6, G = mkGridTop_();
+  sh.getCharts().filter(ch => ch.getContainerInfo().getAnchorRow() < G - 2).forEach(ch => sh.removeChart(ch));
+  // Chart data (columns O–P): short chain names and revenue, next to the section 1 table.
+  header_(sh.getRange(H, 15, 1, 2), ['Chain (chart)', 'Estimated revenue']);
+  for (let i = 1; i <= 10; i++) {
+    const r = H + i;
+    sh.getRange(r, 15, 1, 2).setValues([[`=IF(A${r}="","",IFERROR(LEFT(A${r},FIND(" → ",A${r})-1),A${r}))`, `=IF(A${r}="","",F${r})`]]);
+  }
+  sh.getRange(H + 1, 16, 10, 1).setNumberFormat(FMT.usd);
+  sh.getRange(H, 15, 11, 2).setFontSize(9);
+  const rev = sh.getRange(H, 16, 11, 1);
+  const country = String(sh.getRange(P + 1, 2).getValue() || 'no country chosen');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.blue], ranges: [sh.getRange(H, 15, 11, 1), rev], max: rangeMax_([rev]),
+    labelChars: 22, title: `Estimated revenue by value chain, ${country}, USD per year, ${chartYear_()}`,
+    width: 600, height: 400, row: P, col: 8 }));
+}
+
 /** Row of the Africa-wide chain table header on Market_Opportunity. */
 function mkGridTop_() { return top_('market') + 3 + 6 + 1 + 13; }
 
@@ -4811,12 +4927,8 @@ function writeMarketOpportunity_(mk) {
     .setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
 
   // Live chart for section 1.
-  const Y = chartYear_(), src = `Source: ${chartSource_()}`;
-  sh.insertChart(chart_(sh, { kind: 'bar', liveLegend: true, colors: [PALETTE.blue],
-    ranges: [sh.getRange(H, 1, 11, 1), sh.getRange(H, 6, 11, 1)],
-    title: `Estimated revenue by value chain, country chosen above, USD per year, ${Y}`,
-    subtitle: `${src}. Revenue = imports × the target shares on Settings (home, Africa, outside markets). An estimate, not profit.`,
-    width: 600, height: 380, row: P, col: 8 }));
+  const Y = chartYear_();
+  insertMarketLiveChart_(sh);
 
   // 2. Africa-wide market per chain.
   heading(G - 1, '2. The market for finished products across Africa (value chain by value chain, values in USD)');
@@ -4852,13 +4964,26 @@ function writeMarketOpportunity_(mk) {
     : 'No outside-market data yet: run Africa Trade → Refresh data (UN Comtrade) or 2a (sample). If one market stays empty, check its code on Settings.')
     .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
 
-  sh.insertChart(chart_(sh, { kind: 'bar', series: 2, stacked: true, colors: [PALETTE.teal, PALETTE.amber],
-    ranges: [sh.getRange(G, 1, rows.length + 1, 1), sh.getRange(G, 4, rows.length + 1, 2)],
-    title: `Africa's imports of finished products: from African suppliers vs from outside Africa, USD, ${Y}`,
-    subtitle: `${src}. Amber = bought from outside Africa: the market African processors could win. Sorted by amber.`,
-    width: 720, height: 580, row: G, col: 12 }));
+  // Chart data (columns X–Z): short chain names, top 12 by imports from outside Africa, the rest as "Other".
+  const XC = 24, top12 = rows.slice(0, 12).map(r => [shortChain_(r[0]), r[3], r[4]]);
+  const rest = rows.slice(12).reduce((t, r) => [t[0] + r[3], t[1] + r[4]], [0, 0]);
+  if (rest[0] + rest[1] > 0) top12.push(['Other chains', rest[0], rest[1]]);
+  sh.getRange(G - 1, XC).setValue('Chart data: top 12 chains and other').setFontWeight('bold').setFontColor(APP.color.title);
+  header_(sh.getRange(G, XC, 1, 3), ['Value chain', 'From African suppliers', 'From outside Africa']);
+  sh.getRange(G + 1, XC, top12.length, 3).setValues(top12);
+  sh.getRange(G + 1, XC + 1, top12.length, 2).setNumberFormat(FMT.usd);
+  sh.getRange(G, 12).setValue('Amber = bought from outside Africa: the market African processors could win. Sorted by amber.')
+    .setFontStyle('italic').setFontSize(9).setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  sh.insertChart(chart_(sh, { kind: 'bar', series: 2, colors: [PALETTE.teal, PALETTE.amber],
+    ranges: [sh.getRange(G, XC, top12.length + 1, 3)], max: Math.max.apply(null, [0].concat(...top12.map(r => [r[1], r[2]]))),
+    labelChars: Math.max.apply(null, top12.map(r => r[0].length)),
+    title: `Africa's imports of finished products by supplier origin, USD, ${Y}`,
+    width: 720, height: 620, row: G + 1, col: 12 }));
+  const chartM = M + Math.max(mrows.length + 3, 31 - (M - G));
+  sh.getRange(chartM - 1, 12).setValue('All 25 finished-product groups together. Largest market first.')
+    .setFontStyle('italic').setFontSize(9).setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
   sh.insertChart(chart_(sh, { kind: 'column', colors: [PALETTE.blue], ranges: [sh.getRange(M + 1, 1, mrows.length + 1, 2)],
+    max: Math.max.apply(null, [0].concat(mrows.map(r => r[1]))),
     title: `Imports of the finished products by outside market, USD, ${Y}`,
-    subtitle: `${src}. All 25 finished-product groups together. Largest market first.`,
-    width: 720, height: 380, row: M, col: 12 }));
+    width: 720, height: 420, row: chartM, col: 12 }));
 }

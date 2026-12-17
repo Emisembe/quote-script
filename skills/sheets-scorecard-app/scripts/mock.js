@@ -1,5 +1,5 @@
-// Node mock of the Apps Script services (SpreadsheetApp, Charts, PropertiesService, ScriptApp, Utilities, UrlFetchApp-less).
-// Unknown Sheet/Range methods throw, so a call the real API lacks fails loudly. Extend the whitelists when you use new methods.
+// Node mock of the Apps Script services (SpreadsheetApp, Charts, PropertiesService, ScriptApp, Utilities).
+// Unknown Sheet/Range methods throw, so a call the real API lacks fails loudly. Charts record type, ranges, position and options.
 const fs = require('fs'), vm = require('vm');
 const chain = (base) => new Proxy(base, { get(t, p) { if (p in t) return t[p]; if (p === 'then') return undefined; return (...a) => chain(t); } });
 function colNum(s){let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n;}
@@ -30,7 +30,14 @@ class Sheet {
   getDataRange(){return new Range(this,1,1,Math.max(this.getLastRow(),1),this.maxCols);}
   clear(){this.cells.clear();return this;}
   getCharts(){return this.charts.slice();} removeChart(c){this.charts=this.charts.filter(x=>x!==c);}
-  newChart(){const o={},ranges=[];let type=null,b;b=chain({setOption:(k,v)=>{o[k]=v;return b;},setChartType:t=>{type=t;return b;},addRange:r=>{ranges.push(r);return b;},build:()=>({chart:1,opts:o,type,ranges})});return b;}
+  newChart(base){const o=Object.assign({},base&&base.opts),ranges=base?base.ranges.slice():[];let type=base?base.type:null,pos=base?base.pos:{r:1,c:1},b;
+    const sheet=this;
+    b=chain({setOption:(k,v)=>{o[k]=v;return b;},setChartType:t=>{type=t;return b;},addRange:r=>{ranges.push(r);return b;},
+      setPosition:(r,c)=>{pos={r,c};return b;},
+      build:()=>{const ch={chart:1,opts:o,type,ranges,pos,origin:base||null,
+        getOptions:()=>({get:k=>o[k]}),getContainerInfo:()=>({getAnchorRow:()=>pos.r,getAnchorColumn:()=>pos.c}),
+        modify:()=>sheet.newChart(ch)};return ch;}});return b;}
+  updateChart(c){const i=this.charts.indexOf(c.origin);if(i<0)throw new Error(this.name+': updateChart on a chart that is not on the sheet');this.charts[i]=c;}
   insertChart(c){this.charts.push(c);}
   getRowGroup(){return null;}
   setFrozenRows(n){if(n>this.maxRows)throw new Error('freeze');this.frozen=n;return this;}
@@ -45,6 +52,7 @@ class Range {
   get self(){return this._self||(this._self=this);} 
   getValues(){const o=[];for(let i=0;i<this.nr;i++){const row=[];for(let j=0;j<this.nc;j++)row.push(this.sh.get(this.r+i,this.c+j));o.push(row);}return o;}
   getValue(){return this.sh.get(this.r,this.c);}
+  getRow(){return this.r;} getColumn(){return this.c;}
   getDisplayValues(){return this.getValues().map(r=>r.map(v=>String(v)));}
   setValues(v){ if(v.length!==this.nr||v.some(x=>x.length!==this.nc)) throw new Error(`${this.sh.name}: setValues dims ${v.length}x${v[0]&&v[0].length} vs ${this.nr}x${this.nc} at ${this.r},${this.c}`); v.forEach((row,i)=>row.forEach((x,j)=>{ if(x===undefined||x===null||(typeof x==='number'&&!isFinite(x))) throw new Error(`${this.sh.name}: bad value at ${this.r+i},${this.c+j}: ${x}`); this.sh.set(this.r+i,this.c+j,x);})); return this;}
   setFormulas(v){return this.setValues(v);}

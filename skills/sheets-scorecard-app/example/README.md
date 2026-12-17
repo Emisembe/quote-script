@@ -56,7 +56,14 @@ Colour code of the tabs: blue = explanation · green = results · orange = your 
 
 ## Charts
 
-All 25 charts follow the same rules: the title names the metric, the unit and the year; the subtitle names the data source (it says SAMPLE while you use sample data); every bar shows its value; the legend is hidden for one series (live country charts keep it, because it names the country) and sits on top for several; axes start at zero with soft gridlines; bars are sorted largest first unless the order means something (score bands, processing steps); colours are muted and colourblind-friendly, with amber marking the key point (value lost, the market to win). Titles and subtitles are redrawn by step 3 (Compute), so they follow the analysis year and the data source.
+All 25 charts follow the same rules:
+- **Titles** name the exact country or region, the metric, the unit and the year. Charts that follow a picker are redrawn the moment you pick a country, so their title names it.
+- **Subtitles** are one line: `Source: UN Comtrade | Chart by <name>`. The name is **Chart credit** on Settings: change it and every chart updates. While you use sample data, the source reads "SAMPLE data, not real". Method notes sit in the grey line above each chart.
+- **Values** are written outside the end of every bar, in dark text. The axis goes at least 20% past the largest value, so no label is cut off.
+- **Busy charts** show the top 12 (plus "Other"). Bars sit side by side, not stacked. Charts are taller when they have many categories.
+- **Category names** are short ("Cocoa", not "Cocoa → chocolate"), and the label margin fits the longest name.
+- **Legends** are hidden for one series and on top for several. Axes start at zero, with no gridlines.
+- **Colours** are muted and colourblind-friendly, with amber marking the key point.
 
 ## Knowing that a picker worked
 

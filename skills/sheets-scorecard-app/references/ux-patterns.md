@@ -45,6 +45,14 @@ Make every chart with one helper (`chart_(sh, spec)` in `example/Code.gs`) so al
 5. Sort bars largest first (write a sorted copy of the data if the visible table is sorted differently), except
    natural orders (score bands, processing stages). Muted colourblind-friendly palette (blue, teal, slate, amber);
    amber marks the key takeaway; no bright red; sequential blues for ordered categories.
+Layout fit (from real screenshots):
+- **No template text in titles.** A chart title cannot be a formula, so redraw the live charts from an `onEdit` simple trigger when a picker changes (`insertNeedsCharts_`, `insertVlcLiveCharts_`, `insertMarketLiveChart_`). The title then names the chosen country, and the axis fits its values.
+- **Subtitle** = `Source: <short source> | Chart by <Settings → P_CREDIT>`, at most 70 characters. When the credit cell changes, `onEdit` rewrites every subtitle with `chart.modify()` and `updateChart`.
+- **Headroom:** the value axis `viewWindow.max` is at least 1.25 × the largest value (rounded up to a nice number). Fixed scales (0–100 scores, index charts) get 120 or more.
+- **No collisions:** outside-end labels in dark text (`#1F2933`), no stacking, top 12 plus "Other", and height grows with the number of categories.
+- **No "…" truncation:** short category names (under 32 characters), and the bar-chart `chartArea.left` is about 6.5 px per character of the longest label.
+- **Test it:** a workflow test reads every chart's options and data, and checks the subtitle format and length, headroom, label margin, category count, label colour and no stacking.
+
 Pies use a labeled legend with percentages. Add a workflow test that reads every chart's options and checks all
 five rules (the test mock records chart type, ranges and options).
 
