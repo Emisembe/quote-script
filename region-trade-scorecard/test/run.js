@@ -87,11 +87,40 @@ function fakeNetwork(env, mode) {
     }
     if (url.indexOf('api.worldbank.org') >= 0) {
       const part = url.split('/country/')[1].split('/')[0];
-      const isoList = part === 'all' ? WORLD.map(w => w[0]).concat(['WLD', 'EUU']) : part.split(';');
-      const ind = url.split('/indicator/')[1].split('?')[0];
-      const rows = isoList.filter(iso => hash(iso + ind) % 11 !== 0)
-        .map(iso => ({ countryiso3code: iso, value: (hash(iso + ind) % 900) / 10 + 0.5, date: String(2019 + hash(iso) % 5) }));
+      const codes = url.split('/indicator/')[1].split('?')[0].split(';');
+      const firewall = '<!DOCTYPE html><html><head><title>5xx Error Page</title></head><body>waf-block</body></html>';
+      // Like the real World Bank firewall seen in testing: multi-country lists are refused; in "firewall" mode
+      // some "all countries" requests are refused too (one country at a time still works); governance can be blocked.
+      if (part.indexOf(';') >= 0) return { code: 502, body: firewall };
+      if (env.state.wgiBlocked && codes.some(c => /^GOV_WGI/.test(c))) return { code: 502, body: firewall };
+      if (part === 'all' && mode === 'firewall' && codes.some(c => hash(c) % 2 === 0)) return { code: 502, body: firewall };
+      const isoList = part === 'all' ? WORLD.map(w => w[0]).concat(['WLD', 'EUU']) : [part];
+      const rows = [];
+      codes.forEach(ind => isoList.filter(iso => hash(iso + ind) % 11 !== 0).forEach(iso => rows.push({
+        indicator: { id: ind }, countryiso3code: iso,
+        value: ind === 'SP.POP.TOTL' ? 1e5 + hash(iso) % 9e7 : (hash(iso + ind) % 900) / 10 + 0.5, date: String(2019 + hash(iso) % 5) })));
       return { code: 200, body: JSON.stringify([{ page: 1 }, rows]) };
+    }
+    if (url.indexOf('rplumber.ilo.org') >= 0) {
+      const id = url.split('id=')[1].split('&')[0];
+      const sexed = id !== 'LAI_INDE_NOC_RT_A';
+      const lines = [sexed ? 'ref_area,source,indicator,sex,classif1,time,obs_value,obs_status,note_indicator,note_source'
+        : 'ref_area,source,indicator,time,obs_value,note_indicator,note_source'];
+      WORLD.forEach(([iso]) => {
+        if (hash(iso + id) % 4 === 0) return; // not every country reports
+        [2021, 2023].forEach(y => {
+          const v = id === 'SDG_N881_SEX_MIG_RT_A' ? hash(iso + y) % 3000 : (hash(iso + id + y) % 900) / 100;
+          if (sexed) {
+            lines.push(`${iso},FA:1,${id.replace(/_A$/, '')},SEX_T,MIG_STATUS_TOTAL,${y},${v},,,`);
+            lines.push(`${iso},FA:1,${id.replace(/_A$/, '')},SEX_M,MIG_STATUS_TOTAL,${y},${v * 2},,,`);
+            lines.push(`${iso},FA:1,${id.replace(/_A$/, '')},SEX_T,MIG_STATUS_MIGRANT,${y},${v * 3},,,`);
+          } else {
+            lines.push(`${iso},FA:1,LAI_INDE_NOC_RT,${y},${v / 4},,`);
+          }
+        });
+      });
+      if (id === 'SDG_F881_SEX_MIG_RT_A') lines.push('ZAF,FA:1,SDG_F881_SEX_MIG_RT,SEX_T,MIG_STATUS_TOTAL,2025,521,,,');
+      return { code: 200, body: lines.join('\n') };
     }
     return { code: 404, body: 'unknown' };
   };
@@ -157,8 +186,8 @@ function checkTexts(env, label, regionName) {
   const texts = allTexts(env);
   // Governance_Data covers every country in the world on purpose, so its country and region names are left out
   // of the "no Africa wording" check (they are data, not wording).
-  const wording = allTexts(env, ['Governance_Data', 'Governance', 'Governance_Compare'])
-      .concat(env.state.texts.filter(x => (x.sheet === 'Governance' || x.sheet === 'Governance_Compare') &&
+  const wording = allTexts(env, ['Governance_Data', 'Governance', 'Governance_Compare', 'Quality_Safety_Data', 'Quality_Safety'])
+      .concat(env.state.texts.filter(x => ['Governance', 'Governance_Compare', 'Quality_Safety'].indexOf(x.sheet) >= 0 &&
         !/Sub-Saharan Africa|Middle East & North Africa|Nigeria/.test(x.t)).map(x => x.t));
   const emoji = texts.filter(t => /\p{Extended_Pictographic}/u.test(t.replace(/[→−–—·×÷≥≤…Σ½]/g, '')));
   emoji.slice(0, 5).forEach(t => console.log('   emoji: ' + t.slice(0, 100)));
@@ -191,11 +220,11 @@ function checkAbbreviations(env, T, R, label) {
     'GL', 'EDIT', 'LBMA', 'CE', 'ETS', 'FSC', 'PEFC', 'R&D', 'TCA', 'SAA', 'SAAs', 'DCFTA', 'DCFTAs', 'CEFTA', 'EFTA', 'EEA', 'CIS',
     'EAEU', 'CBAM', 'UNMIK', 'PDO', 'REACH', 'UK', 'CH', 'TR', 'UA', 'MD', 'CU', 'FTAs', 'CSV', 'WWW', 'OECD', 'XLSX', 'EDT', 'AM', 'PM',
     'DEU', 'BTC', 'FOR', 'IN', 'OF', 'BE', 'MAY', 'AS', 'AT', 'BY', 'IF', 'AN', 'IMPORTANT', 'REF', 'WHERE', 'RELATIVE',
-    'NOTHING', 'INSIDE', 'TEST', 'BAD', 'ATLANTIS'].concat(Object.keys(T.REGIONS));
+    'NOTHING', 'INSIDE', 'TEST', 'BAD', 'ATLANTIS', 'ILOSTAT', 'LOWER', 'WGI', 'SAMPLE'].concat(Object.keys(T.REGIONS));
   plain.forEach(p => known.add(p));
   const unknown = {};
   env.state.texts.forEach(({ t }) => {
-    (t.replace(/\b[A-Z]{2}(\.[A-Z0-9]+)+\b/g, '').match(/\b[A-Z][A-Z0-9&]{1,}s?\b/g) || []).forEach(w => {
+    (t.replace(/\b[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)+\b/g, '').replace(/\b[A-Z]{1,2}\d+\b/g, '').match(/\b[A-Z][A-Z0-9&]{1,}s?\b/g) || []).forEach(w => {
       const base = w.replace(/s$/, '');
       if (!known.has(w) && !known.has(base)) unknown[w] = (unknown[w] || 0) + 1;
     });
@@ -301,11 +330,13 @@ function checkCharts(env, label) {
     n++;
     const sh = s.__sh, spec = ch.__spec, o = spec.options, where = `${sh.name}: "${o.title}"`;
     const fail = m => bad.push(`${where}: ${m}`);
+    // A fixed plot area left charts blank in real sheets: it must never be set.
+    if (o.chartArea) fail('fixed chartArea set (left charts blank in real sheets)');
     // 1. Title and subtitle.
     if (typeof o.title !== 'string' || !o.title) fail('no title');
     else {
       if (!/\b(19|20)\d{2}\b|sample year/.test(o.title)) fail('title has no calendar year');
-      if (!/USD|%|percentile|0–100|number|share/.test(o.title)) fail('title has no unit');
+      if (!/USD|%|0–100|number|share|per million|per 100,000|per 10,000|median = 100/.test(o.title)) fail('title has no unit');
       if (/chosen above|\(live\)|last year|\{|\}/.test(o.title)) fail('title contains template text');
       if (o.title.length > 95) fail(`title too long (${o.title.length})`);
     }
@@ -322,9 +353,8 @@ function checkCharts(env, label) {
       for (let i = 0; i < ns; i++) {
         const sr = (o.series || {})[i];
         if (!sr || sr.dataLabel !== 'value') { fail(`series ${i} has no data labels`); continue; }
-        const want = o.isStacked ? 'insideEnd' : 'outsideEnd';
-        if (sr.dataLabelPlacement !== want) fail(`series ${i} labels are not ${want}`);
-        if (!o.isStacked && sr.dataLabelTextStyle.color !== '#1F2933') fail('labels are not dark text');
+        if (sr.dataLabelPlacement !== 'outsideEnd') fail(`series ${i} labels are not outsideEnd`);
+        if (sr.dataLabelTextStyle.color !== '#1F2933') fail('labels are not dark text');
       }
       // 3. Legend.
       const pos = o.legend && o.legend.position;
@@ -340,24 +370,29 @@ function checkCharts(env, label) {
       if (dmax > 0) {
         if (!(ax.viewWindow.max >= dmax * 1.15)) fail(`axis max ${ax.viewWindow.max} is not 15% above the largest value ${dmax}`);
       }
-      if (!ax.gridlines || ax.gridlines.count !== 0) fail('value-axis gridlines not removed');
+      // A gridline count of 0 left charts blank in real sheets: gridlines must be white (invisible) instead.
+      if (!ax.gridlines || ax.gridlines.count === 0 || String(ax.gridlines.color).toUpperCase() !== '#FFFFFF') fail('value-axis gridlines are not white, or have count 0');
+      if (o.isStacked) fail('stacked bars (not used: they are not proven to draw in Sheets)');
       // 5. Sorting: largest first, except natural orders (score bands, indicator profiles and comparisons).
-      const natural = /score band|vs median|compared|governance indicators/.test(o.title);
+      const natural = /score band|vs median|compared|governance indicators|Points per criterion|Weight of each|enablers vs/.test(o.title);
+      // Lower-is-better rankings (work injuries) list the best, lowest value first.
+      const lowerBetter = /injuries/i.test(o.title) && !/vs medians/.test(o.title);
       if (!natural && cats.length > 1) {
         const tot = cats.map((c, i) => series.reduce((a, col) => a + (typeof col[i + 1] === 'number' ? col[i + 1] : 0), 0));
         const firstOnly = cats.map((c, i) => (typeof series[0][i + 1] === 'number' ? series[0][i + 1] : 0));
         const sorted = arr => arr.every((v, i) => i === 0 || arr[i - 1] >= v - 1e-9);
-        if (!sorted(tot) && !sorted(firstOnly) && !/Raw vs processed|Round trip|Top 12 exporters/.test(o.title)) fail('bars not sorted largest first');
+        const asc = arr => arr.every((v, i) => i === 0 || arr[i - 1] <= v + 1e-9);
+        if (lowerBetter ? !asc(firstOnly) : (!sorted(tot) && !sorted(firstOnly) && !/Raw vs processed|Round trip|Top 12 exporters/.test(o.title))) {
+          fail(lowerBetter ? 'lower-is-better ranking not sorted best (lowest) first' : 'bars not sorted largest first');
+        }
       }
       // Clean category labels and room for them.
       cats.forEach(c => {
         if (String(c).length > 45) fail(`category label over 45 characters: ${c}`);
         if (/…|\.\.\./.test(String(c))) fail(`category label truncated: ${c}`);
       });
+      cats.forEach(c => { if (String(c).length > 32) fail(`category label over 32 characters (Sheets would cut it): ${c}`); });
       if (spec.type === 'BAR') {
-        const longest = cats.reduce((m, c) => Math.max(m, String(c).length), 0);
-        const need = Math.min(Math.round(longest * 6.5) + 16, Math.round(o.width * 0.45));
-        if (!o.chartArea || o.chartArea.left < need - 1) fail(`label margin ${o.chartArea && o.chartArea.left} too small for ${longest} characters`);
         const per = Math.max(24, ns * 17);
         if (o.height < Math.min(110 + cats.length * per, 260)) fail(`chart too short for ${cats.length} bars`);
       }
@@ -450,6 +485,30 @@ function europeFlows(T0) {
     `charts drawn: Dashboard ${charts('Dashboard')}, Charts ${charts('Charts')}, Value_Addition ${charts('Value_Addition')}, Value_Lost_Charts ${charts('Value_Lost_Charts')}`);
   check(env.sheet('Settings').getRange(env.state.named.P_REGION.r, 2).getValue() === 'Europe', 'Settings shows Region = Europe');
   check(charts('Governance') === 2 && charts('Governance_Compare') === 1, `governance charts drawn (Governance ${charts('Governance')}, Compare ${charts('Governance_Compare')})`);
+  const more = { Top_Gaps: 1, Country_View: 4, Explain_Score: 1, Country_Needs: 1, Settings: 2, Value_Chains: 1, Countries: 1, Agreements: 1, Quality_Safety: 2 };
+  Object.keys(more).forEach(tab => check(charts(tab) === more[tab], `${tab} has ${more[tab]} chart(s) (found ${charts(tab)})`));
+  // Picker changes update the charts in place, and their titles name the new choice.
+  const cvT = g.top_('country');
+  env.sheet('Country_View').getRange(cvT, 2).setValue('France');
+  g.onEdit({ range: env.sheet('Country_View').getRange(cvT, 2), source: env.ss });
+  const cvt = env.sheet('Country_View').getCharts().map(ch => ch.__spec.options.title);
+  check(charts('Country_View') === 4 && cvt.every(t => /France/.test(t)), 'Country_View: the 4 charts are updated in place and name France');
+  const tgT = g.top_('top');
+  env.sheet('Top_Gaps').getRange(tgT, 2).setValue('Germany');
+  g.onEdit({ range: env.sheet('Top_Gaps').getRange(tgT, 2), source: env.ss });
+  check(/^Top 10 opportunities: Germany → all importers, /.test(env.sheet('Top_Gaps').getCharts()[0].__spec.options.title), 'Top_Gaps chart title names the filters');
+  env.sheet('Top_Gaps').getRange(tgT, 2).setValue('All');
+  g.onEdit({ range: env.sheet('Top_Gaps').getRange(tgT, 2), source: env.ss });
+  const ndT = g.top_('needs');
+  env.sheet('Country_Needs').getRange(ndT, 2).setValue('Serbia');
+  g.onEdit({ range: env.sheet('Country_Needs').getRange(ndT, 2), source: env.ss });
+  check(/^Serbia: enablers vs European median/.test(env.sheet('Country_Needs').getCharts()[0].__spec.options.title), 'Country_Needs chart names the chosen country');
+  env.sheet('Settings').getRange(L.settingsWeight, 2).setValue(40);
+  g.onEdit({ range: env.sheet('Settings').getRange(L.settingsWeight, 2), source: env.ss });
+  const wax = env.sheet('Settings').getCharts()[0].__spec.options.hAxis.viewWindow.max;
+  check(wax >= 50, `Settings weights chart follows a changed weight (axis max ${wax} for a weight of 40)`);
+  env.sheet('Settings').getRange(L.settingsWeight, 2).setValue(33);
+  g.onEdit({ range: env.sheet('Settings').getRange(L.settingsWeight, 2), source: env.ss });
   checkCharts(env, 'EUROPE sample data');
 
   section('EUROPE — live charts redraw when a picker changes; chart credit');
@@ -485,14 +544,14 @@ function europeFlows(T0) {
   gov.getRange(gT, 2, 3, 1).setValues([['Control of corruption'], ['Ukraine'], ['World (all countries)']]);
   g.onEdit({ range: gov.getRange(gT + 2, 2), source: env.ss });
   const gTitles = gov.getCharts().map(ch => ch.__spec.options.title);
-  check(gTitles.some(t => /^Control of corruption in World \(all countries\), percentile rank 0–100, /.test(t)), 'ranking chart follows the indicator and scope pickers');
+  check(gTitles.some(t => /^Control of corruption in World \(all countries\), governance score 0–100, /.test(t)), 'ranking chart follows the indicator and scope pickers');
   check(gTitles.some(t => /^Ukraine vs median of World/.test(t)), 'profile chart names the chosen country and scope');
   const rank = gov.getCharts()[0].__spec;
   const rankRows = rank.ranges[0].nr - 1;
   check(rankRows <= 13, `world ranking shows the top 12 plus the chosen country (${rankRows} bars)`);
   const facts = values(env, 'Governance', 1, 1).map(r => String(r[0]));
   check(facts.some(t => /^SAMPLE data: synthetic numbers/.test(t)), 'facts warn that SAMPLE numbers must not be posted');
-  check(facts.some(t => /^Ukraine: percentile \d/.test(t)) && facts.some(t => /^Source line for the post: World Bank, Worldwide Governance Indicators/.test(t)),
+  check(facts.some(t => /^Ukraine: score \d/.test(t)) && facts.some(t => /^Source line for the post: World Bank, Worldwide Governance Indicators/.test(t)),
     'facts for a post name the country, its percentile and the source line');
   check(facts.some(t => /^Quality angle \(a discussion prompt, not data\): Vendor accountability/.test(t)), 'quality angle matches the chosen indicator');
   const cT = g.top_('govCompare');
@@ -585,13 +644,20 @@ function europeFlows(T0) {
   const wbStatus = String(env.sheet('Settings').getRange(env.state.named.P_WB_STATUS.r, 2).getValue());
   check(/World Bank WDI/.test(wbStatus), 'World Bank indicators fetched after Comtrade: ' + wbStatus);
   check(values(env, 'Scorecard', L.scoreFirst, 23).length > 0, 'Scorecard recomputed from Comtrade data');
-  check(env.state.fetchLog.some(u2 => /indicator\/GB\.XPD\.RSDV\.GD\.ZS/.test(u2)) && env.state.fetchLog.some(u2 => /country\/[^/]*XKX/.test(u2)),
-    'World Bank request includes the Europe indicators and Kosovo (XKX)');
+  check(env.state.fetchLog.some(u2 => /country\/all\/indicator\/GB\.XPD\.RSDV\.GD\.ZS/.test(u2)) &&
+    values(env, 'Enablers', L.enFirst, 11).some(r => r[0] === 'XKX' && r.slice(2, 10).some(v => typeof v === 'number')),
+    'World Bank request covers the Europe indicators, and Kosovo (XKX) gets values');
+  check(!env.state.fetchLog.some(u2 => /api\.worldbank\.org\/v2\/country\/[A-Z]{3};/.test(u2)), 'no multi-country World Bank requests (the firewall refuses them)');
   const govRows = values(env, 'Governance_Data', L.govFirst, 10);
   check(govRows.length === WORLD.length, `World Bank governance data for every country in the world list (${govRows.length} of ${WORLD.length}), aggregates left out`);
   check(!govRows.some(r => r[0] === 'WLD' || r[0] === 'EUU'), 'World Bank aggregates (World, European Union) are not countries');
   check(/World Bank WGI/.test(String(env.sheet('Settings').getRange(env.state.named.P_GOV_STATUS.r, 2).getValue())), 'governance status says World Bank WGI');
-  check(env.state.fetchLog.some(u2 => /country\/all\/indicator\/RL\.PER\.RNK\?source=3/.test(u2)), 'governance indicators requested from WGI (source 3) for all countries');
+  check(env.state.fetchLog.some(u2 => /country\/all\/indicator\/GOV_WGI_RL\.SC\?source=3/.test(u2)), 'governance scores requested with the new WGI codes (GOV_WGI_…SC, source 3)');
+  const qsRows = values(env, 'Quality_Safety_Data', L.qsFirst, 13);
+  check(qsRows.length >= WORLD.length && qsRows.filter(r => typeof r[8] === 'number').length > 40, `ILO safety data loaded for every country in the world list (${qsRows.filter(r => typeof r[8] === 'number').length} with a fatal-injury rate)`);
+  check(qsRows.some(r => r[0] === 'ZAF' && /check how it is counted/.test(r[12])), 'an outlier (South Africa 521 per 100,000) is flagged in the Notes column');
+  check(qsRows.filter(r => typeof r[3] === 'number').length > 40, 'World Bank population loaded for certificates per million people');
+  check(/ILOSTAT safety data/.test(String(env.sheet('Settings').getRange(env.state.named.P_QS_STATUS.r, 2).getValue())), 'quality and safety status says ILOSTAT');
   const scopes = env.sheet('Governance').getRange(g.top_('governance') + 2, 2).getValue();
   void scopes;
   checkCharts(env, 'EUROPE with UN Comtrade and World Bank data');
@@ -762,6 +828,84 @@ function africaFlows() {
 }
 
 
+function qualityFlows() {
+  section('QUALITY AND SAFETY — sample data, ILO download, firewall fallback, ISO and WGI paste-in');
+  const env = createEnv();
+  const g = load(env, CODE, true);
+  const T = g.__T, L = T.L;
+  g.quickStart();
+  const q = env.sheet('Quality_Safety');
+  check(q.getCharts().length === 2, `Quality_Safety has 2 charts with sample data (${q.getCharts().length})`);
+  const qT = g.top_('quality');
+  q.getRange(qT, 2, 3, 1).setValues([['Fatal work injuries per 100,000 workers'], ['Poland'], ['Europe']]);
+  g.onEdit({ range: q.getRange(qT, 2), source: env.ss });
+  const titles = q.getCharts().map(ch => ch.__spec.options.title);
+  check(titles.some(t => /^Fatal injuries per 100,000 in Europe, /.test(t)), 'the ranking follows the indicator picker: ' + titles[0]);
+  const rk = q.getCharts()[0].__spec.ranges[0];
+  const vals = [];
+  for (let r = rk.r + 1; r < rk.r + rk.nr; r++) vals.push(q.__sh.cells.get(`${r},${rk.c + 1}`));
+  check(vals.every((v, i) => i === 0 || vals[i - 1] <= v), 'for injuries (lower is better) the best, lowest value comes first');
+  const lab = [];
+  for (let r = rk.r + 1; r < rk.r + rk.nr; r++) lab.push(String(q.__sh.cells.get(`${r},${rk.c}`)));
+  check(lab.some(x => /^Poland \(chosen\)$/.test(x)), 'the chosen country is marked "(chosen)" in the ranking');
+  const facts = values(env, 'Quality_Safety', 1, 1).map(r => String(r[0]));
+  check(facts.some(t => /^Quality angle \(a discussion prompt, not data\): Preventive controls/.test(t)), 'quality angle matches the chosen indicator');
+  check(facts.some(t => /^SAMPLE data: synthetic numbers/.test(t)), 'facts warn not to post SAMPLE numbers');
+
+  // ILO and population download, with the World Bank firewall refusing "all countries" for some codes.
+  fakeNetwork(env, 'firewall');
+  env.state.wgiBlocked = true;
+  g.fetchSafetyData();
+  drain(env, g);
+  const rows = values(env, 'Quality_Safety_Data', L.qsFirst, 13);
+  check(rows.filter(r => typeof r[8] === 'number').length > 40, 'menu 2f loads ILO safety data');
+  check(rows.every(r => r[0] !== 'WLD' && r[0] !== 'EUU'), 'World Bank aggregates are not countries');
+  const ukr = rows.find(r => r[0] === 'UKR');
+  check(ukr && /^\d{4}(–\d{4})?$/.test(String(ukr[11])), `each country shows its ILO data years (Ukraine: ${ukr && ukr[11]})`);
+  // Enablers through the firewall: "all countries" refused for some codes, one country at a time works.
+  g.fetchWorldBankData();
+  drain(env, g);
+  check(env.state.fetchLog.some(u => /api\.worldbank\.org\/v2\/country\/[A-Z]{3}\/indicator\/[^?]*;/.test(u)), 'when "all countries" is refused, one request per country carries all the codes');
+  check(/World Bank WDI/.test(String(env.sheet('Settings').getRange(env.state.named.P_WB_STATUS.r, 2).getValue())), 'enabler download succeeds through the fallback');
+  const gst = String(env.sheet('Settings').getRange(env.state.named.P_GOV_STATUS.r, 2).getValue());
+  check(/refused/.test(gst) && /Paste_Data/.test(gst), 'a refused governance download says so and points to Paste_Data');
+  check(values(env, 'Governance_Data', L.govFirst, 10).length > 0, 'a refused download keeps the governance data already there');
+
+  // Paste-in: ISO Survey table (with a title row and other names) and the WGI dataset.
+  const P = g.pasteTop_(), pT = g.top_('paste'), ps = env.sheet('Paste_Data');
+  ps.getRange(pT, 2, 2, 1).setValues([['ISO Survey: ISO 9001'], [2023]]);
+  ps.getRange(P, 1, 6, 3).setValues([['ISO Survey 2023 results', '', ''], ['Country', 'certificates', 'sites'],
+    ['Germany', 47482, 68000], ['Türkiye', 9000, 12000], ['Czech Republic', 11000, 13000], ['Atlantis', 5, 5]]);
+  const alerts0 = env.state.alerts.length;
+  g.importPastedData();
+  const msg = env.state.alerts.slice(alerts0).join(' ');
+  const qs2 = values(env, 'Quality_Safety_Data', L.qsFirst, 13);
+  const deu = qs2.find(r => r[0] === 'DEU'), cze = qs2.find(r => r[0] === 'CZE');
+  check(deu && deu[4] === 47482 && String(deu[7]) === '2023', 'ISO 9001 certificates imported for Germany with the survey year');
+  check(cze && cze[4] === 11000, '"Czech Republic" is matched to Czechia (CZE)');
+  check(/Not matched \(1\): Atlantis/.test(msg), 'an unknown name is listed, not guessed');
+  ps.getRange(pT, 2).setValue('World Bank governance dataset (WGI)');
+  ps.getRange(P, 1, 6, 6).setValues([['Economy (name)', 'Economy (code)', 'Year', 'Indicator', 'Governance estimate', 'Governance score (0-100)'],
+    ['Germany', 'DEU', 2022, 'Rule of Law', 1.5, 80.1], ['Germany', 'DEU', 2023, 'Rule of Law', 1.6, 82.4],
+    ['Germany', 'DEU', 2023, 'Control of Corruption', 1.8, 85.0], ['Brazil', 'BRA', 2023, 'Rule of Law', -0.3, 41.2], ['', '', '', '', '', '']]);
+  g.importPastedData();
+  const gov = values(env, 'Governance_Data', L.govFirst, 10);
+  const gde = gov.find(r => r[0] === 'DEU'), gbr = gov.find(r => r[0] === 'BRA');
+  check(gde && gde[3] === 82.4 && gde[6] === 85, 'WGI paste-in: the latest year and the 0–100 score are used (Germany rule of law 82.4)');
+  check(gbr && gbr[3] === 41.2, 'WGI paste-in adds countries that were not there yet (Brazil)');
+  check(/WGI imported from Paste_Data/.test(String(env.sheet('Settings').getRange(env.state.named.P_GOV_STATUS.r, 2).getValue())), 'governance status says imported from Paste_Data');
+  checkCharts(env, 'QUALITY after downloads and paste-in');
+  checkFormulas(env, T, 'QUALITY');
+  g.runFullAudit();
+  check(values(env, 'Health_Check', 1, 4).some(r => /^Audit run .*no problems found/.test(String(r[0]))), 'audit finds no problems after the new data');
+  // Update keeps Quality_Safety_Data and Paste_Data in place.
+  const nQs = values(env, 'Quality_Safety_Data', L.qsFirst, 13).length;
+  g.upgradeWorkbook();
+  drain(env, g);
+  check(values(env, 'Quality_Safety_Data', L.qsFirst, 13).length === nQs, 'Update keeps Quality_Safety_Data');
+  check(String(env.sheet('Paste_Data').getRange(P + 1, 2).getValue()) === 'DEU', 'Update keeps what was pasted on Paste_Data');
+}
+
 function timingFlows() {
   section('TIMING — no single run near Google\'s 6-minute limit (simulated cost per Apps Script call)');
   const LIMIT = 6 * 60 * 1000, SAFE = 5 * 60 * 1000;
@@ -799,6 +943,12 @@ function timingFlows() {
   edit('Value_Lost_Charts picker', 'Value_Lost_Charts', g.vlcLayout_().country + 1, 'Poland');
   edit('Governance picker', 'Governance', g.top_('governance') + 1, 'Poland');
   edit('Governance_Compare picker', 'Governance_Compare', g.top_('govCompare'), undefined);
+  edit('Quality_Safety picker', 'Quality_Safety', g.top_('quality') + 1, 'Poland');
+  edit('Country_View picker (4 charts)', 'Country_View', g.top_('country'), 'France');
+  edit('Top_Gaps filter', 'Top_Gaps', g.top_('top'), 'Germany');
+  edit('Explain_Score picker', 'Explain_Score', g.top_('explain'), 'France');
+  edit('Country_Needs picker', 'Country_Needs', g.top_('needs'), 'Poland');
+  edit('Settings weight', 'Settings', T.L.settingsWeight, 30);
   const toastsBefore = env.state.toasts.length;
   edit('Chart credit', 'Settings', env.state.named.P_CREDIT.r, 'Murdock Emisembe');
   check(env.state.toasts.slice(toastsBefore).some(t => /Apply chart credit to all charts/.test(t)), 'when not every chart fits in 20 seconds, a message points to the menu item');
@@ -840,6 +990,7 @@ checkRegionData(t0);
 europeFlows(t0);
 switchFlow();
 africaFlows();
+qualityFlows();
 timingFlows();
 
 section('Apps Script members used (all on the whitelist of real methods)');

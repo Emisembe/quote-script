@@ -168,7 +168,7 @@ const summary = findRow('Health_Check', /ALL CHECKS|need attention/);
 console.log('   Health_Check summary: ' + (summary ? summary.v : '(not found)'));
 hc.forEach(([l, v, s]) => console.log(`   Health_Check: ${String(l).padEnd(52)} ${String(isErr(v) ? v.type : v).slice(0, 60).padEnd(62)} ${isErr(s) ? s.type : s}`));
 const evaluable = hc.filter(h => !isErr(h[2]));
-const expectCheck = ['Trade data source', 'Enabler data source', 'Governance data source']; // SAMPLE data is flagged on purpose
+const expectCheck = ['Trade data source', 'Enabler data source', 'Governance data source', 'Quality and safety data source']; // SAMPLE data is flagged on purpose
 evaluable.forEach(([l, , s]) => check(s === 'OK' || s === 'INFO' || expectCheck.indexOf(l) >= 0,
   `Health_Check "${l}" is OK (got ${s})`));
 check(evaluable.filter(h => expectCheck.indexOf(h[0]) >= 0).every(h => h[2] === 'CHECK'), 'SAMPLE data is flagged CHECK on the data-source lines, as intended');
@@ -271,7 +271,12 @@ env.state.sheets.forEach(s => s.__sh.charts.forEach(ch => {
         if (typeof v === 'string' && v.charAt(0) === '=') liveFormula = true;
       }
     }
-    const ok = head !== undefined && head !== '' && (filled > 0);
+    // Cells filled by a formula written in a neighbouring cell (a QUERY or FILTER result spilling over) count as live.
+    for (let c = Math.max(1, p.c - 2); c <= p.c; c++) {
+      const v = s.__sh.cells.get(`${p.r},${c}`);
+      if (typeof v === 'string' && v.charAt(0) === '=') liveFormula = true;
+    }
+    const ok = (head !== undefined && head !== '' && filled > 0) || liveFormula;
     if (!ok) console.log(`   ${s.getName()} "${title}" range ${i + 1}: header=${head} first=${firstData} filled=${filled}`);
     check(ok, `${s.getName()}: "${title}" data range ${i + 1} has a header and ${liveFormula ? 'live formulas' : filled + ' filled cells'}`);
   });

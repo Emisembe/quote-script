@@ -58,7 +58,7 @@ Every "Africa / African" wording is now the region's own wording. That covers ti
 
 ## Long jobs run in steps (version 4.2): no more "Exceeded maximum execution time"
 
-Google stops any script run after 6 minutes. Building about 30 tabs, loading data, scoring and drawing 21 charts
+Google stops any script run after 6 minutes. Building about 30 tabs, loading data, scoring and drawing the charts
 in one run went past that limit. These menu actions now run as a list of steps:
 - Quick start, Update workbook, Reset, Switch region
 - 3. Compute, Refresh data and the monthly auto-refresh
@@ -80,7 +80,20 @@ in one run went past that limit. These menu actions now run as a list of steps:
 
 **What you do:** click the menu item once, then wait until the status on Settings says Done (about 5 to 12 minutes for Quick start or Update). Don't edit the tabs meanwhile.
 
-## Charts: one standard for all 21 charts (version 4.1)
+## Version 4.3: charts that show their data, charts on every tab, quality and safety data
+
+**Blank charts fixed.** In a real sheet some charts showed only a title and subtitle with no bars. The cause was two settings Google Sheets handles badly: a fixed plot area ("chartArea") and gridlines with a count of 0. The Africa version found and fixed the same problem. Both settings are gone, and the one stacked chart (governance ranking) is now a plain single-series chart with "(chosen)" after the chosen country. The tests now refuse any chart that uses these settings. If a chart still looks empty after you update, run **Redraw all charts**.
+
+**Charts on every tab where they help (35 in total).** New ones: Top_Gaps (top opportunities), Country_View (4: top exports, top imports, top buyers and top suppliers of the chosen country), Explain_Score (points per criterion), Country_Needs (the country against the median, median = 100), Settings (2: weights, access-tier scores), Value_Chains, Countries and Agreements (one each), Quality_Safety (2).
+
+**New: quality management and health and safety (Quality_Safety tab).**
+- **ISO certificates per million people:** ISO 9001 (quality management), ISO 14001 (environmental management), ISO 45001 (occupational health and safety). Source: the ISO Survey of certifications. The ISO website refuses automated downloads, so you paste the Survey's Excel sheet into **Paste_Data** and run **2g. Import pasted data**.
+- **Health and safety, from ILOSTAT (the International Labour Organization's statistics):** fatal and non-fatal occupational injuries per 100,000 workers (lower is better) and labour inspectors per 10,000 employed. Menu **2f** downloads them with population for every country. Values that look out of line (for example South Africa's non-fatal injury rate) are flagged in a note.
+- Pick an indicator and a country: a ranking chart, a comparison against the medians, and **Facts for a post** built only from the data.
+
+**World Bank downloads.** The World Bank's firewall now refuses requests for several countries at once and some "all countries" requests. The tool asks for all countries first, then falls back to one country at a time, and says so in the status. Governance now uses the World Bank's new **governance score, 0 to 100** (codes GOV_WGI_RL.SC and so on); the old percentile ranks no longer exist. If the World Bank refuses the governance download, the existing data stays, and Settings tells you to paste the WGI dataset into Paste_Data and run 2g.
+
+## Charts: one standard for all charts (version 4.1)
 
 Every chart is drawn by one helper in `Code.gs`, so they all follow the same five rules:
 
@@ -88,9 +101,9 @@ Every chart is drawn by one helper in `Code.gs`, so they all follow the same fiv
    - The title names the metric, the unit and the exact year, for example "Top 12 countries by estimated value lost, USD per year, 2023".
    - The subtitle reads "Source: UN Comtrade | Chart by Murdock Emisembe": one line, never more than 70 characters. While sample data is loaded it says "Source: SAMPLE data".
    - The live country charts name the chosen country in the title. They redraw within a few seconds when you change the picker.
-2. **Data labels** sit at the outside end of every bar, in dark text, formatted as $B, $M, % or a plain number. On the one stacked chart (the governance ranking, where a single bar is highlighted) they sit inside the bar end.
+2. **Data labels** sit at the outside end of every bar, in dark text, formatted as $B, $M, % or a plain number.
 3. **Legend:** hidden when there is one series; at the top, with short names, when there are several.
-4. **Axes:** start at zero, with at least 25% headroom above the largest bar so no label is cut, and no gridlines.
+4. **Axes:** start at zero, with at least 25% headroom above the largest bar so no label is cut, and faint white gridlines.
 5. **Order and colour:** bars are sorted largest first, except natural orders (score bands, the six indicators). The palette is muted blue, teal and slate; amber marks the key takeaway, such as value lost or the chosen country. There is no bright red.
 
 **Room for labels:** long rankings show the top 12. Value-chain names are shortened to 32 characters without "…". The label margin and the chart height grow with the labels and the number of bars.
@@ -103,16 +116,21 @@ Every chart is drawn by one helper in `Code.gs`, so they all follow the same fiv
 | Charts | 6: exports by sector (pie), top 12 exporters, share staying by sub-region, top 12 opportunities (live), market-access tiers (pie), score bands (live) |
 | Value_Addition | 3: top 12 countries by value lost, top 12 chains by processing share, top 12 chains by value lost |
 | Value_Lost_Charts | 7: two live charts for the chosen country, raw vs processed top 12, value lost by sector (pie), by sub-region, round trip top 12, readiness vs value lost (scatter) |
-| Governance | 2: ranking with the chosen country in amber; the country's six indicators against the median |
+| Governance | 2: ranking with the chosen country marked "(chosen)"; the country's six indicators against the median |
 | Governance_Compare | 1: up to five countries or regions on the six indicators |
+| Quality_Safety | 2: ranking for the chosen indicator; the chosen country against the medians |
+| Top_Gaps, Explain_Score, Country_Needs | 1 each |
+| Country_View | 4: the chosen country's top exports, imports, buyers and suppliers |
+| Settings | 2: criterion weights; access-tier scores |
+| Value_Chains, Countries, Agreements | 1 each |
 
 ## Governance: every country in the world (version 4.1)
 
 These tabs are for comparisons with a quality, compliance or due-diligence angle, for example in LinkedIn posts.
 
-- **Data:** menu **2e** downloads the World Bank's six Worldwide Governance Indicators (WGI) for every country in the world. It's free and needs no key. It runs automatically after 2b and 2d too. The indicators are rule of law, regulatory quality, government effectiveness, control of corruption, voice and accountability, and political stability. Each is shown as a percentile rank, 0 to 100: the share of countries worldwide that score lower.
+- **Data:** menu **2e** downloads the World Bank's six Worldwide Governance Indicators (WGI) for every country in the world. It's free and needs no key. It runs automatically after 2b and 2d too. The indicators are rule of law, regulatory quality, government effectiveness, control of corruption, voice and accountability, and political stability. Each is shown as the World Bank's governance score, 0 to 100 (higher is better).
 - **Continents:** the comparison uses the World Bank's own regions (for example East Asia & Pacific, Latin America & Caribbean, Sub-Saharan Africa). They are the closest official grouping to continents.
-- **Governance tab:** pick an indicator, a country, and where to compare it: this workbook's region, a World Bank region, or the whole world. You get a ranking chart with the country in amber, the country's profile against the median, and **Facts for a post**. Those are plain sentences built only from the data, plus a source line to copy and a "quality angle" discussion prompt that is clearly marked as not data.
+- **Governance tab:** pick an indicator, a country, and where to compare it: this workbook's region, a World Bank region, or the whole world. You get a ranking chart with the country marked "(chosen)", the country's profile against the median, and **Facts for a post**. Those are plain sentences built only from the data, plus a source line to copy and a "quality angle" discussion prompt that is clearly marked as not data.
 - **Governance_Compare tab:** up to five countries or regions side by side. Regions show their median country, so a large and a small region compare fairly. It also gets its own facts for a post: the highest, the lowest and the gap on each indicator.
 - **Sample data:** in sample mode the governance tabs cover the 96 countries in the code (Europe and Africa), clearly marked SAMPLE. The facts box says in red not to post them.
 
@@ -175,11 +193,14 @@ Electricity access is close to 100% everywhere in Europe, so for Europe it is re
 
 The other indicators are unchanged: manufacturing, manufactured exports, LPI (Logistics Performance Index), private credit and internet use.
 
+## Checked against official lists
+
+- **UN Comtrade codes:** all 96 countries in the code were checked against UN Comtrade's own reporter list (Reporters.json). The ones that differ from UN M49 are France 251, Norway 579, Switzerland 757 (includes Liechtenstein) and Italy 380. Liechtenstein and Kosovo are not in the list, so the fetch skips them and names them in the data status. Kosovo's trade still shows up through its partners' reports.
+- **ILOSTAT series** SDG_F881_SEX_MIG_RT_A (fatal injuries, 110 countries), SDG_N881_SEX_MIG_RT_A (non-fatal, 109) and LAI_INDE_NOC_RT_A (labour inspectors, 86) were downloaded and read with the same parser the workbook uses.
+
 ## Please verify (I could not check these from here)
 
-The session had no internet access to UN Comtrade or the World Bank, so the codes below come from my own knowledge.
-
-1. **UN Comtrade codes that differ from UN M49:** France 251, Norway 579, Switzerland 757 (includes Liechtenstein). Liechtenstein and Kosovo have no Comtrade code, so the fetch skips them and lists them in the data status. Kosovo's trade still shows up through its partners' reports. Check against comtradeapi.un.org/files/v1/app/reference/Reporters.json.
+1. **ISO Survey layout.** The ISO website refused downloads from here, so the paste-in import was tested on a sheet shaped like the published Survey (country column plus a certificates column). If 2g says it found no country or count column, check the heading row is included.
 2. **Kosovo uses `XKX`.** This is the World Bank and EU code, not an official ISO code. It has no UN M49 code.
 3. **Agreement details marked "verify" on the Agreements tab:**
    - EFTA–Moldova FTA (recent)
@@ -190,7 +211,7 @@ The session had no internet access to UN Comtrade or the World Bank, so the code
    - the new EU–Switzerland package
 4. **World Bank series:** `EG.EGY.PRIM.PP.KD` (energy intensity) and `GB.XPD.RSDV.GD.ZS` (R&D). Check the "Data years" column after menu 2d; some series lag several years.
 5. **Capitals and coordinates** are to two decimal places and are only used for distances.
-6. **World Bank governance codes** `RL.PER.RNK`, `RQ.PER.RNK`, `GE.PER.RNK`, `CC.PER.RNK`, `VA.PER.RNK` and `PV.PER.RNK`, requested from source 3 (WGI). If one comes back empty, the governance status on Settings names it. The World Bank has renamed some of its regions in recent years; the tool uses whatever names the download returns.
+6. **World Bank governance codes** `GOV_WGI_RL.SC`, `GOV_WGI_RQ.SC`, `GOV_WGI_GE.SC`, `GOV_WGI_CC.SC`, `GOV_WGI_VA.SC` and `GOV_WGI_PV.SC` (governance score 0 to 100), requested from source 3 (WGI). The World Bank's firewall refused these downloads from the test machine, so the governance download has not been seen working against the real service. If one comes back empty, the governance status on Settings names it. The World Bank has renamed some of its regions in recent years; the tool uses whatever names the download returns.
 7. **Sample-data shape** (country size, specialisation, who produces and processes each chain) is a rough guess, used only to make the SAMPLE data look plausible. It is never shown as a statistic.
 
 ## Adding a region (ASEAN, Latin America & Caribbean, the Gulf/GCC, South Asia, Central Asia…)
@@ -219,11 +240,11 @@ No other code needs to change.
 ## How it was tested
 
 `node --check` passes. A static check confirms that `Code.gs` is self-contained:
-- 185 functions, none defined twice
+- 220 functions, none defined twice
 - every helper and every menu item points to a function in the same file
 - no libraries, HTML files or other services beyond Sheets, Properties, Triggers, UrlFetch and Utilities
 
-The suite `test/run.js` runs **1,968 checks, all passing**:
+The suite `test/run.js` runs **2,019 checks, all passing**:
 
 ```
 node region-trade-scorecard/test/run.js path/to/africa-trade-scorecard/Code.gs
@@ -246,6 +267,8 @@ The optional path is the old Africa v3.2 `Code.gs`. It enables the comparison an
 - Full audit, including a deliberately broken agreement and value chain, which the audit reports and then clears
 - Reset
 - Switch region: Europe → Africa → Europe, and an unknown region name is refused
+- World Bank downloads through a fake firewall that refuses multi-country requests, with the one-country-at-a-time fallback
+- ILOSTAT safety download, the ISO and WGI paste-in imports, and a refused governance download that keeps the old data
 - World Bank governance download for every country, with aggregates such as "World" and "European Union" left out
 - Picker changes: the live value-lost charts, the Governance charts and the comparison chart redraw and name the new choice
 - Chart credit: every subtitle ends "Chart by <name>" and stays within 70 characters, even with a very long name
@@ -254,20 +277,20 @@ The optional path is the old Africa v3.2 `Code.gs`. It enables the comparison an
 
 | Action | Runs | Longest run |
 |---|---|---|
-| Quick start | 4 | 141 s |
-| Update workbook | 4 | 141 s |
-| Compute | 2 | 141 s |
-| Switch region | 2 | 154 s |
+| Quick start | 5 | 165 s |
+| Update workbook | 5 | 165 s |
+| Compute | 3 | 140 s |
+| Switch region | 3 | 154 s |
 | Update from Africa v3.2 | 4 | under 5 minutes |
 
-The picker redraws take 12–20 s and the credit update 21 s, all under the 30-second simple-trigger limit. The test fails if any run passes 5 minutes, or any redraw passes 25 seconds. These are estimates: only a real sheet gives exact times.
+The picker redraws take 4–20 s and the credit update 13 s, all under the 30-second simple-trigger limit. The test fails if any run passes 5 minutes, or any redraw passes 25 seconds. These are estimates: only a real sheet gives exact times.
 
-**Chart rules:** every one of the 21 charts is read back and checked against all five rules, in Europe, in Africa, with real-shaped data and after picker changes:
+**Chart rules:** every one of the 35 charts is read back and checked against all five rules, in Europe, in Africa, with real-shaped data and after picker changes:
 - title with year and unit, and no template text
 - subtitle format and length
 - labels, legend and zero baseline
 - headroom of at least 15%
-- no gridlines, largest first, no bright red
+- no fixed plot area, no zero-count gridlines and no stacking (the causes of blank charts), largest first (smallest first where lower is better), no bright red
 - label margin and height that fit the labels
 
 **Europe checks:**
@@ -301,23 +324,24 @@ npm install hyperformula
 node region-trade-scorecard/test/evaluate.js EUROPE   (or AFRICA)
 ```
 
-It calculates 356 of the 431 formulas in a Europe workbook (377 of 452 in Africa), all with no errors.
+It calculates 361 of the 437 formulas in a Europe workbook (382 of 458 in Africa), all with no errors: 98 checks pass for Europe and 96 for Africa.
 
 **What it confirms:**
-- **Health_Check:** every live check says OK. The only three "need attention" lines are the intended SAMPLE-data warnings (trade, enablers, governance).
+- **Health_Check:** every live check says OK. The only "need attention" lines are the intended SAMPLE-data warnings (trade, enablers, governance, quality and safety).
 - **NOW SHOWING lines** calculate, for example "Germany (DEU) — 326 data rows for 2023" and "Netherlands → Germany · Electrical equipment — score 90.5, rank 1 of 20000".
 - **Explain_Score** points add up to the Scorecard score.
 - **Scores:** the composite and value-addition scores equal the weighted averages, and changing a weight on Settings recalculates them.
 - **Country_Needs:** the GAP flags follow the higher-is-better and lower-is-better rules.
-- **Governance:** the NOW SHOWING line calculates, for example "Rule of law · Germany · compared within Europe — percentile rank 81 of 100".
-- **Charts:** all 21 charts point at a data range with a header and data.
+- **Governance:** the NOW SHOWING line calculates, for example "Rule of law · Germany · compared within Europe — governance score 81 of 100".
+- **Charts:** all 35 charts point at a data range with a header and data.
 
-**Not calculated here:** the other 75 formulas use Google-only functions (QUERY, SORT, ARRAY_CONSTRAIN, SPARKLINE, COUNTUNIQUE, TEXTJOIN), and HyperFormula has no QUERY, SORT or SPARKLINE. Those were checked for spelling, brackets, tabs and named ranges only. This is why the Top_Gaps NOW SHOWING line reads "no opportunities" in this test: its ranked list is built by SORT and FILTER. It needs a look in Sheets.
+**Not calculated here:** the other 76 formulas use Google-only functions (QUERY, SORT, ARRAY_CONSTRAIN, SPARKLINE, COUNTUNIQUE, TEXTJOIN), and HyperFormula has no QUERY, SORT or SPARKLINE. Those 76 were checked for spelling, brackets, tabs and named ranges only. This is why the Top_Gaps NOW SHOWING line reads "no opportunities" in this test: its ranked list is built by SORT and FILTER. It needs a look in Sheets.
 
 ### What only a real Google Sheet can confirm
-- **How the charts look,** including the data labels inside the stacked governance ranking, and **the automatic redraw** when you change a picker. Google runs that as a simple trigger, which the test calls directly.
-- **The 75 formulas that use Google-only functions:** the Top_Gaps list, the Country_View top-10 tables, the live chart tables, and the sparkline bars.
-- **Real UN Comtrade and World Bank responses,** including the Comtrade codes above and the API rate limits.
+- **That the blank-chart fix works in your sheet.** The fix copies the one proven in the Africa version, but only a real sheet shows the bars.
+- **How the charts look,** and **the automatic redraw** when you change a picker. Google runs that as a simple trigger, which the test calls directly.
+- **The 76 formulas that use Google-only functions:** the Top_Gaps list, the Country_View top-10 tables, the live chart tables, and the sparkline bars.
+- **Real UN Comtrade, World Bank and ILOSTAT responses,** whether the World Bank firewall lets your sheet's governance download through, the real ISO Survey sheet layout, including the Comtrade codes above and the API rate limits.
 - **Appearance:** the look of charts, column widths, and the − / + grouping of the blue boxes.
 - **Authorisation prompts and time-driven triggers** actually firing.
 - **Simple-trigger behaviour.** The menu name is read from document properties when the sheet opens. If that is blocked, the menu falls back to the default region's name until you run any menu item.

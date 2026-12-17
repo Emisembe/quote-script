@@ -34,7 +34,7 @@ const REAL = {
   DataValidationBuilder: ['requireValueInList', 'setAllowInvalid', 'build'],
   ConditionalFormatRuleBuilder: ['setGradientMaxpoint', 'setGradientMinpoint', 'setRanges', 'whenFormulaSatisfied',
     'whenTextStartsWith', 'whenTextEqualTo', 'setBackground', 'setFontColor', 'build'],
-  EmbeddedChartBuilder: ['setChartType', 'addRange', 'setNumHeaders', 'setOption', 'setPosition', 'build'],
+  EmbeddedChartBuilder: ['setChartType', 'addRange', 'clearRanges', 'setNumHeaders', 'setOption', 'setPosition', 'build'],
   EmbeddedChart: ['getOptions', 'modify', 'getContainerInfo'],
   ChartOptions: ['get'],
   ContainerInfo: ['getAnchorRow', 'getAnchorColumn'],
@@ -46,7 +46,7 @@ const REAL = {
   Trigger: ['getHandlerFunction'],
   UrlFetchApp: ['fetch'],
   HTTPResponse: ['getResponseCode', 'getContentText'],
-  Utilities: ['formatDate', 'sleep'],
+  Utilities: ['formatDate', 'sleep', 'parseCsv'],
   Session: ['getScriptTimeZone'],
   Charts: ['ChartType'],
 };
@@ -234,6 +234,7 @@ function createEnv(opts) {
     b.setChartType = t => { if (!t) throw new Error('chart type undefined'); c.type = t; return proxy; };
     b.addRange = r => { if (!r || !r.__pos) throw new Error('addRange needs a Range'); c.ranges.push(r.__pos); return proxy; };
     b.setNumHeaders = () => proxy;
+    b.clearRanges = () => { c.ranges = []; return proxy; };
     b.setOption = (k, v) => { if (v === undefined) throw new Error(`chart option ${k} undefined`); c.options[k] = v; return proxy; };
     b.setPosition = (r, col) => { c.pos = [r, col]; return proxy; };
     b.build = () => {
@@ -408,6 +409,16 @@ function createEnv(opts) {
     formatDate: (d, tz, fmt) => fmt.replace('yyyy', d.getFullYear()).replace('MM', pad(d.getMonth() + 1)).replace('dd', pad(d.getDate()))
       .replace('HH', pad(d.getHours())).replace('mm', pad(d.getMinutes())),
     sleep: ms => { state.clock += ms * (opts.sleepScale || 1); },
+    parseCsv: text => String(text).split(/\r?\n/).filter(l => l.length).map(l => {
+      const out = []; let cur = '', q = false;
+      for (let i = 0; i < l.length; i++) {
+        const ch = l[i];
+        if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+        else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch;
+      }
+      out.push(cur);
+      return out;
+    }),
   });
   const Session = strict('Session', { getScriptTimeZone: () => 'Europe/Berlin' });
   const Charts = strict('Charts', { ChartType: { PIE: 'PIE', BAR: 'BAR', COLUMN: 'COLUMN', SCATTER: 'SCATTER' } });
