@@ -31,13 +31,22 @@ Each yellow dropdown cell has:
 
 ## Charts
 
-- Heading inside the chart: `.setOption('title', title).setOption('titleTextStyle', CHART_TITLE_STYLE)`
-  for every chart; a short italic "how to read it" line in the cell above.
-- Live charts read small formula tables (to the right of the visible area, labelled "Data for chart A…")
-  that follow the picker. Static charts are drawn by Compute from tables written by code.
-- Use an index (benchmark = 100) when indicators have different units; never put % and a 1–5 score on the
-  same raw axis. Give the chart a fallback basis if the benchmark is missing.
-- Keep each chart within its reserved rows (default rows are ~21 px; a 330 px chart needs ~16 rows).
+Make every chart with one helper (`chart_(sh, spec)` in `example/Code.gs`) so all charts follow the same rules:
+1. Title = metric, exact unit/currency and exact calendar year ("Estimated value lost by value chain, USD per year,
+   2023"); never "last year". Subtitle = data source and method notes (`setOption('subtitle', …)` with its own style).
+   While sample data is loaded the subtitle says SAMPLE. Redraw charts at Compute so year and source stay current.
+2. Data labels on every bar/column series: `series: {i: {dataLabel: 'value', dataLabelPlacement: 'outsideEnd'}}`
+   ('center' when stacked). Labels take the number format of the source cells, so format chart data cells
+   (`[>=1000000000]$#,##0.0,,,"B";[>=1000000]$#,##0.0,,"M";$#,##0`, `0%`, `0`).
+3. Legend hidden for one series, at the top with short labels (no units) for several. Live country charts keep a
+   one-entry legend because it names the chosen country.
+4. Value axis from zero (`viewWindow: {min: 0}`), format 'short', soft gridlines (`count: 3`, light colour), no minor
+   gridlines. Scatter charts keep light gridlines and axis titles.
+5. Sort bars largest first (write a sorted copy of the data if the visible table is sorted differently), except
+   natural orders (score bands, processing stages). Muted colourblind-friendly palette (blue, teal, slate, amber);
+   amber marks the key takeaway; no bright red; sequential blues for ordered categories.
+Pies use a labeled legend with percentages. Add a workflow test that reads every chart's options and checks all
+five rules (the test mock records chart type, ranges and options).
 
 ## Guide, Glossary, FAQ, Methodology, Data_Sources, Refresh_&_Updates
 

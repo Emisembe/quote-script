@@ -54,6 +54,10 @@ Colour code of the tabs: blue = explanation · green = results · orange = your 
 | Raw_Trade | Data | The 2-digit trade data the trade-gap analysis uses |
 | Raw_HS4 | Data | The 4-digit trade data the value-addition analysis uses |
 
+## Charts
+
+All 25 charts follow the same rules: the title names the metric, the unit and the year; the subtitle names the data source (it says SAMPLE while you use sample data); every bar shows its value; the legend is hidden for one series (live country charts keep it, because it names the country) and sits on top for several; axes start at zero with soft gridlines; bars are sorted largest first unless the order means something (score bands, processing steps); colours are muted and colourblind-friendly, with amber marking the key point (value lost, the market to win). Titles and subtitles are redrawn by step 3 (Compute), so they follow the analysis year and the data source.
+
 ## Knowing that a picker worked
 
 Every tab with a yellow picker (Top_Gaps, Country_View, Explain_Score, Country_Needs, Value_Lost_Charts) has:

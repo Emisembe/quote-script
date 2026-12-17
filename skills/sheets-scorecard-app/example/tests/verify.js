@@ -121,8 +121,13 @@ for (const name of names) {
   if (eqRows) needsStats.eq++; if (supRows) needsStats.sup++; if (!nChains) needsStats.none++;
   // Country_Needs charts (data tables from column I)
   const CA = TN + 5, CB = CA + 10, CD = CB + 13;
-  ok(String(V('Country_Needs', CA + 1, 10)).startsWith(name + ' (European median = 100)'), `${name} needs chart A legend`);
-  ok(String(V('Country_Needs', CB + 1, 12)).endsWith(name) && String(V('Country_Needs', CD + 1, 12)).endsWith(name), `${name} needs charts B-D legends`);
+  ok(V('Country_Needs', CA + 1, 10) === name && /European Union median = 100/.test(V('Country_Needs', CA, 13)), `${name} needs chart A legend and base`);
+  ok(V('Country_Needs', CB + 1, 10) === name && V('Country_Needs', CB + 1, 12) === 'Revenue (' + iso + ')' && V('Country_Needs', CB + 1, 15) === name,
+    `${name} needs charts B-C legends`);
+  { const sorted = []; for (let i = 0; i < 10; i++) { const v = V('Country_Needs', CB + 2 + i, 15); if (typeof v === 'number') sorted.push(v); }
+    const scores = []; for (let i = 0; i < 10; i++) { const v = V('Country_Needs', CB + 2 + i, 10); if (typeof v === 'number') scores.push(v); }
+    ok(sorted.length === scores.length && sorted.every((x, i) => !i || sorted[i - 1] >= x) &&
+      JSON.stringify(sorted.slice().sort()) === JSON.stringify(scores.slice().sort()), `${name} chart B sorted by score`); }
   const EUc = K('EU_COL'), nEU = K('EU27').length;
   for (let i = 0; i < 7; i++) {
     const r = E + 2 + i, b = V('Country_Needs', r, 2), m = V('Country_Needs', r, 3), eu = V('Country_Needs', r, 5);
@@ -201,7 +206,7 @@ const TH = c.top_('health'); c.healthChecks_().forEach((h, i) => {
   for (let k = 0; k < K('EU27').length; k++) for (let col = EUc; col <= EUc + 9; col++) en.set(L.enFirst + k, col, '');
   setCell('Country_Needs', TN, 2, 'Kenya'); sim.run(8, ['Country_Needs']);
   const E2 = TN + 3 + K('NEEDS_CHART_ROWS'), CA = TN + 5;
-  ok(String(V('Country_Needs', CA + 1, 10)) === 'Kenya (African median = 100)', 'chart A legend falls back: ' + V('Country_Needs', CA + 1, 10));
+  ok(V('Country_Needs', CA + 1, 10) === 'Kenya' && /African median = 100/.test(V('Country_Needs', CA, 13)), 'chart A base falls back: ' + V('Country_Needs', CA, 13));
   for (let i = 0; i < 7; i++) {
     const b = V('Country_Needs', E2 + 2 + i, 2), m2 = V('Country_Needs', E2 + 2 + i, 3);
     const x = V('Country_Needs', CA + 2 + i, 10), y = V('Country_Needs', CA + 2 + i, 11);

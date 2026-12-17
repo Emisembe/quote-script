@@ -93,6 +93,35 @@ const drain = (m, c) => { let runs = 1, guard = 0;
   const untitled = all.filter(x => !String(x.opts.title || '').trim() || !x.opts.titleTextStyle);
   console.log('   charts:', all.length, 'without a heading inside:', untitled.length);
   assert(all.length >= 25 && !untitled.length, 'every chart has its heading inside: ' + untitled.map(x => x.sheet).join(', ')); }
+// Chart standards: title (metric, unit, year), subtitle (source), data labels, legend rule, zero baseline, soft gridlines, palette.
+{ const m = fresh(), c = m.ctx; c.quickStart();
+  const year = String(c.getParam_('P_YEAR')), red = /^#(a50e0e|e06666|990000|ff0000|cc0000|ea4335)$/i;
+  const charts = m.sheets.flatMap(sh => sh.getCharts().map(ch => ({ sheet: sh.name, ...ch })));
+  const problems = [];
+  charts.forEach(ch => {
+    const o = ch.opts, t = String(o.title || ''), where = `${ch.sheet}: "${t.slice(0, 60)}"`;
+    const seriesCols = ch.ranges.reduce((n, r) => n + r.nc, 0) - 1;
+    const noYear = /^Equipment steps|^Enablers, /.test(t);
+    if (!noYear && t.indexOf(year) < 0) problems.push(where + ' has no year');
+    if (/last year|this year|recent/i.test(t)) problems.push(where + ' uses a relative time');
+    if (!/^Source/.test(String(o.subtitle || ''))) problems.push(where + ' has no source subtitle');
+    if (/Source: SAMPLE|SAMPLE/.test(String(o.subtitle)) !== true && !/Equipment/.test(t)) problems.push(where + ' does not say SAMPLE for sample data');
+    if (!o.titleTextStyle || !o.subtitleTextStyle) problems.push(where + ' missing title/subtitle style');
+    (o.colors || []).forEach(col => { if (red.test(col)) problems.push(where + ' uses bright red ' + col); });
+    if (ch.type === 'BAR' || ch.type === 'COLUMN') {
+      const value = o[ch.type === 'BAR' ? 'hAxis' : 'vAxis'] || {};
+      if (!value.viewWindow || value.viewWindow.min !== 0) problems.push(where + ' value axis not from zero');
+      if (!value.gridlines || value.gridlines.count > 4) problems.push(where + ' gridlines not soft');
+      const labelled = Object.keys(o.series || {}).filter(k => o.series[k].dataLabel === 'value').length;
+      if (labelled !== seriesCols) problems.push(`${where} data labels on ${labelled} of ${seriesCols} series`);
+      const legendShown = o.legend && o.legend.position === 'top';
+      const single = seriesCols === 1;
+      if (!single && !legendShown) problems.push(where + ' several series but legend not at top');
+      if (single && legendShown && !/country chosen above/.test(t)) problems.push(where + ' one series with a legend');
+    }
+  });
+  console.log('   charts checked against the standards:', charts.length, 'problems:', problems.length);
+  assert(charts.length === 25 && !problems.length, problems.join('\n')); }
 
 // Staged Update: data stays in place and identical, edits and settings are kept, layout shifts are handled.
 const vmK = (c, n) => require('vm').runInContext(n, c);
