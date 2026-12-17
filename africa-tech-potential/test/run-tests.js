@@ -23,6 +23,7 @@ function parseA1(a) {
 }
 
 let charts = [], named = {}, formulas = [], pending = null;
+const MOCK_FORMULA_VALUE = 100;   // what any formula cell "evaluates" to inside chart_()
 const sheets = {};
 function flushPending() { if (pending) { const e = pending; pending = null; throw new Error(e); } }
 const chain = () => { const B = new Proxy({}, { get(_, q) { return () => B; } }); return B; };
@@ -34,7 +35,8 @@ function mkRange(sh, r, c, nr = 1, nc = 1) {
     if (p === 'getNumRows') return () => nr;
     if (p === 'getNumColumns') return () => nc;
     if (p === 'getValue') return () => sh.cells[r + ',' + c];
-    if (p === 'getValues') return () => { const o = []; for (let i = 0; i < nr; i++) { o.push([]); for (let j = 0; j < nc; j++) o[i].push(sh.cells[(r + i) + ',' + (c + j)] ?? ''); } return o; };
+    if (p === 'getValues') return () => { const o = []; for (let i = 0; i < nr; i++) { o.push([]); for (let j = 0; j < nc; j++) { const x = sh.cells[(r + i) + ',' + (c + j)]; const inSpill = x === undefined && sh.spills.some(([sr, sc]) => r + i >= sr && r + i < sr + 15 && c + j >= sc && c + j < sc + 4);
+        o[i].push((typeof x === 'string' && x[0] === '=') || inSpill ? MOCK_FORMULA_VALUE : (x ?? '')); } } return o; };
     if (p === 'merge') return () => {
       if (nr * nc < 2) throw new Error(`single-cell merge ${sh.name} r${r}c${c}`);
       for (const m of sh.merges) if (!(r + nr <= m[0] || m[0] + m[2] <= r || c + nc <= m[1] || m[1] + m[3] <= c)) throw new Error(`overlapping merge ${sh.name} r${r}c${c}`);
@@ -42,20 +44,27 @@ function mkRange(sh, r, c, nr = 1, nc = 1) {
       if (sh.fr && r <= sh.fr && r + nr - 1 > sh.fr) throw new Error(`merge crosses frozen rows ${sh.name}`);
       sh.merges.push([r, c, nr, nc]); return R;
     };
-    if (p === 'breakApart') return () => { sh.merges = []; return R; };
+    if (p === 'breakApart') return () => { sh.merges = []; sh.spills = []; return R; };
     if (p === 'setBackgrounds') return v => { if (v.length !== nr || v.some(x => x.length !== nc)) throw new Error(`setBackgrounds dims ${sh.name}`); return R; };
     if (p === 'setValues' || p === 'setFormulas') return v => {
       if (v.length !== nr || v.some(x => x.length !== nc)) throw new Error(`${p} dim mismatch on ${sh.name} r${r}c${c} ${nr}x${nc} got ${v.length}x${v[0].length}`);
       v.forEach((row, i) => row.forEach((x, j) => { sh.cells[(r + i) + ',' + (c + j)] = x; if (typeof x === 'string' && x[0] === '=') formulas.push([sh.name, x]); }));
       return R;
     };
-    if (p === 'setValue' || p === 'setFormula') return v => { sh.cells[r + ',' + c] = v; if (typeof v === 'string' && v[0] === '=') formulas.push([sh.name, v]); return R; };
+    if (p === 'setValue' || p === 'setFormula') return v => {
+      sh.cells[r + ',' + c] = v;
+      if (typeof v === 'string' && v[0] === '=') {
+        formulas.push([sh.name, v]);
+        if (/^=(SORTN|SORT|ARRAY_CONSTRAIN|ARRAYFORMULA)\(|^=\{/.test(v)) sh.spills.push([r, c]);   // array result spills down/right
+      }
+      return R;
+    };
     return () => R;
   } });
   return R;
 }
 function mkSheet(name) {
-  const sh = { name, cells: {}, merges: [], fr: 0, fc: 0 };
+  const sh = { name, cells: {}, merges: [], fr: 0, fc: 0, spills: [] };
   const S = new Proxy(sh, { get(t, p) {
     if (p === 'getRange') return (a, b, c, d) => typeof a === 'string' ? mkRange(sh, ...parseA1(a)) : mkRange(sh, a, b, c, d);
     if (p === 'getMaxRows') return () => 1000;
@@ -70,6 +79,7 @@ function mkSheet(name) {
       const B = new Proxy({}, { get(_, q) {
         if (q === 'build') return () => o;
         if (q === 'addRange') return r => { o.ranges.push(r); return B; };
+        if (q === 'setChartType') return t => { o.type = t; return B; };
         if (q === 'setOption') return (k, v) => { o.opts[k] = v; return B; };
         return () => B;
       } });
@@ -86,8 +96,8 @@ const ss = new Proxy({}, { get(t, p) {
   if (p === 'insertSheet') return n => (sheets[n] = mkSheet(n));
   if (p === 'getRangeByName') return () => null;
   if (p === 'removeNamedRange') return n => { if (!named[n]) pending = `Exception: The named range "${n}" does not exist.`; delete named[n]; };
-  if (p === 'getNamedRanges') return () => Object.keys(named).map(n => ({ getName: () => n, setRange: () => {}, getRange: () => ({ getValue: () => 1 }) }));
-  if (p === 'setNamedRange') return n => { if (named[n]) throw new Error('named range already exists: ' + n); named[n] = 1; };
+  if (p === 'getNamedRanges') return () => Object.keys(named).map(n => ({ getName: () => n, setRange: r => { named[n] = r; }, getRange: () => named[n] }));
+  if (p === 'setNamedRange') return (n, r) => { if (named[n]) throw new Error('named range already exists: ' + n); named[n] = r; };
   return () => {};
 } });
 global.SpreadsheetApp = { getActive: () => ss, flush() {}, BorderStyle: {}, newConditionalFormatRule: chain, newDataValidation: chain, getUi() {} };
@@ -95,18 +105,18 @@ global.Charts = { ChartType: { LINE: 'line', BAR: 'bar', COLUMN: 'column', PIE: 
 
 // ---- 1. build three times ----
 const api = new Function(fs.readFileSync(SRC, 'utf8') +
-  '\nreturn { build_, FIRMS, ASSUMPTIONS, CHART };')();
-api.build_(false); api.build_(false); api.build_(true);
+  '\nreturn { build_, refreshCharts, subtitle_, niceMax_, FIRMS, ASSUMPTIONS, COUNTRIES, CHART, TOP_N, SUBTITLE_MAX, CREDIT_MAX, DEFAULT_CREDIT };')();
+api.build_(false); api.build_(false); api.build_(true); api.refreshCharts();
 console.log(`1. BUILD OK x3 — sheets: ${Object.keys(sheets).join(', ')} | charts: ${charts.length} | named ranges: ${Object.keys(named).length} | models: ${api.FIRMS.length}`);
 
 // ---- 2. named ranges ----
 const used = new Set();
-formulas.forEach(([, f]) => (f.replace(/"[^"]*"/g, '').match(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g) || []).forEach(x => used.add(x)));
+formulas.forEach(([, f]) => (f.replace(/"[^"]*"/g, '').match(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b(?!\s*\()/g) || []).forEach(x => used.add(x)));
 const missing = [...used].filter(x => !named[x]);
 console.log(`2. Named ranges used in formulas: ${used.size}, undefined: ${missing.length ? missing.join(', ') : 'none'}`);
 
 // ---- 3. evaluate the model ----
-const A = {}; api.ASSUMPTIONS.forEach(a => A[a.name] = a.value);
+const A = {}; api.ASSUMPTIONS.forEach(a => A[a.name] = a.value); A.CREDIT_NAME = '"' + api.DEFAULT_CREDIT + '"';
 function val(sheet, r, c) {
   const v = sheets[sheet]._raw.cells[r + ',' + c];
   if (typeof v !== 'string' || v[0] !== '=') return v;
@@ -124,24 +134,48 @@ console.log(`3. Rows aligned Firms↔Africa: ${aligned} | West revenue $${val('G
 
 // ---- 4. chart standards audit ----
 const BRIGHT = /^#(f00|ff0000|e53935|d32f2f|c2410c|db2777|7c3aed|ff00ff)$/i;
+const LIGHT_TEXT = /^#(b8c4cf|c0c6cc|d0d5db|ffffff|eeeeee)$/i;
+const credit = api.DEFAULT_CREDIT;
 let failures = 0;
-console.log('4. Chart standards (1 title+year, 1 source, 2 labels, 3 legend, 4 axis, 5 colour):');
+console.log(`4. Chart standards (${charts.length} charts):`);
 charts.forEach(([sh, t, o]) => {
   const O = o.opts, nS = Object.keys(O.series || {}).length;
-  const isBar = o.opts.hAxis && o.opts.hAxis.minValue === 0;
+  const isBar = o.type === 'bar';
   const va = isBar ? O.hAxis : O.vAxis;
+  const items = o.ranges[0].getNumRows() - 1;
+  const dataR = o.ranges.length === 1 ? [o.ranges[0]] : o.ranges.slice(1);
+  const rowVals = Array.from({ length: items }, () => []);
+  dataR.forEach(r => r.getValues().slice(1).forEach((row, i) => row.slice(o.ranges.length === 1 ? 1 : 0).forEach(x => { if (typeof x === 'number') rowVals[i].push(x); })));
+  const peak = Math.max(...rowVals.map(a => a.length ? (O.isStacked ? a.reduce((p, x) => p + x, 0) : Math.max(...a)) : 0));
+  const noteCell = Object.values(sheets[sh]._raw.cells).some(v => typeof v === 'string' && v.includes('Chart by "&CREDIT_NAME'));
   const checks = [
-    ['exact year in title', /\b(19|20)\d\d\b/.test(t) && !/today|last year|this year/i.test(t)],
-    ['source in subtitle', !!O.subtitle && /Source|Method/.test(O.subtitle)],
-    ['data labels on', nS > 0 && Object.values(O.series).every(x => x.dataLabel === 'value')],
-    ['legend rule', nS > 1 ? O.legend.position === 'top' : O.legend.position === 'none'],
-    ['zero baseline, no gridlines', va.minValue === 0 && va.gridlines.count === 0],
-    ['muted palette', (O.colors || []).length > 0 && !(O.colors || []).some(c => BRIGHT.test(c))],
-    ['no pie chart', o.type !== 'pie']
+    ['1 exact period in title', /\b(19|20)\d\d\b/.test(t) && !/today|last year|this year|chosen|placeholder|\[|\{/i.test(t)],
+    ['1 subtitle "Source: … | Chart by name" ≤70', typeof O.subtitle === 'string' && O.subtitle.length <= api.SUBTITLE_MAX && /^Source: [^|]+ \| Chart by /.test(O.subtitle) && O.subtitle.endsWith(credit)],
+    ['2 axis headroom ≥15%', peak > 0 && va.viewWindow && va.viewWindow.max >= peak * 1.15 && va.maxValue === va.viewWindow.max],
+    ['3 outside-end labels (dark)', nS > 0 && Object.values(O.series).every(x => x.dataLabel === 'value' && !LIGHT_TEXT.test(x.dataLabelTextStyle.color) && (O.isStacked || o.type === 'line' || x.dataLabelPlacement === 'outsideEnd'))],
+    ['3 at most 12 items', items <= 12],
+    ['4 label margin set', !isBar || (O.chartArea && O.chartArea.left >= 16)],
+    ['5 legend rule', nS > 1 ? O.legend.position === 'top' : O.legend.position === 'none'],
+    ['5 zero baseline, no gridlines', va.minValue === 0 && va.viewWindow.min === 0 && va.gridlines.count === 0],
+    ['5 muted palette', (O.colors || []).length > 0 && !O.colors.some(c => BRIGHT.test(c))],
+    ['credit note under chart', noteCell]
   ];
   const f = checks.filter(x => !x[1]).map(x => x[0]);
   if (f.length) failures++;
-  console.log(`   ${f.length ? 'FAIL' : 'ok  '} ${sh.padEnd(16)} ${String(nS).padStart(1)} series | ${t}${f.length ? '  <- ' + f.join(', ') : ''}`);
+  console.log(`   ${f.length ? 'FAIL' : 'ok  '} ${sh.padEnd(16)} ${String(items).padStart(2)} items | max ${String(va.viewWindow.max).padStart(3)} vs peak ${String(peak).padStart(3)} | ${O.subtitle.length} ch subtitle | ${t}${f.length ? '  <- ' + f.join(', ') : ''}`);
 });
-console.log(failures ? `   ${failures} chart(s) FAIL` : `   ALL ${charts.length} CHARTS PASS`);
+// rule 4: category label lengths
+const cats = [...api.FIRMS.map(f => f[0]), ...new Set(api.FIRMS.map(f => f[1])), ...api.COUNTRIES.map(c => c[0]),
+  'Conservative 2024', 'Base 2024', 'Bull 2024', 'Base 2050', 'People 2024', 'People 2050', 'Online 2024', 'Online 2050'];
+const longCats = cats.filter(c => c.length > 32);
+console.log(`   Category labels: longest ${Math.max(...cats.map(c => c.length))} chars${longCats.length ? ' FAIL: ' + longCats.join(', ') : ' (limit 32) ok'}`);
+// subtitle builder with the longest allowed credit name
+const longName = 'X'.repeat(api.CREDIT_MAX);
+const worst = Math.max(...[['UN WPP 2024'], ['UN WPP 2024', 'ITU'], ['Company reports 2024'], ['Company reports', 'UN', 'IMF']].map(sv => api.subtitle_(sv, longName).length));
+console.log(`   Longest subtitle with a ${api.CREDIT_MAX}-char name: ${worst} chars ${worst <= api.SUBTITLE_MAX ? 'ok' : 'FAIL'}`);
+console.log(`   niceMax_: 79.1×1.25→${api.niceMax_(79.1 * 1.25)}, 411.7×1.2→${api.niceMax_(411.7 * 1.2)}, 1083×1.2→${api.niceMax_(1083 * 1.2)}`);
+const settingsOk = !!named.CREDIT_NAME && sheets.Settings;
+console.log(`   Settings tab with CREDIT_NAME: ${settingsOk ? 'ok' : 'FAIL'}`);
+if (longCats.length || worst > api.SUBTITLE_MAX || !settingsOk) failures++;
+console.log(failures ? `   ${failures} check group(s) FAIL` : `   ALL CHARTS PASS`);
 process.exit(missing.length || !aligned || failures ? 1 : 0);

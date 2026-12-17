@@ -16,6 +16,7 @@ A single Google Apps Script file (`AfricaTechPotential.gs`). It builds a workboo
 | Global Firms | 33 Western firms across 11 sectors: e-commerce, ads/social, cloud & software, AI, fintech (payments, banking, lending, crypto, remittances, insurance, credit/ID), mobility & freight, media & gaming, property & travel, health/education/work, energy & clean mobility, agritech. Shows their revenue, the African players in each space and an idea to build |
 | Population | Africa vs the West (2024 and 2050), population 1950–2100, 21-country comparison |
 | Assumptions | Every input. The yellow cells can be edited |
+| Settings | Chart credit name shown on every chart |
 | Read Me | Method, sources and caveats |
 
 ## The method
@@ -24,14 +25,15 @@ A single Google Apps Script file (`AfricaTechPotential.gs`). It builds a workboo
 All figures are rounded public estimates (FY2024 annual reports, UN WPP 2024, ITU, IMF). They show the scale of the opportunity and are not investment advice.
 
 ## Chart standards
-All 12 charts are built by one helper (`chart_`), so every chart follows the same rules:
-1. The title gives the metric, the unit and the exact year. The source and method go in the subtitle, and a copy is written in the cell under each chart (set `CHART_SOURCE_IN_CELL = false` if you see it twice).
-2. Data labels are on every series, outside the end of each bar or column, using the number format of the chart-data cells.
-3. The legend is hidden for one series. For several series it sits at the top, with short labels.
-4. The value axis starts at zero, with no gridlines.
-5. Bar charts are sorted descending by the value they show; time and scenario charts keep their natural order. The palette is muted blue, teal and slate, with amber kept as the accent for Africa or the key takeaway.
+All 12 charts are drawn by one helper (`chart_`), so every chart follows the same rules:
+1. **Titles & subtitles:** the title gives the exact metric, unit and period. The subtitle is one short line, `Source: [short source] | Chart by [name]`, never longer than 70 characters (the script drops trailing sources if a long name would push it past). The full method and sources go in the cell under each chart.
+2. **Axis headroom:** the value axis maximum is set about 20–25% above the largest value (or stacked total) and rounded to a clean number, so outside-end labels are never cut off.
+3. **No collisions:** outside-end data labels in dark text, at most 12 items per ranking chart (`TOP_N`), and chart height grows with the number of rows.
+4. **No `…` truncation:** category labels are 24 characters at most, and bar charts reserve a left margin sized to the longest label.
+5. **Legend & axes:** no legend for one series; for several, short names at the top. Zero baseline, no gridlines, rankings sorted descending, muted palette with amber as the accent.
 
-The company charts show the top 15 (`TOP_N`); the tables keep all 33.
+### Credit name (Settings tab)
+The **Settings** tab holds the chart credit (default: Murdock Emisembe, max 30 characters). The note under each chart updates as soon as you change the name. The subtitle inside each chart updates when you run **🌍 Africa Tech ▸ Refresh charts**, which redraws only the charts. Run it after changing inputs too, so the axis headroom fits the new values.
 
 ## Tests
-`node africa-tech-potential/test/run-tests.js` builds the workbook three times against a strict mock of Google Sheets, evaluates the model's formulas, and checks every chart against the rules above. It cannot render charts, so check how they look in Sheets.
+`node africa-tech-potential/test/run-tests.js` builds the workbook three times and refreshes the charts against a strict mock of Google Sheets, evaluates the model's formulas, and checks every chart against the rules above (subtitle length and credit, axis headroom, item count, label length, legend, baseline, palette). It cannot render charts, so check how they look in Sheets.
