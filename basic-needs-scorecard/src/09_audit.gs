@@ -24,6 +24,11 @@ function runAudit_() {
       else if (pickerList_(p.list).indexOf(String(cell.getValue())) < 0) probs.push(a1_(L.PICK, p.col) + ' value "' + cell.getValue() + '" is not in the list');
     });
     var now = String(sh.getRange(L.NOW, 1).getValue());
+    // a page whose data tab is still empty: nothing is broken, the data was not downloaded yet
+    if (/^NOTHING TO SHOW: no .* tab yet/.test(now)) {
+      add('Page ' + n, 'WARN', 'No data yet (' + now.replace(/^NOTHING TO SHOW: /, '') + '). Use menu > Download growth, ladder, car and skills data only (about 8 minutes), then Run full audit again.');
+      return;
+    }
     if (now.indexOf('NOW SHOWING') !== 0) probs.push('NOW SHOWING line says: "' + now.slice(0, 80) + '"');
     if (String(sh.getRange(L.CHECK, 1).getFormula()).indexOf('=IF(') !== 0) probs.push('the warning formula in A' + L.CHECK + ' is missing');
     if (String(sh.getRange(L.PICK, L.KEY_COL).getValue()) !== pickerValues_(sh).join('|')) probs.push('the page was not redrawn after the last dropdown change');
