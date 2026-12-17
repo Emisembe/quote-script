@@ -2,7 +2,8 @@
 // The test mock serves them to UrlFetchApp, so the tests run the real parsers on real answers.
 const fs = require('fs'), vm = require('vm'), zlib = require('zlib'), { execFileSync } = require('child_process');
 const ctx = {}; vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(__dirname + '/../src/01_constants.gs', 'utf8') + '\n' + fs.readFileSync(__dirname + '/../src/04_data.gs', 'utf8') +
+vm.runInContext(['01_constants', '02_util', '04_data', '086_growth', '087_ladder'].map(f => fs.readFileSync(__dirname + '/../src/' + f + '.gs', 'utf8')).join('\n') +
+  '\nthis.LC=ladderCodes_();this.LY=ladderYears_();this.LPER=LADDER_CODES_PER_CALL;this.ladderUrl_=ladderUrl_;this.ladderMirrorUrl_=ladderMirrorUrl_;this.LMPER=LADDER_MIRROR_CODES;this.GWB=GROWTH_WB;this.IMFU=[IMF_GROWTH_URL,IMF_NAMES_URL];' +
   '\nthis.I=INDICATORS;this.C=COUNTRIES;this.B=BUSINESSES;this.CT=CT_CODES;this.FOOD=FOOD_ITEMS;this.FAOE=FAO_ELEMENTS;this.supplierUrl_=supplierUrl_;', ctx);
 const get = (url) => { for (let i = 0; i < 4; i++) { try { return execFileSync('curl', ['-s', '-m', '90', url], { maxBuffer: 1 << 28 }).toString(); } catch (e) {} } return ''; };
 // node fetch_fixtures.js            -> everything
@@ -114,6 +115,69 @@ if (want('ctp')) {
       out['CTP|' + c[2] + '|' + year + '|' + codes.join(',')] = JSON.stringify(j);
     }
     console.log('CTP', c[0], year, 'calls so far', calls);
+  }
+}
+
+// ---- Growth: the IMF file and names, and the World Bank figures of every country (newest value) ----
+if (want('imf')) {
+  ctx.IMFU.forEach((u, i) => { const t = get(u); try { JSON.parse(t); out['IMF|' + (i ? 'names' : 'growth')] = t; console.log('IMF', i, t.length); } catch (e) { console.log('IMF FAILED', u, t.slice(0, 80)); } });
+}
+if (want('wbg')) {
+  for (const w of ctx.GWB) {
+    const url = `https://api.worldbank.org/v2/country/all/indicator/${w.code}?format=json&mrnev=1&per_page=1000`;
+    let t = '';
+    for (let k = 0; k < 6 && !t; k++) { t = get(url).replace(/^﻿/, ''); try { const j = JSON.parse(t); if (!Array.isArray(j) || !j[1]) t = ''; } catch (e) { t = ''; } if (!t) execFileSync('sleep', ['5']); }
+    if (!t) { console.log('FAILED growth', w.code); continue; }
+    const j = JSON.parse(t);
+    j[1] = j[1].filter(r => r.value !== null).map(r => ({ countryiso3code: r.countryiso3code, date: r.date, value: r.value }));
+    out['WBB|' + w.code] = JSON.stringify(j);
+    console.log('growth', w.code, j[1].length);
+  }
+}
+// ---- Value ladders: exports of every country, 3 product codes per call (split further at the 500-row limit) ----
+if (want('ctx')) {
+  for (const y of ctx.LY) {
+    const queue = [];
+    for (let k = 0; k < ctx.LC.length; k += ctx.LPER) queue.push(ctx.LC.slice(k, k + ctx.LPER));
+    while (queue.length) {
+      const codes = queue.shift();
+      const url = ctx.ladderUrl_(y, codes, '');
+      let j = null;
+      for (let k = 0; k < 5 && !(j && j.data); k++) { try { j = JSON.parse(get(url)); } catch (e) { j = null; } if (!(j && j.data)) execFileSync('sleep', [String(3 + 4 * k)]); }
+      execFileSync('sleep', ['1.3']);
+      if (!j || !j.data) { console.log('CTX FAILED', y, codes.join(',')); continue; }
+      if (j.data.length >= 500 && codes.length > 1) { const h = Math.ceil(codes.length / 2); queue.unshift(codes.slice(h)); queue.unshift(codes.slice(0, h)); continue; }
+      j.data = j.data.map(r => ({ reporterCode: r.reporterCode, reporterISO: r.reporterISO, reporterDesc: r.reporterDesc, cmdCode: r.cmdCode, flowCode: r.flowCode, partnerCode: r.partnerCode,
+        partner2Code: r.partner2Code, customsCode: r.customsCode, motCode: r.motCode, primaryValue: r.primaryValue, netWgt: r.netWgt }));
+      out['CTX|' + y + '|' + codes.join(',')] = JSON.stringify(j);
+      console.log('CTX', y, codes.join(','), j.data.length);
+    }
+  }
+}
+
+// ---- Value ladders, mirror figures: imports from the African countries that reported no exports that year ----
+if (want('ctm')) {
+  for (const y of ctx.LY) {
+    const have = new Set();
+    Object.keys(out).filter(k => k.indexOf('CTX|' + y + '|') === 0).forEach(k => JSON.parse(out[k]).data.forEach(r => {
+      if (r.flowCode === 'X' && Number(r.partnerCode) === 0 && r.primaryValue > 0 && ctx.LC.includes(String(r.cmdCode))) have.add(Number(r.reporterCode)); }));
+    const partners = ctx.C.filter(c => !have.has(Number(c[2]))).map(c => c[2]);
+    console.log('CTM', y, 'missing', partners.length);
+    const queue = [];
+    for (let k = 0; k < ctx.LC.length; k += ctx.LMPER) queue.push(ctx.LC.slice(k, k + ctx.LMPER));
+    while (queue.length) {
+      const codes = queue.shift();
+      const url = ctx.ladderMirrorUrl_(y, codes, partners, '');
+      let j = null;
+      for (let k = 0; k < 5 && !(j && j.data); k++) { try { j = JSON.parse(get(url)); } catch (e) { j = null; } if (!(j && j.data)) execFileSync('sleep', [String(3 + 4 * k)]); }
+      execFileSync('sleep', ['1.3']);
+      if (!j || !j.data) { console.log('CTM FAILED', y, codes.join(',')); continue; }
+      if (j.data.length >= 500 && codes.length > 1) { const h = Math.ceil(codes.length / 2); queue.unshift(codes.slice(h)); queue.unshift(codes.slice(0, h)); continue; }
+      j.data = j.data.map(r => ({ reporterCode: r.reporterCode, partnerCode: r.partnerCode, cmdCode: r.cmdCode, flowCode: r.flowCode, partner2Code: r.partner2Code,
+        customsCode: r.customsCode, motCode: r.motCode, primaryValue: r.primaryValue, netWgt: r.netWgt }));
+      out['CTM|' + y + '|' + partners.join(',') + '|' + codes.join(',')] = JSON.stringify(j);
+      console.log('CTM', y, codes.join(','), j.data.length);
+    }
   }
 }
 

@@ -37,6 +37,21 @@ business climate (governance, inflation, interest rates) are listed apart: risks
 The target region is chosen on the page, and for the Profile, Compare and Trends on Settings (TARGET_REGION).
 The targets do not change the scores.
 
+**Fastest-growing economies** (Growth_Ranking tab, Country_Profile section D3): every country in the world ranked by
+economic growth (IMF World Economic Outlook: last year, this year, next year, or the average of the last or next 5
+years; or the World Bank's newest year), where each African country ranks in the world and in Africa, the medians of
+other regions, and a short "why" for each (a bounce back after a fall, oil or metal exports, a fast-growing population,
+high investment, a small economy). The ranking does not change the scores.
+
+**Value ladders: what raw exports would earn processed** (Value_Ladder tab, Country_Profile section D4): 15 African
+raw materials as ladders from raw to finished - cocoa beans to chocolate, logs to furniture, natural rubber to tyres
+and gloves, coffee, tea, cashew, cotton, sesame, hides and leather, crude oil, bauxite, copper, cobalt, iron ore and
+manganese. For each step: the world price per kg, the biggest seller, and the share of the world market that a country
+and Africa hold (UN Comtrade exports). Then the value lost by selling raw ("Ghana gets about $4 a kilo for cocoa
+beans..."), the prize at the top of the ladder, and the business at each step. Countries that do not report their
+exports (Guinea, Libya, Algeria, Sudan and others) get the figures their buyers reported importing from them (marked *).
+The ladders do not change the scores.
+
 ## Set it up (5 minutes)
 
 1. Create a new, empty Google Sheet.
@@ -44,14 +59,16 @@ The targets do not change the scores.
 3. Go back to the sheet and **reload the page**. A menu **Basic Needs Scorecard** appears.
 4. Menu **Basic Needs Scorecard > 1. Build workbook (sample data)**. Google asks for permission the first time: allow it.
    Wait for the message **"Done"** (about 3-6 minutes; it works in small steps so Google never stops it). Everything works now with invented SAMPLE numbers (red banner).
-5. Menu **2. Download real data**. It runs in the background for 10-20 minutes, in steps (the supplier countries take the longest). Wait for **"Done"**.
+5. Menu **2. Download real data**. It runs in the background for 15-25 minutes, in steps (the supplier countries take the longest). Wait for **"Done"**.
+   Only the growth ranking and value ladders: menu **Download growth and value ladder data only (about 5 minutes)**.
    The banner turns green (REAL DATA).
 6. Menu **Run full audit** and look at the **Health_Check** tab.
 
 ## Tabs
 
-Start_Here (guide) · Country_Profile · Business_Ranking · Opportunity_Map · Compare · Gap_To_Target · Trends · Investor_Checklist ·
-Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Targets · Suppliers · Scores · Scores_Detail · Log
+Start_Here (guide) · Country_Profile · Business_Ranking · Opportunity_Map · Compare · Gap_To_Target · Growth_Ranking · Value_Ladder ·
+Trends · Investor_Checklist · Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Targets · Growth_Data ·
+Ladder_Data · Suppliers · Scores · Scores_Detail · Log
 
 ## Keeping it up to date
 
@@ -65,7 +82,9 @@ World Bank Open Data (including the Worldwide Governance Indicators; for the tar
 in the world), UNDP Human Development Index, FAO food supply per person and mismanaged plastic waste per person
 (Meijer and others 2021) via Our World in Data, the FAO food balance sheets for Africa (bulk file from bulks-faostat.fao.org,
 address on Settings: FAO_FILE), UN Comtrade totals and imports by supplier country (free preview service, 500 rows per
-call, so large countries are fetched in several parts; an optional key can be entered on Settings).
+call, so large countries are fetched in several parts; an optional key can be entered on Settings), UN Comtrade exports
+of the 15 ladder products (all countries, the two newest complete years, plus the buyers' figures for African countries
+that did not report), and IMF real GDP growth with forecasts (World Economic Outlook, IMF DataMapper).
 
 ## For developers
 
@@ -73,6 +92,7 @@ call, so large countries are fetched in several parts; an optional key can be en
 * `tests/run_all.sh` runs the tests against a strict mock of Google Apps Script, using real API answers saved in
   `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp wbb owid`).
   * `workflows.js`: every menu action, every dropdown value, failed and partial downloads, 6-minute continuation,
-    update path, FAO and supplier downloads, region targets and the gap page, the recycling businesses, and a simulated Google clock that fails the test if any run passes Google's time limit. 599 checks.
+    update path, FAO and supplier downloads, region targets and the gap page, the recycling businesses, the growth ranking and value ladders (buyers' figures,
+    failed IMF or buyer downloads, no double counting on refresh), and a simulated Google clock that fails the test if any run passes Google's time limit. 711 checks.
   * `verify.js`: recalculates all 972 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow, top suppliers and region medians from the raw files. 45 checks.
 * The tests cannot be a real Google Sheet: check the first build in a real sheet.

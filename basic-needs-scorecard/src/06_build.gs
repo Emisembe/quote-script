@@ -16,6 +16,10 @@ PICKERS[T.COMPARE] = [{ col: 2, label: 'Country 1:', list: 'countries', def: 'Ke
   { col: 8, label: 'Country 3:', list: 'countries+none', def: 'Libya' }];
 PICKERS[T.GAPS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
   { col: 6, label: 'Target region:', list: 'targets', def: BENCH_REGIONS[0].name }];
+PICKERS[T.GROWTH] = [{ col: 2, label: 'Rank by:', list: 'growth', def: 'Last year' },
+  { col: 6, label: 'Show a country:', list: 'countries', def: 'Ghana' }];
+PICKERS[T.LADDER] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Ghana' },
+  { col: 6, label: 'Product:', list: 'ladders', def: 'Cocoa' }];
 PICKERS[T.TRENDS] = [{ col: 2, label: 'Indicator:', list: 'indicators', def: 'Human Development Index (HDI)' },
   { col: 5, label: 'Country 1:', list: 'countries', def: 'Libya' },
   { col: 8, label: 'Country 2:', list: 'countries+none', def: 'Kenya' },
@@ -31,6 +35,8 @@ function pickerList_(kind) {
     case 'regions': return [ALL_AFRICA].concat(REGIONS);
     case 'indicators': return INDICATORS.map(function (i) { return i.name; });
     case 'targets': return BENCH_REGIONS.map(function (r) { return r.name; });
+    case 'growth': return GROWTH_MEASURES.map(function (m) { return m.name; });
+    case 'ladders': return [ALL_PRODUCTS].concat(LADDERS.map(function (l) { return l.name; }));
   }
   return [];
 }
@@ -77,12 +83,20 @@ function buildSetup_(fresh) {
   var sup = sh_(T.SUPPLIERS);
   if (fresh || sup.getLastRow() <= L.CONTENT) writeTable_(sup, SUPPLIER_COLS, []);
   ensureTargetsLayout_();
+  ensureExtraLayout_(fresh);
   ensureEditTrigger_();
+}
+/** Headers of the Growth_Data and Ladder_Data tabs (their rows are kept). */
+function ensureExtraLayout_(fresh) {
+  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA);
+  if (g && (fresh || g.getLastRow() <= L.CONTENT)) writeTable_(g, growthHeader_(), []);
+  if (l && (fresh || l.getLastRow() <= L.CONTENT)) writeTable_(l, LADDER_COLS, []);
+  if (fresh) { props_().deleteProperty('GROWTH_META'); props_().deleteProperty('LADDER_META'); }
 }
 
 /** Build step 4: dropdowns on the result pages and the charts. */
 function buildPickersAndCharts_(fresh) {
-  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
   buildCharts_();
 }
 
@@ -155,7 +169,8 @@ function buildPickers_(sh, fresh) {
     cell.setBackground(COLORS.input).setFontWeight('bold').setBorder(true, true, true, true, false, false, '#f6b26b', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
     refs.push(a1_(L.PICK, p.col));
   });
-  if (name === T.PROFILE || name === T.GAPS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.GROWTH) sh.getRange(L.PICK, 1).setValue('Rank by:');
   // The CHECK line: shows a warning if the dropdown changed but the page was not redrawn
   var key = a1_(L.PICK, L.KEY_COL);
   sh.getRange(L.CHECK, 1).setFormula('=IF(' + refs.join('&"|"&') + '=' + key + ',"","The dropdown changed but the page below was not redrawn yet. Wait 5 seconds, or use menu ' +
@@ -185,6 +200,19 @@ function buildCharts_() {
     .addRange(r.getRange(L.CONTENT, L.CHART_COL, 16, 2)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 480)
     .setOption('hAxis', { minValue: 0, maxValue: 100 }), 'Top 15 countries').build());
+
+  var g = sh_(T.GROWTH);
+  g.getCharts().forEach(function (c) { g.removeChart(c); });
+  g.insertChart(chartTitleOptions_(g.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(g.getRange(L.CONTENT, L.CHART_COL, 21, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 520), 'Fastest-growing economies').build());
+
+  var v = sh_(T.LADDER);
+  v.getCharts().forEach(function (c) { v.removeChart(c); });
+  v.insertChart(chartTitleOptions_(v.newChart().setChartType(Charts.ChartType.COLUMN)
+    .addRange(v.getRange(L.CONTENT, L.CHART_COL, 6, 3)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
+    .setOption('vAxis', { title: 'US$ per kg', minValue: 0 }), 'Price per kg at each step').build());
 
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });

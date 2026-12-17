@@ -3,11 +3,13 @@
 // =====================================================================================
 
 // Pages drawn after every calculation, each in its own background step (see recalcSteps_).
-var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS, T.IND, T.START];
+var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS, T.IND, T.START];
 function renderOne_(page) {
   if (page === 'banners') { writeAllBanners_(); return; }
   if (page === T.TRENDS) { renderTrends_(); return; }
   if (page === T.START) { renderStart_(); return; }
+  if (page === T.GROWTH) { renderGrowth_(); return; }
+  if (page === T.LADDER) { renderLadder_(); return; }
   var R = readResults_();
   if (page === T.PROFILE) renderProfile_(R);
   else if (page === T.RANK) renderRanking_(R);
@@ -28,6 +30,8 @@ function renderPage_(name) {
   map[T.COMPARE] = function () { renderCompare_(readResults_()); };
   map[T.GAPS] = function () { renderGaps_(readResults_()); };
   map[T.TRENDS] = function () { renderTrends_(); };
+  map[T.GROWTH] = function () { renderGrowth_(); };
+  map[T.LADDER] = function () { renderLadder_(); };
   map[T.IND] = function () { renderIndicators_(readResults_()); };
   if (!map[name]) return false;
   map[name]();
@@ -177,6 +181,12 @@ function renderProfile_(R) {
   // ---- D2. Gaps to the target region ----
   C.blank();
   renderProfileGaps_(C, R, c);
+
+  // ---- D3. Growth and D4. value lost on raw exports ----
+  C.blank();
+  renderProfileGrowth_(C, c);
+  C.blank();
+  renderProfileLadder_(C, c);
 
   // ---- E. Every indicator ----
   C.blank();

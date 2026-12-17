@@ -34,6 +34,16 @@ function BOXES_() {
     how: 'Section A lists the businesses that close the most gaps, with their opportunity score here. B = gaps that are markets (people lack water, power, protein...). C = gaps with no product to sell (business climate, policy, social goals). D = where the country is already at the target. E = all regions side by side.',
     say: '"Kenya would need about 6 million more people with electricity to reach the South Asian level: that is the market for solar and mini-grids, and solar scores well in Kenya."',
     watch: 'A target is a comparison, not a promise: people only buy more when they can pay. "How many" uses today\'s population. North America is the middle of only two countries. Region figures are on the Targets tab.' };
+  b[T.GROWTH] = { title: 'Growth ranking - the fastest-growing economies in the world, and why',
+    what: 'Every country in the world ranked by how fast its economy grows: last year, this year and next year (IMF estimate and forecast), the average of the last and the next 5 years, and the World Bank\'s newest figure. Then all 54 African countries with their world rank, the median of each region, the slowest economies, and a reason for each country taken from the data.',
+    how: 'Choose what to rank by in B8 and a country to highlight in F8. African countries are green, the chosen country amber. "Why" comes from World Bank figures (oil and metal exports, population, investment, a fall in the years before) - not from news.',
+    say: '"Several of the 20 fastest-growing economies in the world are African. But look at why: some grow on oil or a new mine, some are bouncing back after a war, and some grow fast but the population grows almost as fast."',
+    watch: 'Fast growth from oil, mines or a bounce back can stop quickly. Growth per person is closer to what families feel. IMF forecasts change every April and October. Growth does not change any score.' };
+  b[T.LADDER] = { title: 'Value ladder - what Africa earns selling raw materials, and what the same goods are worth processed',
+    what: LADDERS.length + ' products as ladders from raw to finished (cocoa beans to chocolate, logs to furniture, natural rubber to tyres, coffee, tea, cashew, cotton, sesame, leather, crude oil, bauxite, copper, cobalt, iron ore, manganese): the price per kg at each step, the share of the world market a country and Africa hold at each step, the value lost by selling raw, and the business at each step.',
+    how: 'Choose a country in B8 and a product in F8. A = the country\'s raw exports and what they would earn one step up. B = the chosen ladder step by step. C = Africa, all products. D = which African countries sell the raw product and how much they process. The chart to the right shows the price per kg at each step.',
+    say: '"Ghana gets about $4 a kilo for cocoa beans. Germany grows no cocoa, but sells chocolate at about $7 a kilo and earns several times more from chocolate than Ghana earns from all its beans. Grinding the beans at home is the first step up."',
+    watch: '"Value lost" is a ceiling, not a profit: processing needs power, machines, skills and buyers. Chocolate, tyres and T-shirts contain other materials too, so compare one step at a time. Countries that do not report to UN Comtrade are missing.' };
   b[T.TRENDS] = { title: 'Trends - how a country changed over time',
     what: 'Any indicator for up to three countries from ' + SETTINGS_DEFAULTS[0][1] + ' until today, with the Africa median. Default: the Human Development Index (HDI) for Libya, Kenya and Tunisia.',
     how: 'A rising line is improving or growing; a falling line is getting worse. Libya shows what war does: HDI fell after 2011 while Kenya kept rising.',
@@ -79,6 +89,16 @@ function BOXES_() {
     how: '"Better for people when" says whether a higher or a lower number is the goal ("no target" = population, imports and other context). "Countries counted" is in the same order as the region columns.',
     say: '"In the middle South Asian country 99% of people have electricity; in Kenya it is 76%."',
     watch: 'Filled by menu > 2. Download real data (SAMPLE = invented practice numbers). The regions are lists of countries in the code (BENCH_REGIONS).' };
+  b[T.GROWDATA] = { title: 'Growth data - IMF and World Bank growth figures for every country (do not edit)',
+    what: 'One row per country in the world: IMF real GDP growth for ' + GROWTH_BACK + ' past years, this year and ' + GROWTH_AHEAD + ' years ahead (World Economic Outlook), and the World Bank\'s newest growth, growth per person, population, oil and metal exports and investment.',
+    how: 'The Growth_Ranking page and the Country_Profile read this tab. The IMF figures for this year and later are estimates and forecasts.',
+    say: '"These are the IMF\'s own figures, the same ones newspapers use for rankings of the fastest-growing economies."',
+    watch: 'Filled by menu > 2. Download real data (or > Download growth and value ladder data only). SAMPLE = invented practice numbers.' };
+  b[T.LADDATA] = { title: 'Ladder data - exports of every country for each step of the value ladders (do not edit)',
+    what: 'UN Comtrade exports for ' + ladderCodes_().length + ' product codes and the years ' + ladderYears_().join(' and ') + ': per code and year the world total (WORLD), the top ' + LADDER_TOP + ' exporters in the world (TOP) and every African exporter (its ISO3 code).',
+    how: 'Filter on "Ladder ID" or "Who". Value_Ladder and the Country_Profile read this tab.',
+    say: '"These are the export figures each country reported to the United Nations."',
+    watch: 'Filled by menu > 2. Download real data. Countries that report late or not at all have no rows. Values include re-exports.' };
   b[T.SUPPLIERS] = { title: 'Suppliers - which countries sell each product to each African country (do not edit)',
     what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports, tonnes and price per kg, for the newest year that country reported to UN Comtrade.',
     how: 'Rank 0 is the total from all countries. Filter on "Country" or "Business ID". Country_Profile section F shows the same list for the chosen country.',
@@ -110,7 +130,7 @@ function renderStart_() {
     '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (10-20 minutes, no key needed). Wait for the message "Done".',
     '2. Opportunity_Map: see all countries and businesses at once. Note the green cells without HIGH RISK.',
     '3. Business_Ranking: choose your business and see the 54 countries in order, with the reasons (pillar scores) and the import bill you could replace.',
-    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), and Trends to see direction over time.',
+    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, how fast the economy grows, the value lost on raw exports, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), Growth_Ranking to see where it ranks among the fastest-growing economies in the world, Value_Ladder to see what it earns selling raw materials and what the processing steps are worth, and Trends to see direction over time.',
     '5. Investor_Checklist: before any decision, answer the questions the data cannot (costs, currency, competition, rules, partners). Change Weights if your priorities differ, then menu > 3. Recalculate.'
   ].forEach(function (t) { C.text(t); });
   C.blank();
@@ -144,7 +164,8 @@ function renderStart_() {
     ['Our World in Data (ourworldindata.org)', 'Human Development Index from the UN Development Programme (UNDP), and food supply per person (milk, meat, chicken, beef, eggs, fish, protein) from the FAO food balance sheets.'],
     ['FAO food balance sheets (bulks-faostat.fao.org)', 'For 10 foods (milk, chicken, eggs, beef, goat and sheep meat, fish, rice, wheat, vegetable oil, maize): tonnes produced, imported and exported, and kg eaten per person, from 2010. From these the workbook calculates the share made in the country and the room to grow. FAO has no figures for some small or war-torn countries.'],
     ['Targets (World Bank and Our World in Data)', 'For the Gap_To_Target page: the newest figure of every country in the world, and the median of each region (South Asia, East and South-East Asia, Latin America and Caribbean, European Union, North America, lower-middle-income countries outside Africa, world). Plastic waste per person: Meijer and others (2021) via Our World in Data.'],
-    ['UN Comtrade (comtradeplus.un.org)', 'Imports of each product, as reported by each country, in total and by supplier country (Suppliers tab). Some countries report late or not at all.'],
+    ['UN Comtrade (comtradeplus.un.org)', 'Imports of each product, as reported by each country, in total and by supplier country (Suppliers tab). For the Value_Ladder page: exports of every country in the world for ' + LADDERS.length + ' products from raw to finished (Ladder_Data tab). Some countries report late or not at all.'],
+    ['IMF World Economic Outlook (imf.org)', 'Real GDP growth of every country for past years, this year (estimate) and the next 5 years (forecast), for the Growth_Ranking page (Growth_Data tab). The World Bank adds its newest growth figures, population, oil and metal exports and investment.'],
     ['Country_Reference tab', 'Landlocked status, trade groups, currencies and agencies, typed into this workbook. Check them before relying on them.']
   ].forEach(function (x) { var r = C.line([x[0], x[1]], 'wrap'); C.merge(r, 2, 1, L.WIDTH - 1); C.style('bold', r, 1); C.height(r, 42); });
   C.blank();
@@ -162,7 +183,9 @@ function renderStart_() {
 
 var ABBREVIATIONS = [
   ['AES', 'Alliance of Sahel States (Mali, Burkina Faso, Niger)'], ['AfCFTA', 'African Continental Free Trade Area'],
-  ['AMU', 'Arab Maghreb Union'], ['CEMAC', 'Economic and Monetary Community of Central Africa (CFA franc XAF)'],
+  ['AMU', 'Arab Maghreb Union'], ['GDP', 'Gross domestic product: the value of everything an economy produces in a year (growth = real GDP growth, after inflation)'],
+  ['HS code', 'Harmonized System: the world list of product codes used by customs (1801 = cocoa beans, 1806 = chocolate)'], ['ICCO / ICO', 'International Cocoa Organization / International Coffee Organization'],
+  ['IMF', 'International Monetary Fund (World Economic Outlook: its growth figures and forecasts, updated every April and October)'], ['CEMAC', 'Economic and Monetary Community of Central Africa (CFA franc XAF)'],
   ['COMESA', 'Common Market for Eastern and Southern Africa'], ['EAC', 'East African Community'],
   ['ECCAS', 'Economic Community of Central African States'], ['ECOWAS', 'Economic Community of West African States'],
   ['FAO', 'Food and Agriculture Organization of the United Nations'], ['FX', 'Foreign exchange (currency)'],

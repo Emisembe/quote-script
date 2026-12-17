@@ -16,7 +16,9 @@
  *   OPERATE  - can you actually run a factory or farm there (power, logistics, inputs, credit)?
  *
  * Data comes from free public sources (World Bank, UNDP Human Development Index via Our World in
- * Data, FAO food supply via Our World in Data, UN Comtrade imports). No key is needed.
+ * Data, FAO food supply via Our World in Data, UN Comtrade imports and exports, IMF growth forecasts). No key is needed.
+ * Two pages add context without changing the scores: Growth_Ranking (fastest-growing economies in the world, and why)
+ * and Value_Ladder (what a country earns selling raw materials, and what the same goods are worth once processed).
  *
  * Layout of this file: constants (this part), helpers, background jobs, data download, scoring,
  * building tabs, drawing pages, audit.
@@ -25,7 +27,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.3.0'
+  version: '1.4.0'
 };
 
 // ---------- Tab names ----------
@@ -36,6 +38,8 @@ var T = {
   MAP: 'Opportunity_Map',
   COMPARE: 'Compare',
   GAPS: 'Gap_To_Target',
+  GROWTH: 'Growth_Ranking',
+  LADDER: 'Value_Ladder',
   TRENDS: 'Trends',
   CHECKLIST: 'Investor_Checklist',
   WEIGHTS: 'Weights',
@@ -45,16 +49,19 @@ var T = {
   HEALTH: 'Health_Check',
   DATA: 'Data',
   TARGETS: 'Targets',
+  GROWDATA: 'Growth_Data',
+  LADDATA: 'Ladder_Data',
   SUPPLIERS: 'Suppliers',
   SCORES: 'Scores',
   DETAIL: 'Scores_Detail',
   LOG: 'Log'
 };
-var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
-  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
+var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
+  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};
 TAB_COLORS[T.START] = '#1a73e8'; TAB_COLORS[T.PROFILE] = '#0b8043'; TAB_COLORS[T.RANK] = '#0b8043';
-TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.GAPS] = '#0b8043'; TAB_COLORS[T.TARGETS] = '#999999'; TAB_COLORS[T.TRENDS] = '#0b8043';
+TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.GAPS] = '#0b8043'; TAB_COLORS[T.TARGETS] = '#999999';
+TAB_COLORS[T.GROWTH] = '#0b8043'; TAB_COLORS[T.LADDER] = '#0b8043'; TAB_COLORS[T.GROWDATA] = '#999999'; TAB_COLORS[T.LADDATA] = '#999999'; TAB_COLORS[T.TRENDS] = '#0b8043';
 TAB_COLORS[T.CHECKLIST] = '#0b8043'; TAB_COLORS[T.WEIGHTS] = '#f6b26b'; TAB_COLORS[T.IND] = '#f6b26b';
 TAB_COLORS[T.REF] = '#f6b26b'; TAB_COLORS[T.SETTINGS] = '#f6b26b'; TAB_COLORS[T.HEALTH] = '#cc0000';
 TAB_COLORS[T.DATA] = '#999999'; TAB_COLORS[T.SUPPLIERS] = '#999999'; TAB_COLORS[T.SCORES] = '#999999'; TAB_COLORS[T.DETAIL] = '#999999';
@@ -1082,6 +1089,7 @@ function onOpen() {
     .addItem('1. Build workbook (sample data, about 5 minutes)', 'menuBuild')
     .addItem('2. Download real data (World Bank, UNDP, FAO, UN Comtrade)', 'menuDownload')
     .addItem('3. Recalculate scores and pages (after changing weights)', 'menuRecalculate')
+    .addItem('Download growth and value ladder data only (about 5 minutes)', 'menuDownloadExtra')
     .addSeparator()
     .addItem('Refresh the page I am looking at', 'menuRefreshPage')
     .addItem('Run full audit (Health_Check)', 'menuAudit')
@@ -1110,6 +1118,18 @@ function menuDownload() {
   startJob_('download', downloadSteps_(), 'Downloading real data in the background. Use the menu "Show progress" to follow it.');
 }
 
+/** Only the IMF / World Bank growth figures and the UN Comtrade export ladders (the scores do not change). */
+function menuDownloadExtra() {
+  if (!sh_(T.DATA)) { alert_('Please run "1. Build workbook" first.'); return; }
+  if (!sh_(T.GROWDATA) || !sh_(T.LADDATA)) { alert_('This workbook was built by an older version. Use menu > Update workbook to this code version first.'); return; }
+  startJob_('download extra', extraSteps_().concat([T.GROWTH, T.LADDER, T.PROFILE].map(function (p) { return { fn: 'stepRender', arg: { page: p } }; }), [{ fn: 'stepAudit' }]),
+    'Downloading growth figures (IMF, World Bank) and export ladders (UN Comtrade) in the background, in steps (about 5 minutes).');
+}
+/** Growth figures and value ladders: one step for growth, then UN Comtrade exports a few products at a time. */
+function extraSteps_() {
+  return [{ fn: 'stepGrowth' }, { fn: 'stepLadderReset' }].concat(ladderSteps_(), [{ fn: 'stepLadderFinish' }]);
+}
+
 function menuRecalculate() {
   if (!sh_(T.DATA)) { alert_('Please run "1. Build workbook" first.'); return; }
   startJob_('recalculate', recalcSteps_(), 'Recalculating scores and redrawing all pages, in steps (1-3 minutes). Wait for the message "Done".');
@@ -1129,7 +1149,7 @@ function recalcSteps_() {
 
 function menuRefreshPage() {
   var name = ss_().getActiveSheet().getName();
-  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare or Trends.');
+  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare, Gap_To_Target, Growth_Ranking, Value_Ladder or Trends.');
   else toast_('Page redrawn.');
 }
 
@@ -1173,6 +1193,7 @@ function menuUpdate() {
 function menuStop() {
   clearJobTriggers_();
   props_().deleteProperty('JOB');
+  props_().deleteProperty('JOB_ERRORS');
   toast_('All background jobs stopped. Data loaded so far is kept.');
 }
 
@@ -1230,12 +1251,25 @@ function setWeightsStale_(stale) {
 var JOB_BUDGET_MS = 200000;
 // first guess of a step's duration (ms) before it has been timed in this workbook
 var STEP_GUESS_MS = { stepFao: 60000, stepSuppliers: 45000, stepWorldBank: 40000, stepBuildTabs: 60000, stepBuildFrames: 40000, stepBuildWeights: 40000,
-  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepSampleData: 40000, stepAudit: 50000 };
+  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepGrowth: 60000, stepLadder: 40000, stepSampleData: 40000, stepAudit: 50000 };
 function stepGuess_(job, fn) { return Math.max((job.est || {})[fn] || 0, STEP_GUESS_MS[fn] || 20000); }
 var AUDIT_INSIDE_JOB = false;
 
-function getJob_() { var j = props_().getProperty('JOB'); return j ? JSON.parse(j) : null; }
-function saveJob_(job) { props_().setProperty('JOB', JSON.stringify(job)); }
+// The problems found so far are saved in their own property: one property may hold only about 9 KB.
+function getJob_() {
+  var j = props_().getProperty('JOB');
+  if (!j) return null;
+  var job = JSON.parse(j);
+  if (!job.errors) { try { job.errors = JSON.parse(props_().getProperty('JOB_ERRORS') || '[]'); } catch (e) { job.errors = []; } }
+  return job;
+}
+function saveJob_(job) {
+  var copy = {};
+  Object.keys(job).forEach(function (k) { if (k !== 'errors' && k !== '_savedErrors') copy[k] = job[k]; });
+  props_().setProperty('JOB', JSON.stringify(copy));
+  var e = JSON.stringify(job.errors || []);
+  if (e !== job._savedErrors) { props_().setProperty('JOB_ERRORS', e); job._savedErrors = e; }
+}
 
 function startJob_(name, steps, message) {
   var existing = getJob_();
@@ -1301,6 +1335,7 @@ function runJob_() {
 
 function finishJob_(job) {
   props_().deleteProperty('JOB');
+  props_().deleteProperty('JOB_ERRORS');
   clearJobTriggers_();
   var nerr = job.errorCount || job.errors.length;
   var msg = 'Done: ' + job.name + ' finished' + (nerr ? ' with ' + nerr + ' problem(s). See Health_Check and Log.' : ' without problems.');
@@ -1345,6 +1380,10 @@ function describeStep_(step) {
     case 'stepComtradeReset': return 'UN Comtrade: preparing';
     case 'stepComtrade': return 'UN Comtrade imports ' + a.year + ' (group ' + (a.group + 1) + ')';
     case 'stepFinishDownload': return 'checking downloaded data';
+    case 'stepGrowth': return 'IMF and World Bank growth figures (every country)';
+    case 'stepLadderReset': return 'UN Comtrade exports: preparing';
+    case 'stepLadder': return 'UN Comtrade exports ' + a.year + ': ' + ladderPart_(a).join(', ');
+    case 'stepLadderFinish': return 'UN Comtrade exports: checking';
     default: return step.fn;
   }
 }
@@ -1369,7 +1408,11 @@ var STEP_FUNCTIONS = {
   stepSuppliers: function (arg, job) { downloadSuppliers_(arg, job); },
   stepComtradeReset: function () { resetComtrade_(); },
   stepComtrade: function (arg, job) { downloadComtrade_(arg, job); },
-  stepFinishDownload: function (arg, job) { finishDownload_(job); }
+  stepFinishDownload: function (arg, job) { finishDownload_(job); },
+  stepGrowth: function (arg, job) { downloadGrowth_(job); },
+  stepLadderReset: function () { resetLadderCount_(); },
+  stepLadder: function (arg, job) { downloadLadder_(arg, job); },
+  stepLadderFinish: function (arg, job) { finishLadder_(job); }
 };
 // =====================================================================================
 // DATA TAB: one block of 54 rows per indicator, one column per year
@@ -1426,6 +1469,7 @@ function prepareDownload_() {
   var had = sh_(T.DATA).getLastRow() > L.CONTENT;
   var added = ensureDataLayout_();
   ensureTargetsLayout_();
+  ensureExtraLayout_();
   if (added.years.length && had) {
     buildCharts_();
     log_('download', 'Added year column(s) ' + added.years.join(', ') + ' to the Data tab.');
@@ -1560,6 +1604,8 @@ function writeSampleData_() {
   });
   D.sh.getRange(L.CONTENT + 1, 1, D.rows.length, D.width).setValues(D.rows);
   writeSampleTargets_(D);
+  writeSampleGrowth_();
+  writeSampleLadder_();
   setStatus_(status);
   writeSetting_('LAST_DOWNLOAD', '');
   props_().deleteProperty('LAST_DOWNLOAD_TEXT');
@@ -1697,6 +1743,7 @@ function downloadSteps_() {
   }
   // supplier countries: one country at a time (the free service returns at most 500 rows per call)
   for (var k2 = 0; k2 < COUNTRIES.length; k2 += SUPPLIER_BATCH) steps.push({ fn: 'stepSuppliers', arg: { isos: COUNTRIES.slice(k2, k2 + SUPPLIER_BATCH).map(function (c) { return c[0]; }) } });
+  steps = steps.concat(extraSteps_());
   steps.push({ fn: 'stepFinishDownload' });
   steps = steps.concat(recalcSteps_());
   steps.push({ fn: 'stepAudit' });
@@ -2469,6 +2516,10 @@ PICKERS[T.COMPARE] = [{ col: 2, label: 'Country 1:', list: 'countries', def: 'Ke
   { col: 8, label: 'Country 3:', list: 'countries+none', def: 'Libya' }];
 PICKERS[T.GAPS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
   { col: 6, label: 'Target region:', list: 'targets', def: BENCH_REGIONS[0].name }];
+PICKERS[T.GROWTH] = [{ col: 2, label: 'Rank by:', list: 'growth', def: 'Last year' },
+  { col: 6, label: 'Show a country:', list: 'countries', def: 'Ghana' }];
+PICKERS[T.LADDER] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Ghana' },
+  { col: 6, label: 'Product:', list: 'ladders', def: 'Cocoa' }];
 PICKERS[T.TRENDS] = [{ col: 2, label: 'Indicator:', list: 'indicators', def: 'Human Development Index (HDI)' },
   { col: 5, label: 'Country 1:', list: 'countries', def: 'Libya' },
   { col: 8, label: 'Country 2:', list: 'countries+none', def: 'Kenya' },
@@ -2484,6 +2535,8 @@ function pickerList_(kind) {
     case 'regions': return [ALL_AFRICA].concat(REGIONS);
     case 'indicators': return INDICATORS.map(function (i) { return i.name; });
     case 'targets': return BENCH_REGIONS.map(function (r) { return r.name; });
+    case 'growth': return GROWTH_MEASURES.map(function (m) { return m.name; });
+    case 'ladders': return [ALL_PRODUCTS].concat(LADDERS.map(function (l) { return l.name; }));
   }
   return [];
 }
@@ -2530,12 +2583,20 @@ function buildSetup_(fresh) {
   var sup = sh_(T.SUPPLIERS);
   if (fresh || sup.getLastRow() <= L.CONTENT) writeTable_(sup, SUPPLIER_COLS, []);
   ensureTargetsLayout_();
+  ensureExtraLayout_(fresh);
   ensureEditTrigger_();
+}
+/** Headers of the Growth_Data and Ladder_Data tabs (their rows are kept). */
+function ensureExtraLayout_(fresh) {
+  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA);
+  if (g && (fresh || g.getLastRow() <= L.CONTENT)) writeTable_(g, growthHeader_(), []);
+  if (l && (fresh || l.getLastRow() <= L.CONTENT)) writeTable_(l, LADDER_COLS, []);
+  if (fresh) { props_().deleteProperty('GROWTH_META'); props_().deleteProperty('LADDER_META'); }
 }
 
 /** Build step 4: dropdowns on the result pages and the charts. */
 function buildPickersAndCharts_(fresh) {
-  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
   buildCharts_();
 }
 
@@ -2608,7 +2669,8 @@ function buildPickers_(sh, fresh) {
     cell.setBackground(COLORS.input).setFontWeight('bold').setBorder(true, true, true, true, false, false, '#f6b26b', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
     refs.push(a1_(L.PICK, p.col));
   });
-  if (name === T.PROFILE || name === T.GAPS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.GROWTH) sh.getRange(L.PICK, 1).setValue('Rank by:');
   // The CHECK line: shows a warning if the dropdown changed but the page was not redrawn
   var key = a1_(L.PICK, L.KEY_COL);
   sh.getRange(L.CHECK, 1).setFormula('=IF(' + refs.join('&"|"&') + '=' + key + ',"","The dropdown changed but the page below was not redrawn yet. Wait 5 seconds, or use menu ' +
@@ -2638,6 +2700,19 @@ function buildCharts_() {
     .addRange(r.getRange(L.CONTENT, L.CHART_COL, 16, 2)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 480)
     .setOption('hAxis', { minValue: 0, maxValue: 100 }), 'Top 15 countries').build());
+
+  var g = sh_(T.GROWTH);
+  g.getCharts().forEach(function (c) { g.removeChart(c); });
+  g.insertChart(chartTitleOptions_(g.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(g.getRange(L.CONTENT, L.CHART_COL, 21, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 520), 'Fastest-growing economies').build());
+
+  var v = sh_(T.LADDER);
+  v.getCharts().forEach(function (c) { v.removeChart(c); });
+  v.insertChart(chartTitleOptions_(v.newChart().setChartType(Charts.ChartType.COLUMN)
+    .addRange(v.getRange(L.CONTENT, L.CHART_COL, 6, 3)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
+    .setOption('vAxis', { title: 'US$ per kg', minValue: 0 }), 'Price per kg at each step').build());
 
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });
@@ -2767,6 +2842,16 @@ function BOXES_() {
     how: 'Section A lists the businesses that close the most gaps, with their opportunity score here. B = gaps that are markets (people lack water, power, protein...). C = gaps with no product to sell (business climate, policy, social goals). D = where the country is already at the target. E = all regions side by side.',
     say: '"Kenya would need about 6 million more people with electricity to reach the South Asian level: that is the market for solar and mini-grids, and solar scores well in Kenya."',
     watch: 'A target is a comparison, not a promise: people only buy more when they can pay. "How many" uses today\'s population. North America is the middle of only two countries. Region figures are on the Targets tab.' };
+  b[T.GROWTH] = { title: 'Growth ranking - the fastest-growing economies in the world, and why',
+    what: 'Every country in the world ranked by how fast its economy grows: last year, this year and next year (IMF estimate and forecast), the average of the last and the next 5 years, and the World Bank\'s newest figure. Then all 54 African countries with their world rank, the median of each region, the slowest economies, and a reason for each country taken from the data.',
+    how: 'Choose what to rank by in B8 and a country to highlight in F8. African countries are green, the chosen country amber. "Why" comes from World Bank figures (oil and metal exports, population, investment, a fall in the years before) - not from news.',
+    say: '"Several of the 20 fastest-growing economies in the world are African. But look at why: some grow on oil or a new mine, some are bouncing back after a war, and some grow fast but the population grows almost as fast."',
+    watch: 'Fast growth from oil, mines or a bounce back can stop quickly. Growth per person is closer to what families feel. IMF forecasts change every April and October. Growth does not change any score.' };
+  b[T.LADDER] = { title: 'Value ladder - what Africa earns selling raw materials, and what the same goods are worth processed',
+    what: LADDERS.length + ' products as ladders from raw to finished (cocoa beans to chocolate, logs to furniture, natural rubber to tyres, coffee, tea, cashew, cotton, sesame, leather, crude oil, bauxite, copper, cobalt, iron ore, manganese): the price per kg at each step, the share of the world market a country and Africa hold at each step, the value lost by selling raw, and the business at each step.',
+    how: 'Choose a country in B8 and a product in F8. A = the country\'s raw exports and what they would earn one step up. B = the chosen ladder step by step. C = Africa, all products. D = which African countries sell the raw product and how much they process. The chart to the right shows the price per kg at each step.',
+    say: '"Ghana gets about $4 a kilo for cocoa beans. Germany grows no cocoa, but sells chocolate at about $7 a kilo and earns several times more from chocolate than Ghana earns from all its beans. Grinding the beans at home is the first step up."',
+    watch: '"Value lost" is a ceiling, not a profit: processing needs power, machines, skills and buyers. Chocolate, tyres and T-shirts contain other materials too, so compare one step at a time. Countries that do not report to UN Comtrade are missing.' };
   b[T.TRENDS] = { title: 'Trends - how a country changed over time',
     what: 'Any indicator for up to three countries from ' + SETTINGS_DEFAULTS[0][1] + ' until today, with the Africa median. Default: the Human Development Index (HDI) for Libya, Kenya and Tunisia.',
     how: 'A rising line is improving or growing; a falling line is getting worse. Libya shows what war does: HDI fell after 2011 while Kenya kept rising.',
@@ -2812,6 +2897,16 @@ function BOXES_() {
     how: '"Better for people when" says whether a higher or a lower number is the goal ("no target" = population, imports and other context). "Countries counted" is in the same order as the region columns.',
     say: '"In the middle South Asian country 99% of people have electricity; in Kenya it is 76%."',
     watch: 'Filled by menu > 2. Download real data (SAMPLE = invented practice numbers). The regions are lists of countries in the code (BENCH_REGIONS).' };
+  b[T.GROWDATA] = { title: 'Growth data - IMF and World Bank growth figures for every country (do not edit)',
+    what: 'One row per country in the world: IMF real GDP growth for ' + GROWTH_BACK + ' past years, this year and ' + GROWTH_AHEAD + ' years ahead (World Economic Outlook), and the World Bank\'s newest growth, growth per person, population, oil and metal exports and investment.',
+    how: 'The Growth_Ranking page and the Country_Profile read this tab. The IMF figures for this year and later are estimates and forecasts.',
+    say: '"These are the IMF\'s own figures, the same ones newspapers use for rankings of the fastest-growing economies."',
+    watch: 'Filled by menu > 2. Download real data (or > Download growth and value ladder data only). SAMPLE = invented practice numbers.' };
+  b[T.LADDATA] = { title: 'Ladder data - exports of every country for each step of the value ladders (do not edit)',
+    what: 'UN Comtrade exports for ' + ladderCodes_().length + ' product codes and the years ' + ladderYears_().join(' and ') + ': per code and year the world total (WORLD), the top ' + LADDER_TOP + ' exporters in the world (TOP) and every African exporter (its ISO3 code).',
+    how: 'Filter on "Ladder ID" or "Who". Value_Ladder and the Country_Profile read this tab.',
+    say: '"These are the export figures each country reported to the United Nations."',
+    watch: 'Filled by menu > 2. Download real data. Countries that report late or not at all have no rows. Values include re-exports.' };
   b[T.SUPPLIERS] = { title: 'Suppliers - which countries sell each product to each African country (do not edit)',
     what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports, tonnes and price per kg, for the newest year that country reported to UN Comtrade.',
     how: 'Rank 0 is the total from all countries. Filter on "Country" or "Business ID". Country_Profile section F shows the same list for the chosen country.',
@@ -2843,7 +2938,7 @@ function renderStart_() {
     '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (10-20 minutes, no key needed). Wait for the message "Done".',
     '2. Opportunity_Map: see all countries and businesses at once. Note the green cells without HIGH RISK.',
     '3. Business_Ranking: choose your business and see the 54 countries in order, with the reasons (pillar scores) and the import bill you could replace.',
-    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), and Trends to see direction over time.',
+    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, how fast the economy grows, the value lost on raw exports, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), Growth_Ranking to see where it ranks among the fastest-growing economies in the world, Value_Ladder to see what it earns selling raw materials and what the processing steps are worth, and Trends to see direction over time.',
     '5. Investor_Checklist: before any decision, answer the questions the data cannot (costs, currency, competition, rules, partners). Change Weights if your priorities differ, then menu > 3. Recalculate.'
   ].forEach(function (t) { C.text(t); });
   C.blank();
@@ -2877,7 +2972,8 @@ function renderStart_() {
     ['Our World in Data (ourworldindata.org)', 'Human Development Index from the UN Development Programme (UNDP), and food supply per person (milk, meat, chicken, beef, eggs, fish, protein) from the FAO food balance sheets.'],
     ['FAO food balance sheets (bulks-faostat.fao.org)', 'For 10 foods (milk, chicken, eggs, beef, goat and sheep meat, fish, rice, wheat, vegetable oil, maize): tonnes produced, imported and exported, and kg eaten per person, from 2010. From these the workbook calculates the share made in the country and the room to grow. FAO has no figures for some small or war-torn countries.'],
     ['Targets (World Bank and Our World in Data)', 'For the Gap_To_Target page: the newest figure of every country in the world, and the median of each region (South Asia, East and South-East Asia, Latin America and Caribbean, European Union, North America, lower-middle-income countries outside Africa, world). Plastic waste per person: Meijer and others (2021) via Our World in Data.'],
-    ['UN Comtrade (comtradeplus.un.org)', 'Imports of each product, as reported by each country, in total and by supplier country (Suppliers tab). Some countries report late or not at all.'],
+    ['UN Comtrade (comtradeplus.un.org)', 'Imports of each product, as reported by each country, in total and by supplier country (Suppliers tab). For the Value_Ladder page: exports of every country in the world for ' + LADDERS.length + ' products from raw to finished (Ladder_Data tab). Some countries report late or not at all.'],
+    ['IMF World Economic Outlook (imf.org)', 'Real GDP growth of every country for past years, this year (estimate) and the next 5 years (forecast), for the Growth_Ranking page (Growth_Data tab). The World Bank adds its newest growth figures, population, oil and metal exports and investment.'],
     ['Country_Reference tab', 'Landlocked status, trade groups, currencies and agencies, typed into this workbook. Check them before relying on them.']
   ].forEach(function (x) { var r = C.line([x[0], x[1]], 'wrap'); C.merge(r, 2, 1, L.WIDTH - 1); C.style('bold', r, 1); C.height(r, 42); });
   C.blank();
@@ -2895,7 +2991,9 @@ function renderStart_() {
 
 var ABBREVIATIONS = [
   ['AES', 'Alliance of Sahel States (Mali, Burkina Faso, Niger)'], ['AfCFTA', 'African Continental Free Trade Area'],
-  ['AMU', 'Arab Maghreb Union'], ['CEMAC', 'Economic and Monetary Community of Central Africa (CFA franc XAF)'],
+  ['AMU', 'Arab Maghreb Union'], ['GDP', 'Gross domestic product: the value of everything an economy produces in a year (growth = real GDP growth, after inflation)'],
+  ['HS code', 'Harmonized System: the world list of product codes used by customs (1801 = cocoa beans, 1806 = chocolate)'], ['ICCO / ICO', 'International Cocoa Organization / International Coffee Organization'],
+  ['IMF', 'International Monetary Fund (World Economic Outlook: its growth figures and forecasts, updated every April and October)'], ['CEMAC', 'Economic and Monetary Community of Central Africa (CFA franc XAF)'],
   ['COMESA', 'Common Market for Eastern and Southern Africa'], ['EAC', 'East African Community'],
   ['ECCAS', 'Economic Community of Central African States'], ['ECOWAS', 'Economic Community of West African States'],
   ['FAO', 'Food and Agriculture Organization of the United Nations'], ['FX', 'Foreign exchange (currency)'],
@@ -3187,15 +3285,1139 @@ function renderProfileGaps_(C, R, c) {
   C.text('All gaps, the business-climate gaps and every region side by side: Gap_To_Target tab. Numbers in brackets after a business = its opportunity score here.', 'note');
 }
 // =====================================================================================
+// GROWTH RANKING: the fastest-growing economies in the world, where African countries rank, and why.
+// Growth by year (past years and forecasts) comes from the IMF World Economic Outlook (one file for every country);
+// the World Bank adds its own newest growth figure and the facts used for the "why" (oil and metal exports,
+// population, investment). Context only: growth does not change the scores.
+// =====================================================================================
+
+var IMF_GROWTH_URL = 'https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH';
+var IMF_NAMES_URL = 'https://www.imf.org/external/datamapper/api/v1/countries';
+var GROWTH_BACK = 6, GROWTH_AHEAD = 5; // IMF years kept: 6 past years, this year and 5 years ahead
+
+// The measures the page can rank by (picker). y = the years used, relative to this year.
+var GROWTH_MEASURES = [
+  { id: 'LAST', name: 'Last year', short: 'last year' },
+  { id: 'NOW', name: 'This year (IMF estimate)', short: 'this year (IMF estimate)' },
+  { id: 'NEXT', name: 'Next year (IMF forecast)', short: 'next year (IMF forecast)' },
+  { id: 'AVG5', name: 'Average of the last 5 years', short: 'average of the last 5 years' },
+  { id: 'FUT5', name: 'Average of the next 5 years (IMF forecast)', short: 'average of the next 5 years (IMF forecast)' },
+  { id: 'WB', name: 'World Bank, newest year', short: 'World Bank, newest year' }
+];
+// World Bank figures for every country (newest value of each): a second opinion and the facts behind the "why".
+var GROWTH_WB = [
+  // age = the oldest a value may be (years before this year) to be used
+  { k: 'WBG', code: 'NY.GDP.MKTP.KD.ZG', name: 'Economic growth, World Bank (%)', age: 4 },
+  { k: 'PCG', code: 'NY.GDP.PCAP.KD.ZG', name: 'Growth per person, World Bank (%)', age: 4 },
+  { k: 'POPG', code: 'SP.POP.GROW', name: 'Population growth (% a year)', age: 6 },
+  { k: 'POP', code: 'SP.POP.TOTL', name: 'Population', age: 6 },
+  { k: 'FUEL', code: 'TX.VAL.FUEL.ZS.UN', name: 'Oil and gas (% of goods exports)', age: 8 },
+  { k: 'MET', code: 'TX.VAL.MMTL.ZS.UN', name: 'Ores and metals (% of goods exports)', age: 8 },
+  { k: 'INV', code: 'NE.GDI.TOTL.ZS', name: 'Investment (% of GDP)', age: 8 }
+];
+// Names of countries outside Africa, used for SAMPLE data and when the IMF list of names cannot be downloaded.
+var WORLD_NAMES = ('AFG Afghanistan|ARG Argentina|ATG Antigua and Barbuda|AUS Australia|AUT Austria|BEL Belgium|BGD Bangladesh|BGR Bulgaria|' +
+  'BHS Bahamas|BLZ Belize|BOL Bolivia|BRA Brazil|BRB Barbados|BRN Brunei|BTN Bhutan|CAN Canada|CHE Switzerland|CHL Chile|CHN China|COL Colombia|' +
+  'CRI Costa Rica|CUB Cuba|CYP Cyprus|CZE Czechia|DEU Germany|DMA Dominica|DNK Denmark|DOM Dominican Republic|ECU Ecuador|ESP Spain|EST Estonia|' +
+  'FIN Finland|FRA France|GBR United Kingdom|GRC Greece|GRD Grenada|GTM Guatemala|GUY Guyana|HKG Hong Kong|HND Honduras|HRV Croatia|HTI Haiti|' +
+  'HUN Hungary|IDN Indonesia|IND India|IRL Ireland|IRN Iran|IRQ Iraq|ISR Israel|ITA Italy|JAM Jamaica|JPN Japan|KAZ Kazakhstan|KGZ Kyrgyz Republic|' +
+  'KHM Cambodia|KIR Kiribati|KNA St. Kitts and Nevis|KOR Korea|KWT Kuwait|LAO Lao P.D.R.|LBN Lebanon|LCA St. Lucia|LKA Sri Lanka|LTU Lithuania|' +
+  'LUX Luxembourg|LVA Latvia|MDV Maldives|MEX Mexico|MLT Malta|MMR Myanmar|MNG Mongolia|MYS Malaysia|NIC Nicaragua|NLD Netherlands|NOR Norway|' +
+  'NPL Nepal|NZL New Zealand|PAK Pakistan|PAN Panama|PER Peru|PHL Philippines|PNG Papua New Guinea|POL Poland|PRT Portugal|PRY Paraguay|' +
+  'PSE West Bank and Gaza|QAT Qatar|ROU Romania|RUS Russia|SAU Saudi Arabia|SGP Singapore|SLB Solomon Islands|SLV El Salvador|SUR Suriname|' +
+  'SVK Slovak Republic|SVN Slovenia|SWE Sweden|TJK Tajikistan|THA Thailand|TLS Timor-Leste|TTO Trinidad and Tobago|TUR Turkiye|UKR Ukraine|' +
+  'ARE United Arab Emirates|URY Uruguay|USA United States|UZB Uzbekistan|VCT St. Vincent and the Grenadines|VEN Venezuela|VNM Vietnam|VUT Vanuatu|YEM Yemen')
+  .split('|').reduce(function (m, x) { m[x.slice(0, 3)] = x.slice(4); return m; }, {});
+
+function growthYears_() { var y = thisYear_(), out = []; for (var k = y - GROWTH_BACK; k <= y + GROWTH_AHEAD; k++) out.push(k); return out; }
+function growthHeader_() {
+  var h = ['ISO3', 'Country', 'In Africa'].concat(growthYears_().map(function (y) { return 'IMF ' + y; }));
+  GROWTH_WB.forEach(function (w) { h.push(w.name, w.name + ' year'); });
+  return h;
+}
+function growthMeasureByName_(n) { for (var i = 0; i < GROWTH_MEASURES.length; i++) if (GROWTH_MEASURES[i].name === n || GROWTH_MEASURES[i].id === n) return GROWTH_MEASURES[i]; return null; }
+function growthMeta_() { try { return JSON.parse(props_().getProperty('GROWTH_META') || 'null'); } catch (e) { return null; } }
+function setGrowthMeta_(m) { props_().setProperty('GROWTH_META', JSON.stringify(m)); }
+function africaIsos_() { var s = {}; COUNTRIES.forEach(function (c) { s[c[0]] = true; }); return s; }
+
+/** Reads the Growth_Data tab (by header names, so older or newer layouts still read). */
+function readGrowth_() {
+  var out = { list: [], byIso: {}, meta: growthMeta_() };
+  var sh = sh_(T.GROWDATA);
+  if (!sh || sh.getLastRow() <= L.CONTENT) return out;
+  var vals = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, sh.getLastColumn()).getValues();
+  var col = {};
+  vals[0].forEach(function (h, i) { col[String(h)] = i; });
+  if (!('ISO3' in col)) return out;
+  var years = [];
+  Object.keys(col).forEach(function (h) { var m = /^IMF (\d{4})$/.exec(h); if (m) years.push(Number(m[1])); });
+  var af = africaIsos_();
+  vals.slice(1).forEach(function (r) {
+    var iso = String(r[col.ISO3] || '').trim();
+    if (!iso) return;
+    var row = { iso: iso, name: String(r[col.Country] || iso), africa: !!af[iso], imf: {}, wb: {} };
+    years.forEach(function (y) { var v = toNum_(r[col['IMF ' + y]]); if (v !== null) row.imf[y] = v; });
+    GROWTH_WB.forEach(function (w) {
+      var v = w.name in col ? toNum_(r[col[w.name]]) : null;
+      if (v !== null) row.wb[w.k] = { v: v, y: toNum_(r[col[w.name + ' year']]) };
+    });
+    out.list.push(row); out.byIso[iso] = row;
+  });
+  // the names typed on Country_Reference win for African countries
+  try { countries_().forEach(function (c) { if (out.byIso[c.iso]) out.byIso[c.iso].name = c.name; }); } catch (e) { /* tab not ready */ }
+  return out;
+}
+
+function writeGrowth_(byIso, meta) {
+  var sh = sh_(T.GROWDATA);
+  if (!sh) return;
+  var years = growthYears_();
+  var af = africaIsos_();
+  var rows = Object.keys(byIso).map(function (iso) {
+    var x = byIso[iso];
+    var r = [iso, x.name || iso, af[iso] ? 'Yes' : 'No'].concat(years.map(function (y) { return isNum_(x.imf[y]) ? round_(x.imf[y], 2) : ''; }));
+    GROWTH_WB.forEach(function (w) { var c = x.wb[w.k]; r.push(c && isNum_(c.v) ? round_(c.v, 3) : '', c && isNum_(c.y) ? c.y : ''); });
+    return r;
+  }).sort(function (a, b) { return (a[2] === b[2] ? 0 : (a[2] === 'Yes' ? -1 : 1)) || (a[1] < b[1] ? -1 : (a[1] > b[1] ? 1 : 0)); });
+  writeTable_(sh, growthHeader_(), rows);
+  sh.setColumnWidth(2, 200);
+  if (meta) setGrowthMeta_(meta);
+}
+
+function wbAllUrl_(code) { return 'https://api.worldbank.org/v2/country/all/indicator/' + code + '?format=json&mrnev=1&per_page=1000'; }
+
+/** One background step: the IMF file, the IMF country names and 7 World Bank figures for every country. */
+function downloadGrowth_(job) {
+  var urls = [IMF_GROWTH_URL, IMF_NAMES_URL].concat(GROWTH_WB.map(function (w) { return wbAllUrl_(w.code); }));
+  var resp = [];
+  try { resp = UrlFetchApp.fetchAll(urls.map(function (u) { return { url: u, muteHttpExceptions: true }; })); } catch (e) { resp = []; }
+  var textOf = function (i, tries) {
+    var r = resp[i];
+    var t = r && r.getResponseCode() === 200 ? r.getContentText().replace(/^﻿/, '') : '';
+    if (t.trim()) return t;
+    if (tries > 1) { try { return fetchText_(urls[i]); } catch (e) { return ''; } }
+    try { var r2 = UrlFetchApp.fetch(urls[i], { muteHttpExceptions: true }); return r2.getResponseCode() === 200 ? r2.getContentText().replace(/^﻿/, '') : ''; }
+    catch (e2) { return ''; }
+  };
+  var old = readGrowth_(), oldMeta = old.meta || {};
+  var keepOld = oldMeta.mode === 'REAL';
+  var byIso = {};
+  if (keepOld) old.list.forEach(function (x) { byIso[x.iso] = { name: x.name, imf: x.imf, wb: x.wb }; });
+  var get = function (iso) { return byIso[iso] = byIso[iso] || { name: '', imf: {}, wb: {} }; };
+  var problems = [];
+
+  // IMF growth: past years and forecasts (the file also holds regions such as SSQ or AFQ: kept only if named as a country below)
+  var imfN = 0, imfRaw = {};
+  try {
+    var t = textOf(0, 1); // one retry only: a slow IMF must not stall the whole job
+    if (!t) throw new Error('the IMF did not answer');
+    var j = JSON.parse(t);
+    var vals = j && j.values && j.values.NGDP_RPCH;
+    if (!vals) throw new Error('IMF answer not understood');
+    var years = growthYears_();
+    Object.keys(vals).forEach(function (iso) {
+      if (!isCountryCode_(iso)) return;
+      var s = {}, n = 0;
+      years.forEach(function (y) { var v = toNum_(vals[iso][y]); if (v !== null) { s[y] = v; n++; } });
+      if (n) imfRaw[iso] = s;
+    });
+  } catch (e) { problems.push('IMF growth: ' + e.message); }
+  // IMF names: the list of countries (regions are not in it)
+  var names = {};
+  try { var tn = textOf(1, 1); names = tn ? (JSON.parse(tn).countries || {}) : {}; } catch (e) { names = {}; }
+  var haveNames = Object.keys(names).length > 50;
+  var af0 = africaIsos_();
+  Object.keys(imfRaw).forEach(function (iso) {
+    if (haveNames ? !names[iso] : !(af0[iso] || WORLD_NAMES[iso])) return;
+    var x = get(iso);
+    x.imf = imfRaw[iso]; imfN++;
+    if (names[iso] && names[iso].label) x.name = names[iso].label;
+  });
+  if (!imfN && !problems.length) problems.push('IMF growth: no countries in the IMF answer');
+  // World Bank figures
+  var wbN = 0, wbFail = [];
+  GROWTH_WB.forEach(function (w, k) {
+    try {
+      var tw = textOf(2 + k, 1);
+      if (!tw) throw new Error('no answer');
+      var p = parseWorldBank_(tw);
+      Object.keys(p.byIso).forEach(function (iso) {
+        if (!isCountryCode_(iso)) return;
+        var s = p.byIso[iso], best = null;
+        Object.keys(s).forEach(function (y) { if (best === null || Number(y) > best) best = Number(y); });
+        if (best !== null && best >= thisYear_() - w.age) get(iso).wb[w.k] = { v: s[best], y: best };
+      });
+      wbN++;
+    } catch (e) { wbFail.push(w.name); }
+  });
+  if (wbFail.length) problems.push('World Bank (' + wbFail.join(', ') + '): no answer');
+
+  // names: African names from this workbook, then the IMF list, then the built-in list
+  var af = {};
+  COUNTRIES.forEach(function (c) { af[c[0]] = c[1]; });
+  Object.keys(byIso).forEach(function (iso) {
+    var x = byIso[iso];
+    if (af[iso]) x.name = af[iso];
+    else if (!x.name) x.name = WORLD_NAMES[iso] || iso;
+    if (!Object.keys(x.imf).length && !(x.wb.WBG && isNum_(x.wb.WBG.v))) delete byIso[iso]; // no growth figure at all
+  });
+  var ok = imfN > 0 || wbN > 0;
+  var meta = { mode: ok ? 'REAL' : (keepOld ? 'REAL' : 'FAILED'), when: ok ? nowText_() : (oldMeta.when || ''), imf: imfN || (keepOld ? oldMeta.imf : 0),
+    wb: wbN, msg: problems.join('; ').slice(0, 400) };
+  if (!ok && keepOld) meta.msg = 'Refresh failed, older figures kept: ' + meta.msg;
+  if (ok || !keepOld) writeGrowth_(byIso, meta); else setGrowthMeta_(meta);
+  problems.forEach(function (p) { jobError_(job, p); log_(job ? job.name : 'download', p); });
+  if (ok) log_(job ? job.name : 'download', 'Growth: IMF figures for ' + imfN + ' countries, ' + wbN + ' of ' + GROWTH_WB.length + ' World Bank figures.');
+}
+
+/** SAMPLE growth figures (invented) for the African countries and the countries of the target regions. */
+function writeSampleGrowth_() {
+  var isos = {};
+  COUNTRIES.forEach(function (c) { isos[c[0]] = c[1]; });
+  BENCH_REGIONS.forEach(function (r) { if (r.isos !== '*') r.isos.split(' ').forEach(function (i) { if (!isos[i]) isos[i] = WORLD_NAMES[i] || i; }); });
+  var byIso = {}, ly = thisYear_() - 1;
+  Object.keys(isos).forEach(function (iso) {
+    var rnd = rng_('growth|' + iso), base = -1 + rnd() * 9;
+    var x = { name: isos[iso], imf: {}, wb: {} };
+    growthYears_().forEach(function (y) { x.imf[y] = round_(base + (rnd() - 0.5) * (y > ly + 1 ? 1 : 5), 1); });
+    x.wb.WBG = { v: round_(x.imf[ly] + (rnd() - 0.5), 1), y: ly };
+    x.wb.POPG = { v: round_(0.2 + rnd() * 3.3, 1), y: ly };
+    x.wb.PCG = { v: round_(x.wb.WBG.v - x.wb.POPG.v, 1), y: ly };
+    x.wb.POP = { v: Math.round(Math.pow(10, 5.5 + rnd() * 3)), y: ly };
+    x.wb.FUEL = { v: round_(Math.pow(rnd(), 3) * 95, 1), y: ly - 1 };
+    x.wb.MET = { v: round_(Math.pow(rnd(), 3) * 80, 1), y: ly - 1 };
+    x.wb.INV = { v: round_(12 + rnd() * 25, 1), y: ly };
+    byIso[iso] = x;
+  });
+  writeGrowth_(byIso, { mode: 'SAMPLE', when: nowText_(), imf: Object.keys(byIso).length, wb: GROWTH_WB.length, msg: 'Invented practice numbers' });
+}
+
+// ---------- Measures, ranks and reasons ----------
+/** Growth over several years as an average per year (compounded). Needs every year. */
+function avgGrowth_(s, from, to) {
+  var f = 1;
+  for (var y = from; y <= to; y++) { if (!isNum_(s[y])) return null; f *= 1 + s[y] / 100; }
+  return (Math.pow(f, 1 / (to - from + 1)) - 1) * 100;
+}
+/** {v, years} of one measure for one country. */
+function growthValue_(row, mid) {
+  var Y = thisYear_(), g = row.imf;
+  switch (mid) {
+    case 'LAST': return { v: isNum_(g[Y - 1]) ? g[Y - 1] : null, years: String(Y - 1) };
+    case 'NOW': return { v: isNum_(g[Y]) ? g[Y] : null, years: String(Y) };
+    case 'NEXT': return { v: isNum_(g[Y + 1]) ? g[Y + 1] : null, years: String(Y + 1) };
+    case 'AVG5': return { v: avgGrowth_(g, Y - 5, Y - 1), years: (Y - 5) + '-' + (Y - 1) };
+    case 'FUT5': return { v: avgGrowth_(g, Y, Y + 4), years: Y + '-' + (Y + 4) };
+    case 'WB': return { v: row.wb.WBG ? row.wb.WBG.v : null, years: row.wb.WBG && row.wb.WBG.y ? String(row.wb.WBG.y) : '-' };
+  }
+  return { v: null, years: '' };
+}
+/** Countries with a value for the measure, fastest first, with their world and Africa rank. */
+function growthRanking_(G, mid) {
+  var list = G.list.map(function (row) { var x = growthValue_(row, mid); return { row: row, v: x.v, years: x.years }; })
+    .filter(function (z) { return isNum_(z.v); })
+    .sort(function (a, b) { return b.v - a.v; });
+  var ai = 0;
+  list.forEach(function (z, i) { z.rank = i + 1; if (z.row.africa) z.arank = ++ai; });
+  return { list: list, n: list.length, nAfrica: ai, byIso: list.reduce(function (m, z) { m[z.row.iso] = z; return m; }, {}) };
+}
+function pct_(v, d) { return isNum_(v) ? (v > 0 ? '+' : '') + v.toFixed(d === undefined ? 1 : d) + '%' : '-'; }
+function popText_(n) { return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + ' million' : Math.round(n / 1e3) + ' thousand'; }
+
+/** Why a country grows fast or slowly, from the data (up to three reasons). */
+function growthWhy_(row, v) {
+  var w = row.wb, Y = thisYear_(), g = row.imf, out = [];
+  var wv = function (k) { return w[k] && isNum_(w[k].v) ? w[k].v : null; };
+  var fuel = wv('FUEL'), met = wv('MET'), pop = wv('POP'), popg = wv('POPG'), pcg = wv('PCG'), inv = wv('INV');
+  // a bounce back after a fall
+  var fall = null;
+  [Y - 2, Y - 3].forEach(function (y) { if (isNum_(g[y]) && g[y] < -1 && (fall === null || g[y] < fall.v)) fall = { v: g[y], y: y }; });
+  if (isNum_(v) && v >= 4 && fall) out.push('bouncing back after the economy shrank ' + Math.abs(fall.v).toFixed(1) + '% in ' + fall.y + ' (war, drought or a crisis): a recovery, not yet a trend');
+  if (isNum_(v) && v < 0) out.push('the economy is shrinking: look for war, a political or debt crisis, drought, or falling oil or mine output');
+  if (isNum_(fuel) && fuel >= 50) out.push('oil and gas are ' + Math.round(fuel) + '% of its exports, so growth rises and falls with oil output and prices');
+  else if (isNum_(fuel) && fuel >= 25) out.push('oil and gas are ' + Math.round(fuel) + '% of its exports');
+  if (isNum_(met) && met >= 30) out.push('ores and metals are ' + Math.round(met) + '% of its exports, so growth follows new mines and metal prices');
+  if (isNum_(pop) && pop < 3e6 && isNum_(v) && Math.abs(v) >= 6) out.push('a small economy (' + popText_(pop) + ' people): one new mine, oil field or big project moves the figure a lot');
+  if (isNum_(pcg) && pcg < 0 && isNum_(v) && v > 0) out.push('income per person fell ' + Math.abs(pcg).toFixed(1) + '% because the population grows faster than the economy');
+  else if (isNum_(popg) && popg >= 2.5 && isNum_(pcg) && isNum_(v) && pcg < v / 2) out.push('the population grows ' + popg.toFixed(1) + '% a year, so income per person grew only ' + pcg.toFixed(1) + '%');
+  else if (isNum_(popg) && popg >= 2.5) out.push('the population grows ' + popg.toFixed(1) + '% a year: part of the growth is simply more people');
+  if (isNum_(inv) && inv >= 30) out.push(Math.round(inv) + '% of the economy is invested each year (roads, power, buildings, factories)');
+  if (!out.length) out.push('not mainly oil or metal ores (this data does not show gold, farm crops, tourism or other services: check what the country sells)');
+  var t = out.slice(0, 3).join('; ');
+  return t.charAt(0).toUpperCase() + t.slice(1) + '.';
+}
+
+// ---------- The page ----------
+function renderGrowth_() {
+  var sh = sh_(T.GROWTH);
+  var pv = pickerValues_(sh);
+  var m = growthMeasureByName_(pv[0]) || GROWTH_MEASURES[0];
+  var G = readGrowth_();
+  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  if (!G.list.length) {
+    C.text('No growth figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth and value ladder data only.', 'redtext');
+    C.flush(); setNow_(sh, 'no growth figures on the Growth_Data tab yet.', false); return;
+  }
+  var R = growthRanking_(G, m.id);
+  var Y = thisYear_();
+  var c = null;
+  G.list.forEach(function (x) { if (x.name === pv[1]) c = x; });
+  var meta = G.meta || {};
+  C.text('Ranked by: ' + m.name.toUpperCase() + ' (' + (m.id === 'WB' ? 'the newest year each country has' : (R.list[0] ? R.list[0].years : '')) + '). ' +
+    R.n + ' countries have a figure. Growth = how much more the whole economy produced than the year before, after inflation (real GDP growth).', 'h2', 120);
+  var src = (meta.mode === 'SAMPLE' ? 'SAMPLE: invented practice numbers. ' : '') + 'Sources: IMF World Economic Outlook (past years, estimates and forecasts) and World Bank (newest figures and the facts behind "Why")' +
+    (meta.when ? ', downloaded ' + meta.when : '') + '.' + (meta.msg && meta.mode !== 'SAMPLE' ? ' Problems: ' + meta.msg : '');
+  C.text(src, meta.mode === 'SAMPLE' ? 'redtext' : 'note', 140);
+
+  // the chosen country in one sentence
+  if (c) {
+    var z = R.byIso[c.iso];
+    var now = growthValue_(c, 'NOW'), next = growthValue_(c, 'NEXT');
+    C.text(c.name.toUpperCase() + ': ' + (z ? pct_(z.v) + ' (' + m.short + ', ' + z.years + '), rank ' + z.rank + ' of ' + R.n + ' in the world' +
+      (c.africa ? ' and ' + z.arank + ' of ' + R.nAfrica + ' in Africa' : '') : 'no figure for ' + m.short) +
+      '. IMF: ' + pct_(now.v) + ' in ' + Y + ', ' + pct_(next.v) + ' in ' + (Y + 1) + '. Why: ' + growthWhy_(c, z ? z.v : growthValue_(c, 'LAST').v), 'big', 120);
+  }
+
+  // ---- A. World top 20 ----
+  C.blank();
+  C.text('A. THE 20 FASTEST-GROWING ECONOMIES IN THE WORLD (' + m.short + '; African countries in green)', 'h2');
+  var h = C.line(['Country', 'World rank', 'In Africa', 'Growth', 'Year(s)', 'Growth per person (World Bank)', 'Why (from the data)']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 7, 1, L.WIDTH - 6); C.height(h, 34);
+  var growthRow = function (z) {
+    var pcg = z.row.wb.PCG;
+    var r = C.line([z.row.name, z.rank, z.row.africa ? 'Yes' : '', round_(z.v, 1), z.years, pcg ? pct_(pcg.v) + ' (' + pcg.y + ')' : '-', growthWhy_(z.row, z.v)]);
+    C.merge(r, 7, 1, L.WIDTH - 6); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34); C.fmt('dec1', r, 4); C.fmt('text', r, 5);
+    if (z.row.africa) C.style('green', r, 1, 1, 3);
+    if (c && z.row.iso === c.iso) C.style('amber', r, 1, 1, 6);
+    if (z.v < 0) C.style('red', r, 4);
+    return r;
+  };
+  R.list.slice(0, 20).forEach(growthRow);
+  var top10 = R.list.slice(0, 10).filter(function (z) { return z.row.africa; }).length, top20 = R.list.slice(0, 20).filter(function (z) { return z.row.africa; }).length;
+  C.text(top20 + ' of the 20 fastest-growing economies are African (' + top10 + ' of the top 10). Africa has 54 of the world\'s ' + R.n + ' countries with a figure, about ' +
+    Math.round(5400 / Math.max(R.n, 1)) + '%. A fast-growing economy is a market that gets bigger every year, but check the "why": oil, a mine or a bounce back after war can stop as fast as it started.', 'note', 120);
+
+  // ---- B. All African countries ----
+  C.blank();
+  C.text('B. ALL AFRICAN COUNTRIES (sorted by ' + m.short + ')', 'h2');
+  h = C.line(['Country', 'Africa rank', 'World rank', 'Last year (' + (Y - 1) + ')', 'This year (' + Y + ', estimate)', 'Next year (' + (Y + 1) + ', forecast)',
+    'Average ' + (Y - 5) + '-' + (Y - 1), 'Average ' + Y + '-' + (Y + 4) + ' (forecast)', 'World Bank, newest year', 'Growth per person (World Bank)', 'Population growth', 'Why (from the data)']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 12, 1, 3); C.height(h, 62);
+  var af = G.list.filter(function (x) { return x.africa; });
+  af.sort(function (a, b) {
+    var za = R.byIso[a.iso], zb = R.byIso[b.iso];
+    return (za ? za.rank : 9999) - (zb ? zb.rank : 9999) || (a.name < b.name ? -1 : 1);
+  });
+  af.forEach(function (x) {
+    var z = R.byIso[x.iso], w = x.wb;
+    var vals = ['LAST', 'NOW', 'NEXT', 'AVG5', 'FUT5'].map(function (k) { var g = growthValue_(x, k).v; return isNum_(g) ? round_(g, 1) : '-'; });
+    var r = C.line([x.name, z ? z.arank : '-', z ? z.rank + ' of ' + R.n : '-'].concat(vals).concat([
+      w.WBG ? round_(w.WBG.v, 1) + '% (' + w.WBG.y + ')' : '-', w.PCG ? pct_(w.PCG.v) : '-', w.POPG ? w.POPG.v.toFixed(1) + '%' : '-',
+      growthWhy_(x, z ? z.v : growthValue_(x, 'LAST').v)]));
+    C.merge(r, 12, 1, 3); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 48); C.fmt('dec1', r, 4, 1, 5);
+    vals.forEach(function (g, k) { if (isNum_(g)) C.style(g < 0 ? 'red' : (g >= 6 ? 'green' : 'grey'), r, 4 + k); });
+    if (c && x.iso === c.iso) C.style('amber', r, 1);
+  });
+  C.text('Green = 6% or more a year (the economy doubles in about 12 years), red = shrinking. The IMF figure for this year is an estimate and next year is a forecast: the IMF updates them every April and October.', 'note', 120);
+
+  // ---- C. Medians ----
+  C.blank();
+  C.text('C. THE MIDDLE COUNTRY OF EACH REGION (median growth)', 'h2');
+  h = C.line(['Region', 'Countries', 'Last year (' + (Y - 1) + ')', 'This year (' + Y + ')', 'Next year (' + (Y + 1) + ')', 'Average ' + (Y - 5) + '-' + (Y - 1), 'Average ' + Y + '-' + (Y + 4), 'World Bank, newest year']);
+  C.style('head', h, 1, 1, L.WIDTH); C.height(h, 48);
+  var groups = [{ name: 'Africa (54 countries)', test: function (x) { return x.africa; } }].concat(BENCH_REGIONS.map(function (reg) {
+    var set = reg.isos === '*' ? null : reg.isos.split(' ');
+    return { name: reg.name, test: function (x) { return !set || set.indexOf(x.iso) >= 0; } };
+  }));
+  groups.forEach(function (gr) {
+    var rows = G.list.filter(gr.test);
+    var meds = ['LAST', 'NOW', 'NEXT', 'AVG5', 'FUT5', 'WB'].map(function (k) { var md = median_(rows.map(function (x) { return growthValue_(x, k).v; })); return isNum_(md) ? round_(md, 1) : '-'; });
+    var r = C.line([gr.name, rows.length].concat(meds));
+    C.fmt('dec1', r, 3, 1, 6); C.style('bold', r, 1);
+    if (gr.name === 'Africa (54 countries)') C.style('green', r, 1, 1, 8);
+  });
+  C.text('Fast growth from a low level is normal: a poor country can grow faster by catching up (more roads, power, phones and schooling). What matters for a business is that growth lasts and reaches ordinary families (see "growth per person").', 'note', 120);
+
+  // ---- D. Slowest ----
+  C.blank();
+  C.text('D. THE 10 SLOWEST ECONOMIES IN THE WORLD (' + m.short + ')', 'h2');
+  h = C.line(['Country', 'World rank', 'In Africa', 'Growth', 'Year(s)', 'Growth per person (World Bank)', 'Why (from the data)']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 7, 1, L.WIDTH - 6); C.height(h, 34);
+  R.list.slice(-10).reverse().forEach(growthRow);
+
+  // ---- E. How to read it ----
+  C.blank();
+  C.text('E. HOW TO READ "WHY"', 'h2');
+  ['Each reason comes from World Bank figures for that country, not from news: oil and gas or metals as a share of exports, population size and growth, investment as a share of the economy, and a fall in the two years before (a bounce back).',
+    'Oil, gas and mines: growth can be very fast when a new field or mine opens (Guyana, Libya) and can turn negative when output or prices fall. It often creates few jobs.',
+    'Population: when the population grows 3% a year, an economy growing 4% gives each person only about 1% more. Growth per person is closer to what families feel.',
+    'Investment: countries that invest 30% or more of their economy each year (roads, power, factories) usually keep growing longer.',
+    'Use the scores (Country_Profile, Business_Ranking) for the business case: growth here is background and does not change any score.'
+  ].forEach(function (t) { C.text(t, null, 150); });
+  C.flush();
+
+  // chart data: the top 20
+  var cd = [['Country', 'Growth % (' + m.short + ')']];
+  R.list.slice(0, 20).forEach(function (z) { cd.push([z.row.name, round_(z.v, 1)]); });
+  while (cd.length < 21) cd.push(['', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, cd.length, 2).setValues(cd).setFontColor('#999999');
+  setChartTitle_(sh, 0, 'Fastest-growing economies: ' + m.short);
+  setNow_(sh, 'ranked by ' + m.short + '. ' + top20 + ' of the world\'s 20 fastest-growing economies are African.' +
+    (c ? ' ' + c.name + ': ' + (R.byIso[c.iso] ? 'rank ' + R.byIso[c.iso].rank + ' of ' + R.n + '.' : 'no figure for this measure.') : '') + ' Chart to the right of the page.');
+}
+
+/** Two lines for the Country_Profile. */
+function renderProfileGrowth_(C, c) {
+  var G = readGrowth_();
+  var x = G.byIso[c.iso];
+  C.text('D3. HOW FAST THE ECONOMY GROWS (IMF and World Bank; see Growth_Ranking)', 'h2');
+  if (!x) { C.text(G.list.length ? 'No growth figures for ' + c.name + '.' : 'Growth figures appear after menu > 2. Download real data.', 'note'); return; }
+  var Y = thisYear_(), R = growthRanking_(G, 'LAST'), z = R.byIso[c.iso];
+  C.text(c.name + ' grew ' + pct_(growthValue_(x, 'LAST').v) + ' in ' + (Y - 1) + (z ? ' (rank ' + z.rank + ' of ' + R.n + ' in the world, ' + z.arank + ' of ' + R.nAfrica + ' in Africa)' : '') +
+    '; average ' + pct_(growthValue_(x, 'AVG5').v) + ' a year over 5 years. IMF: ' + pct_(growthValue_(x, 'NOW').v) + ' in ' + Y + ', ' + pct_(growthValue_(x, 'NEXT').v) + ' in ' + (Y + 1) +
+    (x.wb.PCG ? '. Growth per person: ' + pct_(x.wb.PCG.v) + ' (' + x.wb.PCG.y + ')' : '') + '.', null, 140);
+  C.text('Why: ' + growthWhy_(x, growthValue_(x, 'LAST').v) + (G.meta && G.meta.mode === 'SAMPLE' ? ' (SAMPLE: invented practice numbers)' : ''), null, 140);
+}
+// =====================================================================================
+// VALUE LADDER: what a country earns by selling a raw material, and what the same goods are worth once
+// processed. Each product is a ladder of HS codes from raw (bottom) to finished (top). UN Comtrade exports of
+// every country in the world give the world price per kg of each step and Africa's share of each step.
+// Context only: the ladders do not change the scores.
+// =====================================================================================
+
+// steps: codes (HS), stage, sp = SAMPLE world price US$ per kg, sw = SAMPLE world exports US$ billion, biz = the business at that step.
+// up: the first processing step, with how many kg of it 1 kg of the raw step makes (used for "value lost one step up").
+// grade: true for ores (for the text). For every product, raw that sells below the world price per kg is taken as lower grade, so the yield is lowered in proportion.
+// producers: SAMPLE raw exports in thousand tonnes ("ISO3 kt ...").
+var LADDERS = [
+  { id: 'COCOA', name: 'Cocoa', producers: 'CIV 1800 GHA 600 CMR 280 NGA 300 TGO 40',
+    up: { to: 1, yield: 0.8, text: '1 kg of cocoa beans makes about 0.8 kg of cocoa paste (ICCO conversion factor 1.25)' },
+    note: 'Chocolate also contains sugar, milk and a brand: compare one step at a time instead of claiming the whole chocolate price.',
+    steps: [
+      { codes: ['1801'], name: 'Cocoa beans', stage: 'Raw', sp: 4.0, sw: 14 },
+      { codes: ['1803'], name: 'Cocoa paste (liquor)', stage: 'Half-made', sp: 6.0, sw: 4, biz: 'Cocoa grinding: beans into paste, butter and powder, near the farms or the port' },
+      { codes: ['1804'], name: 'Cocoa butter', stage: 'Half-made', sp: 8.0, sw: 6, biz: 'Pressing cocoa paste into butter (sold to chocolate and cosmetics makers)' },
+      { codes: ['1805'], name: 'Cocoa powder', stage: 'Half-made', sp: 4.5, sw: 3, biz: 'Cocoa powder and cocoa drinks for local shops' },
+      { codes: ['1806'], name: 'Chocolate and cocoa foods', stage: 'Finished', sp: 7.0, sw: 38, biz: 'Chocolate, spreads and cocoa drinks for African shops (import duty protects a local maker)' }] },
+  { id: 'COFFEE', name: 'Coffee', producers: 'ETH 300 UGA 400 CIV 70 KEN 45 TZA 70',
+    up: { to: 1, yield: 0.84, text: '1 kg of green coffee makes about 0.84 kg of roasted coffee (ICO conversion factor 1.19)' },
+    note: 'Roasted coffee goes stale within months, so most roasting happens near the drinker. Exporting roasted or instant coffee needs strong brands and packaging.',
+    steps: [
+      { codes: ['090111'], name: 'Green coffee beans', stage: 'Raw', sp: 4.5, sw: 32 },
+      { codes: ['090121'], name: 'Roasted coffee', stage: 'Half-made', sp: 12, sw: 16, biz: 'Coffee roasting and packing for hotels, supermarkets and export' },
+      { codes: ['210111'], name: 'Instant coffee (extracts)', stage: 'Finished', sp: 14, sw: 8, biz: 'Instant coffee in sachets for African shops' }] },
+  { id: 'TEA', name: 'Tea', producers: 'KEN 500 UGA 60 MWI 40 RWA 35 TZA 25',
+    up: { to: 1, yield: 1, text: 'the same tea, blended and packed in boxes or tea bags' },
+    note: 'Most African tea is sold in bulk at auction (Mombasa) and packed under foreign brands abroad.',
+    steps: [
+      { codes: ['090240'], name: 'Black tea in bulk (over 3 kg)', stage: 'Raw', sp: 2.8, sw: 4 },
+      { codes: ['090230'], name: 'Black tea in packets (up to 3 kg)', stage: 'Finished', sp: 6, sw: 2.5, biz: 'Tea blending and packing (tea bags, local brands) for Africa and the Middle East' }] },
+  { id: 'CASHEW', name: 'Cashew nuts', producers: 'CIV 900 GHA 200 TZA 250 NGA 250 BEN 200 GNB 200',
+    up: { to: 1, yield: 0.25, text: '1 kg of raw cashew nuts gives about 0.25 kg of kernels' },
+    note: 'Most African raw cashew nuts are shelled in Viet Nam and India. Shelling is a job-rich business (much hand work).',
+    steps: [
+      { codes: ['080131'], name: 'Raw cashew nuts (in shell)', stage: 'Raw', sp: 1.1, sw: 3 },
+      { codes: ['080132'], name: 'Cashew kernels (shelled)', stage: 'Finished', sp: 6.5, sw: 5, biz: 'Cashew shelling and roasting (and cashew-shell oil from the waste)' }] },
+  { id: 'COTTON', name: 'Cotton', producers: 'BEN 300 BFA 200 MLI 250 CIV 250 CMR 150 TCD 100 EGY 100 TZA 80',
+    up: { to: 1, yield: 0.85, text: '1 kg of cotton fibre makes about 0.85 kg of yarn' },
+    note: 'Africa also imports large amounts of used clothes and cheap new garments: see the textile recycling business.',
+    steps: [
+      { codes: ['5201'], name: 'Raw cotton fibre (lint)', stage: 'Raw', sp: 1.8, sw: 18 },
+      { codes: ['5205'], name: 'Cotton yarn', stage: 'Half-made', sp: 3.2, sw: 12, biz: 'Spinning mills (cotton into yarn) near the cotton belt' },
+      { codes: ['5208'], name: 'Woven cotton fabric', stage: 'Half-made', sp: 6, sw: 10, biz: 'Weaving and printing cloth (wax prints, uniforms)' },
+      { codes: ['6109'], name: 'T-shirts and vests', stage: 'Finished', sp: 20, sw: 45, biz: 'Garment making for schools, uniforms, local brands and export (AGOA, EU duty-free access)' }] },
+  { id: 'SESAME', name: 'Sesame', producers: 'SDN 400 NGA 300 TZA 200 ETH 150 BFA 150',
+    up: { to: 1, yield: 0.45, text: '1 kg of sesame seed gives about 0.45 kg of oil (the press cake left over is also sold, and is not counted here)' },
+    note: 'Japan, China and Korea buy most of the seed and press or roast it themselves.',
+    steps: [
+      { codes: ['120740'], name: 'Sesame seed', stage: 'Raw', sp: 1.6, sw: 3.5 },
+      { codes: ['151550'], name: 'Sesame oil', stage: 'Finished', sp: 5, sw: 0.6, biz: 'Sesame cleaning, hulling and pressing (oil and tahini)' }] },
+  { id: 'LEATHER', name: 'Hides and leather', producers: 'ETH 20 NGA 30 KEN 25 SDN 15 TZA 10',
+    note: 'No weight conversion is used (a wet raw hide loses most of its weight when tanned): compare the price per kg and Africa\'s share at each step.',
+    steps: [
+      { codes: ['4101'], name: 'Raw cattle hides', stage: 'Raw', sp: 0.7, sw: 2 },
+      { codes: ['4104'], name: 'Tanned cattle leather (wet blue)', stage: 'Half-made', sp: 3, sw: 4, biz: 'Tanneries (with water treatment: tanning pollutes)' },
+      { codes: ['4107'], name: 'Finished leather', stage: 'Half-made', sp: 12, sw: 8, biz: 'Leather finishing for shoe and bag makers' },
+      { codes: ['6403'], name: 'Leather shoes', stage: 'Finished', sp: 40, sw: 30, biz: 'Shoe and bag making (school shoes, safety boots, export)' }] },
+  { id: 'TIMBER', name: 'Timber and wood', producers: 'GAB 500 CMR 800 COG 1000 MOZ 300 GNQ 300 CAF 200',
+    up: { to: 1, yield: 0.45, text: '1 kg of logs gives about 0.45 kg of sawn wood (the rest is offcuts and sawdust)' },
+    note: 'Several countries (Gabon since 2010) ban the export of logs to keep the sawing at home. Check that wood comes from legal, certified forests.',
+    steps: [
+      { codes: ['4403'], name: 'Logs (rough wood)', stage: 'Raw', sp: 0.25, sw: 18 },
+      { codes: ['4407'], name: 'Sawn wood (planks and beams)', stage: 'Half-made', sp: 0.55, sw: 35, biz: 'Sawmills and wood drying (kilns)' },
+      { codes: ['4412'], name: 'Plywood', stage: 'Half-made', sp: 0.8, sw: 12, biz: 'Plywood and board factories for building' },
+      { codes: ['940360'], name: 'Wooden furniture', stage: 'Finished', sp: 3, sw: 25, biz: 'Furniture making for homes, schools, offices and hotels' }] },
+  { id: 'RUBBER', name: 'Natural rubber', producers: 'CIV 1200 LBR 80 NGA 60 GHA 60 CMR 50',
+    note: 'A car tyre is only about a quarter natural rubber (with steel, carbon black and chemicals), so no weight conversion is used: compare the price per kg and Africa\'s share.',
+    steps: [
+      { codes: ['4001'], name: 'Natural rubber', stage: 'Raw', sp: 1.6, sw: 15 },
+      { codes: ['4015'], name: 'Rubber gloves and clothing', stage: 'Finished', sp: 4, sw: 12, biz: 'Medical and household rubber gloves (from latex)' },
+      { codes: ['4011'], name: 'New tyres', stage: 'Finished', sp: 4, sw: 80, biz: 'Tyre retreading first; a tyre factory needs a big regional market' }] },
+  { id: 'OIL', name: 'Crude oil', producers: 'NGA 70000 AGO 55000 LBY 50000 DZA 25000 COG 13000 GAB 9000 EGY 10000 TCD 6000',
+    up: { to: 1, yield: 0.9, text: '1 kg of crude oil gives about 0.9 kg of petrol, diesel and other fuels' },
+    note: 'Many oil exporters (Nigeria for years) import their petrol and diesel. Refineries are very expensive; a refinery margin is a few dollars a barrel.',
+    steps: [
+      { codes: ['2709'], name: 'Crude oil', stage: 'Raw', sp: 0.55, sw: 1200 },
+      { codes: ['2710'], name: 'Petrol, diesel and other fuels', stage: 'Finished', sp: 0.8, sw: 900, biz: 'Refining, and fuel storage and distribution' }] },
+  { id: 'ALU', name: 'Bauxite and aluminium', grade: true, producers: 'GIN 110000 GHA 1200 SLE 1000',
+    up: { to: 1, yield: 0.4, text: 'about 2.5 kg of bauxite make 1 kg of alumina' },
+    note: 'Turning alumina into aluminium needs huge amounts of cheap, steady electricity (hydropower).',
+    steps: [
+      { codes: ['2606'], name: 'Bauxite (aluminium ore)', stage: 'Raw', sp: 0.05, sw: 5 },
+      { codes: ['281820'], name: 'Alumina', stage: 'Half-made', sp: 0.4, sw: 15, biz: 'An alumina refinery next to the bauxite mines' },
+      { codes: ['7601'], name: 'Aluminium metal', stage: 'Half-made', sp: 2.4, sw: 60, biz: 'An aluminium smelter (where power is cheap)' },
+      { codes: ['7606'], name: 'Aluminium sheets', stage: 'Finished', sp: 3.8, sw: 35, biz: 'Rolling mills: roofing sheets, cans, pots' }] },
+  { id: 'COPPER', name: 'Copper', grade: true, producers: 'COD 1500 ZMB 600',
+    up: { to: 1, yield: 0.27, text: 'copper ore concentrate is about a quarter copper: about 3.7 kg make 1 kg of refined copper' },
+    note: 'The Copperbelt (DR Congo, Zambia) already refines much of its copper; the next steps are wire and cable.',
+    steps: [
+      { codes: ['2603'], name: 'Copper ore and concentrate', stage: 'Raw', sp: 2.5, sw: 80 },
+      { codes: ['7403'], name: 'Refined copper', stage: 'Half-made', sp: 8.5, sw: 110, biz: 'Copper smelting and refining' },
+      { codes: ['7408'], name: 'Copper wire', stage: 'Half-made', sp: 9.5, sw: 25, biz: 'Wire drawing' },
+      { codes: ['8544'], name: 'Electric cables', stage: 'Finished', sp: 15, sw: 110, biz: 'Cable making for power grids, solar and buildings' }] },
+  { id: 'COBALT', name: 'Cobalt', grade: true, producers: 'COD 400 ZMB 5 MAR 5 MDG 10',
+    up: { to: 1, yield: 0.3, text: 'cobalt hydroxide from the mines holds about 30% cobalt' },
+    note: 'DR Congo mines about three quarters of the world\'s cobalt; most is refined in China. Batteries also need lithium, nickel and graphite.',
+    steps: [
+      { codes: ['2605', '282200'], name: 'Cobalt ore and hydroxide', stage: 'Raw', sp: 12, sw: 4 },
+      { codes: ['8105'], name: 'Cobalt metal', stage: 'Half-made', sp: 35, sw: 4, biz: 'Cobalt refining' },
+      { codes: ['850760'], name: 'Lithium-ion batteries', stage: 'Finished', sp: 25, sw: 100, biz: 'Battery assembly (packs for solar, motorbikes and buses)' }] },
+  { id: 'IRON', name: 'Iron ore and steel', grade: true, producers: 'ZAF 65000 MRT 13000 SLE 6000 LBR 5000',
+    up: { to: 1, yield: 0.6, text: 'about 1.6 kg of iron ore make 1 kg of iron and steel' },
+    note: 'Africa imports much of its steel (rods, sheets, pipes) while exporting ore.',
+    steps: [
+      { codes: ['2601'], name: 'Iron ore', stage: 'Raw', sp: 0.11, sw: 150 },
+      { codes: ['7207'], name: 'Semi-finished steel (billets)', stage: 'Half-made', sp: 0.55, sw: 40, biz: 'Steel making (often from scrap with electric furnaces)' },
+      { codes: ['7208'], name: 'Flat-rolled steel', stage: 'Finished', sp: 0.7, sw: 60, biz: 'Rolling mills: roofing sheets, rods for building' }] },
+  { id: 'MANG', name: 'Manganese', grade: true, producers: 'ZAF 20000 GAB 7000 GHA 4000 CIV 1000',
+    up: { to: 1, yield: 0.4, text: 'about 2.5 kg of manganese ore make 1 kg of ferro-manganese (less with low-grade ore)' },
+    note: 'Ferro-manganese goes into every tonne of steel. Smelting needs a lot of electricity.',
+    steps: [
+      { codes: ['2602'], name: 'Manganese ore', stage: 'Raw', sp: 0.2, sw: 7 },
+      { codes: ['720211', '720219', '720230'], name: 'Ferro-manganese and silico-manganese', stage: 'Finished', sp: 1.1, sw: 9, biz: 'Ferro-alloy smelting' }] }
+];
+var ALL_PRODUCTS = 'All products';
+var LADDER_YEARS_BACK = [2, 3];   // years downloaded: last year minus 1 and minus 2 (most countries have reported them)
+var LADDER_CODES_PER_CALL = 3;    // the free preview returns at most 500 rows (about 150 countries per code)
+var LADDER_CALLS_PER_STEP = 3;
+var LADDER_TOP = 5;               // top exporters kept per code and year
+var LADDER_MIRROR_CODES = 6;      // codes per call when asking buyers (few rows: only the countries that do not report)
+var LADDER_COLS = ['Ladder ID', 'Product', 'Step', 'HS code', 'Year', 'Who', 'Country', 'Exports (US$)', 'Tonnes', 'US$ per kg', 'World rank', 'Share of world %', 'Countries reporting', 'Downloaded', 'Source'];
+var MIRROR_SOURCE = 'buyers';      // Source column: reported by the exporter (empty) or by the countries that bought (buyers)
+
+function ladderById_(id) { for (var i = 0; i < LADDERS.length; i++) if (LADDERS[i].id === id || LADDERS[i].name === id) return LADDERS[i]; return null; }
+function ladderCodes_() { var out = []; LADDERS.forEach(function (l) { l.steps.forEach(function (s) { s.codes.forEach(function (c) { out.push(c); }); }); }); return out; }
+function ladderYears_() { return LADDER_YEARS_BACK.map(function (k) { return thisYear_() - k; }); }
+function ladderMeta_() { try { return JSON.parse(props_().getProperty('LADDER_META') || 'null'); } catch (e) { return null; } }
+function setLadderMeta_(m) { props_().setProperty('LADDER_META', JSON.stringify(m)); }
+function codeInfo_(code) {
+  var out = null;
+  LADDERS.forEach(function (l) { l.steps.forEach(function (s, i) { if (s.codes.indexOf(code) >= 0) out = { l: l, s: s, i: i }; }); });
+  return out;
+}
+
+/** The download in background steps: each step asks UN Comtrade for a few product codes for one year. */
+function ladderSteps_() {
+  var codes = ladderCodes_(), per = LADDER_CODES_PER_CALL * LADDER_CALLS_PER_STEP, steps = [];
+  var mper = LADDER_MIRROR_CODES * LADDER_CALLS_PER_STEP;
+  ladderYears_().forEach(function (y) {
+    for (var k = 0; k * per < codes.length; k++) steps.push({ fn: 'stepLadder', arg: { year: y, part: k } });
+    // then the African countries that reported nothing that year: what their buyers reported importing from them
+    for (var m = 0; m * mper < codes.length; m++) steps.push({ fn: 'stepLadder', arg: { year: y, part: m, mirror: 1 } });
+  });
+  return steps;
+}
+/** The product codes of one download step (kept short in the saved job: only the part number is stored). */
+function ladderPart_(arg) {
+  if (arg.codes) return arg.codes;
+  var per = (arg.mirror ? LADDER_MIRROR_CODES : LADDER_CODES_PER_CALL) * LADDER_CALLS_PER_STEP;
+  return ladderCodes_().slice(arg.part * per, (arg.part + 1) * per);
+}
+
+function ladderUrl_(year, codes, key) {
+  var base = key ? 'https://comtradeapi.un.org/data/v1/get/C/A/HS' : 'https://comtradeapi.un.org/public/v1/preview/C/A/HS';
+  return base + '?period=' + year + '&partnerCode=0&partner2Code=0&cmdCode=' + codes.join(',') + '&flowCode=X&customsCode=C00&motCode=0&includeDesc=true';
+}
+
+/** Imports from some African countries (partners), as every buying country reported them. */
+function ladderMirrorUrl_(year, codes, partners, key) {
+  var base = key ? 'https://comtradeapi.un.org/data/v1/get/C/A/HS' : 'https://comtradeapi.un.org/public/v1/preview/C/A/HS';
+  return base + '?period=' + year + '&partnerCode=' + partners.join(',') + '&partner2Code=0&cmdCode=' + codes.join(',') + '&flowCode=M&customsCode=C00&motCode=0&includeDesc=true';
+}
+/** The African countries (Comtrade codes, in COUNTRIES order) with no export figure of their own for a year. */
+function ladderMissing_(rows, year) {
+  var have = {};
+  rows.forEach(function (r) { if (r[4] === year && r[14] !== MIRROR_SOURCE && r[5] !== 'WORLD' && r[5] !== 'TOP' && toNum_(r[7]) > 0) have[r[5]] = true; });
+  return COUNTRIES.filter(function (c) { return !have[c[0]]; }).map(function (c) { return c[2]; });
+}
+
+/** Exports of every reporting country for some codes and one year. Splits the list when the 500-row limit is hit. */
+function fetchLadderRows_(year, codes, S, partners) {
+  var limit = S.COMTRADE_KEY ? 100000 : 500;
+  var headers = S.COMTRADE_KEY ? { 'Ocp-Apim-Subscription-Key': S.COMTRADE_KEY } : {};
+  var queue = [], rows = [], cut = [], per = partners ? LADDER_MIRROR_CODES : LADDER_CODES_PER_CALL;
+  for (var k = 0; k < codes.length; k += per) queue.push(codes.slice(k, k + per));
+  while (queue.length) {
+    var list = queue.shift();
+    var j = JSON.parse(fetchText_(partners ? ladderMirrorUrl_(year, list, partners, S.COMTRADE_KEY) : ladderUrl_(year, list, S.COMTRADE_KEY), headers));
+    Utilities.sleep(1200); // the free preview service allows about one call per second
+    if (!j || !Array.isArray(j.data)) throw new Error('UN Comtrade answer not understood: ' + String(j && (j.error || j.message) || '').slice(0, 150));
+    if (j.data.length >= limit && list.length > 1) {
+      var h = Math.ceil(list.length / 2);
+      queue.unshift(list.slice(h)); queue.unshift(list.slice(0, h));
+      continue;
+    }
+    if (j.data.length >= limit) cut.push(list[0]);
+    rows = rows.concat(j.data);
+  }
+  return { rows: rows, cut: cut };
+}
+
+/** Rows for the Ladder_Data tab from the answer: per code a WORLD total, the top exporters and every African exporter. */
+function ladderTableRows_(year, codes, rows) {
+  var isoByCt = {};
+  COUNTRIES.forEach(function (c) { isoByCt[Number(c[2])] = c; });
+  var by = {};
+  rows.forEach(function (r) {
+    if (r.flowCode && r.flowCode !== 'X') return;
+    if (Number(r.partnerCode) !== 0) return;
+    if (r.partner2Code !== undefined && Number(r.partner2Code) !== 0) return;
+    if (r.motCode !== undefined && Number(r.motCode) !== 0) return;
+    if (r.customsCode && r.customsCode !== 'C00') return;
+    var code = String(r.cmdCode);
+    if (codes.indexOf(code) < 0) return;
+    var rep = Number(r.reporterCode);
+    if (rep === 97 || rep === 0) return; // a group (European Union), not a country
+    var v = Number(r.primaryValue || 0), t = Number(r.netWgt || 0) / 1000;
+    if (!(v > 0)) return;
+    var b = by[code] = by[code] || { list: [] };
+    b.list.push({ rep: rep, iso: r.reporterISO || '', name: r.reporterDesc || ('code ' + rep), v: v, t: t > 0 ? t : 0 });
+  });
+  var out = [], when = nowText_();
+  codes.forEach(function (code) {
+    var b = by[code], info = codeInfo_(code);
+    if (!b || !info) return;
+    var list = b.list.sort(function (x, y) { return y.v - x.v; });
+    var wv = 0, wt = 0, wtv = 0;
+    list.forEach(function (x) { wv += x.v; if (x.t > 0) { wt += x.t; wtv += x.v; } });
+    var base = [info.l.id, info.s.name, info.s.stage, code, year];
+    out.push(base.concat(['WORLD', 'All countries', round_(wv, 0), wt > 0 ? round_(wt, 1) : '', ladderKg_(wtv, wt), '', 100, list.length, when, '']));
+    list.forEach(function (x, i) {
+      var c = isoByCt[x.rep];
+      var row = function (who, name) { return base.concat([who, name, round_(x.v, 0), x.t > 0 ? round_(x.t, 1) : '', ladderKg_(x.v, x.t), i + 1, round_(100 * x.v / wv, 2), '', when, '']); };
+      if (i < LADDER_TOP) out.push(row('TOP', c ? c[1] : x.name));
+      if (c) out.push(row(c[0], c[1]));
+    });
+  });
+  return out;
+}
+
+/** Adds what buyers reported importing from the countries that did not report (mirror figures) to the rows of
+ *  each code and year: an African row per country, a bigger WORLD total, and new ranks, shares and top exporters. */
+function mergeMirror_(old, year, codes, rows) {
+  old = unmergeMirror_(old, year, codes);
+  var isoByCt = {};
+  COUNTRIES.forEach(function (c) { isoByCt[Number(c[2])] = c; });
+  var by = {}, wp0 = {};
+  old.forEach(function (r) { if (r[4] === year && r[5] === 'WORLD' && toNum_(r[9]) > 0) wp0[r[3]] = toNum_(r[9]); });
+  rows.forEach(function (r) {
+    if (r.flowCode && r.flowCode !== 'M') return;
+    if (r.partner2Code !== undefined && Number(r.partner2Code) !== 0) return;
+    if (r.motCode !== undefined && Number(r.motCode) !== 0) return;
+    if (r.customsCode && r.customsCode !== 'C00') return;
+    var rep = Number(r.reporterCode), c = isoByCt[Number(r.partnerCode)], code = String(r.cmdCode);
+    if (!c || rep === 97 || rep === 0 || codes.indexOf(code) < 0) return;
+    if (isoByCt[rep] && isoByCt[rep][0] === c[0]) return;
+    var v = Number(r.primaryValue || 0), t = Number(r.netWgt || 0) / 1000;
+    if (!(v > 0)) return;
+    var x = (by[code] = by[code] || {})[c[0]] = by[code][c[0]] || { c: c, v: 0, t: 0, tv: 0, n: 0, parts: [] };
+    x.v += v; x.n++;
+    if (t > 0) x.parts.push({ v: v, t: t, p: v / (t * 1000), ok: r.trusted });
+  });
+  // a buyer's weight that gives a price more than 3 times above or below the usual price is taken as wrong: the value
+  // is kept, the weight is not. Usual = the middle price of the buyers (3 or more), else the world exporters' price.
+  Object.keys(by).forEach(function (code) {
+    Object.keys(by[code]).forEach(function (k) {
+      var x = by[code][k], ps = x.parts.map(function (q) { return q.p; }).sort(function (a, b) { return a - b; });
+      var mid = ps.length >= 3 ? ps[Math.floor(ps.length / 2)] : wp0[code];
+      x.parts.forEach(function (q) { if (q.ok || !mid || (q.p <= 3 * mid && q.p >= mid / 3)) { x.t += q.t; x.tv += q.v; } });
+      delete x.parts;
+    });
+  });
+  var out = old.filter(function (r) { return !(r[4] === year && codes.indexOf(r[3]) >= 0); });
+  var when = nowText_(), added = 0;
+  codes.forEach(function (code) {
+    var mine = old.filter(function (r) { return r[4] === year && r[3] === code && r[14] !== MIRROR_SOURCE; });
+    var mir = by[code] ? Object.keys(by[code]).map(function (k) { return by[code][k]; }) : [];
+    var info = codeInfo_(code);
+    var world = null;
+    mine.forEach(function (r) { if (r[5] === 'WORLD') world = r; });
+    if (!mir.length || !info) { out = out.concat(mine); return; }
+    if (!world) world = [info.l.id, info.s.name, info.s.stage, code, year, 'WORLD', 'All countries', 0, '', '', '', 100, 0, when, ''];
+    var wv = toNum_(world[7]) || 0, wt = toNum_(world[8]) || 0, wtv = wt > 0 && toNum_(world[9]) ? wt * 1000 * toNum_(world[9]) : 0;
+    mir.forEach(function (x) { wv += x.v; if (x.t > 0) { wt += x.t; wtv += x.tv; } });
+    world = world.slice(); world[7] = round_(wv, 0); world[8] = wt > 0 ? round_(wt, 1) : ''; world[9] = ladderKg_(wtv, wt); world[12] = (toNum_(world[12]) || 0) + mir.length;
+    var base = [info.l.id, info.s.name, info.s.stage, code, year];
+    var mrows = mir.map(function (x) { return base.concat([x.c[0], x.c[1], round_(x.v, 0), x.t > 0 ? round_(x.t, 1) : '', ladderKg_(x.tv, x.t), 0, 0, '', when, MIRROR_SOURCE]); });
+    // new ranks: a country moves down one place for each mirrored country that sold more
+    var rerank = function (r) { r = r.slice(); var v = toNum_(r[7]) || 0; r[10] = (toNum_(r[10]) || 0) + mir.filter(function (x) { return Math.round(x.v) > v; }).length; r[11] = round_(100 * v / wv, 2); return r; };
+    var tops = mine.filter(function (r) { return r[5] === 'TOP'; }).map(rerank);
+    var afr = mine.filter(function (r) { return r[5] !== 'TOP' && r[5] !== 'WORLD'; }).map(rerank);
+    // rank of a mirrored country: 1 + the known exporters that sold more (the old top list, the African reporters
+    // and the other mirrored countries; below the top list other countries are not known, so the rank is a best guess)
+    // the next bigger known exporter (its rank already counts the mirrored countries above it); the mirrored country goes
+    // right below it, after the other mirrored countries between the two
+    var known = tops.concat(afr).map(function (q) { return { v: toNum_(q[7]) || 0, rank: toNum_(q[10]) || 0 }; });
+    mrows.forEach(function (r) {
+      var v = toNum_(r[7]), above = null;
+      known.forEach(function (k) { if (k.v > v && k.rank > 0 && (!above || k.v < above.v)) above = k; });
+      var between = mir.filter(function (x) { var xv = Math.round(x.v); return xv > v && (!above || xv < above.v); }).length;
+      r[10] = (above ? above.rank : 0) + 1 + between;
+      r[11] = round_(100 * v / wv, 2);
+    });
+    // top exporters again, the mirrored countries included
+    var topList = tops.concat(mrows.map(function (r) { var q = r.slice(); q[5] = 'TOP'; return q; }))
+      .sort(function (a, b) { return (toNum_(b[7]) || 0) - (toNum_(a[7]) || 0); })
+      .filter(function (q, i) { return i < LADDER_TOP || q[14] !== MIRROR_SOURCE; }); // exporters pushed down stay, so this can be undone
+    topList.forEach(function (q, i) { q[10] = i + 1; });
+    out = out.concat([world], topList, afr, mrows);
+    added += mir.length;
+  });
+  return { rows: out, added: added };
+}
+
+function downloadLadder_(arg, job) {
+  var S = readSettings_();
+  if (arg.mirror) { downloadLadderMirror_(arg, job, S); return; }
+  arg = { year: arg.year, codes: ladderPart_(arg) };
+  var got;
+  try { got = fetchLadderRows_(arg.year, arg.codes, S); }
+  catch (e) {
+    jobError_(job, 'UN Comtrade exports ' + arg.year + ' (' + arg.codes.join(',') + '): ' + e.message);
+    log_(job ? job.name : 'download', 'UN Comtrade exports ' + arg.year + ' (' + arg.codes.join(',') + '): ' + e.message);
+    var mf = ladderMeta_() || {};
+    mf.failed = (mf.failed || 0) + 1;
+    setLadderMeta_(mf);
+    return; // the rows downloaded last time are kept
+  }
+  if (got.cut.length) log_(job ? job.name : 'download', 'Exports of ' + got.cut.join(', ') + ' in ' + arg.year + ' may be incomplete (500-row limit of the free service).');
+  var done = {};
+  arg.codes.forEach(function (c) { done[c + '|' + arg.year] = true; });
+  var meta = ladderMeta_() || {};
+  var dropAll = !meta.mode || meta.mode !== 'REAL'; // first real download: the SAMPLE rows go
+  var oldMirror = dropAll ? [] : readLadderRows_().filter(function (r) { return r[14] === MIRROR_SOURCE && r[5] !== 'TOP' && done[r[3] + '|' + r[4]]; });
+  writeLadder_(done, ladderTableRows_(arg.year, arg.codes, got.rows), dropAll);
+  // the buyers' figures from last time stay until this run's mirror step replaces them (if it fails, they are kept)
+  if (oldMirror.length) writeLadder_({}, mergeMirror_(readLadderRows_(), arg.year, arg.codes, mirrorAsApiRows_(oldMirror)).rows, true);
+  meta = ladderMeta_() || {};
+  if (dropAll) { meta.done = 0; meta.failed = meta.failed || 0; }
+  meta.mode = 'REAL'; meta.when = nowText_(); meta.done = (meta.done || 0) + 1; meta.msg = '';
+  setLadderMeta_(meta);
+}
+/** Undoes mergeMirror_ for these codes and year: the buyer rows go, and the WORLD total, ranks and shares go back to the
+ *  exporters' own figures. Safe to run on rows that hold no buyer rows. */
+function unmergeMirror_(rows, year, codes) {
+  var out = rows.filter(function (r) { return !(r[4] === year && codes.indexOf(r[3]) >= 0); });
+  codes.forEach(function (code) {
+    var mine = rows.filter(function (r) { return r[4] === year && r[3] === code; });
+    var mir = mine.filter(function (r) { return r[14] === MIRROR_SOURCE && r[5] !== 'TOP'; });
+    var rest = mine.filter(function (r) { return r[14] !== MIRROR_SOURCE; });
+    if (!mir.length) { out = out.concat(rest); return; }
+    var sv = 0, st = 0, stv = 0;
+    mir.forEach(function (r) { var v = toNum_(r[7]) || 0, t = toNum_(r[8]) || 0, p = toNum_(r[9]) || 0; sv += v; if (t > 0 && p > 0) { st += t; stv += p * t * 1000; } });
+    var world = null;
+    rest.forEach(function (r) { if (r[5] === 'WORLD') world = r; });
+    var wv = world ? (toNum_(world[7]) || 0) - sv : 0;
+    out = out.concat(rest.map(function (r) {
+      r = r.slice();
+      if (r[5] === 'WORLD') {
+        var t = toNum_(r[8]) || 0, p = toNum_(r[9]) || 0, tv = t * 1000 * p - stv; t -= st;
+        r[7] = round_(wv, 0); r[8] = t >= 0.1 ? round_(t, 1) : ''; r[9] = ladderKg_(tv, t); r[12] = Math.max(0, (toNum_(r[12]) || 0) - mir.length);
+        return r;
+      }
+      var v = toNum_(r[7]) || 0;
+      r[10] = (toNum_(r[10]) || 0) - mir.filter(function (m) { return (toNum_(m[7]) || 0) > v; }).length;
+      if (wv > 0) r[11] = round_(100 * v / wv, 2);
+      return r;
+    }));
+  });
+  return out;
+}
+/** Saved buyer rows back into the shape of API answers, so mergeMirror_ can add them again to fresh export figures. */
+function mirrorAsApiRows_(rows) {
+  var ctByIso = {}, out = [];
+  COUNTRIES.forEach(function (c) { ctByIso[c[0]] = Number(c[2]); });
+  rows.forEach(function (r) {
+    var v = toNum_(r[7]) || 0, t = toNum_(r[8]) || 0, p = toNum_(r[9]) || 0, ct = ctByIso[r[5]];
+    if (!ct || !(v > 0)) return;
+    var tv = t > 0 && p > 0 ? Math.min(v, p * t * 1000) : 0;
+    var base = { flowCode: 'M', reporterCode: 1, partnerCode: ct, partner2Code: 0, motCode: 0, customsCode: 'C00', cmdCode: r[3], trusted: true };
+    if (tv > 0) out.push(Object.assign({}, base, { primaryValue: tv, netWgt: t * 1000 }));
+    if (v - tv > 0.5) out.push(Object.assign({}, base, { primaryValue: v - tv, netWgt: 0 }));
+  });
+  return out;
+}
+/** Mirror step: what buying countries reported importing from the African countries with no export figures. */
+function downloadLadderMirror_(arg, job, S) {
+  var meta = ladderMeta_() || {};
+  if (meta.mode !== 'REAL') return; // no export figures were downloaded in this run: nothing to add to
+  var codes = ladderPart_(arg), year = arg.year;
+  var old = readLadderRows_();
+  var partners = ladderMissing_(old, year);
+  // the buyer rows kept from last time, for the countries that still do not report
+  var keepOld = function () {
+    var still = {};
+    COUNTRIES.forEach(function (c) { if (partners.indexOf(c[2]) >= 0) still[c[0]] = true; });
+    var had = old.filter(function (r) { return r[4] === year && codes.indexOf(r[3]) >= 0 && r[14] === MIRROR_SOURCE && r[5] !== 'TOP'; });
+    if (!had.length) return;
+    writeLadder_({}, mergeMirror_(old, year, codes, mirrorAsApiRows_(had.filter(function (r) { return still[r[5]]; }))).rows, true);
+  };
+  if (!partners.length) { keepOld(); return; }
+  var got;
+  try { got = fetchLadderRows_(year, codes, S, partners); }
+  catch (e) {
+    jobError_(job, 'UN Comtrade imports from non-reporting countries ' + year + ': ' + e.message);
+    log_(job ? job.name : 'download', 'UN Comtrade imports from non-reporting countries ' + year + ' (' + codes.join(',') + '): ' + e.message);
+    meta.failed = (meta.failed || 0) + 1; setLadderMeta_(meta);
+    keepOld();
+    return;
+  }
+  var m = mergeMirror_(old, year, codes, got.rows);
+  writeLadder_({}, m.rows, true);
+  meta = ladderMeta_() || {};
+  meta.done = (meta.done || 0) + 1; meta.mirror = (meta.mirror || 0) + m.added;
+  setLadderMeta_(meta);
+}
+
+/** At the start of a download: count this run's steps from zero (older real rows stay until replaced). */
+function resetLadderCount_() {
+  var m = ladderMeta_() || {};
+  m.done = 0; m.failed = 0; m.mirror = 0; m.steps = ladderSteps_().length;
+  setLadderMeta_(m);
+}
+/** At the end: no step worked and no older real rows = FAILED (the SAMPLE rows are removed). */
+function finishLadder_(job) {
+  var m = ladderMeta_() || {};
+  if (m.mode !== 'REAL') {
+    writeLadder_({}, [], true);
+    m.mode = 'FAILED'; m.msg = 'UN Comtrade exports could not be downloaded (see Log)';
+    jobError_(job, 'Value ladder: ' + m.msg);
+  } else if (!m.done) m.msg = 'Refresh failed, older figures kept';
+  else m.msg = m.failed ? m.failed + ' of ' + (m.steps || '?') + ' download steps failed; older figures are kept for those products' : '';
+  setLadderMeta_(m);
+}
+
+/** Replaces the rows of the code-years in `done` with `add`; with dropAll every old row goes. */
+function writeLadder_(done, add, dropAll) {
+  var sh = sh_(T.LADDATA);
+  if (!sh) return;
+  var keep = dropAll ? [] : readLadderRows_().filter(function (r) { return !done[r[3] + '|' + r[4]]; });
+  var order = {};
+  ladderCodes_().forEach(function (c, i) { order[c] = i; });
+  var whoRank = function (r) { return r[5] === 'WORLD' ? 0 : (r[5] === 'TOP' ? 1 : 2); };
+  var all = keep.concat(add).sort(function (x, y) {
+    return ((order[x[3]] || 0) - (order[y[3]] || 0)) || (y[4] - x[4]) || (whoRank(x) - whoRank(y)) || ((x[10] || 999) - (y[10] || 999));
+  });
+  // codes are stored as "HS 090111": a cell would turn 090111 into the number 90111
+  writeTable_(sh, LADDER_COLS, all.map(function (r) { r = r.slice(); r[3] = 'HS ' + r[3]; return r; }));
+}
+function readLadderRows_() {
+  var sh = sh_(T.LADDATA);
+  if (!sh || sh.getLastRow() <= L.CONTENT) return [];
+  return sh.getRange(L.CONTENT + 1, 1, sh.getLastRow() - L.CONTENT, LADDER_COLS.length).getValues()
+    .filter(function (r) { return r[0] !== ''; }).map(function (r) { r[3] = String(r[3]).replace(/^HS /, ''); r[4] = Number(r[4]); return r; });
+}
+
+/** SAMPLE ladders (invented) so the page can be tried before the download. */
+function writeSampleLadder_() {
+  var y = ladderYears_()[0], add = [];
+  LADDERS.forEach(function (l) {
+    var prod = l.producers.split(' '), kt = {};
+    for (var k = 0; k + 1 < prod.length; k += 2) kt[prod[k]] = Number(prod[k + 1]);
+    var name = {};
+    COUNTRIES.forEach(function (c) { name[c[0]] = c[1]; });
+    l.steps.forEach(function (s, si) {
+      var code = s.codes[0], wv = s.sw * 1e9, wt = wv / (s.sp * 1000);
+      var base = [l.id, s.name, s.stage, code, y];
+      add.push(base.concat(['WORLD', 'All countries', Math.round(wv), round_(wt, 1), s.sp, '', 100, 120, 'SAMPLE', '']));
+      Object.keys(kt).forEach(function (iso, i) {
+        var rnd = rng_('ladder|' + l.id + '|' + iso + '|' + si);
+        var t = si === 0 ? kt[iso] * 1000 * (0.8 + rnd() * 0.4) : kt[iso] * 1000 * 0.08 * Math.pow(0.4, si - 1) * rnd();
+        var price = s.sp * (si === 0 ? 0.9 : 0.7) * (0.85 + rnd() * 0.3);
+        var v = t * 1000 * price;
+        if (v <= 0) return;
+        add.push(base.concat([iso, name[iso], Math.round(v), round_(t, 1), round_(price, 3), si === 0 ? i + 1 : 20 + i, round_(100 * v / wv, 2), '', 'SAMPLE', '']));
+      });
+    });
+  });
+  writeLadder_({}, add, true);
+  setLadderMeta_({ mode: 'SAMPLE', when: nowText_(), done: 0, failed: 0, msg: 'Invented practice numbers' });
+}
+
+// ---------- Reading and adding up the steps ----------
+/** idx[code][year] = {world: {v, t, n}, top: [{name, v, share}], af: {iso: {v, t, rank, share}}} */
+/** US$ per kg for the ladder rows: 4 decimals, because ores sell for a few cents a kg. */
+function ladderKg_(v, t) { return t >= 0.1 && v > 0 ? round_(v / (t * 1000), 4) : ''; }
+/** The value that goes with the weight: price x weight when the row has a price (a row's weight can cover only part of its value). */
+function weighedValue_(o) { return o.p > 0 && o.t > 0 ? o.p * o.t * 1000 : o.v; }
+
+function readLadder_() {
+  var idx = {}, years = {};
+  readLadderRows_().forEach(function (r) {
+    var code = r[3], y = r[4];
+    years[y] = true;
+    var e = (idx[code] = idx[code] || {})[y] = idx[code][y] || { world: null, top: [], af: {} };
+    var v = toNum_(r[7]), t = toNum_(r[8]), p = toNum_(r[9]);
+    if (r[5] === 'WORLD') e.world = { v: v, t: t, p: p, n: toNum_(r[12]) };
+    else if (r[5] === 'TOP') e.top.push({ name: r[6], v: v, share: toNum_(r[11]), rank: toNum_(r[10]) });
+    else e.af[r[5]] = { v: v, t: t, p: p, rank: toNum_(r[10]), share: toNum_(r[11]), mirror: r[14] === MIRROR_SOURCE };
+  });
+  return { idx: idx, years: Object.keys(years).map(Number).sort(function (a, b) { return b - a; }), meta: ladderMeta_() };
+}
+/** One step of a ladder in one year: the world, Africa and one country (iso, optional). Codes of a step are added up. */
+function stepStats_(LD, step, year, iso) {
+  var o = { wv: 0, wt: 0, wtv: 0, n: 0, av: 0, at: 0, atv: 0, an: 0, cv: 0, ct: 0, ctv: 0, top: {} };
+  step.codes.forEach(function (code) {
+    var e = LD.idx[code] && LD.idx[code][year];
+    if (!e) return;
+    if (e.world) { o.wv += e.world.v || 0; if (e.world.t > 0) { o.wt += e.world.t; o.wtv += weighedValue_(e.world); } o.n = Math.max(o.n, e.world.n || 0); }
+    e.top.forEach(function (t) { o.top[t.name] = (o.top[t.name] || 0) + (t.v || 0); });
+    Object.keys(e.af).forEach(function (k) {
+      var a = e.af[k];
+      o.av += a.v || 0; o.an++;
+      if (a.t > 0) { o.at += a.t; o.atv += weighedValue_(a); }
+      if (a.mirror) o.amir = true;
+      if (k === iso) { o.cv += a.v || 0; if (a.t > 0) { o.ct += a.t; o.ctv += weighedValue_(a); } if (a.mirror) o.cmir = true; }
+    });
+  });
+  o.wp = o.wt > 0 ? o.wtv / (o.wt * 1000) : null;           // world price US$ per kg
+  o.ap = o.at > 0 ? o.atv / (o.at * 1000) : null;
+  o.cp = o.ct > 0 ? o.ctv / (o.ct * 1000) : null;
+  o.ashare = o.wv > 0 ? 100 * o.av / o.wv : null;
+  o.cshare = o.wv > 0 ? 100 * o.cv / o.wv : null;
+  var tops = Object.keys(o.top).sort(function (a, b) { return o.top[b] - o.top[a]; });
+  o.best = tops.length ? { name: tops[0], v: o.top[tops[0]], share: o.wv > 0 ? 100 * o.top[tops[0]] / o.wv : null } : null;
+  return o;
+}
+/** The year to use for a ladder: the newest year the country reported (iso), or for Africa the year with most African reporters. */
+function ladderYear_(LD, l, iso) {
+  var best = null, bestN = -1;
+  LD.years.forEach(function (y) {
+    var n = 0, world = false;
+    l.steps.forEach(function (s) {
+      s.codes.forEach(function (code) {
+        var e = LD.idx[code] && LD.idx[code][y];
+        if (!e) return;
+        if (e.world) world = true;
+        if (iso) { if (e.af[iso] && e.af[iso].v > 0) n++; } else n += Object.keys(e.af).length;
+      });
+    });
+    if (!world) return;
+    if (iso ? (n > 0 && best === null) : n > bestN) { best = y; bestN = n; }
+  });
+  return best;
+}
+/** Everything the page shows for one ladder: per step stats, the value one step up, the prize at the top. */
+function ladderSummary_(LD, l, iso) {
+  var y = ladderYear_(LD, l, iso);
+  if (y === null) return null;
+  var st = l.steps.map(function (s) { return stepStats_(LD, s, y, iso); });
+  var raw = st[0], fin = st[st.length - 1];
+  var who = function (o) { return iso ? { v: o.cv, t: o.ct, tv: o.ctv, p: o.cp, share: o.cshare } : { v: o.av, t: o.at, tv: o.atv, p: o.ap, share: o.ashare }; };
+  var r = who(raw), f = who(fin);
+  var out = { l: l, year: y, steps: st, raw: r, fin: f, upStep: null, upPrice: null, worthUp: null, extra: null, prize: null, processed: null,
+    mirror: st.some(function (o) { return iso ? o.cmir : o.amir; }) };
+  var downstream = 0;
+  st.slice(1).forEach(function (o) { downstream += who(o).v; });
+  out.processed = r.v + downstream > 0 ? 100 * downstream / (r.v + downstream) : null;
+  if (l.up && r.t > 0 && r.tv > 0) {
+    var nx = st[l.up.to];
+    out.upStep = l.steps[l.up.to]; out.upPrice = nx.wp;
+    out.yieldUsed = l.up.yield;
+    // raw that sells below the world price is taken as lower grade or quality (and guards against weights reported too high)
+    if (isNum_(r.p) && isNum_(raw.wp) && raw.wp > 0) out.yieldUsed = l.up.yield * Math.min(1, r.p / raw.wp);
+    if (isNum_(nx.wp)) {
+      // tonnes with a weight x yield x world price of the next step, scaled to the full value if some rows had no weight
+      out.worthUp = r.t * 1000 * out.yieldUsed * nx.wp * (r.v / r.tv);
+      out.extra = out.worthUp - r.v;
+    }
+  }
+  if (isNum_(r.share) && r.v > 0 && st.length > 1) out.prize = Math.max(0, r.share / 100 * fin.wv - f.v);
+  return out;
+}
+/** The value lost as a number, or a word when there is no gain or no weight factor. */
+function extraCell_(z) { return !isNum_(z.extra) ? (z.l.up ? 'no weight reported' : 'no weight factor') : (z.extra > 0 ? z.extra : 'none at these prices'); }
+function moneyOr_(v) { return isNum_(v) ? money_(v) : '-'; }
+function kgPrice_(p) { return isNum_(p) ? '$' + perKg_(p) : '-'; }
+function shareText_(s) { return isNum_(s) ? (s < 0.1 && s > 0 ? 'under 0.1%' : (s < 10 ? s.toFixed(1) : Math.round(s)) + '%') : '-'; }
+
+/** "Africa sells 70% of the world's cocoa beans but only 2% of its chocolate." */
+function ladderHeadline_(z, who) {
+  var l = z.l, first = l.steps[0], last = l.steps[l.steps.length - 1], fin = z.steps[z.steps.length - 1];
+  var t = who + ' sells ' + shareText_(z.raw.share) + ' of the world\'s ' + first.name.toLowerCase() + ' (' + moneyOr_(z.raw.v) + ' in ' + z.year + ', ' + kgPrice_(z.raw.p) + ' per kg) but ' +
+    shareText_(z.fin.share) + ' of its ' + last.name.toLowerCase() + ' (' + moneyOr_(z.fin.v) + '). The world sells ' + moneyOr_(fin.wv) + ' of ' + last.name.toLowerCase() +
+    ' a year at ' + kgPrice_(fin.wp) + ' per kg' + (fin.best ? '; the biggest seller is ' + fin.best.name + ' (' + shareText_(fin.best.share) + ')' : '') + '.';
+  if (isNum_(z.extra)) t += ' Made into ' + z.upStep.name.toLowerCase() + ' first (' + l.up.text + '), the same ' + first.name.toLowerCase() + ' would sell for about ' + money_(z.worthUp) +
+    (z.extra > 0 ? ': ' + money_(z.extra) + ' more a year.' : ', no more than today at these prices.');
+  return t;
+}
+
+// ---------- The page ----------
+function renderLadder_() {
+  var sh = sh_(T.LADDER);
+  var pv = pickerValues_(sh);
+  var LD = readLadder_();
+  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  if (!LD.years.length) {
+    C.text('No export figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth and value ladder data only.', 'redtext');
+    C.flush(); setNow_(sh, 'no export figures on the Ladder_Data tab yet.', false); return;
+  }
+  var cs = countries_(), c = countryByName_(cs, pv[0]);
+  var lad = ladderById_(pv[1]);
+  var meta = LD.meta || {};
+  C.text('Every product is a ladder: raw at the bottom, finished at the top. Each step up is worth more per kg. The gap between what a country earns for its raw material and what the world pays for the processed goods is the value that leaves the country, and each step up is a business.', 'h2', 120);
+  C.text((meta.mode === 'SAMPLE' ? 'SAMPLE: invented practice numbers. ' : '') + 'Source: UN Comtrade, exports reported by each country (' + LD.years.join(' and ') + '; each country uses its newest year)' +
+    (meta.when && meta.mode !== 'SAMPLE' ? ', downloaded ' + meta.when : '') + '. World price per kg = all countries\' export value divided by their weight.' + (meta.msg && meta.mode !== 'SAMPLE' ? ' ' + meta.msg + '.' : ''),
+    meta.mode === 'SAMPLE' ? 'redtext' : 'note', 140);
+
+  // ---- A. The chosen country, all products ----
+  var cz = c ? LADDERS.map(function (l) { return ladderSummary_(LD, l, c.iso); }).filter(function (z) { return z && z.raw.v > 0; }) : [];
+  cz.sort(function (a, b) { return (isNum_(b.extra) ? b.extra : -1) - (isNum_(a.extra) ? a.extra : -1) || b.raw.v - a.raw.v; });
+  C.blank();
+  C.text('A. ' + (c ? c.name.toUpperCase() : 'THE CHOSEN COUNTRY') + ': WHAT IT SELLS RAW, AND WHAT IT WOULD EARN ONE STEP UP', 'h2');
+  var headA = ['Product', 'Year', 'Raw exports (US$)', 'Raw tonnes', 'Price it gets per kg', 'Next step', 'World price per kg of the next step', 'Same raw made into the next step (US$)',
+    'Extra per year (value lost)', 'Share of world raw %', 'Share of world finished %', 'The prize at the top (US$)', 'Business at the next step'];
+  var tableA = function (list, who) {
+    var hh = C.line(headA);
+    C.style('head', hh, 1, 1, L.WIDTH); C.merge(hh, 13, 1, 2); C.height(hh, 62);
+    list.forEach(function (z) {
+      var nxt = z.l.up ? z.l.steps[z.l.up.to] : z.l.steps[1];
+      var r = C.line([z.l.name + (z.mirror && who !== 'Africa' ? ' *' : ''), String(z.year), z.raw.v || 0, z.raw.t || '-', isNum_(z.raw.p) ? z.raw.p : '-', nxt ? nxt.name : '-', isNum_(z.l.up ? z.upPrice : z.steps[1].wp) ? (z.l.up ? z.upPrice : z.steps[1].wp) : '-',
+        isNum_(z.worthUp) ? z.worthUp : 'no weight factor', extraCell_(z), isNum_(z.raw.share) ? z.raw.share : '-', isNum_(z.fin.share) ? z.fin.share : '-',
+        isNum_(z.prize) ? z.prize : '-', nxt && nxt.biz ? nxt.biz : '']);
+      C.merge(r, 13, 1, 2); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 48);
+      C.fmt('text', r, 2); C.fmt('usd', r, 3); C.fmt('int', r, 4); C.fmt('usd2', r, 5); C.fmt('usd2', r, 7); C.fmt('usd', r, 8, 1, 2); C.fmt('dec1', r, 10, 1, 2); C.fmt('usd', r, 12);
+      if (isNum_(z.extra)) C.style(z.extra > 0 ? 'green' : 'grey', r, 9);
+      if (isNum_(z.prize) && z.prize > 0) C.style('green', r, 12);
+    });
+  };
+  if (!c) C.text('Choose a country in cell B8.', 'redtext');
+  else if (!cz.length) C.text(c.name + ' reported no raw exports of these ' + LADDERS.length + ' products to UN Comtrade in ' + LD.years.join(' or ') + ' (or it does not report its trade).', 'note');
+  else {
+    tableA(cz, c.name);
+    if (cz.some(function (z) { return z.mirror; })) C.text('* ' + c.name + ' did not report these exports itself: the figures are what the countries that bought from it reported importing (they include freight and insurance, so they are a little higher).', 'note', 140);
+    var tot = cz.reduce(function (s, z) { return s + (isNum_(z.extra) && z.extra > 0 ? z.extra : 0); }, 0);
+    C.text('In total, ' + c.name + ' would earn about ' + money_(tot) + ' more a year if it processed its raw exports one step further (products with a weight factor only). ' +
+      '"The prize at the top" = what it would sell if its share of the world\'s finished product were as big as its share of the raw material.', 'bold', 120);
+  }
+
+  // ---- B. The chosen ladder, step by step ----
+  C.blank();
+  var ladders = lad ? [lad] : LADDERS;
+  C.text('B. ' + (lad ? 'THE ' + lad.name.toUpperCase() + ' LADDER, STEP BY STEP' : 'ALL ' + LADDERS.length + ' LADDERS IN ONE LINE EACH') + ' (' + (c ? c.name + ', ' : '') + 'Africa and the world)', 'h2');
+  var chart = [['Step', 'World price per kg', (c ? c.name : 'Country') + ' price per kg']];
+  ladders.forEach(function (l) {
+    var za = ladderSummary_(LD, l, null), zc = c ? ladderSummary_(LD, l, c.iso) : null;
+    if (!za) { C.text(l.name + ': no export figures.', 'note'); return; }
+    C.text(ladderHeadline_(za, 'Africa'), 'bold', 130);
+    if (zc && (zc.raw.v > 0 || zc.fin.v > 0)) C.text(ladderHeadline_(zc, c.name), null, 130);
+    if (!lad) return;
+    var hh = C.line(['Stage', 'Product (HS code)', 'World price per kg', 'World exports (US$)', 'Biggest seller in the world', (c ? c.name : 'Country') + ' exports (US$)', (c ? c.name : 'Country') + ' price per kg',
+      (c ? c.name : 'Country') + ' share of world %', 'Africa exports (US$)', 'Africa share of world %', 'Business at this step']);
+    C.style('head', hh, 1, 1, L.WIDTH); C.merge(hh, 11, 1, 4); C.height(hh, 48);
+    za.steps.forEach(function (o, i) {
+      var s = l.steps[i], oc = zc ? zc.steps[i] : null;
+      var r = C.line([s.stage, s.name + ' (' + s.codes.join(', ') + ')', isNum_(o.wp) ? o.wp : '-', o.wv, o.best ? o.best.name + ' (' + shareText_(o.best.share) + ')' : '-',
+        oc ? oc.cv : '-', oc && isNum_(oc.cp) ? oc.cp : '-', oc && isNum_(oc.cshare) ? oc.cshare : '-', o.av, isNum_(o.ashare) ? o.ashare : '-', s.biz || '(raw material)']);
+      C.merge(r, 11, 1, 4); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 42);
+      C.fmt('usd2', r, 3); C.fmt('usd', r, 4); C.fmt('usd', r, 6); C.fmt('usd2', r, 7); C.fmt('dec1', r, 8); C.fmt('usd', r, 9); C.fmt('dec1', r, 10);
+      C.style(i === 0 ? 'amber' : (i === za.steps.length - 1 ? 'green' : 'grey'), r, 1);
+      chart.push([s.name, isNum_(o.wp) ? round_(o.wp, 2) : '', oc && isNum_(oc.cp) ? round_(oc.cp, 2) : '']);
+    });
+    if (zc && zc.year !== za.year) C.text(c.name + ' figures are for ' + zc.year + ' (its newest year); Africa and the world are for ' + za.year + '.', 'note');
+    C.text('Note: ' + l.note, 'note', 130);
+  });
+
+  // ---- C. Africa, all products ----
+  C.blank();
+  C.text('C. AFRICA, ALL ' + LADDERS.length + ' PRODUCTS (biggest value lost first)', 'h2');
+  var all = LADDERS.map(function (l) { return ladderSummary_(LD, l, null); }).filter(function (z) { return z; });
+  all.sort(function (a, b) { return (isNum_(b.extra) ? b.extra : -1) - (isNum_(a.extra) ? a.extra : -1) || b.raw.v - a.raw.v; });
+  tableA(all, 'Africa');
+  var totA = all.reduce(function (s, z) { return s + (isNum_(z.extra) && z.extra > 0 ? z.extra : 0); }, 0);
+  C.text('In total, Africa would earn about ' + money_(totA) + ' more a year by processing these raw exports one step further. That is an upper limit: it needs factories, power, finance and buyers, and the costs of processing are not taken off.', 'bold', 120);
+
+  // ---- D. Which African countries sell the raw product ----
+  if (lad) {
+    C.blank();
+    C.text('D. WHICH AFRICAN COUNTRIES SELL ' + lad.steps[0].name.toUpperCase() + ', AND HOW MUCH THEY PROCESS', 'h2');
+    var hd = C.line(['Country', 'Year', 'Raw exports (US$)', 'Raw tonnes', 'Price per kg', 'Share of world raw %', 'Processed exports (US$)', 'Share sold processed %', 'Extra per year one step up (US$)', 'Finished exports (US$)']);
+    C.style('head', hd, 1, 1, L.WIDTH); C.height(hd, 48);
+    var rows = cs.map(function (x) { var z = ladderSummary_(LD, lad, x.iso); return z ? { c: x, z: z } : null; })
+      .filter(function (q) { return q && q.z.raw.v > 0; })
+      .sort(function (a, b) { return b.z.raw.v - a.z.raw.v; }).slice(0, 20);
+    if (!rows.length) C.text('No African country reported exports of this product.', 'note');
+    rows.forEach(function (q) {
+      var z = q.z, proc = z.steps.slice(1).reduce(function (s, o) { return s + o.cv; }, 0);
+      var r = C.line([q.c.name + (z.mirror ? ' *' : ''), String(z.year), z.raw.v, z.raw.t || '-', isNum_(z.raw.p) ? z.raw.p : '-', isNum_(z.raw.share) ? z.raw.share : '-', proc,
+        isNum_(z.processed) ? z.processed : '-', extraCell_(z), z.fin.v]);
+      C.fmt('text', r, 2); C.fmt('usd', r, 3); C.fmt('int', r, 4); C.fmt('usd2', r, 5); C.fmt('dec1', r, 6); C.fmt('usd', r, 7); C.fmt('dec1', r, 8); C.fmt('usd', r, 9, 1, 2);
+      if (isNum_(z.processed)) C.style(z.processed >= 50 ? 'green' : (z.processed >= 15 ? 'amber' : 'red'), r, 8);
+      if (c && q.c.iso === c.iso) C.style('amber', r, 1);
+    });
+    C.text('"Share sold processed" = exports of the higher steps as a share of all exports on this ladder. Red = under 15%: almost everything leaves raw. The 20 biggest raw exporters are shown. * = the country did not report: figures from the countries that bought from it.', 'note', 140);
+  }
+
+  // ---- E. How to read it ----
+  C.blank();
+  C.text('E. HOW TO READ IT', 'h2');
+  ['Price per kg = export value / weight, as the exporting country reported it. "World price" = the average of every exporting country. A country that gets far less per kg than the world may sell lower grades, sell through middlemen, or report its trade poorly.',
+    '"Extra per year (value lost)" = raw tonnes x the kg of the next step they make x the world price of the next step, minus what the raw exports earn today. It is a ceiling, not a profit: processing costs money (power, labour, machines, finance), and buyers must want the product. A country whose raw material sells below the world price per kg is assumed to sell a lower grade (poorer ore, lower-quality beans or logs), so the kg it would make are lowered in proportion. This keeps the estimate careful.',
+    '"The prize at the top" = what the country (or Africa) would sell of the finished product if its share of that world market were as big as its share of the raw material.',
+    'Some African countries report their trade late or not at all (Guinea, Libya, Algeria, Sudan and others). For them the figures are what the countries that bought from them reported importing (marked *; these include freight, so they are a little higher). Countries outside Africa that do not report are missing from the world totals. Re-exports count too: the Netherlands and Belgium sell cocoa beans they bought from Africa.',
+    'This page is background: it does not change any score. Use it to find a processing business, then check it with Country_Profile, Business_Ranking and the Investor_Checklist.'
+  ].forEach(function (t) { C.text(t, null, 150); });
+  C.flush();
+
+  while (chart.length < 6) chart.push(['', '', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, 6, 3).setValues(chart.slice(0, 6)).setFontColor('#999999');
+  setChartTitle_(sh, 0, lad ? lad.name + ': price per kg at each step (world and ' + (c ? c.name : 'country') + ')' : 'Choose a product to see its price ladder');
+  var first = cz[0];
+  setNow_(sh, (c ? c.name : 'no country') + (lad ? ', ' + lad.name : ', all products') + '. ' +
+    (first && isNum_(first.extra) && first.extra > 0 ? 'Biggest value lost: ' + first.l.name + ' (' + money_(first.extra) + ' a year one step up).' : '') + ' Chart to the right of the page.');
+}
+
+/** Short version for the Country_Profile: the three biggest values lost. */
+function renderProfileLadder_(C, c) {
+  var LD = readLadder_();
+  C.text('D4. VALUE LOST ON RAW EXPORTS (UN Comtrade; see Value_Ladder)', 'h2');
+  if (!LD.years.length) { C.text('Export figures appear after menu > 2. Download real data.', 'note'); return; }
+  var zs = LADDERS.map(function (l) { return ladderSummary_(LD, l, c.iso); }).filter(function (z) { return z && z.raw.v > 0; })
+    .sort(function (a, b) { return (isNum_(b.extra) ? b.extra : -1) - (isNum_(a.extra) ? a.extra : -1) || b.raw.v - a.raw.v; });
+  if (!zs.length) { C.text(c.name + ' reported no raw exports of the ' + LADDERS.length + ' products on the Value_Ladder page.', 'note'); return; }
+  zs.slice(0, 3).forEach(function (z, i) {
+    var s0 = z.l.steps[0];
+    var t = (i + 1) + '. ' + z.l.name + ': ' + c.name + (z.mirror ? ' (figures from the countries that bought from it)' : '') + ' sold ' + (z.raw.t > 0 ? fmtTonnes_(z.raw.t) + ' of ' : '') + s0.name.toLowerCase() + ' for ' + money_(z.raw.v) + ' in ' + z.year +
+      (isNum_(z.raw.p) ? ' (' + kgPrice_(z.raw.p) + ' per kg)' : '') + ', ' + shareText_(z.raw.share) + ' of the world\'s.';
+    if (isNum_(z.extra) && z.extra > 0) t += ' Made into ' + z.upStep.name.toLowerCase() + ' first (world price ' + kgPrice_(z.upPrice) + ' per kg), it would sell for about ' + money_(z.worthUp) + ': ' + money_(z.extra) + ' more a year. Business: ' + (z.upStep.biz || '') + '.';
+    else if (z.l.up) t += ' At these prices the next step (' + z.l.steps[z.l.up.to].name.toLowerCase() + ') would not earn more.';
+    else t += ' Higher steps: ' + z.l.steps.slice(1).map(function (s, k) { return s.name.toLowerCase() + ' ' + kgPrice_(z.steps[k + 1].wp) + '/kg'; }).join(', ') + '.';
+    C.text(t, null, 140);
+  });
+  if (LD.meta && LD.meta.mode === 'SAMPLE') C.text('SAMPLE: invented practice numbers.', 'redtext');
+}
+// =====================================================================================
 // DRAWING THE PAGES
 // =====================================================================================
 
 // Pages drawn after every calculation, each in its own background step (see recalcSteps_).
-var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS, T.IND, T.START];
+var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS, T.IND, T.START];
 function renderOne_(page) {
   if (page === 'banners') { writeAllBanners_(); return; }
   if (page === T.TRENDS) { renderTrends_(); return; }
   if (page === T.START) { renderStart_(); return; }
+  if (page === T.GROWTH) { renderGrowth_(); return; }
+  if (page === T.LADDER) { renderLadder_(); return; }
   var R = readResults_();
   if (page === T.PROFILE) renderProfile_(R);
   else if (page === T.RANK) renderRanking_(R);
@@ -3216,6 +4438,8 @@ function renderPage_(name) {
   map[T.COMPARE] = function () { renderCompare_(readResults_()); };
   map[T.GAPS] = function () { renderGaps_(readResults_()); };
   map[T.TRENDS] = function () { renderTrends_(); };
+  map[T.GROWTH] = function () { renderGrowth_(); };
+  map[T.LADDER] = function () { renderLadder_(); };
   map[T.IND] = function () { renderIndicators_(readResults_()); };
   if (!map[name]) return false;
   map[name]();
@@ -3365,6 +4589,12 @@ function renderProfile_(R) {
   // ---- D2. Gaps to the target region ----
   C.blank();
   renderProfileGaps_(C, R, c);
+
+  // ---- D3. Growth and D4. value lost on raw exports ----
+  C.blank();
+  renderProfileGrowth_(C, c);
+  C.blank();
+  renderProfileLadder_(C, c);
 
   // ---- E. Every indicator ----
   C.blank();
@@ -3824,7 +5054,7 @@ function runAudit_() {
     if (String(sh.getRange(L.PICK, L.KEY_COL).getValue()) !== pickerValues_(sh).join('|')) probs.push('the page was not redrawn after the last dropdown change');
     add('Page ' + n, probs.length ? 'FAIL' : 'PASS', probs.length ? probs.join('; ') + '. Use menu > Refresh the page I am looking at.' : 'Dropdowns work and the page matches the selection.');
   });
-  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1;
+  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1;
   Object.keys(charts).forEach(function (n) {
     var k = sh_(n).getCharts().length;
     add('Charts on ' + n, k === charts[n] ? 'PASS' : 'WARN', k + ' of ' + charts[n] + ' charts found.' + (k === charts[n] ? '' : ' Use menu > Update workbook to redraw them.'));
@@ -3865,6 +5095,16 @@ function runAudit_() {
   });
   if (mode === 'REAL') add('Region targets', tReal >= tWithTarget * 0.8 ? 'PASS' : 'WARN', tReal + ' of ' + tWithTarget + ' indicators with a target have region figures (Targets tab)' +
     (tFail.length ? '; missing: ' + tFail.slice(0, 8).join(', ') + (tFail.length > 8 ? ' and ' + (tFail.length - 8) + ' more' : '') + '. Run menu > 2 again later.' : '.'));
+  // growth figures (Growth_Ranking) and export ladders (Value_Ladder)
+  var gm = growthMeta_() || {}, lm = ladderMeta_() || {};
+  var gl = readGrowth_().list.length, nl = readLadderRows_().length;
+  if (gm.mode === 'REAL') add('Growth figures', gm.imf >= 150 ? 'PASS' : 'WARN', 'IMF growth for ' + (gm.imf || 0) + ' countries, ' + (gm.wb || 0) + ' of ' + GROWTH_WB.length +
+    ' World Bank figures; ' + gl + ' countries on Growth_Data (' + (gm.when || '?') + ').' + (gm.msg ? ' ' + gm.msg + '.' : '') + (gm.imf >= 150 ? '' : ' Run menu > Download growth and value ladder data only again later.'));
+  else if (mode === 'REAL') add('Growth figures', 'WARN', gm.mode === 'FAILED' ? 'The IMF and World Bank growth figures could not be downloaded: ' + (gm.msg || '') + '. Try menu > Download growth and value ladder data only.' :
+    'No real growth figures yet' + (gm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth and value ladder data only.');
+  if (lm.mode === 'REAL') add('Export ladders', !lm.failed ? 'PASS' : 'WARN', nl + ' rows of UN Comtrade exports for ' + LADDERS.length + ' products on Ladder_Data (' + (lm.when || '?') + ').' + (lm.msg ? ' ' + lm.msg + '.' : ''));
+  else if (mode === 'REAL') add('Export ladders', 'WARN', lm.mode === 'FAILED' ? 'UN Comtrade exports could not be downloaded. Try menu > Download growth and value ladder data only later.' :
+    'No real export figures yet' + (lm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth and value ladder data only.');
   if (mode === 'REAL') add('Downloads', failed.length ? 'WARN' : 'PASS', real + ' indicators loaded' + (failed.length ? '; failed (left out of scores): ' + failed.join('; ') + '. Try menu > 2 again later.' : '.'));
 
   // 4. Coverage

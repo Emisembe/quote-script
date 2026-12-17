@@ -29,7 +29,7 @@ function runAudit_() {
     if (String(sh.getRange(L.PICK, L.KEY_COL).getValue()) !== pickerValues_(sh).join('|')) probs.push('the page was not redrawn after the last dropdown change');
     add('Page ' + n, probs.length ? 'FAIL' : 'PASS', probs.length ? probs.join('; ') + '. Use menu > Refresh the page I am looking at.' : 'Dropdowns work and the page matches the selection.');
   });
-  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1;
+  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1;
   Object.keys(charts).forEach(function (n) {
     var k = sh_(n).getCharts().length;
     add('Charts on ' + n, k === charts[n] ? 'PASS' : 'WARN', k + ' of ' + charts[n] + ' charts found.' + (k === charts[n] ? '' : ' Use menu > Update workbook to redraw them.'));
@@ -70,6 +70,16 @@ function runAudit_() {
   });
   if (mode === 'REAL') add('Region targets', tReal >= tWithTarget * 0.8 ? 'PASS' : 'WARN', tReal + ' of ' + tWithTarget + ' indicators with a target have region figures (Targets tab)' +
     (tFail.length ? '; missing: ' + tFail.slice(0, 8).join(', ') + (tFail.length > 8 ? ' and ' + (tFail.length - 8) + ' more' : '') + '. Run menu > 2 again later.' : '.'));
+  // growth figures (Growth_Ranking) and export ladders (Value_Ladder)
+  var gm = growthMeta_() || {}, lm = ladderMeta_() || {};
+  var gl = readGrowth_().list.length, nl = readLadderRows_().length;
+  if (gm.mode === 'REAL') add('Growth figures', gm.imf >= 150 ? 'PASS' : 'WARN', 'IMF growth for ' + (gm.imf || 0) + ' countries, ' + (gm.wb || 0) + ' of ' + GROWTH_WB.length +
+    ' World Bank figures; ' + gl + ' countries on Growth_Data (' + (gm.when || '?') + ').' + (gm.msg ? ' ' + gm.msg + '.' : '') + (gm.imf >= 150 ? '' : ' Run menu > Download growth and value ladder data only again later.'));
+  else if (mode === 'REAL') add('Growth figures', 'WARN', gm.mode === 'FAILED' ? 'The IMF and World Bank growth figures could not be downloaded: ' + (gm.msg || '') + '. Try menu > Download growth and value ladder data only.' :
+    'No real growth figures yet' + (gm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth and value ladder data only.');
+  if (lm.mode === 'REAL') add('Export ladders', !lm.failed ? 'PASS' : 'WARN', nl + ' rows of UN Comtrade exports for ' + LADDERS.length + ' products on Ladder_Data (' + (lm.when || '?') + ').' + (lm.msg ? ' ' + lm.msg + '.' : ''));
+  else if (mode === 'REAL') add('Export ladders', 'WARN', lm.mode === 'FAILED' ? 'UN Comtrade exports could not be downloaded. Try menu > Download growth and value ladder data only later.' :
+    'No real export figures yet' + (lm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth and value ladder data only.');
   if (mode === 'REAL') add('Downloads', failed.length ? 'WARN' : 'PASS', real + ' indicators loaded' + (failed.length ? '; failed (left out of scores): ' + failed.join('; ') + '. Try menu > 2 again later.' : '.'));
 
   // 4. Coverage

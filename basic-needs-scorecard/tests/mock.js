@@ -257,7 +257,7 @@ function makeEnv(opts) {
   function serve(url) {
     calls.push(url);
     // network time in Google: big files and the UN Comtrade service are slow
-    tick(/bulks-faostat/.test(url) ? 15000 : (/comtrade/.test(url) ? 3000 : (/ourworldindata/.test(url) ? 3000 : 2000)));
+    tick(/bulks-faostat/.test(url) ? 15000 : (/comtrade/.test(url) ? 3000 : (/ourworldindata|imf\.org/.test(url) ? 3000 : 2000)));
     if (env.failUrl && env.failUrl.test(url)) return response(500, 'Internal error');
     if (env.flakyUrl && env.flakyUrl.test(url) && !env.flakySeen[url]) { env.flakySeen[url] = true; return response(503, ''); }
     let key = null, m;
@@ -268,6 +268,10 @@ function makeEnv(opts) {
       if (!fixtures['FAO|zip']) return response(404, 'not found');
       return response(200, null, Buffer.from(fixtures['FAO|zip'], 'base64'));
     }
+    else if (/imf\.org\/external\/datamapper\/api\/v1\/NGDP_RPCH/.test(url)) key = 'IMF|growth';
+    else if (/imf\.org\/external\/datamapper\/api\/v1\/countries/.test(url)) key = 'IMF|names';
+    else if (/comtradeapi\.un\.org/.test(url) && /flowCode=X/.test(url) && (m = /period=(\d+)&.*cmdCode=([^&]+)/.exec(url))) key = 'CTX|' + m[1] + '|' + m[2];
+    else if (/comtradeapi\.un\.org/.test(url) && /flowCode=M/.test(url) && !/reporterCode=/.test(url) && (m = /period=(\d+)&partnerCode=([^&]+)&.*cmdCode=([^&]+)/.exec(url))) key = 'CTM|' + m[1] + '|' + m[2] + '|' + m[3];
     else if (/comtradeapi\.un\.org/.test(url) && !/[?&]partnerCode=0(&|$)/.test(url) && (m = /reporterCode=(\d+)&period=(\d+)&.*cmdCode=([^&]+)/.exec(url))) key = 'CTP|' + m[1] + '|' + m[2] + '|' + m[3];
     else if ((m = /comtradeapi\.un\.org\/.*reporterCode=(\d+)[^&]*&period=(\d+)/.exec(url))) key = 'CT|' + m[2] + '|' + m[1];
     let text = key && fixtures[key];

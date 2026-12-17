@@ -79,6 +79,26 @@ These each cost a round of user frustration on the original project; keep them.
   in Settings; default to a realistic peer (South Asia), not Europe.
 - **Adding a business must not break old Weights tabs.** Read weight columns by business name from the header row,
   and give a business without a column its default weights; otherwise old tabs read the notes column as weights.
+- **Trade ladders (raw to finished): fill the gaps with mirror data, and keep the estimate careful.** Many African
+  countries never report exports (Guinea, Libya, Algeria, Sudan...). Find the countries with no export row for a year,
+  then ask UN Comtrade what everyone imported from them (`flowCode=M&partnerCode=<list>`, no reporterCode), mark those
+  rows (Source = buyers, `*` on the page, one sentence that they include freight). Buyers often report wrong weights
+  (one buyer gave Guinea's bauxite $0.46/kg instead of $0.06): drop a buyer's weight, not its value, when its price is
+  over 3 times above or below the middle price of the other buyers. When a row's weight covers only part of its value,
+  store the price per kg and sum price x weight; value / weight gives nonsense. Make the merge undoable (undo, then
+  merge again) so a refresh, or a failed buyer download that keeps last month's figures, never counts them twice.
+  For "value lost", cap the gain: if a country's raw price is below the world price, lower the yield in proportion
+  (cheaper raw usually means lower grade). Say it is a ceiling: processing costs are not taken off.
+- **Store codes as text.** A sheet cell turns "090111" (coffee) into the number 90111. Write "HS 090111" and strip
+  the prefix when reading.
+- **A document property holds at most 9 KB.** Keep job steps tiny (`{year, part}`, not code lists) and save errors in
+  their own property. Test that every property stays under 9 KB after a total network failure.
+- **World Bank `country/all` with a date range can fail for weeks** (HTML 5xx). `mrnev=1&per_page=1000` (newest value
+  of each country) kept working. Give each figure an age limit, or a 2015 value is shown as current.
+- **IMF DataMapper** (`/external/datamapper/api/v1/NGDP_RPCH`) holds every country plus regions (AFQ, SSQ, SAQ...):
+  keep only codes in its `/countries` list. One retry only: a slow server must not stall the whole job.
+- **Load order.** `make.sh` joins files by name; a top-level `var` in an early file cannot use a `var` from a later
+  file at load time (it is still undefined). Use a literal, or read it inside a function.
 
 ## Staying inside Google's time limits
 
@@ -113,6 +133,9 @@ plan for half of the limit.
   onEditInstalled, jobContinue, the safety net, auto update), records its time, and the tests FAIL when any
   run passes its limit (30 s for simple onEdit, 6 min for the rest) or any single step passes about 90 s. Print a
   timing report (slowest steps and runs) after each test run and keep a margin: the model is a guess.
+- **A test that changes the time budget must restore the real value** (`const real = ctx.JOB_BUDGET_MS` ... restore),
+  or every later timing check runs against the wrong budget. Print the steps of the slowest run so an overrun points
+  at its cause.
 - **Tell the user what to do when it already failed:** paste the new code, save, reload, run "Stop all
   background jobs", then Build (or Update). A half-finished build is safe to run again.
 

@@ -7,6 +7,7 @@ function onOpen() {
     .addItem('1. Build workbook (sample data, about 5 minutes)', 'menuBuild')
     .addItem('2. Download real data (World Bank, UNDP, FAO, UN Comtrade)', 'menuDownload')
     .addItem('3. Recalculate scores and pages (after changing weights)', 'menuRecalculate')
+    .addItem('Download growth and value ladder data only (about 5 minutes)', 'menuDownloadExtra')
     .addSeparator()
     .addItem('Refresh the page I am looking at', 'menuRefreshPage')
     .addItem('Run full audit (Health_Check)', 'menuAudit')
@@ -35,6 +36,18 @@ function menuDownload() {
   startJob_('download', downloadSteps_(), 'Downloading real data in the background. Use the menu "Show progress" to follow it.');
 }
 
+/** Only the IMF / World Bank growth figures and the UN Comtrade export ladders (the scores do not change). */
+function menuDownloadExtra() {
+  if (!sh_(T.DATA)) { alert_('Please run "1. Build workbook" first.'); return; }
+  if (!sh_(T.GROWDATA) || !sh_(T.LADDATA)) { alert_('This workbook was built by an older version. Use menu > Update workbook to this code version first.'); return; }
+  startJob_('download extra', extraSteps_().concat([T.GROWTH, T.LADDER, T.PROFILE].map(function (p) { return { fn: 'stepRender', arg: { page: p } }; }), [{ fn: 'stepAudit' }]),
+    'Downloading growth figures (IMF, World Bank) and export ladders (UN Comtrade) in the background, in steps (about 5 minutes).');
+}
+/** Growth figures and value ladders: one step for growth, then UN Comtrade exports a few products at a time. */
+function extraSteps_() {
+  return [{ fn: 'stepGrowth' }, { fn: 'stepLadderReset' }].concat(ladderSteps_(), [{ fn: 'stepLadderFinish' }]);
+}
+
 function menuRecalculate() {
   if (!sh_(T.DATA)) { alert_('Please run "1. Build workbook" first.'); return; }
   startJob_('recalculate', recalcSteps_(), 'Recalculating scores and redrawing all pages, in steps (1-3 minutes). Wait for the message "Done".');
@@ -54,7 +67,7 @@ function recalcSteps_() {
 
 function menuRefreshPage() {
   var name = ss_().getActiveSheet().getName();
-  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare or Trends.');
+  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare, Gap_To_Target, Growth_Ranking, Value_Ladder or Trends.');
   else toast_('Page redrawn.');
 }
 
@@ -98,6 +111,7 @@ function menuUpdate() {
 function menuStop() {
   clearJobTriggers_();
   props_().deleteProperty('JOB');
+  props_().deleteProperty('JOB_ERRORS');
   toast_('All background jobs stopped. Data loaded so far is kept.');
 }
 
@@ -155,12 +169,25 @@ function setWeightsStale_(stale) {
 var JOB_BUDGET_MS = 200000;
 // first guess of a step's duration (ms) before it has been timed in this workbook
 var STEP_GUESS_MS = { stepFao: 60000, stepSuppliers: 45000, stepWorldBank: 40000, stepBuildTabs: 60000, stepBuildFrames: 40000, stepBuildWeights: 40000,
-  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepSampleData: 40000, stepAudit: 50000 };
+  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepGrowth: 60000, stepLadder: 40000, stepSampleData: 40000, stepAudit: 50000 };
 function stepGuess_(job, fn) { return Math.max((job.est || {})[fn] || 0, STEP_GUESS_MS[fn] || 20000); }
 var AUDIT_INSIDE_JOB = false;
 
-function getJob_() { var j = props_().getProperty('JOB'); return j ? JSON.parse(j) : null; }
-function saveJob_(job) { props_().setProperty('JOB', JSON.stringify(job)); }
+// The problems found so far are saved in their own property: one property may hold only about 9 KB.
+function getJob_() {
+  var j = props_().getProperty('JOB');
+  if (!j) return null;
+  var job = JSON.parse(j);
+  if (!job.errors) { try { job.errors = JSON.parse(props_().getProperty('JOB_ERRORS') || '[]'); } catch (e) { job.errors = []; } }
+  return job;
+}
+function saveJob_(job) {
+  var copy = {};
+  Object.keys(job).forEach(function (k) { if (k !== 'errors' && k !== '_savedErrors') copy[k] = job[k]; });
+  props_().setProperty('JOB', JSON.stringify(copy));
+  var e = JSON.stringify(job.errors || []);
+  if (e !== job._savedErrors) { props_().setProperty('JOB_ERRORS', e); job._savedErrors = e; }
+}
 
 function startJob_(name, steps, message) {
   var existing = getJob_();
@@ -226,6 +253,7 @@ function runJob_() {
 
 function finishJob_(job) {
   props_().deleteProperty('JOB');
+  props_().deleteProperty('JOB_ERRORS');
   clearJobTriggers_();
   var nerr = job.errorCount || job.errors.length;
   var msg = 'Done: ' + job.name + ' finished' + (nerr ? ' with ' + nerr + ' problem(s). See Health_Check and Log.' : ' without problems.');
@@ -270,6 +298,10 @@ function describeStep_(step) {
     case 'stepComtradeReset': return 'UN Comtrade: preparing';
     case 'stepComtrade': return 'UN Comtrade imports ' + a.year + ' (group ' + (a.group + 1) + ')';
     case 'stepFinishDownload': return 'checking downloaded data';
+    case 'stepGrowth': return 'IMF and World Bank growth figures (every country)';
+    case 'stepLadderReset': return 'UN Comtrade exports: preparing';
+    case 'stepLadder': return 'UN Comtrade exports ' + a.year + ': ' + ladderPart_(a).join(', ');
+    case 'stepLadderFinish': return 'UN Comtrade exports: checking';
     default: return step.fn;
   }
 }
@@ -294,5 +326,9 @@ var STEP_FUNCTIONS = {
   stepSuppliers: function (arg, job) { downloadSuppliers_(arg, job); },
   stepComtradeReset: function () { resetComtrade_(); },
   stepComtrade: function (arg, job) { downloadComtrade_(arg, job); },
-  stepFinishDownload: function (arg, job) { finishDownload_(job); }
+  stepFinishDownload: function (arg, job) { finishDownload_(job); },
+  stepGrowth: function (arg, job) { downloadGrowth_(job); },
+  stepLadderReset: function () { resetLadderCount_(); },
+  stepLadder: function (arg, job) { downloadLadder_(arg, job); },
+  stepLadderFinish: function (arg, job) { finishLadder_(job); }
 };

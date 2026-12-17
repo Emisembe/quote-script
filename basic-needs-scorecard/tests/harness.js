@@ -17,12 +17,13 @@ function load(opts) {
     const fn = ctx[name];
     ctx[name] = function () {
       const t0 = env.clock, c0 = env.apiCalls;
+      if (depth === 0) env.runSteps = [];
       depth++;
       try { return fn.apply(this, arguments); }
       finally {
         depth--;
         const ms = env.clock - t0;
-        if (depth === 0) env.executions.push({ name, ms, calls: env.apiCalls - c0, limit: LIMIT[name] || 360000 });
+        if (depth === 0) env.executions.push({ name, ms, calls: env.apiCalls - c0, limit: LIMIT[name] || 360000, steps: env.runSteps });
         if (depth === 0 && env.autoRun && name !== 'jobContinue') env.runTriggers();
       }
     };
@@ -34,7 +35,7 @@ function load(opts) {
     ctx.STEP_FUNCTIONS[k] = function () {
       const t0 = env.clock;
       try { return fn.apply(this, arguments); }
-      finally { const ms = env.clock - t0; const st = env.stepTimes[k] = env.stepTimes[k] || { max: 0, n: 0, total: 0 }; st.max = Math.max(st.max, ms); st.n++; st.total += ms; }
+      finally { const ms = env.clock - t0; const st = env.stepTimes[k] = env.stepTimes[k] || { max: 0, n: 0, total: 0 }; st.max = Math.max(st.max, ms); st.n++; st.total += ms; if (env.runSteps) env.runSteps.push(k + ' ' + Math.round(ms / 1000)); }
     };
   });
   // the slowest execution so far, and any that Google would have stopped

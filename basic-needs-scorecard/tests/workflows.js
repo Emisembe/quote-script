@@ -57,6 +57,9 @@ check(typeof yearCell === 'string' && /^\d{4}$/.test(yearCell), 'Trends year lab
 const hdYear = env.val(T.PROFILE, L.CONTENT + 1, L.CHART_COL + 3);
 check(typeof hdYear === 'string', 'Profile HDI chart years are text');
 noJunk(env, 'after build');
+check(ctx.growthMeta_() && ctx.growthMeta_().mode === 'SAMPLE' && ctx.readGrowth_().list.length > 54, 'growth figures start as SAMPLE, with other regions for the world ranking');
+check(ctx.ladderMeta_() && ctx.ladderMeta_().mode === 'SAMPLE' && ctx.readLadderRows_().length > 100, 'value ladders start as SAMPLE');
+check(env.sheet(T.GROWTH).getCharts().length === 1 && env.sheet(T.LADDER).getCharts().length === 1, 'growth and ladder charts present');
 const cells = env.ss.getSheets().reduce((s, x) => s + x.maxRows * x.maxCols, 0);
 check(cells < 3000000, 'workbook size ' + cells + ' cells (Google limit 10,000,000)');
 
@@ -171,7 +174,7 @@ const fxK = ser('FX', 'NGA');
 check(Math.abs(ser('FXDEP5', 'NGA')[2024] - (1 - fxK[2019] / fxK[2024]) * 100) < 0.01, 'Nigeria currency loss over 5 years calculated (' + ser('FXDEP5', 'NGA')[2024] + '%)');
 check(ser('SEA', 'UGA')[2026] === 0 && ser('SEA', 'KEN')[2026] === 1, 'sea coast flag from Country_Reference');
 let calls = env.calls.length;
-check(env.calls.filter(u => /comtrade/.test(u) && /[?&]partnerCode=0&/.test(u)).length === 24, 'UN Comtrade totals called 24 times (4 years x 6 groups)');
+check(env.calls.filter(u => /comtrade/.test(u) && /[?&]partnerCode=0&/.test(u) && !/flowCode=X/.test(u)).length === 24, 'UN Comtrade totals called 24 times (4 years x 6 groups)');
 const supCalls = env.calls.filter(u => /comtrade/.test(u) && !/[?&]partnerCode=0&/.test(u));
 check(supCalls.length >= 50, 'UN Comtrade supplier countries: ' + supCalls.length + ' calls');
 check(supCalls.filter(u => /reporterCode=818&/.test(u)).length >= 2, 'Egypt (many suppliers) was split into several calls to stay under the 500-row limit');
@@ -301,6 +304,97 @@ wsh4b.getRange(hdrRow, plaCol).setValue(keepHdr); wsh4b.getRange(hdrRow + 1, pla
 env.edit(T.PROFILE, L.PICK, 2, 'Kenya');
 
 // ======================================================================
+console.log('4c. Growth ranking (IMF) and value ladders (UN Comtrade exports)');
+{
+  const pageText = (n) => { const sh = env.sheet(n); return sh.getRange(1, 1, sh.getLastRow(), 14).getValues().map(r => r.filter(v => v !== '').join(' | ')).join('\n'); };
+  const gm = ctx.growthMeta_();
+  check(gm && gm.mode === 'REAL' && gm.imf >= 150, 'growth figures REAL from the IMF (' + (gm && gm.imf) + ' countries)');
+  const G = ctx.readGrowth_();
+  check(!G.byIso.SSQ && !G.byIso.AFQ && !G.byIso.SAQ, 'IMF region totals (Africa, sub-Saharan Africa, South Asia) are not ranked as countries');
+  // rank 1 = the biggest IMF figure for last year among real countries in the IMF answer
+  const Y = ctx.thisYear_();
+  const imf = JSON.parse(fx['IMF|growth']).values.NGDP_RPCH, imfNames = JSON.parse(fx['IMF|names']).countries;
+  const best = Object.keys(imf).filter(k => imfNames[k] && imf[k][Y - 1] !== undefined && imf[k][Y - 1] !== null).sort((x, y) => imf[y][Y - 1] - imf[x][Y - 1])[0];
+  const R = ctx.growthRanking_(G, 'LAST');
+  check(R.list[0].row.iso === best && Math.abs(R.list[0].v - imf[best][Y - 1]) < 1e-9, 'fastest growing economy last year = the IMF\'s own top figure (' + best + ' ' + imf[best][Y - 1] + '%)');
+  check(R.nAfrica === Object.keys(ctx.africaIsos_()).filter(k => R.byIso[k]).length && R.nAfrica >= 50, R.nAfrica + ' African countries ranked, Africa ranks run 1..' + R.nAfrica);
+  const gh = R.byIso.GHA;
+  check(gh && gh.rank > 1 && gh.arank >= 1 && gh.arank <= gh.rank, 'Ghana has a world rank (' + (gh && gh.rank) + ') and an Africa rank (' + (gh && gh.arank) + ')');
+  check(/A\. THE 20 FASTEST|FASTEST/.test(pageText(T.GROWTH)) && pageText(T.GROWTH).indexOf('Ghana') >= 0, 'Growth_Ranking page shows the top 20 and Ghana');
+  check(/Why/.test(pageText(T.GROWTH)) && !/undefined|NaN/.test(pageText(T.GROWTH)), 'Growth_Ranking explains why, with no broken text');
+  ctx.GROWTH_MEASURES.forEach(m => { env.edit(T.GROWTH, L.PICK, 2, m.name); nowOk(env, T.GROWTH, 'growth ' + m.id); });
+  ['Nigeria', 'Libya', 'South Sudan'].forEach(n => { env.edit(T.GROWTH, L.PICK, 6, n); check(String(env.val(T.GROWTH, L.NOW, 1)).indexOf(n) >= 0, 'growth page NOW line names ' + n); });
+  env.edit(T.GROWTH, L.PICK, 2, 'Last year'); env.edit(T.GROWTH, L.PICK, 6, 'Ghana');
+
+  const lm = ctx.ladderMeta_();
+  check(lm && lm.mode === 'REAL' && !lm.failed && lm.done === lm.steps, 'value ladders REAL, every download step worked (' + (lm && lm.done) + ' of ' + (lm && lm.steps) + ')');
+  const LR = ctx.readLadderRows_();
+  check(LR.every(r => r[14] !== 'SAMPLE' && !/SAMPLE/.test(String(r[13]))) && LR.length > 500, 'no SAMPLE ladder rows left (' + LR.length + ' rows)');
+  const lsh = env.sheet(T.LADDATA);
+  const codeCells = lsh.getRange(L.CONTENT + 1, 4, lsh.getLastRow() - L.CONTENT, 1).getValues().map(r => r[0]);
+  check(codeCells.every(v => typeof v === 'string' && /^HS \d{4,6}$/.test(v)) && codeCells.indexOf('HS 090111') >= 0, 'HS codes stored as text, coffee keeps its leading 0 (HS 090111)');
+  // shares and ranks make sense for every product and year
+  const bad = [];
+  const groups = {};
+  LR.forEach(r => { (groups[r[3] + '|' + r[4]] = groups[r[3] + '|' + r[4]] || []).push(r); });
+  Object.keys(groups).forEach(k => {
+    const g = groups[k], w = g.find(r => r[5] === 'WORLD');
+    const af = g.filter(r => r[5] !== 'WORLD' && r[5] !== 'TOP');
+    const sum = af.reduce((s, r) => s + (Number(r[7]) || 0), 0);
+    if (!w || sum > Number(w[7]) * 1.0001) bad.push(k + ' Africa more than the world');
+    af.concat(g.filter(r => r[5] === 'TOP')).forEach(r => { if (!(r[10] >= 1) || !(r[11] >= 0 && r[11] <= 100.0001)) bad.push(k + ' ' + r[6] + ' rank ' + r[10] + ' share ' + r[11]); });
+    const ranks = af.map(r => r[10]); if (new Set(ranks).size < ranks.length - 2) bad.push(k + ' many equal ranks');
+  });
+  check(bad.length === 0, 'every product and year: Africa no bigger than the world, ranks from 1, shares 0-100%: ' + bad.slice(0, 4).join('; '));
+  // countries that did not report: the buyers' figures fill the gap
+  const LD = ctx.readLadder_();
+  const gin = LD.idx['2606'] && LD.idx['2606'][Y - 2] && LD.idx['2606'][Y - 2].af.GIN;
+  check(gin && gin.mirror && gin.v > 1e9 && gin.rank === 1, 'Guinea bauxite ' + (Y - 2) + ' from the buying countries: ' + (gin && Math.round(gin.v / 1e6)) + 'm US$, world rank ' + (gin && gin.rank));
+  check(gin && gin.p > 0.02 && gin.p < 0.15, 'Guinea bauxite price per kg is realistic ($' + (gin && gin.p) + '): wrong weights from a buyer are left out');
+  check(lm.mirror > 20, lm.mirror + ' figures from buying countries added for countries that did not report');
+  const ghana = ctx.ladderSummary_(LD, ctx.LADDERS.find(l => l.id === 'COCOA'), 'GHA');
+  check(ghana && ghana.raw.v > 5e8 && ghana.raw.p > 1 && ghana.raw.p < 15 && ghana.extra > 0, 'Ghana cocoa: beans ' + Math.round(ghana.raw.v / 1e6) + 'm US$ at $' + ghana.raw.p.toFixed(2) + '/kg, ' + Math.round(ghana.extra / 1e6) + 'm US$ more one step up');
+  const africaCocoa = ctx.ladderSummary_(LD, ctx.LADDERS.find(l => l.id === 'COCOA'), null);
+  check(africaCocoa.raw.share > 50 && africaCocoa.fin.share < 10, 'Africa sells ' + Math.round(africaCocoa.raw.share) + '% of the world\'s cocoa beans but ' + africaCocoa.fin.share.toFixed(1) + '% of its chocolate');
+  env.edit(T.LADDER, L.PICK, 2, 'Guinea'); env.edit(T.LADDER, L.PICK, 6, 'Bauxite and aluminium');
+  const gtxt = pageText(T.LADDER);
+  check(/Guinea \*/.test(gtxt) && /did not report these exports itself/.test(gtxt), 'Guinea page marks the buyers\' figures with * and explains them');
+  ctx.pickerList_('ladders').forEach(p => { env.edit(T.LADDER, L.PICK, 6, p); nowOk(env, T.LADDER, 'ladder ' + p); });
+  ['Kenya', 'Nigeria', 'Seychelles'].forEach(n => { env.edit(T.LADDER, L.PICK, 2, n); nowOk(env, T.LADDER, 'ladder ' + n); });
+  env.edit(T.LADDER, L.PICK, 2, 'Ghana'); env.edit(T.LADDER, L.PICK, 6, 'Cocoa');
+  check(/B\. THE COCOA LADDER/.test(pageText(T.LADDER)) && /Germany/.test(pageText(T.LADDER)), 'cocoa ladder names the biggest chocolate seller');
+  const prof = pageText(T.PROFILE);
+  check(/D3\. HOW FAST/.test(prof) && /D4\. VALUE LOST/.test(prof), 'country profile has the growth and value-lost sections');
+  noJunk(env, 'growth and ladder pages');
+  const hr = auditRows(env);
+  check(hr.some(r => /Growth figures/.test(r[0]) && r[1] === 'PASS') && hr.some(r => /Export ladders/.test(r[0]) && r[1] === 'PASS'), 'Health_Check: growth figures and export ladders PASS');
+
+  // the short menu item: only growth and ladders, and a failing IMF keeps the old figures
+  const before = ctx.readGrowth_().list.length, ghBefore = ctx.readGrowth_().byIso.GHA.imf[Y - 1];
+  const popBefore = ctx.series_(ctx.readData_(), 'POP', 'KEN')[2025];
+  env.failUrl = /imf\.org/;
+  ctx.menuDownloadExtra();
+  check(!env.props.JOB && !env.props.JOB_ERRORS, 'growth and ladder download finished, nothing left behind');
+  const G2 = ctx.readGrowth_();
+  check(G2.list.length === before && G2.byIso.GHA.imf[Y - 1] === ghBefore && ctx.growthMeta_().mode === 'REAL', 'IMF unreachable: the old growth figures are kept');
+  check(/IMF/.test(String(ctx.growthMeta_().msg || '')) || /IMF/.test(env.props.LAST_JOB_ERRORS || ''), 'the IMF problem is reported');
+  check(ctx.series_(ctx.readData_(), 'POP', 'KEN')[2025] === popBefore, 'the short download does not touch the other data');
+  // buyers' figures fail but exports work: the old buyers' figures stay, counted once
+  const ginV = ctx.readLadder_().idx['2606'][Y - 2].af.GIN.v, worldV = ctx.readLadder_().idx['2606'][Y - 2].world.v;
+  env.failUrl = /flowCode=M/;
+  ctx.menuDownloadExtra();
+  const LD3 = ctx.readLadder_();
+  check(LD3.idx['2606'][Y - 2].af.GIN && Math.abs(LD3.idx['2606'][Y - 2].af.GIN.v - ginV) < 2 && Math.abs(LD3.idx['2606'][Y - 2].world.v - worldV) < 5,
+    'buyers unreachable: Guinea\'s old figures kept and the world total not counted twice');
+  check(/download steps failed/.test(ctx.ladderMeta_().msg), 'ladder note says some steps failed: ' + ctx.ladderMeta_().msg);
+  env.failUrl = null;
+  ctx.menuDownloadExtra();
+  const LD4 = ctx.readLadder_();
+  check(Math.abs(LD4.idx['2606'][Y - 2].world.v - worldV) < 5 && !ctx.ladderMeta_().failed, 'downloading again gives the same world total (no double counting)');
+  check(Object.keys(env.props).every(k => env.props[k].length < 9000), 'every saved property is under 9 KB');
+}
+
+// ======================================================================
 console.log('5. Refresh where a source fails: older real data is kept');
 env.failUrl = /SP\.URB\.TOTL\.IN\.ZS/;
 env.flakyUrl = null; env.bomUrl = null;
@@ -327,12 +421,15 @@ const kenPopBefore = ctx.series_(ctx.readData_(), 'POP', 'KEN')[2025];
 ctx.menuDownload();
 check(!env.props.JOB, 'download with every source failing still finishes');
 check(ctx.series_(ctx.readData_(), 'POP', 'KEN')[2025] === kenPopBefore, 'older real data kept when everything fails');
+check(ctx.readGrowth_().list.length > 150 && ctx.growthMeta_().mode === 'REAL', 'growth figures kept when everything fails');
+check(ctx.readLadderRows_().length > 500 && ctx.ladderMeta_().mode === 'REAL' && /older figures kept/.test(ctx.ladderMeta_().msg), 'value ladders kept when everything fails: ' + ctx.ladderMeta_().msg);
 check(JSON.parse(env.props.LAST_JOB_ERRORS).length <= 25 && /problems/.test(env.props.LAST_JOB), 'errors capped: ' + env.props.LAST_JOB);
 check(Object.keys(env.props).every(k => env.props[k].length < 9000), 'every saved property is under 9 KB');
 env.failUrl = null;
 ctx.menuDownload();
 
 console.log('6. Long jobs continue across runs (6-minute limit)');
+const realBudget = ctx.JOB_BUDGET_MS;
 ctx.JOB_BUDGET_MS = -1; // every run stops after one step
 env.autoRun = false;
 ctx.menuDownload();
@@ -353,11 +450,11 @@ ctx.jobSafetyNet();
 check(JSON.parse(env.props.JOB || '{"pos":99}').pos >= 2 || !env.props.JOB, 'safety net continued the stuck job');
 ctx.menuStop();
 check(!env.props.JOB && !env.triggers.some(t => /^job/.test(t.fn)), 'Stop removes the job and its triggers');
-ctx.JOB_BUDGET_MS = 270000;
+ctx.JOB_BUDGET_MS = realBudget;
 // a second job cannot start while one runs
 ctx.JOB_BUDGET_MS = -1; ctx.menuDownload(); const n1 = env.alerts.length; ctx.menuDownload();
 check(/still running/.test(env.alerts[env.alerts.length - 1]), 'a second download is refused while one runs');
-env.runTriggers(); ctx.JOB_BUDGET_MS = 270000;
+env.runTriggers(); ctx.JOB_BUDGET_MS = realBudget;
 env.autoRun = true;
 
 // ======================================================================
@@ -448,6 +545,8 @@ steps.forEach(([k, t]) => console.log('     step ' + k.padEnd(20) + ' slowest ' 
 const byName = {};
 env.executions.forEach(e => { if (!byName[e.name] || byName[e.name].ms < e.ms) byName[e.name] = e; });
 Object.values(byName).sort((a, b) => b.ms - a.ms).forEach(e => console.log('     ' + e.name.padEnd(20) + ' slowest ' + (e.ms / 1000).toFixed(1).padStart(6) + ' s of ' + e.limit / 1000 + ' s allowed (' + e.calls + ' calls)'));
+const slowest = Object.values(byName).sort((a, b) => b.ms - a.ms)[0];
+if (slowest && slowest.steps && slowest.steps.length) console.log('     steps in the slowest run (seconds): ' + slowest.steps.join(', '));
 check(env.overLimit().length === 0, 'no menu action or trigger runs past Google\'s limit (6 minutes; onEdit 30 seconds): ' +
   env.overLimit().slice(0, 5).map(e => e.name + ' ' + Math.round(e.ms / 1000) + ' s').join(', '));
 check(steps.every(([k, t]) => t.max < 90000), 'every background step takes under 90 seconds: ' + steps.filter(([k, t]) => t.max >= 90000).map(([k]) => k).join(', '));

@@ -16,7 +16,9 @@
  *   OPERATE  - can you actually run a factory or farm there (power, logistics, inputs, credit)?
  *
  * Data comes from free public sources (World Bank, UNDP Human Development Index via Our World in
- * Data, FAO food supply via Our World in Data, UN Comtrade imports). No key is needed.
+ * Data, FAO food supply via Our World in Data, UN Comtrade imports and exports, IMF growth forecasts). No key is needed.
+ * Two pages add context without changing the scores: Growth_Ranking (fastest-growing economies in the world, and why)
+ * and Value_Ladder (what a country earns selling raw materials, and what the same goods are worth once processed).
  *
  * Layout of this file: constants (this part), helpers, background jobs, data download, scoring,
  * building tabs, drawing pages, audit.
@@ -25,7 +27,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.3.0'
+  version: '1.4.0'
 };
 
 // ---------- Tab names ----------
@@ -36,6 +38,8 @@ var T = {
   MAP: 'Opportunity_Map',
   COMPARE: 'Compare',
   GAPS: 'Gap_To_Target',
+  GROWTH: 'Growth_Ranking',
+  LADDER: 'Value_Ladder',
   TRENDS: 'Trends',
   CHECKLIST: 'Investor_Checklist',
   WEIGHTS: 'Weights',
@@ -45,16 +49,19 @@ var T = {
   HEALTH: 'Health_Check',
   DATA: 'Data',
   TARGETS: 'Targets',
+  GROWDATA: 'Growth_Data',
+  LADDATA: 'Ladder_Data',
   SUPPLIERS: 'Suppliers',
   SCORES: 'Scores',
   DETAIL: 'Scores_Detail',
   LOG: 'Log'
 };
-var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
-  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
+var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
+  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};
 TAB_COLORS[T.START] = '#1a73e8'; TAB_COLORS[T.PROFILE] = '#0b8043'; TAB_COLORS[T.RANK] = '#0b8043';
-TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.GAPS] = '#0b8043'; TAB_COLORS[T.TARGETS] = '#999999'; TAB_COLORS[T.TRENDS] = '#0b8043';
+TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.GAPS] = '#0b8043'; TAB_COLORS[T.TARGETS] = '#999999';
+TAB_COLORS[T.GROWTH] = '#0b8043'; TAB_COLORS[T.LADDER] = '#0b8043'; TAB_COLORS[T.GROWDATA] = '#999999'; TAB_COLORS[T.LADDATA] = '#999999'; TAB_COLORS[T.TRENDS] = '#0b8043';
 TAB_COLORS[T.CHECKLIST] = '#0b8043'; TAB_COLORS[T.WEIGHTS] = '#f6b26b'; TAB_COLORS[T.IND] = '#f6b26b';
 TAB_COLORS[T.REF] = '#f6b26b'; TAB_COLORS[T.SETTINGS] = '#f6b26b'; TAB_COLORS[T.HEALTH] = '#cc0000';
 TAB_COLORS[T.DATA] = '#999999'; TAB_COLORS[T.SUPPLIERS] = '#999999'; TAB_COLORS[T.SCORES] = '#999999'; TAB_COLORS[T.DETAIL] = '#999999';

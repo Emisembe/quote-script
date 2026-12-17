@@ -53,6 +53,7 @@ function prepareDownload_() {
   var had = sh_(T.DATA).getLastRow() > L.CONTENT;
   var added = ensureDataLayout_();
   ensureTargetsLayout_();
+  ensureExtraLayout_();
   if (added.years.length && had) {
     buildCharts_();
     log_('download', 'Added year column(s) ' + added.years.join(', ') + ' to the Data tab.');
@@ -187,6 +188,8 @@ function writeSampleData_() {
   });
   D.sh.getRange(L.CONTENT + 1, 1, D.rows.length, D.width).setValues(D.rows);
   writeSampleTargets_(D);
+  writeSampleGrowth_();
+  writeSampleLadder_();
   setStatus_(status);
   writeSetting_('LAST_DOWNLOAD', '');
   props_().deleteProperty('LAST_DOWNLOAD_TEXT');
@@ -324,6 +327,7 @@ function downloadSteps_() {
   }
   // supplier countries: one country at a time (the free service returns at most 500 rows per call)
   for (var k2 = 0; k2 < COUNTRIES.length; k2 += SUPPLIER_BATCH) steps.push({ fn: 'stepSuppliers', arg: { isos: COUNTRIES.slice(k2, k2 + SUPPLIER_BATCH).map(function (c) { return c[0]; }) } });
+  steps = steps.concat(extraSteps_());
   steps.push({ fn: 'stepFinishDownload' });
   steps = steps.concat(recalcSteps_());
   steps.push({ fn: 'stepAudit' });
