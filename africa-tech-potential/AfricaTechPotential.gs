@@ -48,6 +48,25 @@ const COLORS = {
   dark: '#1F2933', input: '#FFF6C7', white: '#FFFFFF'
 };
 
+// Chart palette: muted, colour-blind-friendly. Amber is the accent, kept for
+// Africa / the key takeaway; slate and blue are for comparison series.
+const CHART = {
+  accent: '#E9A23B',   // amber — Africa, the headline series
+  teal: '#2A9D8F',     // main single-series colour
+  blue: '#3A6EA5',     // the West / secondary
+  slate: '#5B6B7A',
+  light: '#B8C4CF',    // de-emphasised comparison (e.g. global, conservative)
+  text: '#1F2933', muted: '#6B7785'
+};
+
+// Google Sheets may or may not show a chart subtitle set from Apps Script.
+// The source line is therefore also written in the cell under every chart.
+// If you see it twice, set this to false and rebuild.
+const CHART_SOURCE_IN_CELL = true;
+
+// Company charts show the top N models (the tables keep all of them).
+const TOP_N = 15;
+
 // First data row on "Global Firms" and "Africa Potential" (row 4 = headers).
 const FIRST_ROW = 5;
 
@@ -374,15 +393,25 @@ function buildPopulation_(ss) {
   [2, 3, 4, 5, 6, 7, 8].forEach(c => sh.setColumnWidth(c, 110));
   sh.setColumnWidth(9, 30);
 
-  chart_(sh, Charts.ChartType.LINE, [sh.getRange('F5:H12')], 4, 10, {
-    title: 'Population 1950 – 2100 (millions)', colors: [COLORS.green, COLORS.blue],
-    width: 620, height: 320, legend: { position: 'bottom' }, pointSize: 6, curveType: 'function'
+  // Chart data with short legend labels (columns T–V), already sorted by population
+  const nc = COUNTRIES.length;
+  sh.getRange(POP_C_FIRST - 2, 20).setValue('Chart data (auto)').setFontWeight('bold').setFontColor(COLORS.green);
+  chartHead_(sh, POP_C_FIRST - 1, 20, ['Country', 'Population', 'Online']);
+  sh.getRange(POP_C_FIRST, 20).setFormula(`={A${POP_C_FIRST}:A${POP_C_LAST},C${POP_C_FIRST}:C${POP_C_LAST},E${POP_C_FIRST}:E${POP_C_LAST}}`);
+  sh.getRange(POP_C_FIRST, 21, nc, 2).setNumberFormat('#,##0');
+  sh.setColumnWidth(20, 130);
+
+  chart_(sh, {
+    type: Charts.ChartType.LINE, ranges: [sh.getRange('F5:H12')], row: 4, col: 10,
+    title: 'Population, Africa vs the West, 1950–2100 (millions)',
+    subtitle: 'Source: UN World Population Prospects 2024 (medium variant); 2050–2100 are projections. West = USA, Canada, EU-27, UK.',
+    colors: [CHART.accent, CHART.blue], width: 620, height: 320
   });
-  chart_(sh, Charts.ChartType.COLUMN,
-    [sh.getRange(POP_C_FIRST - 1, 1, COUNTRIES.length + 1, 1), sh.getRange(POP_C_FIRST - 1, 3, COUNTRIES.length + 1, 1),
-     sh.getRange(POP_C_FIRST - 1, 5, COUNTRIES.length + 1, 1)], 21, 10, {
-    title: 'Population vs internet users by country (millions)', colors: [COLORS.grey, COLORS.green],
-    width: 820, height: 360, legend: { position: 'bottom' }, hAxis: { slantedText: true, slantedTextAngle: 45 }
+  chart_(sh, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(POP_C_FIRST - 1, 20, nc + 1, 3)], row: 21, col: 10,
+    title: 'Population and internet users by country, 2024 (millions)',
+    subtitle: 'Sorted by population. Internet users = population × share online. Sources: UN WPP 2024, ITU, DataReportal.',
+    colors: [CHART.light, CHART.teal], width: 760, height: 90 + nc * 34
   });
   sh.setFrozenRows(2);
 }
@@ -424,16 +453,28 @@ function buildFirms_(ss, saved) {
   [30, 150, 170, 70, 230, 115, 115, 115, 125, 250, 360].forEach((w, i) => sh.setColumnWidth(i + 1, w));
   sh.setFrozenRows(4); // no frozen columns: the merged title row would block it
 
+  // Chart data (columns M–R): top N, sorted descending by the value plotted
+  sh.getRange(3, 13).setValue(`Chart data (auto-sorted, top ${TOP_N})`).setFontWeight('bold').setFontColor(COLORS.green);
+  chartHead_(sh, 4, 13, ['Company', 'Global', 'From the West']);
+  sh.getRange(5, 13).setFormula(`=SORTN({B${FIRST_ROW}:B${last},F${FIRST_ROW}:F${last},H${FIRST_ROW}:H${last}},${TOP_N},0,2,FALSE)`);
+  sh.getRange(5, 14, TOP_N, 2).setNumberFormat('"$"#,##0.0');
+  chartHead_(sh, 4, 17, ['Company', 'Spend per person']);
+  sh.getRange(5, 17).setFormula(`=SORTN({B${FIRST_ROW}:B${last},I${FIRST_ROW}:I${last}},${TOP_N},0,2,FALSE)`);
+  sh.getRange(5, 18, TOP_N, 1).setNumberFormat('"$"#,##0.0');
+  [150, 85, 100, 20, 150, 110].forEach((w, i) => sh.setColumnWidth(13 + i, w));
+
   const chartRow = tot + 3;
-  const ch = Math.max(520, 60 + n * 22);
-  chart_(sh, Charts.ChartType.BAR,
-    [sh.getRange(4, 2, n + 1, 1), sh.getRange(4, 6, n + 1, 1), sh.getRange(4, 8, n + 1, 1)], chartRow, 2, {
-    title: 'Global revenue vs revenue from the West (USD bn, FY2024)', colors: [COLORS.grey, COLORS.blue],
-    width: 700, height: ch, legend: { position: 'bottom' }
+  const src = 'Source: company annual reports for fiscal 2024 (most end Dec 2024; Microsoft, ADP Jun 2024; Experian Mar 2025; OpenAI: public estimate). West = USA, Canada, Europe; West share is an estimate.';
+  chart_(sh, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(4, 13, TOP_N + 1, 3)], row: chartRow, col: 2,
+    title: `Top ${TOP_N} Western tech firms by revenue, fiscal year 2024 (USD bn)`, subtitle: src,
+    colors: [CHART.light, CHART.blue], width: 700, height: 90 + TOP_N * 38
   });
-  chart_(sh, Charts.ChartType.BAR, [sh.getRange(4, 2, n + 1, 1), sh.getRange(4, 9, n + 1, 1)], chartRow, 8, {
-    title: 'What the average Western person spends with each firm per year (USD)', colors: [COLORS.gold],
-    width: 640, height: ch, legend: { position: 'none' }
+  chart_(sh, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(4, 17, TOP_N + 1, 2)], row: chartRow, col: 8,
+    title: `Yearly spend per person in the West, top ${TOP_N} firms, fiscal year 2024 (USD)`,
+    subtitle: 'Revenue earned in the West ÷ Western population (USA, Canada, EU-27, UK). ' + src,
+    colors: [CHART.teal], width: 640, height: 90 + TOP_N * 38
   });
 }
 
@@ -501,17 +542,29 @@ function buildAfrica_(ss) {
   zebra_(sh.getRange(af + 2, 1, AFRICA_FIRST.length, 3));
   sh.getRange(af + 1, 1, AFRICA_FIRST.length + 1, 3).setBorder(true, true, true, true, true, true, '#D0D5DB', SpreadsheetApp.BorderStyle.SOLID);
 
+  // Chart data (columns O–R and T–V): top N, sorted descending by the key value
+  sh.getRange(3, 15).setValue(`Chart data (auto-sorted, top ${TOP_N})`).setFontWeight('bold').setFontColor(COLORS.green);
+  chartHead_(sh, 4, 15, ['Model', 'Conservative', 'Base', 'Bull']);
+  sh.getRange(5, 15).setFormula(`=SORTN({A${FIRST_ROW}:A${last},G${FIRST_ROW}:G${last},H${FIRST_ROW}:H${last},I${FIRST_ROW}:I${last}},${TOP_N},0,3,FALSE)`);
+  sh.getRange(5, 16, TOP_N, 3).setNumberFormat('"$"#,##0.0');
+  chartHead_(sh, 4, 20, ['Model', '2024', '2050']);
+  sh.getRange(5, 20).setFormula(`=SORTN({A${FIRST_ROW}:A${last},H${FIRST_ROW}:H${last},J${FIRST_ROW}:J${last}},${TOP_N},0,3,FALSE)`);
+  sh.getRange(5, 21, TOP_N, 2).setNumberFormat('"$"#,##0.0');
+  [180, 95, 80, 80, 20, 180, 80, 80].forEach((w, i) => sh.setColumnWidth(15 + i, w));
+
   const cr = af + AFRICA_FIRST.length + 4;
-  const ch = Math.max(560, 60 + n * 22);
-  chart_(sh, Charts.ChartType.BAR,
-    [sh.getRange(4, 1, n + 1, 1), sh.getRange(4, 7, n + 1, 3)], cr, 1, {
-    title: 'Yearly revenue potential in Africa today, 3 scenarios (USD bn)',
-    colors: [COLORS.grey, COLORS.green, COLORS.gold], width: 720, height: ch, legend: { position: 'bottom' }
+  const msrc = 'Method: Western spend per internet user × Africans online × (African ÷ Western income). Sources: company reports FY2024, UN WPP 2024, ITU, IMF.';
+  chart_(sh, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(4, 15, TOP_N + 1, 4)], row: cr, col: 1,
+    title: `Top ${TOP_N} models: Africa's yearly revenue potential, 2024, 3 scenarios (USD bn)`,
+    subtitle: 'Sorted by base case. Conservative 0.5×, Bull 2.5×. ' + msrc,
+    colors: [CHART.light, CHART.teal, CHART.accent], width: 720, height: 90 + TOP_N * 46
   });
-  chart_(sh, Charts.ChartType.BAR,
-    [sh.getRange(4, 1, n + 1, 1), sh.getRange(4, 8, n + 1, 1), sh.getRange(4, 10, n + 1, 1)], cr, 6, {
-    title: 'Today vs 2050 — base case (USD bn per year)',
-    colors: [COLORS.green, COLORS.gold], width: 720, height: ch, legend: { position: 'bottom' }
+  chart_(sh, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(4, 20, TOP_N + 1, 3)], row: cr, col: 6,
+    title: `Top ${TOP_N} models: Africa's yearly revenue potential, 2024 vs 2050 (USD bn)`,
+    subtitle: 'Base case, sorted by 2050; 2050 in 2024 prices. ' + msrc,
+    colors: [CHART.light, CHART.accent], width: 720, height: 90 + TOP_N * 46
   });
 }
 
@@ -566,15 +619,23 @@ function buildDashboard_(ss) {
   sh.getRange('O16').setFormula(`=SORTN({${AP}A${FIRST_ROW}:A${last},${AP}J${FIRST_ROW}:J${last}},10,0,2,FALSE)`);
   sh.getRange('P16:P25').setNumberFormat('"$"#,##0.0');
 
+  // Sector totals: unsorted helper in T:U, sorted copy in O:P for the chart
   const sectors = [...new Set(FIRMS.map(f => f[1]))];
-  block_(sh, 28, 'Value by sector, base 2050 (USD bn/yr)', ['Sector', 'USD bn/yr'],
-    sectors.map((s, i) => [s, `=SUMIF(${AP}$B$${FIRST_ROW}:$B$${last},O${30 + i},${AP}$J$${FIRST_ROW}:$J$${last})`]), '"$"#,##0.0');
+  const secLast = 30 + sectors.length - 1;
+  block_(sh, 28, 'Value by sector, base 2050 (USD bn/yr)', ['Sector', 'USD bn/yr'], null, '"$"#,##0.0');
+  sh.getRange(28, 20).setValue('Sector totals (helper)').setFontColor('#8A97A4');
+  sh.getRange(30, 20, sectors.length, 2).setValues(
+    sectors.map((s, i) => [s, `=SUMIF(${AP}$B$${FIRST_ROW}:$B$${last},T${30 + i},${AP}$J$${FIRST_ROW}:$J$${last})`]));
+  sh.getRange(30, 20, sectors.length, 2).setFontColor('#8A97A4');
+  sh.getRange('O30').setFormula(`=SORT(T30:U${secLast},2,FALSE)`);
+  sh.getRange(30, 16, sectors.length, 1).setNumberFormat('"$"#,##0.0');
+  sh.setColumnWidth(19, 20); sh.setColumnWidth(20, 190); sh.setColumnWidth(21, 90);
 
   const scenRow = 30 + sectors.length + 2;
   block_(sh, scenRow, 'Total African potential by scenario (USD bn/yr)', ['Scenario', 'USD bn/yr'], [
     ['Conservative 2024', `=${AP}G${tot}`], ['Base 2024', `=${AP}H${tot}`],
     ['Bull 2024', `=${AP}I${tot}`], ['Base 2050', `=${AP}J${tot}`]
-  ], '"$"#,##0');
+  ], '"$"#,##0.0');
 
   const trajRow = scenRow + 8;
   block_(sh, trajRow, 'Population over time (millions)', ['Year', 'Africa', 'The West'],
@@ -608,34 +669,44 @@ function buildDashboard_(ss) {
 
   /* Charts */
   sh.getRange('B16:M16').merge().setValue('CHARTS').setFontWeight('bold').setFontColor(COLORS.white).setBackground(COLORS.dark);
-  const W = 560, H = 320;
-  chart_(sh, Charts.ChartType.COLUMN, [sh.getRange('O7:Q11')], 17, 2, {
-    title: 'Africa vs the West — people & internet users (millions)', colors: [COLORS.green, COLORS.blue],
-    width: W, height: H, legend: { position: 'bottom' }
+  const W = 560, H = 330, R1 = 17, R2 = 35, R3 = 53;
+  const mdl = 'Method: Western spend per internet user × Africans online × income ratio. Sources: company reports FY2024, UN WPP 2024, ITU, IMF.';
+  chart_(sh, {
+    type: Charts.ChartType.COLUMN, ranges: [sh.getRange('O7:Q11')], row: R1, col: 2,
+    title: 'People & internet users: Africa vs West, 2024 & 2050 (millions)',
+    subtitle: 'Sources: UN WPP 2024, ITU. West = USA, Canada, EU-27, UK. Africa online share in 2050 is an assumption.',
+    colors: [CHART.accent, CHART.blue], width: W, height: H
   });
-  chart_(sh, Charts.ChartType.BAR, [sh.getRange('O15:P25')], 17, 8, {
-    title: 'Top 10 business models for Africa — base 2050 (USD bn/yr)', colors: [COLORS.gold],
-    width: W, height: H, legend: { position: 'none' }
+  chart_(sh, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange('O15:P25')], row: R1, col: 8,
+    title: 'Top 10 models for Africa, yearly revenue potential, 2050 (USD bn)',
+    subtitle: 'Base case, 2024 prices. ' + mdl, colors: [CHART.teal], width: W, height: H
   });
-  chart_(sh, Charts.ChartType.PIE, [sh.getRange(29, 15, sectors.length + 1, 2)], 34, 2, {
-    title: 'Where the value is — by sector (base 2050)', pieHole: 0.45,
-    colors: [COLORS.green, COLORS.gold, COLORS.blue, '#C2410C', '#7C3AED', '#0891B2', COLORS.grey, '#65A30D', '#DB2777', '#854D0E', '#1E3A8A', '#14B8A6'],
-    width: W, height: H, legend: { position: 'right' }
+  chart_(sh, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(29, 15, sectors.length + 1, 2)], row: R2, col: 2,
+    title: "Africa's yearly revenue potential by sector, 2050 (USD bn)",
+    subtitle: 'Base case, 2024 prices, sum of the business models in each sector. ' + mdl, colors: [CHART.teal], width: W, height: H
   });
-  chart_(sh, Charts.ChartType.COLUMN, [sh.getRange(scenRow + 1, 15, 5, 2)], 34, 8, {
-    title: 'Total yearly revenue potential in Africa (USD bn)', colors: [COLORS.green],
-    width: W, height: H, legend: { position: 'none' }
+  chart_(sh, {
+    type: Charts.ChartType.COLUMN, ranges: [sh.getRange(scenRow + 1, 15, 5, 2)], row: R2, col: 8,
+    title: "Africa's yearly revenue potential by scenario, 2024 & 2050 (USD bn)",
+    subtitle: `Sum of ${n} business models (overlapping markets are added). Conservative 0.5×, Bull 2.5×. ` + mdl,
+    colors: [CHART.teal], width: W, height: H
   });
-  chart_(sh, Charts.ChartType.LINE, [sh.getRange(trajRow + 1, 15, TRAJECTORY.length + 1, 3)], 51, 2, {
-    title: 'Population 1950 – 2100: Africa vs the West (millions)', colors: [COLORS.green, COLORS.blue],
-    width: W, height: H, legend: { position: 'bottom' }, pointSize: 5, curveType: 'function'
+  chart_(sh, {
+    type: Charts.ChartType.LINE, ranges: [sh.getRange(trajRow + 1, 15, TRAJECTORY.length + 1, 3)], row: R3, col: 2,
+    title: 'Population, Africa vs the West, 1950–2100 (millions)',
+    subtitle: 'Source: UN World Population Prospects 2024 (medium variant); 2050–2100 are projections.',
+    colors: [CHART.accent, CHART.blue], width: W, height: H
   });
-  chart_(sh, Charts.ChartType.BAR, [sh.getRange(onRow + 1, 15, 13, 3)], 51, 8, {
-    title: 'Internet users by country (millions)', colors: [COLORS.green, COLORS.blue],
-    width: W, height: H, legend: { position: 'bottom' }, isStacked: true
+  chart_(sh, {
+    type: Charts.ChartType.BAR, ranges: [sh.getRange(onRow + 1, 15, 13, 3)], row: R3, col: 8,
+    title: 'Internet users by country, top 12, 2024 (millions)',
+    subtitle: 'Population × share online. Sources: UN WPP 2024, ITU, DataReportal.',
+    colors: [CHART.accent, CHART.blue], width: W, height: H, stacked: true
   });
 
-  sh.getRange('B68:M68').merge()
+  sh.getRange(R3 + 18, 2, 1, 12).merge()
     .setValue('Estimates for illustration only, not investment advice. Sources: company annual reports (FY2024), UN World Population Prospects 2024, ITU, IMF WEO. See "Read Me" for the method.')
     .setFontStyle('italic').setFontSize(8).setFontColor('#52606D').setWrap(true);
   sh.setFrozenRows(2);
@@ -740,13 +811,69 @@ function block_(sh, row, label, headers, rows, fmt) {
   }
 }
 
-function chart_(sh, type, ranges, row, col, options) {
-  let b = sh.newChart().setChartType(type).setPosition(row, col, 0, 0).setNumHeaders(1);
-  ranges.forEach(r => { b = b.addRange(r); });
-  Object.keys(options).forEach(k => { b = b.setOption(k, options[k]); });
-  b = b.setOption('titleTextStyle', { fontSize: 13, bold: true, color: COLORS.dark })
-       .setOption('backgroundColor', COLORS.white);
+/**
+ * One place that applies the chart standards to every chart:
+ *  - title with metric, unit and exact year; source/method as subtitle
+ *  - data labels on every series (outside end for bars/columns)
+ *  - legend hidden for one series, at the top for several
+ *  - value axis starts at 0, no gridlines (labels carry the numbers)
+ *  - muted palette passed in spec.colors
+ * spec: {type, ranges, row, col, title, subtitle, colors, width, height, stacked}
+ * Data labels use the number format of the source cells, so format those.
+ */
+function chart_(sh, spec) {
+  const type = spec.type;
+  const isBar = type === Charts.ChartType.BAR;
+  const isLine = type === Charts.ChartType.LINE;
+  const series = spec.ranges.length === 1
+    ? spec.ranges[0].getNumColumns() - 1
+    : spec.ranges.slice(1).reduce((t, r) => t + r.getNumColumns(), 0);
+
+  const placement = spec.stacked ? 'center' : (isLine ? 'above' : 'outsideEnd');
+  const seriesOpt = {};
+  for (let i = 0; i < series; i++) {
+    seriesOpt[i] = { color: spec.colors[i % spec.colors.length], dataLabel: 'value', dataLabelPlacement: placement,
+      dataLabelTextStyle: { fontSize: 9, color: CHART.text } };
+  }
+  const valueAxis = {
+    minValue: 0, viewWindow: { min: 0 },
+    gridlines: { count: 0, color: '#FFFFFF' }, minorGridlines: { count: 0 },
+    baselineColor: CHART.light, textStyle: { fontSize: 9, color: CHART.muted }
+  };
+  const categoryAxis = { textStyle: { fontSize: 10, color: CHART.text }, gridlines: { color: '#FFFFFF' } };
+
+  let b = sh.newChart().setChartType(type).setPosition(spec.row, spec.col, 0, 0).setNumHeaders(1);
+  spec.ranges.forEach(r => { b = b.addRange(r); });
+  const opts = {
+    title: spec.title,
+    subtitle: spec.subtitle,
+    titleTextStyle: { fontSize: 12, bold: true, color: CHART.text },
+    subtitleTextStyle: { fontSize: 10, color: CHART.muted },
+    colors: spec.colors,
+    series: seriesOpt,
+    legend: series > 1 ? { position: 'top', alignment: 'start', textStyle: { fontSize: 10, color: CHART.text } } : { position: 'none' },
+    hAxis: isBar ? valueAxis : categoryAxis,
+    vAxis: isBar ? categoryAxis : valueAxis,
+    backgroundColor: COLORS.white,
+    width: spec.width, height: spec.height
+  };
+  if (spec.stacked) opts.isStacked = true;
+  if (isLine) { opts.pointSize = 5; opts.lineWidth = 3; }
+  if (isBar) opts.bar = { groupWidth: '70%' };
+  Object.keys(opts).forEach(k => { b = b.setOption(k, opts[k]); });
   sh.insertChart(b.build());
+
+  if (CHART_SOURCE_IN_CELL && spec.subtitle) {
+    sh.getRange(spec.row + Math.ceil(spec.height / 21), spec.col)
+      .setValue(spec.subtitle).setFontSize(8).setFontStyle('italic').setFontColor(CHART.muted);
+  }
+}
+
+/** Header row for a chart-data helper table (kept as text so "2024" stays a label). */
+function chartHead_(sh, row, col, headers) {
+  const r = sh.getRange(row, col, 1, headers.length);
+  r.setNumberFormat('@').setValues([headers]).setFontWeight('bold').setBackground(COLORS.greyLight);
+  return r;
 }
 
 /** Create or re-point a named range. Never deletes blindly: Apps Script batches

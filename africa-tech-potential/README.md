@@ -22,3 +22,16 @@ A single Google Apps Script file (`AfricaTechPotential.gs`). It builds a workboo
 `Africa value = (Western revenue ÷ Western internet users) × Africans online × (African income ÷ Western income) × scenario multiplier`
 
 All figures are rounded public estimates (FY2024 annual reports, UN WPP 2024, ITU, IMF). They show the scale of the opportunity and are not investment advice.
+
+## Chart standards
+All 12 charts are built by one helper (`chart_`), so every chart follows the same rules:
+1. The title gives the metric, the unit and the exact year. The source and method go in the subtitle, and a copy is written in the cell under each chart (set `CHART_SOURCE_IN_CELL = false` if you see it twice).
+2. Data labels are on every series, outside the end of each bar or column, using the number format of the chart-data cells.
+3. The legend is hidden for one series. For several series it sits at the top, with short labels.
+4. The value axis starts at zero, with no gridlines.
+5. Bar charts are sorted descending by the value they show; time and scenario charts keep their natural order. The palette is muted blue, teal and slate, with amber kept as the accent for Africa or the key takeaway.
+
+The company charts show the top 15 (`TOP_N`); the tables keep all 33.
+
+## Tests
+`node africa-tech-potential/test/run-tests.js` builds the workbook three times against a strict mock of Google Sheets, evaluates the model's formulas, and checks every chart against the rules above. It cannot render charts, so check how they look in Sheets.
