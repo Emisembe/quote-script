@@ -20,6 +20,11 @@ PICKERS[T.GROWTH] = [{ col: 2, label: 'Rank by:', list: 'growth', def: 'Last yea
   { col: 6, label: 'Show a country:', list: 'countries', def: 'Ghana' }];
 PICKERS[T.LADDER] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Ghana' },
   { col: 6, label: 'Product:', list: 'ladders', def: 'Cocoa' }];
+PICKERS[T.CARS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' }];
+PICKERS[T.SKILLS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
+  { col: 6, label: 'Compare with:', list: 'targets', def: 'South Asia' }];
+PICKERS[T.IDEAS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
+  { col: 6, label: 'Theme:', list: 'ideas', def: IDEA_ALL }];
 PICKERS[T.TRENDS] = [{ col: 2, label: 'Indicator:', list: 'indicators', def: 'Human Development Index (HDI)' },
   { col: 5, label: 'Country 1:', list: 'countries', def: 'Libya' },
   { col: 8, label: 'Country 2:', list: 'countries+none', def: 'Kenya' },
@@ -36,6 +41,7 @@ function pickerList_(kind) {
     case 'indicators': return INDICATORS.map(function (i) { return i.name; });
     case 'targets': return BENCH_REGIONS.map(function (r) { return r.name; });
     case 'growth': return GROWTH_MEASURES.map(function (m) { return m.name; });
+    case 'ideas': return [IDEA_ALL].concat(IDEA_THEMES.map(function (t) { return t.name; }));
     case 'ladders': return [ALL_PRODUCTS].concat(LADDERS.map(function (l) { return l.name; }));
   }
   return [];
@@ -88,15 +94,17 @@ function buildSetup_(fresh) {
 }
 /** Headers of the Growth_Data and Ladder_Data tabs (their rows are kept). */
 function ensureExtraLayout_(fresh) {
-  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA);
+  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA), cd = sh_(T.CARDATA), sk = sh_(T.SKILLDATA);
   if (g && (fresh || g.getLastRow() <= L.CONTENT)) writeTable_(g, growthHeader_(), []);
   if (l && (fresh || l.getLastRow() <= L.CONTENT)) writeTable_(l, LADDER_COLS, []);
-  if (fresh) { props_().deleteProperty('GROWTH_META'); props_().deleteProperty('LADDER_META'); }
+  if (cd && (fresh || cd.getLastRow() <= L.CONTENT)) writeTable_(cd, CAR_COLS, []);
+  if (sk && (fresh || sk.getLastRow() <= L.CONTENT)) writeTable_(sk, skillsHeader_(), []);
+  if (fresh) ['GROWTH_META', 'LADDER_META', 'CAR_META', 'SKILLS_META'].forEach(function (k) { props_().deleteProperty(k); });
 }
 
 /** Build step 4: dropdowns on the result pages and the charts. */
 function buildPickersAndCharts_(fresh) {
-  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
   buildCharts_();
 }
 
@@ -169,7 +177,7 @@ function buildPickers_(sh, fresh) {
     cell.setBackground(COLORS.input).setFontWeight('bold').setBorder(true, true, true, true, false, false, '#f6b26b', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
     refs.push(a1_(L.PICK, p.col));
   });
-  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER || name === T.CARS || name === T.SKILLS || name === T.IDEAS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
   if (name === T.GROWTH) sh.getRange(L.PICK, 1).setValue('Rank by:');
   // The CHECK line: shows a warning if the dropdown changed but the page was not redrawn
   var key = a1_(L.PICK, L.KEY_COL);
@@ -213,6 +221,20 @@ function buildCharts_() {
     .addRange(v.getRange(L.CONTENT, L.CHART_COL, 6, 3)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
     .setOption('vAxis', { title: 'US$ per kg', minValue: 0 }), 'Price per kg at each step').build());
+
+  var ca = sh_(T.CARS);
+  ca.getCharts().forEach(function (c) { ca.removeChart(c); });
+  ca.insertChart(chartTitleOptions_(ca.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(ca.getRange(L.CONTENT, L.CHART_COL, 11, 3)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 420).setOption('isStacked', true)
+    .setOption('hAxis', { title: 'US$ million', minValue: 0 }), 'Where the cars come from').build());
+
+  var sk = sh_(T.SKILLS);
+  sk.getCharts().forEach(function (c) { sk.removeChart(c); });
+  sk.insertChart(chartTitleOptions_(sk.newChart().setChartType(Charts.ChartType.COLUMN)
+    .addRange(sk.getRange(L.CONTENT, L.CHART_COL, 6, 4)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
+    .setOption('vAxis', { title: '%', minValue: 0 }), 'Skills and industry').build());
 
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });

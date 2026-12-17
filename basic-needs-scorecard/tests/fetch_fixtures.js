@@ -181,5 +181,60 @@ if (want('ctm')) {
   }
 }
 
+// ---- Car imports, types, exports, sellers, scrap prices and the sellers' figures for silent countries; skills figures ----
+if (want('car') || want('skills')) {
+  const cx = { Utilities: { formatDate: () => '2026-12-09 12:00', sleep() {} }, Session: { getScriptTimeZone: () => 'GMT' } }; vm.createContext(cx);
+  vm.runInContext(['01_constants', '02_util', '086_growth', '087_ladder', '088_cars', '089_skills'].map(f => fs.readFileSync(__dirname + '/../src/' + f + '.gs', 'utf8')).join('\n') +
+    '\nthis.API={carYears_,carQueries_,carRequests_,carUrl_,carRowsFromApi_,carSlot_,SKILLS_WB,skillsUrl_};', cx);
+  const A = cx.API;
+  const canon = (u) => { const q = new URL(u).searchParams; return 'CC|' + q.get('flowCode') + '|' + q.get('period') + '|' + (q.get('reporterCode') || '') + '|' + (q.get('partnerCode') || '') + '|' + q.get('cmdCode'); };
+  const trim = r => ({ reporterCode: r.reporterCode, reporterISO: r.reporterISO, reporterDesc: r.reporterDesc, partnerCode: r.partnerCode, partnerISO: r.partnerISO, partnerDesc: r.partnerDesc,
+    cmdCode: r.cmdCode, flowCode: r.flowCode, partner2Code: r.partner2Code, customsCode: r.customsCode, motCode: r.motCode, primaryValue: r.primaryValue, netWgt: r.netWgt,
+    qty: r.qty, qtyUnitAbbr: r.qtyUnitAbbr, altQty: r.altQty, altQtyUnitAbbr: r.altQtyUnitAbbr });
+  const fetchOne = (p) => {           // the same splitting as fetchCarRows_
+    const queue = [p], rows = [];
+    while (queue.length) {
+      const x = queue.shift(), url = A.carUrl_(x, '');
+      let j = null;
+      for (let k = 0; k < 5 && !(j && j.data); k++) { try { j = JSON.parse(get(url)); } catch (e) { j = null; } if (!(j && j.data)) execFileSync('sleep', [String(3 + 4 * k)]); }
+      execFileSync('sleep', ['1.3']);
+      if (!j || !j.data) { console.log('CAR FAILED', canon(url)); continue; }
+      if (j.data.length >= 500) {
+        const key = ['reporters', 'partners', 'codes'].find(k => x[k] && x[k].length > 1);
+        if (key) {
+          out[canon(url)] = JSON.stringify({ count: 500, data: Array.from({ length: 500 }, () => ({ primaryValue: 0 })) });
+          const h = Math.ceil(x[key].length / 2), a = Object.assign({}, x), b = Object.assign({}, x); a[key] = x[key].slice(0, h); b[key] = x[key].slice(h);
+          queue.unshift(b); queue.unshift(a); continue;
+        }
+      }
+      j.data = j.data.map(trim);
+      out[canon(url)] = JSON.stringify(j);
+      rows.push(...j.data);
+      console.log(canon(url).slice(0, 90), j.data.length);
+    }
+    return rows;
+  };
+  if (want('car')) for (const y of A.carYears_()) {
+    let saved = [];
+    A.carQueries_(y).forEach(q => {
+      const reqs = A.carRequests_(q, saved);
+      let api = [];
+      reqs.forEach(p => { p.year = y; api = api.concat(fetchOne(p)); });
+      const slot = A.carSlot_(q);
+      saved = saved.filter(r => !slot(r)).concat(A.carRowsFromApi_(q, api));
+    });
+  }
+  if (want('skills')) for (const w of A.SKILLS_WB) {
+    const url = A.skillsUrl_(w.code);
+    let t = '';
+    for (let k = 0; k < 4 && !t; k++) { t = get(url).replace(/^﻿/, ''); try { const j = JSON.parse(t); if (!Array.isArray(j) || !j[1]) t = ''; } catch (e) { t = ''; } }
+    if (!t) { console.log('FAILED skills', w.code); continue; }
+    const j = JSON.parse(t);
+    j[1] = j[1].filter(r => r.value !== null).map(r => ({ countryiso3code: r.countryiso3code, date: r.date, value: r.value }));
+    out['WBB|' + w.code] = JSON.stringify(j);
+    console.log('skills', w.code, j[1].length);
+  }
+}
+
 fs.writeFileSync(__dirname + '/fixtures/fixtures.json.gz', zlib.gzipSync(JSON.stringify(out)));
 console.log('saved', Object.keys(out).length, 'answers');

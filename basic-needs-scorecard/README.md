@@ -52,6 +52,25 @@ beans..."), the prize at the top of the ladder, and the business at each step. C
 exports (Guinea, Libya, Algeria, Sudan and others) get the figures their buyers reported importing from them (marked *).
 The ladders do not change the scores.
 
+**Car imports, new or used, and recycling** (Car_Imports tab, Country_Profile section D5): the cars (HS 8703) each
+African country buys and from which countries, the number of cars and the price per car, likely new or used (a car
+under half its seller's usual export price is taken as used: Kenya buys about 72,000 cars a year, 94% likely used,
+mostly from Japan at about $5,600), the brands made or sold in each seller country (a hint, not trade data), petrol,
+diesel, hybrid and electric, tyres and batteries, all 54 countries, who earns from Africa's cars (about $19bn a year,
+96% to sellers outside Africa), the raw car materials Africa sells (rubber, iron ore, bauxite, copper, cobalt,
+platinum metals) against the cars it buys, and what old cars, tyres and batteries are worth recycled at world scrap
+prices. Countries that do not report (Libya, Ethiopia and others) get their sellers' figures (marked *).
+
+**Skills and industry** (Skills_Industry tab): manufacturing, medium and high-tech industry, factory and high-tech
+exports, jobs in industry, university and vocational students, researchers and research spending (World Bank), each
+next to the middle African country and a chosen region, and who makes cars and car parts in Africa.
+
+**Business ideas** (Business_Ideas tab, Country_Profile section D6): ideas read from all the other pages for one
+country, each with the numbers behind it, its size a year, the ASSUMPTION it rests on and what to check first: the
+best-scoring businesses, food bought abroad, gaps to the target region, raw exports to process, car parts and
+services, recycling, growth and population, skills and assembly, and cautions (conflict, inflation, currency). Then the
+biggest ideas in all of Africa and how many countries each idea fits. Ideas are hypotheses to test, not advice.
+
 ## Set it up (5 minutes)
 
 1. Create a new, empty Google Sheet.
@@ -60,15 +79,15 @@ The ladders do not change the scores.
 4. Menu **Basic Needs Scorecard > 1. Build workbook (sample data)**. Google asks for permission the first time: allow it.
    Wait for the message **"Done"** (about 3-6 minutes; it works in small steps so Google never stops it). Everything works now with invented SAMPLE numbers (red banner).
 5. Menu **2. Download real data**. It runs in the background for 15-25 minutes, in steps (the supplier countries take the longest). Wait for **"Done"**.
-   Only the growth ranking and value ladders: menu **Download growth and value ladder data only (about 5 minutes)**.
+   Only the growth ranking, value ladders, cars and skills: menu **Download growth, ladder, car and skills data only (about 8 minutes)**.
    The banner turns green (REAL DATA).
 6. Menu **Run full audit** and look at the **Health_Check** tab.
 
 ## Tabs
 
 Start_Here (guide) · Country_Profile · Business_Ranking · Opportunity_Map · Compare · Gap_To_Target · Growth_Ranking · Value_Ladder ·
-Trends · Investor_Checklist · Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Targets · Growth_Data ·
-Ladder_Data · Suppliers · Scores · Scores_Detail · Log
+Car_Imports · Skills_Industry · Business_Ideas · Trends · Investor_Checklist · Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Targets · Growth_Data ·
+Ladder_Data · Car_Data · Skills_Data · Suppliers · Scores · Scores_Detail · Log
 
 ## Keeping it up to date
 
@@ -84,15 +103,17 @@ in the world), UNDP Human Development Index, FAO food supply per person and mism
 address on Settings: FAO_FILE), UN Comtrade totals and imports by supplier country (free preview service, 500 rows per
 call, so large countries are fetched in several parts; an optional key can be entered on Settings), UN Comtrade exports
 of the 15 ladder products (all countries, the two newest complete years, plus the buyers' figures for African countries
-that did not report), and IMF real GDP growth with forecasts (World Economic Outlook, IMF DataMapper).
+that did not report), IMF real GDP growth with forecasts (World Economic Outlook, IMF DataMapper), UN Comtrade car, tyre and battery imports
+by seller and scrap and metal exports of all countries, and World Bank manufacturing and skills figures.
 
 ## For developers
 
 * `src/` holds the parts; `./make.sh` joins them into `Code.gs`.
 * `tests/run_all.sh` runs the tests against a strict mock of Google Apps Script, using real API answers saved in
-  `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp wbb owid`).
+  `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp wbb owid car skills`).
   * `workflows.js`: every menu action, every dropdown value, failed and partial downloads, 6-minute continuation,
     update path, FAO and supplier downloads, region targets and the gap page, the recycling businesses, the growth ranking and value ladders (buyers' figures,
-    failed IMF or buyer downloads, no double counting on refresh), and a simulated Google clock that fails the test if any run passes Google's time limit. 711 checks.
+    failed IMF or buyer downloads, no double counting on refresh), car imports, recycling, skills and business ideas (failed downloads keep the old figures),
+    and a simulated Google clock that fails the test if any run passes Google's time limit. 859 checks.
   * `verify.js`: recalculates all 972 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow, top suppliers and region medians from the raw files. 45 checks.
 * The tests cannot be a real Google Sheet: check the first build in a real sheet.

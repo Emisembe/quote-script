@@ -212,6 +212,8 @@ function cellsOf(x) { if (x instanceof Range) return x.nr * x.nc; if (x instance
     };
   });
 });
+// the car questions (Car_Imports): saved under flow|period|reporters|partners|codes
+function ccKey(u) { const q = new URL(u).searchParams; return 'CC|' + q.get('flowCode') + '|' + q.get('period') + '|' + (q.get('reporterCode') || '') + '|' + (q.get('partnerCode') || '') + '|' + q.get('cmdCode'); }
 function tick(ms) { if (CUR && !CUR.internal) CUR.clock += ms; }
 
 function makeBlob(buf, name) {
@@ -270,6 +272,7 @@ function makeEnv(opts) {
     }
     else if (/imf\.org\/external\/datamapper\/api\/v1\/NGDP_RPCH/.test(url)) key = 'IMF|growth';
     else if (/imf\.org\/external\/datamapper\/api\/v1\/countries/.test(url)) key = 'IMF|names';
+    else if (/comtradeapi\.un\.org/.test(url) && fixtures[ccKey(url)]) key = ccKey(url);
     else if (/comtradeapi\.un\.org/.test(url) && /flowCode=X/.test(url) && (m = /period=(\d+)&.*cmdCode=([^&]+)/.exec(url))) key = 'CTX|' + m[1] + '|' + m[2];
     else if (/comtradeapi\.un\.org/.test(url) && /flowCode=M/.test(url) && !/reporterCode=/.test(url) && (m = /period=(\d+)&partnerCode=([^&]+)&.*cmdCode=([^&]+)/.exec(url))) key = 'CTM|' + m[1] + '|' + m[2] + '|' + m[3];
     else if (/comtradeapi\.un\.org/.test(url) && !/[?&]partnerCode=0(&|$)/.test(url) && (m = /reporterCode=(\d+)&period=(\d+)&.*cmdCode=([^&]+)/.exec(url))) key = 'CTP|' + m[1] + '|' + m[2] + '|' + m[3];

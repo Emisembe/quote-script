@@ -97,6 +97,22 @@ These each cost a round of user frustration on the original project; keep them.
   of each country) kept working. Give each figure an age limit, or a 2015 value is shown as current.
 - **IMF DataMapper** (`/external/datamapper/api/v1/NGDP_RPCH`) holds every country plus regions (AFQ, SSQ, SAQ...):
   keep only codes in its `/countries` list. One retry only: a slow server must not stall the whole job.
+- **New or used from trade data: compare with the seller's own export price.** Trade figures never say "used". Fetch
+  each seller's exports of the same code to the whole world (one call, all reporters) and take its value per unit as
+  its usual price; a car bought at under half of that is likely used (Japan exports cars at about $21,000, Kenya pays
+  about $5,600 for them). Without that price, fall back to a fixed line ($10,000 a car). Count units where reported,
+  else estimate from the weight (1,350 kg a car) and say "about". Brands are a hint per seller country, never data.
+- **Recycling value from world scrap prices.** Ask Comtrade for the exports of all reporters (no reporterCode) of the
+  scrap codes (7204 steel, 7602 aluminium, 7404 copper, 4004 rubber, 7801 lead, 7110 platinum metals), keep a world
+  row (value and kg summed), and value a product as kg of each material x world price per kg. State the assumption
+  (one car scrapped for each car bought) and that it is the value before costs.
+- **A page of ideas and assumptions.** Read every other data tab ONCE, then apply rules per country (mostly
+  imported food, the biggest gaps, raw exports with value lost, used-car share, recycling value, growth, skills below
+  the region, risk flags). Each idea carries: the numbers behind it, its size a year, the assumption it rests on, what
+  to check first, and the page with the detail. Put the numeric assumptions in named constants and print them on the
+  page. Only size an idea in money when the price is the price of the same thing (a dairy basket price per kg times
+  tonnes of liquid milk gave $18bn for DR Congo: wrong); otherwise give tonnes or people. Rank all countries' sized
+  ideas for a continent list, compute each country once per draw, and say it is a hypothesis, not advice.
 - **Load order.** `make.sh` joins files by name; a top-level `var` in an early file cannot use a `var` from a later
   file at load time (it is still undefined). Use a literal, or read it inside a function.
 

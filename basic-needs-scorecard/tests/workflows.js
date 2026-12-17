@@ -104,6 +104,10 @@ ctx.pickerList_('indicators').forEach(i => {
 env.edit(T.TRENDS, L.PICK, 2, 'Human Development Index (HDI)');
 env.edit(T.TRENDS, L.PICK, 8, '(none)');
 nowOk(env, T.TRENDS, 'trends');
+// car, skills and ideas pages work on sample data too
+['Kenya', 'Libya'].forEach(n => { env.edit(T.CARS, L.PICK, 2, n); nowOk(env, T.CARS, 'cars sample ' + n); env.edit(T.SKILLS, L.PICK, 2, n); nowOk(env, T.SKILLS, 'skills sample ' + n); });
+ctx.pickerList_('ideas').forEach(t => { env.edit(T.IDEAS, L.PICK, 6, t); nowOk(env, T.IDEAS, 'ideas sample ' + t); });
+env.edit(T.IDEAS, L.PICK, 6, 'All themes'); env.edit(T.CARS, L.PICK, 2, 'Kenya'); env.edit(T.SKILLS, L.PICK, 2, 'Kenya');
 let threw = false;
 try { env.edit(T.PROFILE, L.PICK, 2, 'Atlantis'); } catch (e) { threw = true; }
 check(threw, 'dropdown refuses a value not in the list');
@@ -174,7 +178,7 @@ const fxK = ser('FX', 'NGA');
 check(Math.abs(ser('FXDEP5', 'NGA')[2024] - (1 - fxK[2019] / fxK[2024]) * 100) < 0.01, 'Nigeria currency loss over 5 years calculated (' + ser('FXDEP5', 'NGA')[2024] + '%)');
 check(ser('SEA', 'UGA')[2026] === 0 && ser('SEA', 'KEN')[2026] === 1, 'sea coast flag from Country_Reference');
 let calls = env.calls.length;
-check(env.calls.filter(u => /comtrade/.test(u) && /[?&]partnerCode=0&/.test(u) && !/flowCode=X/.test(u)).length === 24, 'UN Comtrade totals called 24 times (4 years x 6 groups)');
+check(env.calls.filter(u => /comtrade/.test(u) && /[?&]partnerCode=0&/.test(u) && !/flowCode=X/.test(u) && !/cmdCode=(8703|4011|4012|850710)/.test(u)).length === 24, 'UN Comtrade totals called 24 times (4 years x 6 groups)');
 const supCalls = env.calls.filter(u => /comtrade/.test(u) && !/[?&]partnerCode=0&/.test(u));
 check(supCalls.length >= 50, 'UN Comtrade supplier countries: ' + supCalls.length + ' calls');
 check(supCalls.filter(u => /reporterCode=818&/.test(u)).length >= 2, 'Egypt (many suppliers) was split into several calls to stay under the 500-row limit');
@@ -391,6 +395,87 @@ console.log('4c. Growth ranking (IMF) and value ladders (UN Comtrade exports)');
   ctx.menuDownloadExtra();
   const LD4 = ctx.readLadder_();
   check(Math.abs(LD4.idx['2606'][Y - 2].world.v - worldV) < 5 && !ctx.ladderMeta_().failed, 'downloading again gives the same world total (no double counting)');
+  check(Object.keys(env.props).every(k => env.props[k].length < 9000), 'every saved property is under 9 KB');
+}
+
+// ======================================================================
+console.log('4d. Car imports, recycling, skills and business ideas');
+{
+  const pageText = (n) => { const sh = env.sheet(n); return sh.getRange(1, 1, sh.getLastRow(), 14).getValues().map(r => r.filter(v => v !== '').join(' | ')).join('\n'); };
+  const cm = ctx.carMeta_();
+  check(cm && cm.mode === 'REAL' && !cm.failed && cm.done === cm.steps, 'car data REAL, every download step worked (' + (cm && cm.done) + ' of ' + (cm && cm.steps) + ')');
+  const CR = ctx.readCarRows_();
+  check(CR.length > 1000 && CR.every(r => r[10] !== 'SAMPLE'), 'no SAMPLE car rows left (' + CR.length + ' rows)');
+  const csh = env.sheet(T.CARDATA);
+  const cc = csh.getRange(L.CONTENT + 1, 7, csh.getLastRow() - L.CONTENT, 1).getValues().map(r => r[0]);
+  check(cc.every(v => typeof v === 'string' && /^HS \d{4,6}$/.test(v)), 'car HS codes stored as text');
+  const CD = ctx.readCars_();
+  const A = ctx.carAfrica_(CD);
+  check(A.countries === 54 && A.v > 5e9 && A.v < 60e9 && A.n > 5e5, 'Africa: ' + A.countries + ' countries, ' + Math.round(A.v / 1e9 * 10) / 10 + 'bn US$ of cars, ' + Math.round(A.n) + ' cars');
+  check(A.outsideShare > 80, Math.round(A.outsideShare) + '% of the car money goes to sellers outside Africa');
+  const ke = ctx.carSummary_(CD, 'KEN');
+  check(ke && ke.n > 20000 && ke.usedNShare > 70 && ke.top && ke.top.iso === 'JPN', 'Kenya: ' + Math.round(ke.n) + ' cars, ' + Math.round(ke.usedNShare) + '% likely used, mostly from Japan');
+  check(ke.price > 2000 && ke.price < 15000, 'Kenya price per car is realistic ($' + Math.round(ke.price) + ')');
+  const za = ctx.carSummary_(CD, 'ZAF');
+  check(za && za.usedNShare < 20, 'South Africa buys mostly new cars (' + Math.round(za.usedNShare) + '% likely used): it bans used imports');
+  const ly = ctx.carSummary_(CD, 'LBY');
+  check(ly && ly.mirror && ly.v > 1e8, 'Libya does not report: its sellers\' figures fill the gap (' + Math.round(ly.v / 1e6) + 'm US$)');
+  const seller = ctx.carSellers_(A);
+  check(seller.slice(0, 5).some(x => x.iso === 'JPN') && seller.slice(0, 5).some(x => x.iso === 'CHN'), 'Japan and China are among the five biggest sellers to Africa');
+  const rc = ctx.carRecycling_(CD, ke);
+  check(rc.carsYear > 1e6 && rc.perCar > 200 && rc.perCar < 3000 && rc.tyres && rc.tyres.v > 0, 'Kenya recycling: $' + Math.round(rc.perCar) + ' of materials per car, ' + Math.round(rc.total / 1e6) + 'm US$ a year');
+  ['Kenya', 'South Africa', 'Libya', 'Nigeria', 'Seychelles', 'Eritrea'].forEach(n => { env.edit(T.CARS, L.PICK, 2, n); nowOk(env, T.CARS, 'cars ' + n); });
+  env.edit(T.CARS, L.PICK, 2, 'Kenya');
+  const ct = pageText(T.CARS);
+  check(/F\. RECYCLING/.test(ct) && /Japan/.test(ct) && /likely used/.test(ct) && /E\. THE CAR LADDER/.test(ct), 'Car_Imports shows sellers, new or used, the car ladder and recycling');
+
+  const sm = ctx.skillsMeta_();
+  check(sm && sm.mode === 'REAL' && sm.n === ctx.SKILLS_WB.length, 'skills figures REAL (' + (sm && sm.n) + ' of ' + ctx.SKILLS_WB.length + ')');
+  const SK = ctx.readSkills_();
+  const mMed = ctx.skillsMedian_(SK, 'MANF', q => q.africa);
+  check(SK.list.filter(q => q.africa).length >= 50 && mMed > 3 && mMed < 25, 'manufacturing: ' + SK.list.filter(q => q.africa).length + ' African countries, middle country ' + mMed.toFixed(1) + '%');
+  check(SK.byIso.KEN && SK.byIso.KEN.v.MANF && SK.byIso.KEN.v.MANF.v > 3, 'Kenya has a manufacturing figure (' + (SK.byIso.KEN && SK.byIso.KEN.v.MANF && SK.byIso.KEN.v.MANF.v) + '%)');
+  ctx.pickerList_('targets').forEach(t => { env.edit(T.SKILLS, L.PICK, 6, t); nowOk(env, T.SKILLS, 'skills vs ' + t); });
+  env.edit(T.SKILLS, L.PICK, 6, 'South Asia');
+  check(/Morocco/.test(pageText(T.SKILLS)) && /B\. WHO MAKES CARS/.test(pageText(T.SKILLS)), 'Skills_Industry lists the African car makers (Morocco)');
+
+  // business ideas
+  const ID = ctx.ideaData_();
+  const kIdeas = ctx.ideasFor_(ID, ctx.countries_().find(c => c.iso === 'KEN'));
+  const kinds = new Set(kIdeas.map(o => o.k));
+  check(['BEST', 'FOOD', 'LADDER', 'CARS', 'RECYCLE'].every(k => kinds.has(k)), 'Kenya ideas cover businesses, food, processing, cars and recycling (' + [...kinds].join(', ') + ')');
+  check(kIdeas.every(o => o.title && o.shows && o.assume && o.check && o.page), 'every Kenya idea has the numbers, the assumption, what to check and the page');
+  const used = kIdeas.find(o => /used cars/.test(o.title));
+  check(used && Math.abs(used.size - ke.n * ke.usedNShare / 100 * ctx.IDEA_SERVICE_USD) < 1, 'used-car parts idea = used cars x $' + ctx.IDEA_SERVICE_USD + ' (' + (used && Math.round(used.size / 1e6)) + 'm US$)');
+  const ng = ctx.ideasFor_(ID, ctx.countries_().find(c => c.iso === 'NGA'));
+  check(ng.some(o => o.k === 'CAUTION'), 'Nigeria ideas include a caution (conflict or currency)');
+  ['Kenya', 'Nigeria', 'Libya', 'South Sudan', 'Seychelles'].forEach(n => { env.edit(T.IDEAS, L.PICK, 2, n); nowOk(env, T.IDEAS, 'ideas ' + n); });
+  ctx.pickerList_('ideas').forEach(t => { env.edit(T.IDEAS, L.PICK, 6, t); nowOk(env, T.IDEAS, 'ideas theme ' + t); });
+  env.edit(T.IDEAS, L.PICK, 6, 'Recycling');
+  check(/B\. THE BIGGEST IDEAS IN AFRICA - RECYCLING/.test(pageText(T.IDEAS)), 'the theme picker filters both lists');
+  env.edit(T.IDEAS, L.PICK, 6, 'All themes'); env.edit(T.IDEAS, L.PICK, 2, 'Kenya');
+  const it = pageText(T.IDEAS);
+  check(/Assumption behind it/.test(it) && /C\. HOW MANY COUNTRIES/.test(it) && /not investment advice/.test(it), 'Business_Ideas shows assumptions, counts and the warning');
+  const prof = pageText(T.PROFILE);
+  check(/D5\. CARS, RECYCLING AND SKILLS/.test(prof) && /D6\. BUSINESS IDEAS/.test(prof), 'country profile has the car and ideas sections');
+  noJunk(env, 'car, skills and ideas pages');
+  const hr = auditRows(env);
+  check(hr.some(r => /Car imports/.test(r[0]) && r[1] === 'PASS') && hr.some(r => /Skills figures/.test(r[0]) && r[1] === 'PASS'), 'Health_Check: car imports and skills figures PASS');
+  check(hr.some(r => r[0] === 'Page ' + T.IDEAS && r[1] === 'PASS'), 'Health_Check: Business_Ideas page PASS');
+
+  // a failing car download keeps the old rows
+  const kv = ctx.carSummary_(ctx.readCars_(), 'KEN').v;
+  env.failUrl = /cmdCode=8703/;
+  ctx.menuDownloadExtra();
+  check(!env.props.JOB, 'car download with failures still finishes');
+  check(ctx.carSummary_(ctx.readCars_(), 'KEN').v === kv && ctx.carMeta_().failed > 0, 'car sellers unreachable: Kenya\'s old car figures kept, the failure counted');
+  env.failUrl = /worldbank\.org.*(NV\.IND\.MANF|SE\.TER)/;
+  const mk = SK.byIso.KEN.v.MANF.v;
+  ctx.menuDownloadExtra();
+  check(ctx.readSkills_().byIso.KEN.v.MANF.v === mk, 'a skills figure unreachable: the old one is kept');
+  env.failUrl = null;
+  ctx.menuDownloadExtra();
+  check(!ctx.carMeta_().failed && ctx.carSummary_(ctx.readCars_(), 'KEN').v === kv, 'downloading again: no failures, same Kenya figures');
   check(Object.keys(env.props).every(k => env.props[k].length < 9000), 'every saved property is under 9 KB');
 }
 

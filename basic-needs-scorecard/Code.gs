@@ -18,7 +18,10 @@
  * Data comes from free public sources (World Bank, UNDP Human Development Index via Our World in
  * Data, FAO food supply via Our World in Data, UN Comtrade imports and exports, IMF growth forecasts). No key is needed.
  * Two pages add context without changing the scores: Growth_Ranking (fastest-growing economies in the world, and why)
- * and Value_Ladder (what a country earns selling raw materials, and what the same goods are worth once processed).
+ * and Value_Ladder (what a country earns selling raw materials, and what the same goods are worth once processed),
+ * Car_Imports (cars bought from abroad: from whom, new or used, and what old cars and tyres are worth recycled) and
+ * Skills_Industry (manufacturing, factory exports and training compared with Africa and another region) and
+ * Business_Ideas (ideas and business assumptions read from all the other pages, each with its numbers and what to check).
  *
  * Layout of this file: constants (this part), helpers, background jobs, data download, scoring,
  * building tabs, drawing pages, audit.
@@ -27,7 +30,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.4.0'
+  version: '1.5.0'
 };
 
 // ---------- Tab names ----------
@@ -40,6 +43,9 @@ var T = {
   GAPS: 'Gap_To_Target',
   GROWTH: 'Growth_Ranking',
   LADDER: 'Value_Ladder',
+  CARS: 'Car_Imports',
+  SKILLS: 'Skills_Industry',
+  IDEAS: 'Business_Ideas',
   TRENDS: 'Trends',
   CHECKLIST: 'Investor_Checklist',
   WEIGHTS: 'Weights',
@@ -51,17 +57,21 @@ var T = {
   TARGETS: 'Targets',
   GROWDATA: 'Growth_Data',
   LADDATA: 'Ladder_Data',
+  CARDATA: 'Car_Data',
+  SKILLDATA: 'Skills_Data',
   SUPPLIERS: 'Suppliers',
   SCORES: 'Scores',
   DETAIL: 'Scores_Detail',
   LOG: 'Log'
 };
-var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
-  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
+var IDEA_ALL = 'All themes'; // first choice of the Theme picker on Business_Ideas
+var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
+  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.CARDATA, T.SKILLDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};
 TAB_COLORS[T.START] = '#1a73e8'; TAB_COLORS[T.PROFILE] = '#0b8043'; TAB_COLORS[T.RANK] = '#0b8043';
 TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.GAPS] = '#0b8043'; TAB_COLORS[T.TARGETS] = '#999999';
-TAB_COLORS[T.GROWTH] = '#0b8043'; TAB_COLORS[T.LADDER] = '#0b8043'; TAB_COLORS[T.GROWDATA] = '#999999'; TAB_COLORS[T.LADDATA] = '#999999'; TAB_COLORS[T.TRENDS] = '#0b8043';
+TAB_COLORS[T.GROWTH] = '#0b8043'; TAB_COLORS[T.LADDER] = '#0b8043'; TAB_COLORS[T.GROWDATA] = '#999999'; TAB_COLORS[T.LADDATA] = '#999999'; TAB_COLORS[T.CARS] = '#0b8043'; TAB_COLORS[T.SKILLS] = '#0b8043'; TAB_COLORS[T.IDEAS] = '#e69138'; TAB_COLORS[T.CARDATA] = '#999999'; TAB_COLORS[T.SKILLDATA] = '#999999';
+TAB_COLORS[T.TRENDS] = '#0b8043';
 TAB_COLORS[T.CHECKLIST] = '#0b8043'; TAB_COLORS[T.WEIGHTS] = '#f6b26b'; TAB_COLORS[T.IND] = '#f6b26b';
 TAB_COLORS[T.REF] = '#f6b26b'; TAB_COLORS[T.SETTINGS] = '#f6b26b'; TAB_COLORS[T.HEALTH] = '#cc0000';
 TAB_COLORS[T.DATA] = '#999999'; TAB_COLORS[T.SUPPLIERS] = '#999999'; TAB_COLORS[T.SCORES] = '#999999'; TAB_COLORS[T.DETAIL] = '#999999';
@@ -1089,7 +1099,7 @@ function onOpen() {
     .addItem('1. Build workbook (sample data, about 5 minutes)', 'menuBuild')
     .addItem('2. Download real data (World Bank, UNDP, FAO, UN Comtrade)', 'menuDownload')
     .addItem('3. Recalculate scores and pages (after changing weights)', 'menuRecalculate')
-    .addItem('Download growth and value ladder data only (about 5 minutes)', 'menuDownloadExtra')
+    .addItem('Download growth, ladder, car and skills data only (about 8 minutes)', 'menuDownloadExtra')
     .addSeparator()
     .addItem('Refresh the page I am looking at', 'menuRefreshPage')
     .addItem('Run full audit (Health_Check)', 'menuAudit')
@@ -1121,13 +1131,13 @@ function menuDownload() {
 /** Only the IMF / World Bank growth figures and the UN Comtrade export ladders (the scores do not change). */
 function menuDownloadExtra() {
   if (!sh_(T.DATA)) { alert_('Please run "1. Build workbook" first.'); return; }
-  if (!sh_(T.GROWDATA) || !sh_(T.LADDATA)) { alert_('This workbook was built by an older version. Use menu > Update workbook to this code version first.'); return; }
-  startJob_('download extra', extraSteps_().concat([T.GROWTH, T.LADDER, T.PROFILE].map(function (p) { return { fn: 'stepRender', arg: { page: p } }; }), [{ fn: 'stepAudit' }]),
-    'Downloading growth figures (IMF, World Bank) and export ladders (UN Comtrade) in the background, in steps (about 5 minutes).');
+  if (!sh_(T.GROWDATA) || !sh_(T.LADDATA) || !sh_(T.CARDATA) || !sh_(T.SKILLDATA)) { alert_('This workbook was built by an older version. Use menu > Update workbook to this code version first.'); return; }
+  startJob_('download extra', extraSteps_().concat([T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.PROFILE].map(function (p) { return { fn: 'stepRender', arg: { page: p } }; }), [{ fn: 'stepAudit' }]),
+    'Downloading growth figures (IMF, World Bank), export ladders and car figures (UN Comtrade) and skills figures (World Bank) in the background, in steps (about 8 minutes).');
 }
-/** Growth figures and value ladders: one step for growth, then UN Comtrade exports a few products at a time. */
+/** Growth, skills, value ladders and cars: one step each for growth and skills, then UN Comtrade a few questions at a time. */
 function extraSteps_() {
-  return [{ fn: 'stepGrowth' }, { fn: 'stepLadderReset' }].concat(ladderSteps_(), [{ fn: 'stepLadderFinish' }]);
+  return [{ fn: 'stepGrowth' }, { fn: 'stepSkills' }, { fn: 'stepLadderReset' }].concat(ladderSteps_(), [{ fn: 'stepLadderFinish' }, { fn: 'stepCarReset' }], carSteps_(), [{ fn: 'stepCarFinish' }]);
 }
 
 function menuRecalculate() {
@@ -1149,7 +1159,7 @@ function recalcSteps_() {
 
 function menuRefreshPage() {
   var name = ss_().getActiveSheet().getName();
-  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare, Gap_To_Target, Growth_Ranking, Value_Ladder or Trends.');
+  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare, Gap_To_Target, Growth_Ranking, Value_Ladder, Car_Imports, Skills_Industry, Business_Ideas or Trends.');
   else toast_('Page redrawn.');
 }
 
@@ -1251,7 +1261,7 @@ function setWeightsStale_(stale) {
 var JOB_BUDGET_MS = 200000;
 // first guess of a step's duration (ms) before it has been timed in this workbook
 var STEP_GUESS_MS = { stepFao: 60000, stepSuppliers: 45000, stepWorldBank: 40000, stepBuildTabs: 60000, stepBuildFrames: 40000, stepBuildWeights: 40000,
-  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepGrowth: 60000, stepLadder: 40000, stepSampleData: 40000, stepAudit: 50000 };
+  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepGrowth: 60000, stepSkills: 60000, stepLadder: 40000, stepCars: 45000, stepSampleData: 40000, stepAudit: 50000 };
 function stepGuess_(job, fn) { return Math.max((job.est || {})[fn] || 0, STEP_GUESS_MS[fn] || 20000); }
 var AUDIT_INSIDE_JOB = false;
 
@@ -1384,6 +1394,10 @@ function describeStep_(step) {
     case 'stepLadderReset': return 'UN Comtrade exports: preparing';
     case 'stepLadder': return 'UN Comtrade exports ' + a.year + ': ' + ladderPart_(a).join(', ');
     case 'stepLadderFinish': return 'UN Comtrade exports: checking';
+    case 'stepSkills': return 'World Bank skills and industry figures (every country)';
+    case 'stepCarReset': return 'UN Comtrade car figures: preparing';
+    case 'stepCars': return 'UN Comtrade car figures ' + a.year + ': ' + carStepQueries_(a).map(carQueryText_).join('; ');
+    case 'stepCarFinish': return 'UN Comtrade car figures: checking';
     default: return step.fn;
   }
 }
@@ -1412,7 +1426,11 @@ var STEP_FUNCTIONS = {
   stepGrowth: function (arg, job) { downloadGrowth_(job); },
   stepLadderReset: function () { resetLadderCount_(); },
   stepLadder: function (arg, job) { downloadLadder_(arg, job); },
-  stepLadderFinish: function (arg, job) { finishLadder_(job); }
+  stepLadderFinish: function (arg, job) { finishLadder_(job); },
+  stepSkills: function (arg, job) { downloadSkills_(job); },
+  stepCarReset: function () { resetCarCount_(); },
+  stepCars: function (arg, job) { downloadCars_(arg, job); },
+  stepCarFinish: function (arg, job) { finishCars_(job); }
 };
 // =====================================================================================
 // DATA TAB: one block of 54 rows per indicator, one column per year
@@ -1606,6 +1624,8 @@ function writeSampleData_() {
   writeSampleTargets_(D);
   writeSampleGrowth_();
   writeSampleLadder_();
+  writeSampleCars_();
+  writeSampleSkills_();
   setStatus_(status);
   writeSetting_('LAST_DOWNLOAD', '');
   props_().deleteProperty('LAST_DOWNLOAD_TEXT');
@@ -2520,6 +2540,11 @@ PICKERS[T.GROWTH] = [{ col: 2, label: 'Rank by:', list: 'growth', def: 'Last yea
   { col: 6, label: 'Show a country:', list: 'countries', def: 'Ghana' }];
 PICKERS[T.LADDER] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Ghana' },
   { col: 6, label: 'Product:', list: 'ladders', def: 'Cocoa' }];
+PICKERS[T.CARS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' }];
+PICKERS[T.SKILLS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
+  { col: 6, label: 'Compare with:', list: 'targets', def: 'South Asia' }];
+PICKERS[T.IDEAS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
+  { col: 6, label: 'Theme:', list: 'ideas', def: IDEA_ALL }];
 PICKERS[T.TRENDS] = [{ col: 2, label: 'Indicator:', list: 'indicators', def: 'Human Development Index (HDI)' },
   { col: 5, label: 'Country 1:', list: 'countries', def: 'Libya' },
   { col: 8, label: 'Country 2:', list: 'countries+none', def: 'Kenya' },
@@ -2536,6 +2561,7 @@ function pickerList_(kind) {
     case 'indicators': return INDICATORS.map(function (i) { return i.name; });
     case 'targets': return BENCH_REGIONS.map(function (r) { return r.name; });
     case 'growth': return GROWTH_MEASURES.map(function (m) { return m.name; });
+    case 'ideas': return [IDEA_ALL].concat(IDEA_THEMES.map(function (t) { return t.name; }));
     case 'ladders': return [ALL_PRODUCTS].concat(LADDERS.map(function (l) { return l.name; }));
   }
   return [];
@@ -2588,15 +2614,17 @@ function buildSetup_(fresh) {
 }
 /** Headers of the Growth_Data and Ladder_Data tabs (their rows are kept). */
 function ensureExtraLayout_(fresh) {
-  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA);
+  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA), cd = sh_(T.CARDATA), sk = sh_(T.SKILLDATA);
   if (g && (fresh || g.getLastRow() <= L.CONTENT)) writeTable_(g, growthHeader_(), []);
   if (l && (fresh || l.getLastRow() <= L.CONTENT)) writeTable_(l, LADDER_COLS, []);
-  if (fresh) { props_().deleteProperty('GROWTH_META'); props_().deleteProperty('LADDER_META'); }
+  if (cd && (fresh || cd.getLastRow() <= L.CONTENT)) writeTable_(cd, CAR_COLS, []);
+  if (sk && (fresh || sk.getLastRow() <= L.CONTENT)) writeTable_(sk, skillsHeader_(), []);
+  if (fresh) ['GROWTH_META', 'LADDER_META', 'CAR_META', 'SKILLS_META'].forEach(function (k) { props_().deleteProperty(k); });
 }
 
 /** Build step 4: dropdowns on the result pages and the charts. */
 function buildPickersAndCharts_(fresh) {
-  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
   buildCharts_();
 }
 
@@ -2669,7 +2697,7 @@ function buildPickers_(sh, fresh) {
     cell.setBackground(COLORS.input).setFontWeight('bold').setBorder(true, true, true, true, false, false, '#f6b26b', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
     refs.push(a1_(L.PICK, p.col));
   });
-  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER || name === T.CARS || name === T.SKILLS || name === T.IDEAS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
   if (name === T.GROWTH) sh.getRange(L.PICK, 1).setValue('Rank by:');
   // The CHECK line: shows a warning if the dropdown changed but the page was not redrawn
   var key = a1_(L.PICK, L.KEY_COL);
@@ -2713,6 +2741,20 @@ function buildCharts_() {
     .addRange(v.getRange(L.CONTENT, L.CHART_COL, 6, 3)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
     .setOption('vAxis', { title: 'US$ per kg', minValue: 0 }), 'Price per kg at each step').build());
+
+  var ca = sh_(T.CARS);
+  ca.getCharts().forEach(function (c) { ca.removeChart(c); });
+  ca.insertChart(chartTitleOptions_(ca.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(ca.getRange(L.CONTENT, L.CHART_COL, 11, 3)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 420).setOption('isStacked', true)
+    .setOption('hAxis', { title: 'US$ million', minValue: 0 }), 'Where the cars come from').build());
+
+  var sk = sh_(T.SKILLS);
+  sk.getCharts().forEach(function (c) { sk.removeChart(c); });
+  sk.insertChart(chartTitleOptions_(sk.newChart().setChartType(Charts.ChartType.COLUMN)
+    .addRange(sk.getRange(L.CONTENT, L.CHART_COL, 6, 4)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380)
+    .setOption('vAxis', { title: '%', minValue: 0 }), 'Skills and industry').build());
 
   var t = sh_(T.TRENDS);
   t.getCharts().forEach(function (c) { t.removeChart(c); });
@@ -2851,7 +2893,22 @@ function BOXES_() {
     what: LADDERS.length + ' products as ladders from raw to finished (cocoa beans to chocolate, logs to furniture, natural rubber to tyres, coffee, tea, cashew, cotton, sesame, leather, crude oil, bauxite, copper, cobalt, iron ore, manganese): the price per kg at each step, the share of the world market a country and Africa hold at each step, the value lost by selling raw, and the business at each step.',
     how: 'Choose a country in B8 and a product in F8. A = the country\'s raw exports and what they would earn one step up. B = the chosen ladder step by step. C = Africa, all products. D = which African countries sell the raw product and how much they process. The chart to the right shows the price per kg at each step.',
     say: '"Ghana gets about $4 a kilo for cocoa beans. Germany grows no cocoa, but sells chocolate at about $7 a kilo and earns several times more from chocolate than Ghana earns from all its beans. Grinding the beans at home is the first step up."',
-    watch: '"Value lost" is a ceiling, not a profit: processing needs power, machines, skills and buyers. Chocolate, tyres and T-shirts contain other materials too, so compare one step at a time. Countries that do not report to UN Comtrade are missing.' };
+    watch: '"Value lost" is a ceiling, not a profit: processing needs power, machines, skills and buyers. Chocolate, tyres and T-shirts contain other materials too, so compare one step at a time. African countries that do not report get the figures their buyers reported (marked *).' };
+  b[T.CARS] = { title: 'Car imports - how many cars Africa buys from abroad, from whom, new or used, and what old cars are worth recycled',
+    what: 'Cars (HS 8703) bought by each African country from each selling country: value, number of cars, price per car, likely new or used, and the brands made or sold in the seller country. Then the kind of cars (petrol, diesel, hybrid, electric), tyres and batteries, all 54 countries, who earns from Africa\'s cars, the raw materials the country sells that go into cars, and what old cars, tyres and batteries are worth recycled.',
+    how: 'Choose a country in B8. A car costing less than half of what its seller usually gets per car is taken as used (Japan sells new cars for about $20,000-30,000; a Japanese car at $5,000 is almost surely used). Section F values the steel, aluminium, copper, lead, catalyst metals and rubber at world scrap prices.',
+    say: '"Kenya buys about 70,000 cars a year, almost all used and most from Japan, at about $6,000 each. When those cars are scrapped, their metal is worth tens of millions of dollars a year: that is a recycling business."',
+    watch: 'Trade figures name the selling country, not the brand: brands are a hint. Values are declared at the border, and used cars are often declared low. Pick-ups, lorries and motorbikes are not included. Nothing here changes a score.' };
+  b[T.SKILLS] = { title: 'Skills and industry - what a country makes, and the skills that stay in it',
+    what: 'For each African country: manufacturing as a share of the economy, the share of medium and high-tech industry, factory goods and high-tech goods in exports, jobs in industry, students in universities, colleges and vocational schools, and researchers - next to the middle African country and another region. Then who makes cars and car parts in Africa.',
+    how: 'Choose a country in B8 and a region to compare with in F8. Green = at or above the region, amber = at or above the middle African country, red = below. Section D lists the steps that keep skills in a country.',
+    say: '"Buying a car keeps no skills in Kenya. Morocco started with wiring sets for European cars and now builds more cars than it buys: the skills stayed."',
+    watch: 'Each figure is a country\'s newest; research figures are often 5-10 years old. A median is the middle country. Nothing here changes a score.' };
+  b[T.IDEAS] = { title: 'Business ideas - what the data suggests, the assumption behind each idea, and what to check first',
+    what: 'Ideas read from all the other pages for one country: the best-scoring businesses, food bought abroad that could be made at home, gaps to the target region, raw exports that could be processed, car parts and services, recycling, growth and population, skills and assembly, and the risks to price in. Then the biggest ideas in all of Africa, and how many countries each idea fits.',
+    how: 'Choose a country in B8 and a theme in F8 ("All themes" shows every idea). Each row: the numbers behind the idea, the size a year in US$, the ASSUMPTION it rests on, what to check before investing, and the page with the detail.',
+    say: '"Kenya buys about 70,000 cars a year, 9 in 10 of them used. If each needs $300 of parts and repair a year, the cars of one year alone are a $20 million market for garages and parts traders: that is the assumption to test."',
+    watch: 'These are hypotheses, not advice: if the assumption is wrong, the idea is wrong. Sizes are markets or values at stake, not profits. Talk to customers and suppliers before investing. Nothing here changes a score.' };
   b[T.TRENDS] = { title: 'Trends - how a country changed over time',
     what: 'Any indicator for up to three countries from ' + SETTINGS_DEFAULTS[0][1] + ' until today, with the Africa median. Default: the Human Development Index (HDI) for Libya, Kenya and Tunisia.',
     how: 'A rising line is improving or growing; a falling line is getting worse. Libya shows what war does: HDI fell after 2011 while Kenya kept rising.',
@@ -2901,12 +2958,22 @@ function BOXES_() {
     what: 'One row per country in the world: IMF real GDP growth for ' + GROWTH_BACK + ' past years, this year and ' + GROWTH_AHEAD + ' years ahead (World Economic Outlook), and the World Bank\'s newest growth, growth per person, population, oil and metal exports and investment.',
     how: 'The Growth_Ranking page and the Country_Profile read this tab. The IMF figures for this year and later are estimates and forecasts.',
     say: '"These are the IMF\'s own figures, the same ones newspapers use for rankings of the fastest-growing economies."',
-    watch: 'Filled by menu > 2. Download real data (or > Download growth and value ladder data only). SAMPLE = invented practice numbers.' };
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car and skills data only). SAMPLE = invented practice numbers.' };
   b[T.LADDATA] = { title: 'Ladder data - exports of every country for each step of the value ladders (do not edit)',
     what: 'UN Comtrade exports for ' + ladderCodes_().length + ' product codes and the years ' + ladderYears_().join(' and ') + ': per code and year the world total (WORLD), the top ' + LADDER_TOP + ' exporters in the world (TOP) and every African exporter (its ISO3 code).',
     how: 'Filter on "Ladder ID" or "Who". Value_Ladder and the Country_Profile read this tab.',
     say: '"These are the export figures each country reported to the United Nations."',
     watch: 'Filled by menu > 2. Download real data. Countries that report late or not at all have no rows. Values include re-exports.' };
+  b[T.CARDATA] = { title: 'Car data - cars, tyres, batteries, car exports and scrap prices from UN Comtrade (do not edit)',
+    what: 'Kind IMPORT = an African country\'s car imports from each seller (WLD = from everyone); TYPE = imports by kind of car, tyres and batteries; EXPORT = African exports of cars, parts, wiring sets and tyres; SELLER = every country\'s car exports (its usual price per car); WORLDX = scrap and metal exports (WORLD = all countries, for the world price per kg).',
+    how: 'Car_Imports, Skills_Industry and the Country_Profile read this tab. Source "sellers" = the country did not report, so its sellers\' figures are used.',
+    say: '"These are the figures each country reported to the United Nations."',
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car and skills data only). SAMPLE = invented practice numbers.' };
+  b[T.SKILLDATA] = { title: 'Skills data - World Bank manufacturing, export and education figures for every country (do not edit)',
+    what: 'One row per country in the world: the newest value (and its year) of ' + SKILLS_WB.length + ' World Bank figures on industry, factory exports, jobs, education and research.',
+    how: 'The Skills_Industry page and the Country_Profile read this tab.',
+    say: '"These are World Bank figures from UNIDO, UNESCO and the ILO."',
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car and skills data only). SAMPLE = invented practice numbers.' };
   b[T.SUPPLIERS] = { title: 'Suppliers - which countries sell each product to each African country (do not edit)',
     what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports, tonnes and price per kg, for the newest year that country reported to UN Comtrade.',
     how: 'Rank 0 is the total from all countries. Filter on "Country" or "Business ID". Country_Profile section F shows the same list for the chosen country.',
@@ -2938,7 +3005,7 @@ function renderStart_() {
     '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (10-20 minutes, no key needed). Wait for the message "Done".',
     '2. Opportunity_Map: see all countries and businesses at once. Note the green cells without HIGH RISK.',
     '3. Business_Ranking: choose your business and see the 54 countries in order, with the reasons (pillar scores) and the import bill you could replace.',
-    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, how fast the economy grows, the value lost on raw exports, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), Growth_Ranking to see where it ranks among the fastest-growing economies in the world, Value_Ladder to see what it earns selling raw materials and what the processing steps are worth, and Trends to see direction over time.',
+    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, how fast the economy grows, the value lost on raw exports, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), Growth_Ranking to see where it ranks among the fastest-growing economies in the world, Value_Ladder to see what it earns selling raw materials and what the processing steps are worth, Car_Imports to see how many cars it buys and from whom (and what old cars are worth recycled), Skills_Industry to see what it makes and the skills it keeps, Business_Ideas for ideas and the assumptions behind them (each with what to check first), and Trends to see direction over time.',
     '5. Investor_Checklist: before any decision, answer the questions the data cannot (costs, currency, competition, rules, partners). Change Weights if your priorities differ, then menu > 3. Recalculate.'
   ].forEach(function (t) { C.text(t); });
   C.blank();
@@ -2972,7 +3039,8 @@ function renderStart_() {
     ['Our World in Data (ourworldindata.org)', 'Human Development Index from the UN Development Programme (UNDP), and food supply per person (milk, meat, chicken, beef, eggs, fish, protein) from the FAO food balance sheets.'],
     ['FAO food balance sheets (bulks-faostat.fao.org)', 'For 10 foods (milk, chicken, eggs, beef, goat and sheep meat, fish, rice, wheat, vegetable oil, maize): tonnes produced, imported and exported, and kg eaten per person, from 2010. From these the workbook calculates the share made in the country and the room to grow. FAO has no figures for some small or war-torn countries.'],
     ['Targets (World Bank and Our World in Data)', 'For the Gap_To_Target page: the newest figure of every country in the world, and the median of each region (South Asia, East and South-East Asia, Latin America and Caribbean, European Union, North America, lower-middle-income countries outside Africa, world). Plastic waste per person: Meijer and others (2021) via Our World in Data.'],
-    ['UN Comtrade (comtradeplus.un.org)', 'Imports of each product, as reported by each country, in total and by supplier country (Suppliers tab). For the Value_Ladder page: exports of every country in the world for ' + LADDERS.length + ' products from raw to finished (Ladder_Data tab). Some countries report late or not at all.'],
+    ['UN Comtrade (comtradeplus.un.org)', 'Imports of each product, as reported by each country, in total and by supplier country (Suppliers tab). For the Value_Ladder page: exports of every country in the world for ' + LADDERS.length + ' products from raw to finished (Ladder_Data tab). For Car_Imports: cars by selling country, car types, tyres, batteries, car exports and world scrap prices (Car_Data tab). Some countries report late or not at all; for those, the figures their trade partners reported are used.'],
+    ['World Bank skills figures (data.worldbank.org)', 'Manufacturing, medium and high-tech industry, factory and high-tech exports, jobs in industry, university, college and vocational students, researchers and research spending (from UNIDO, UNESCO and the ILO), for Skills_Industry (Skills_Data tab).'],
     ['IMF World Economic Outlook (imf.org)', 'Real GDP growth of every country for past years, this year (estimate) and the next 5 years (forecast), for the Growth_Ranking page (Growth_Data tab). The World Bank adds its newest growth figures, population, oil and metal exports and investment.'],
     ['Country_Reference tab', 'Landlocked status, trade groups, currencies and agencies, typed into this workbook. Check them before relying on them.']
   ].forEach(function (x) { var r = C.line([x[0], x[1]], 'wrap'); C.merge(r, 2, 1, L.WIDTH - 1); C.style('bold', r, 1); C.height(r, 42); });
@@ -2993,6 +3061,8 @@ var ABBREVIATIONS = [
   ['AES', 'Alliance of Sahel States (Mali, Burkina Faso, Niger)'], ['AfCFTA', 'African Continental Free Trade Area'],
   ['AMU', 'Arab Maghreb Union'], ['GDP', 'Gross domestic product: the value of everything an economy produces in a year (growth = real GDP growth, after inflation)'],
   ['HS code', 'Harmonized System: the world list of product codes used by customs (1801 = cocoa beans, 1806 = chocolate)'], ['ICCO / ICO', 'International Cocoa Organization / International Coffee Organization'],
+  ['CIF', 'Cost, insurance and freight: the value of goods at the buyer\'s border, as customs records it'], ['SKD / CKD', 'Semi / completely knocked down: a car shipped in parts and assembled in the buying country'],
+  ['PGM', 'Platinum-group metals (platinum, palladium, rhodium), used in exhaust catalysts'], ['UNIDO', 'United Nations Industrial Development Organization'],
   ['IMF', 'International Monetary Fund (World Economic Outlook: its growth figures and forecasts, updated every April and October)'], ['CEMAC', 'Economic and Monetary Community of Central Africa (CFA franc XAF)'],
   ['COMESA', 'Common Market for Eastern and Southern Africa'], ['EAC', 'East African Community'],
   ['ECCAS', 'Economic Community of Central African States'], ['ECOWAS', 'Economic Community of West African States'],
@@ -3555,7 +3625,7 @@ function renderGrowth_() {
   var G = readGrowth_();
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   if (!G.list.length) {
-    C.text('No growth figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth and value ladder data only.', 'redtext');
+    C.text('No growth figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
     C.flush(); setNow_(sh, 'no growth figures on the Growth_Data tab yet.', false); return;
   }
   var R = growthRanking_(G, m.id);
@@ -4269,7 +4339,7 @@ function renderLadder_() {
   var LD = readLadder_();
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   if (!LD.years.length) {
-    C.text('No export figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth and value ladder data only.', 'redtext');
+    C.text('No export figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
     C.flush(); setNow_(sh, 'no export figures on the Ladder_Data tab yet.', false); return;
   }
   var cs = countries_(), c = countryByName_(cs, pv[0]);
@@ -4406,18 +4476,1316 @@ function renderProfileLadder_(C, c) {
   });
   if (LD.meta && LD.meta.mode === 'SAMPLE') C.text('SAMPLE: invented practice numbers.', 'redtext');
 }
+// ======================================================================================
+// CAR IMPORTS: how much each African country spends on cars, who sells them, new or used, what the sellers
+// earn from Africa, the raw materials Africa sells that go into cars, and what old cars, tyres and batteries
+// are worth recycled. Context only: nothing here changes a score.
+// ======================================================================================
+var CAR_COLS = ['Kind', 'ISO3', 'Country', 'Year', 'Partner ISO3', 'Partner', 'HS code', 'Value (US$)', 'Number', 'Kg', 'Source', 'Downloaded'];
+// Kinds of rows on Car_Data:
+//   IMPORT  an African country's car imports (HS 8703) from one seller (Partner WLD = the total from everyone)
+//   TYPE    an African country's imports from everyone of one car type, of tyres or of car batteries
+//   EXPORT  an African country's exports to everyone: cars, car parts, wiring sets, tyres
+//   SELLER  every exporter in the world: its car exports to everyone (gives its usual price per car)
+//   WORLDX  scrap and metals: WORLD = all exporters together (the world price), plus each African exporter
+var CAR_CODE = '8703';
+var CAR_TYPES = [
+  { code: '870321', name: 'Petrol, engine up to 1.0 litre', group: 'Petrol' },
+  { code: '870322', name: 'Petrol, 1.0 to 1.5 litres', group: 'Petrol' },
+  { code: '870323', name: 'Petrol, 1.5 to 3.0 litres', group: 'Petrol' },
+  { code: '870324', name: 'Petrol, over 3.0 litres', group: 'Petrol' },
+  { code: '870331', name: 'Diesel, up to 1.5 litres', group: 'Diesel' },
+  { code: '870332', name: 'Diesel, 1.5 to 2.5 litres', group: 'Diesel' },
+  { code: '870333', name: 'Diesel, over 2.5 litres', group: 'Diesel' },
+  { code: '870340', name: 'Hybrid, petrol (not plug-in)', group: 'Hybrid' },
+  { code: '870350', name: 'Hybrid, diesel (not plug-in)', group: 'Hybrid' },
+  { code: '870360', name: 'Plug-in hybrid, petrol', group: 'Hybrid' },
+  { code: '870370', name: 'Plug-in hybrid, diesel', group: 'Hybrid' },
+  { code: '870380', name: 'Electric only', group: 'Electric' },
+  { code: '870390', name: 'Other cars', group: 'Other' }
+];
+var CAR_EXTRA_IMPORTS = [
+  { code: '4011', name: 'New tyres (all vehicles)' },
+  { code: '4012', name: 'Used and retreaded tyres' },
+  { code: '850710', name: 'Lead-acid batteries for starting engines' }
+];
+var CAR_EXPORTS = [
+  { code: '8703', name: 'Cars' },
+  { code: '8708', name: 'Car parts' },
+  { code: '854430', name: 'Wiring sets for vehicles' },
+  { code: '4011', name: 'Tyres' }
+];
+// What a typical car of about 1.3 tonnes holds that a recycler can sell (industry averages), and the
+// UN Comtrade code whose world price per kg values it (scrap codes, or the metal where the scrap has no code).
+var CAR_MATERIALS = [
+  { name: 'Steel and iron (body, frame, engine block)', code: '7204', kg: 900, scrap: true },
+  { name: 'Aluminium (engine parts, wheels)', code: '7602', kg: 90, scrap: true },
+  { name: 'Copper (wiring, starter, alternator)', code: '7404', kg: 20, scrap: true },
+  { name: 'Lead (from the battery)', code: '7801', kg: 9, scrap: false },
+  { name: 'Platinum, palladium, rhodium (exhaust catalyst, about 2 grams)', code: '7110', kg: 0.002, scrap: false },
+  { name: 'Rubber (4 tyres)', code: '4004', kg: 32, scrap: true }
+];
+var CAR_WORLDX = ['7204', '7602', '7404', '4004', '7801', '7110'];
+var CAR_KG = 1350;            // kg per car, to estimate the number of cars when only the weight is reported
+var CAR_USED_SHARE = 0.5;     // a car costing under half of what the seller usually gets per car is taken as used
+var CAR_USED_PRICE = 10000;   // used when the seller's usual price is unknown
+var TYRE_RUBBER = 0.7, TYRE_STEEL = 0.15, BATTERY_LEAD = 0.6;
+var CAR_YEARS_BACK = [2, 3];
+var CAR_IMP_CHUNK = 6, CAR_TYPE_CHUNK = 18, CAR_MIRROR_CHUNK = 5, CAR_QUERIES_PER_STEP = 3;
+var CAR_SELLER_SOURCE = 'sellers';
+// Ladders whose raw step goes into a car (see Value_Ladder), and what it becomes there.
+var CAR_LADDERS = [
+  { id: 'RUBBER', as: 'tyres, hoses, seals' }, { id: 'IRON', as: 'steel body and frame' }, { id: 'ALU', as: 'engine parts, wheels' },
+  { id: 'COPPER', as: 'wiring and motors' }, { id: 'COBALT', as: 'batteries of electric cars' }
+];
+// Brands made or sold in a seller country: a hint only (trade data does not name brands). Used cars carry the
+// brands that people in the selling country drove, not only the brands made there.
+var CAR_BRANDS = {
+  JPN: 'Toyota, Nissan, Honda, Mazda, Suzuki, Mitsubishi, Subaru (Japan\'s own roads are mostly Japanese brands, so used cars from Japan are too)',
+  GBR: 'used: what British drivers bought (Ford, Vauxhall, Volkswagen, Toyota, BMW, Mercedes-Benz, Nissan); new: Land Rover, Jaguar, Mini, Nissan, Toyota',
+  DEU: 'Volkswagen, Mercedes-Benz, BMW, Audi, Porsche, Opel',
+  CHN: 'Chery, Geely, BYD, Great Wall (Haval), Changan, MG, JAC; also foreign brands built in China',
+  IND: 'Suzuki, Hyundai, Toyota, Kia, Tata, Mahindra, Renault, Nissan; also three-wheelers (Bajaj)',
+  KOR: 'Hyundai, Kia', THA: 'Toyota, Isuzu, Mitsubishi, Nissan, Ford, Mazda (Thai factories)',
+  USA: 'used: Ford, Chevrolet, Toyota, Honda, Jeep, Nissan; new: Ford, Jeep, Tesla, BMW and Mercedes-Benz SUVs built in the USA',
+  ZAF: 'Toyota, Volkswagen, BMW, Mercedes-Benz, Ford, Nissan, Isuzu (South African factories)',
+  MAR: 'Renault, Dacia, Peugeot, Citroen, Fiat, Opel (Moroccan factories)', EGY: 'Hyundai, Nissan, Chery, MG and others assembled in Egypt',
+  ESP: 'SEAT, Renault, Volkswagen, Peugeot, Citroen, Ford (Spanish factories)', FRA: 'Renault, Peugeot, Citroen, DS',
+  ITA: 'Fiat, Alfa Romeo, Jeep, Ferrari, Lamborghini', SVK: 'Volkswagen, Kia, Peugeot, Land Rover (Slovak factories)', CZE: 'Skoda, Hyundai, Toyota',
+  MEX: 'Nissan, Volkswagen, Kia, Chevrolet, Ford, Toyota (Mexican factories)', TUR: 'Fiat, Renault, Toyota, Hyundai, Ford (Turkish factories)',
+  ARE: 'cars re-sold from Dubai, new and used: mostly Toyota, Nissan, Lexus, Hyundai, Kia, Mitsubishi',
+  BEL: 'used: European brands; new: Volvo, Audi (Belgian factories)', NLD: 'used: the European and Japanese brands Dutch drivers bought',
+  SWE: 'Volvo, Polestar', HUN: 'Suzuki, Mercedes-Benz, Audi, BMW', ROU: 'Dacia, Ford', POL: 'Toyota, Volkswagen, Stellantis (Polish factories)',
+  CAN: 'Toyota, Honda, Ford, Chevrolet (Canadian factories)', BRA: 'Fiat, Volkswagen, Chevrolet, Toyota, Renault (Brazilian factories)',
+  IDN: 'Toyota, Daihatsu, Suzuki, Mitsubishi, Honda (Indonesian factories)', SGP: 'used Japanese and Korean brands (Singapore drivers sell their cars young)',
+  AUS: 'used: Toyota, Mazda, Hyundai, Ford, Mitsubishi', SAU: 'cars re-sold from Saudi Arabia: Toyota, Hyundai, Nissan, Ford',
+  AUT: 'Mercedes-Benz, BMW, Jaguar (Austrian factories)', PRT: 'Volkswagen, Peugeot, Citroen (Portuguese factories)', MYS: 'Proton, Perodua, Toyota',
+  NAM: 'cars re-sold through Walvis Bay, mostly used Japanese brands', TZA: 'cars re-sold through Dar es Salaam, mostly used Japanese brands'
+};
+
+function carYears_() { var y = thisYear_(); return CAR_YEARS_BACK.map(function (b) { return y - b; }); }
+function carMeta_() { try { return JSON.parse(props_().getProperty('CAR_META') || 'null'); } catch (e) { return null; } }
+function setCarMeta_(m) { props_().setProperty('CAR_META', JSON.stringify(m)); }
+function carChunk_(list, n, i) { return list.slice(i * n, (i + 1) * n); }
+
+/** The UN Comtrade questions for one year, in order (the sellers' figures for silent countries come last). */
+function carQueries_(year) {
+  var q = [], i;
+  for (i = 0; i * CAR_IMP_CHUNK < COUNTRIES.length; i++) q.push({ k: 'IMP', i: i });
+  for (i = 0; i * CAR_TYPE_CHUNK < COUNTRIES.length; i++) q.push({ k: 'TYP', i: i });
+  q.push({ k: 'EXP' }, { k: 'SEL' }, { k: 'WX', i: 0 }, { k: 'WX', i: 1 }, { k: 'MIR' });
+  return q.map(function (x) { x.year = year; return x; });
+}
+/** Background steps: a few questions each. Each step stores only {year, part} (the job property must stay small). */
+function carSteps_() {
+  var out = [];
+  carYears_().forEach(function (y) {
+    var n = carQueries_(y).length;
+    for (var p = 0; p * CAR_QUERIES_PER_STEP < n; p++) out.push({ fn: 'stepCars', arg: { year: y, part: p } });
+  });
+  return out;
+}
+function carStepQueries_(arg) { return carQueries_(arg.year).slice(arg.part * CAR_QUERIES_PER_STEP, (arg.part + 1) * CAR_QUERIES_PER_STEP); }
+function carQueryText_(q) {
+  switch (q.k) {
+    case 'IMP': return 'car imports by seller (' + carChunk_(COUNTRIES, CAR_IMP_CHUNK, q.i).map(function (c) { return c[1]; }).join(', ') + ')';
+    case 'TYP': return 'car types, tyres and batteries (group ' + (q.i + 1) + ')';
+    case 'EXP': return 'African exports of cars, parts and tyres';
+    case 'SEL': return 'car exports of every country';
+    case 'WX': return 'scrap and metal prices';
+    case 'MIR': return 'sellers\' figures for countries that did not report';
+  }
+  return q.k;
+}
+
+function carUrl_(p, key) {
+  var base = key ? 'https://comtradeapi.un.org/data/v1/get/C/A/HS' : 'https://comtradeapi.un.org/public/v1/preview/C/A/HS';
+  return base + '?' + (p.reporters ? 'reporterCode=' + p.reporters.join(',') + '&' : '') + 'period=' + p.year +
+    (p.partners ? '&partnerCode=' + p.partners.join(',') : '') + '&partner2Code=0&cmdCode=' + p.codes.join(',') +
+    '&flowCode=' + p.flow + '&customsCode=C00&motCode=0&includeDesc=true';
+}
+/** The Comtrade question(s) behind one query: [{reporters, partners, codes, flow}]. MIR needs the rows already saved. */
+function carRequests_(q, rows) {
+  var C = function (i, n) { return carChunk_(COUNTRIES, n, i).map(function (c) { return c[2]; }); };
+  var all = COUNTRIES.map(function (c) { return c[2]; });
+  switch (q.k) {
+    case 'IMP': return [{ reporters: C(q.i, CAR_IMP_CHUNK), codes: [CAR_CODE], flow: 'M' }];
+    case 'TYP': return [{ reporters: C(q.i, CAR_TYPE_CHUNK), partners: [0], codes: CAR_TYPES.map(function (t) { return t.code; }).concat(CAR_EXTRA_IMPORTS.map(function (t) { return t.code; })), flow: 'M' }];
+    case 'EXP': return [{ reporters: all, partners: [0], codes: CAR_EXPORTS.map(function (t) { return t.code; }), flow: 'X' }];
+    case 'SEL': return [{ partners: [0], codes: [CAR_CODE], flow: 'X' }];
+    case 'WX': return [{ partners: [0], codes: CAR_WORLDX.slice(q.i * 3, q.i * 3 + 3), flow: 'X' }];
+    case 'MIR':
+      var miss = carMissing_(rows, q.year), out = [];
+      for (var i = 0; i < miss.length; i += CAR_MIRROR_CHUNK) out.push({ partners: miss.slice(i, i + CAR_MIRROR_CHUNK), codes: [CAR_CODE], flow: 'X' });
+      return out;
+  }
+  return [];
+}
+/** African countries (Comtrade codes) with no car import figure of their own for a year. */
+function carMissing_(rows, year) {
+  var have = {};
+  rows.forEach(function (r) { if (r[0] === 'IMPORT' && r[3] === year && r[10] !== CAR_SELLER_SOURCE && r[4] === 'WLD' && toNum_(r[7]) > 0) have[r[1]] = true; });
+  return COUNTRIES.filter(function (c) { return !have[c[0]]; }).map(function (c) { return c[2]; });
+}
+/** One answer split at the 500-row limit of the free service (by reporters, then by partners, then by codes). */
+function fetchCarRows_(p, S) {
+  var limit = S.COMTRADE_KEY ? 100000 : 500;
+  var headers = S.COMTRADE_KEY ? { 'Ocp-Apim-Subscription-Key': S.COMTRADE_KEY } : {};
+  var queue = [p], rows = [], cut = [];
+  while (queue.length) {
+    var x = queue.shift();
+    var j = JSON.parse(fetchText_(carUrl_(x, S.COMTRADE_KEY), headers));
+    Utilities.sleep(1200); // the free preview service allows about one call per second
+    if (!j || !Array.isArray(j.data)) throw new Error('UN Comtrade answer not understood: ' + String(j && (j.error || j.message) || '').slice(0, 150));
+    if (j.data.length >= limit) {
+      var split = function (key) { var h = Math.ceil(x[key].length / 2); var a = {}, b = {}; Object.keys(x).forEach(function (k) { a[k] = x[k]; b[k] = x[k]; }); a[key] = x[key].slice(0, h); b[key] = x[key].slice(h); queue.unshift(b); queue.unshift(a); };
+      if (x.reporters && x.reporters.length > 1) { split('reporters'); continue; }
+      if (x.partners && x.partners.length > 1) { split('partners'); continue; }
+      if (x.codes.length > 1) { split('codes'); continue; }
+      cut.push(x.codes.join(','));
+    }
+    rows = rows.concat(j.data);
+  }
+  return { rows: rows, cut: cut };
+}
+function carQty_(r) {
+  var unit = String(r.qtyUnitAbbr || ''), au = String(r.altQtyUnitAbbr || '');
+  if (unit === 'u' && Number(r.qty) > 0) return Number(r.qty);
+  if (au === 'u' && Number(r.altQty) > 0) return Number(r.altQty);
+  return 0;
+}
+/** API answers into Car_Data rows for one query. */
+function carRowsFromApi_(q, api) {
+  var isoByCt = {}, when = nowText_();
+  COUNTRIES.forEach(function (c) { isoByCt[Number(c[2])] = c; });
+  var out = [], wx = {};
+  api.forEach(function (r) {
+    if (r.partner2Code !== undefined && Number(r.partner2Code) !== 0) return;
+    if (r.motCode !== undefined && Number(r.motCode) !== 0) return;
+    if (r.customsCode && r.customsCode !== 'C00') return;
+    var v = Number(r.primaryValue || 0);
+    if (!(v > 0)) return;
+    var rep = Number(r.reporterCode), part = Number(r.partnerCode), code = String(r.cmdCode);
+    if (rep === 0 || rep === 97 || part === 97) return; // EU totals
+    var n = carQty_(r), kg = Number(r.netWgt || 0) > 0 ? Number(r.netWgt) : 0;
+    var repC = isoByCt[rep], partIso = part === 0 ? 'WLD' : String(r.partnerISO || part), partName = part === 0 ? 'World' : String(r.partnerDesc || partIso);
+    var row = function (kind, iso, name, piso, pname, src) { return [kind, iso, name, q.year, piso, pname, code, round_(v, 0), n ? round_(n, 0) : '', kg ? round_(kg, 0) : '', src || 'reported', when]; };
+    switch (q.k) {
+      case 'IMP': if (repC && r.flowCode === 'M' && code === CAR_CODE) out.push(row('IMPORT', repC[0], repC[1], partIso, partName)); break;
+      case 'TYP': if (repC && part === 0 && r.flowCode === 'M') out.push(row('TYPE', repC[0], repC[1], 'WLD', 'World')); break;
+      case 'EXP': if (repC && part === 0 && r.flowCode === 'X') out.push(row('EXPORT', repC[0], repC[1], 'WLD', 'World')); break;
+      case 'SEL': if (part === 0 && r.flowCode === 'X' && code === CAR_CODE && !repC) out.push(row('SELLER', String(r.reporterISO || rep), String(r.reporterDesc || rep), 'WLD', 'World')); break;
+      case 'WX':
+        if (part !== 0 || r.flowCode !== 'X') break;
+        var w = wx[code] = wx[code] || { v: 0, kg: 0, kgv: 0, n: 0 };
+        w.v += v; w.n++; if (kg > 0) { w.kg += kg; w.kgv += v; }
+        if (repC) out.push(row('WORLDX', repC[0], repC[1], 'WLD', 'World'));
+        break;
+      case 'MIR':
+        var c = isoByCt[part];
+        if (c && r.flowCode === 'X' && code === CAR_CODE && !isoByCt[rep]) out.push(row('IMPORT', c[0], c[1], String(r.reporterISO || rep), String(r.reporterDesc || rep), CAR_SELLER_SOURCE));
+        break;
+    }
+  });
+  // the world price per kg: all exporters with a weight (Number = how many exporters)
+  Object.keys(wx).forEach(function (code) {
+    var w = wx[code];
+    out.push(['WORLDX', 'WORLD', 'All exporters', q.year, 'WLD', 'World', code, round_(w.kgv, 0), w.n, round_(w.kg, 0), 'reported', when]);
+  });
+  if (q.k === 'MIR') {
+    // the total per silent country: the sum of what its sellers reported
+    var tot = {};
+    out.forEach(function (r) { var t = tot[r[1]] = tot[r[1]] || { name: r[2], v: 0, n: 0, kg: 0 }; t.v += r[7]; t.n += toNum_(r[8]) || 0; t.kg += toNum_(r[9]) || 0; });
+    Object.keys(tot).forEach(function (iso) { var t = tot[iso]; out.push(['IMPORT', iso, t.name, q.year, 'WLD', 'World', CAR_CODE, round_(t.v, 0), t.n ? round_(t.n, 0) : '', t.kg ? round_(t.kg, 0) : '', CAR_SELLER_SOURCE, nowText_()]); });
+  }
+  return out;
+}
+/** Which saved rows one query replaces. */
+function carSlot_(q) {
+  var isos = {};
+  if (q.k === 'IMP') carChunk_(COUNTRIES, CAR_IMP_CHUNK, q.i).forEach(function (c) { isos[c[0]] = true; });
+  if (q.k === 'TYP') carChunk_(COUNTRIES, CAR_TYPE_CHUNK, q.i).forEach(function (c) { isos[c[0]] = true; });
+  var codes = q.k === 'WX' ? CAR_WORLDX.slice(q.i * 3, q.i * 3 + 3) : null;
+  return function (r) {
+    if (r[3] !== q.year) return false;
+    switch (q.k) {
+      case 'IMP': return r[0] === 'IMPORT' && r[10] !== CAR_SELLER_SOURCE && !!isos[r[1]];
+      case 'TYP': return r[0] === 'TYPE' && !!isos[r[1]];
+      case 'EXP': return r[0] === 'EXPORT';
+      case 'SEL': return r[0] === 'SELLER';
+      case 'WX': return r[0] === 'WORLDX' && codes.indexOf(String(r[6])) >= 0;
+      case 'MIR': return r[0] === 'IMPORT' && r[10] === CAR_SELLER_SOURCE;
+    }
+    return false;
+  };
+}
+
+function downloadCars_(arg, job) {
+  var S = readSettings_();
+  carStepQueries_(arg).forEach(function (q) {
+    var meta = carMeta_() || {};
+    var dropAll = meta.mode !== 'REAL'; // the first real answer removes the SAMPLE rows
+    var old = dropAll ? [] : readCarRows_();
+    var reqs = carRequests_(q, old), api = [], cut = [];
+    try {
+      reqs.forEach(function (p) { p.year = q.year; var g = fetchCarRows_(p, S); api = api.concat(g.rows); cut = cut.concat(g.cut); });
+    } catch (e) {
+      jobError_(job, 'UN Comtrade ' + carQueryText_(q) + ' ' + q.year + ': ' + e.message);
+      log_(job ? job.name : 'download', 'UN Comtrade ' + carQueryText_(q) + ' ' + q.year + ': ' + e.message);
+      meta.failed = (meta.failed || 0) + 1; setCarMeta_(meta);
+      return; // the rows from last time are kept
+    }
+    if (cut.length) log_(job ? job.name : 'download', 'Car figures for ' + cut.join(', ') + ' in ' + q.year + ' may be incomplete (500-row limit of the free service).');
+    var slot = carSlot_(q);
+    writeCars_(old.filter(function (r) { return !slot(r); }).concat(carRowsFromApi_(q, api)));
+    meta = carMeta_() || {};
+    if (dropAll) { meta.done = 0; meta.failed = meta.failed || 0; }
+    meta.mode = 'REAL'; meta.when = nowText_(); meta.done = (meta.done || 0) + 1; meta.msg = '';
+    setCarMeta_(meta);
+  });
+}
+function resetCarCount_() {
+  var m = carMeta_() || {};
+  m.done = 0; m.failed = 0; m.steps = carYears_().reduce(function (s, y) { return s + carQueries_(y).length; }, 0);
+  setCarMeta_(m);
+}
+function finishCars_(job) {
+  var m = carMeta_() || {};
+  if (m.mode !== 'REAL') {
+    writeCars_([]);
+    m.mode = 'FAILED'; m.msg = 'UN Comtrade car figures could not be downloaded (see Log)';
+    jobError_(job, 'Car imports: ' + m.msg);
+  } else if (!m.done) m.msg = 'Refresh failed, older figures kept';
+  else m.msg = m.failed ? m.failed + ' of ' + (m.steps || '?') + ' car downloads failed; older figures are kept for those' : '';
+  setCarMeta_(m);
+}
+function writeCars_(rows) {
+  var sh = sh_(T.CARDATA);
+  if (!sh) return;
+  var order = { IMPORT: 0, TYPE: 1, EXPORT: 2, SELLER: 3, WORLDX: 4 };
+  rows = rows.slice().sort(function (a, b) {
+    return (order[a[0]] - order[b[0]]) || (b[3] - a[3]) || (a[1] < b[1] ? -1 : (a[1] > b[1] ? 1 : 0)) || ((toNum_(b[7]) || 0) - (toNum_(a[7]) || 0));
+  });
+  // codes are stored as "HS 8703": a cell would turn 850710 into a number and drop leading zeros of others
+  writeTable_(sh, CAR_COLS, rows.map(function (r) { r = r.slice(); r[6] = 'HS ' + r[6]; return r; }));
+}
+function readCarRows_() {
+  var sh = sh_(T.CARDATA);
+  if (!sh || sh.getLastRow() <= L.CONTENT) return [];
+  return sh.getRange(L.CONTENT + 1, 1, sh.getLastRow() - L.CONTENT, CAR_COLS.length).getValues()
+    .filter(function (r) { return r[0] !== ''; })
+    .map(function (r) { r[3] = Number(r[3]); r[6] = String(r[6]).replace(/^HS /, ''); r[7] = toNum_(r[7]) || 0; return r; });
+}
+
+/** SAMPLE car figures (invented) so the page can be tried before the download. */
+function writeSampleCars_() {
+  var rows = [], when = nowText_(), y = carYears_()[0];
+  var sellers = [['JPN', 'Japan', 0.45, 5200], ['CHN', 'China', 0.15, 14000], ['IND', 'India', 0.12, 8000], ['DEU', 'Germany', 0.08, 30000],
+    ['GBR', 'United Kingdom', 0.07, 16000], ['ARE', 'United Arab Emirates', 0.06, 12000], ['ZAF', 'South Africa', 0.04, 22000], ['KOR', 'Rep. of Korea', 0.03, 18000]];
+  var usual = { JPN: 22000, CHN: 16000, IND: 8500, DEU: 42000, GBR: 40000, ARE: 15000, ZAF: 25000, KOR: 21000 };
+  COUNTRIES.forEach(function (c) {
+    var rnd = rng_('cars|' + c[0]), cars = Math.round(Math.pow(10, 3 + rnd() * 2.2)), tv = 0, tn = 0;
+    sellers.forEach(function (s) {
+      if (s[0] === c[0]) return;
+      var n = Math.round(cars * s[2] * (0.5 + rnd())), v = n * s[3] * (0.7 + rnd() * 0.6);
+      tv += v; tn += n;
+      rows.push(['IMPORT', c[0], c[1], y, s[0], s[1], CAR_CODE, Math.round(v), n, n * CAR_KG, 'SAMPLE', when]);
+    });
+    rows.push(['IMPORT', c[0], c[1], y, 'WLD', 'World', CAR_CODE, Math.round(tv), tn, tn * CAR_KG, 'SAMPLE', when]);
+    CAR_TYPES.forEach(function (t, i) { var sh = [0.05, 0.25, 0.35, 0.05, 0.03, 0.12, 0.06, 0.05, 0, 0.01, 0, 0.02, 0.01][i]; if (sh) rows.push(['TYPE', c[0], c[1], y, 'WLD', 'World', t.code, Math.round(tv * sh), Math.round(tn * sh), Math.round(tn * sh * CAR_KG), 'SAMPLE', when]); });
+    rows.push(['TYPE', c[0], c[1], y, 'WLD', 'World', '4011', Math.round(tn * 60), tn * 6, tn * 6 * 22, 'SAMPLE', when]);
+    rows.push(['TYPE', c[0], c[1], y, 'WLD', 'World', '4012', Math.round(tn * 5), '', tn * 3, 'SAMPLE', when]);
+    rows.push(['TYPE', c[0], c[1], y, 'WLD', 'World', '850710', Math.round(tn * 30), tn, tn * 14, 'SAMPLE', when]);
+    if (c[0] === 'ZAF' || c[0] === 'MAR') {
+      rows.push(['EXPORT', c[0], c[1], y, 'WLD', 'World', CAR_CODE, 5e9, 250000, 250000 * CAR_KG, 'SAMPLE', when]);
+      rows.push(['EXPORT', c[0], c[1], y, 'WLD', 'World', '8708', 1e9, '', 1e8, 'SAMPLE', when]);
+    }
+    if (rnd() < 0.3) rows.push(['EXPORT', c[0], c[1], y, 'WLD', 'World', '854430', Math.round(1e7 + rnd() * 1e9), '', '', 'SAMPLE', when]);
+  });
+  Object.keys(usual).forEach(function (iso) { rows.push(['SELLER', iso, iso, y, 'WLD', 'World', CAR_CODE, usual[iso] * 1e5, 1e5, 1e5 * CAR_KG, 'SAMPLE', when]); });
+  [['7204', 0.45], ['7602', 1.7], ['7404', 5.5], ['4004', 0.15], ['7801', 2.3], ['7110', 40000]].forEach(function (p) {
+    rows.push(['WORLDX', 'WORLD', 'All exporters', y, 'WLD', 'World', p[0], Math.round(p[1] * 1e9), 100, 1e9, 'SAMPLE', when]);
+  });
+  rows.push(['WORLDX', 'ZAF', 'South Africa', y, 'WLD', 'World', '7110', 1.2e10, '', 300000, 'SAMPLE', when]);
+  rows.push(['WORLDX', 'NGA', 'Nigeria', y, 'WLD', 'World', '7204', 1e8, '', 2.2e8, 'SAMPLE', when]);
+  writeCars_(rows);
+  setCarMeta_({ mode: 'SAMPLE', when: when, done: 0, failed: 0, msg: 'Invented practice numbers' });
+}
+
+// ---------- Reading and summing ----------
+function readCars_() {
+  var rows = readCarRows_(), by = {}, seller = {}, wx = {}, years = {};
+  var reported = {};
+  rows.forEach(function (r) { if (r[0] === 'IMPORT' && r[10] !== CAR_SELLER_SOURCE && r[4] === 'WLD' && r[7] > 0) reported[r[1] + '|' + r[3]] = true; });
+  rows.forEach(function (r) {
+    var kind = r[0], iso = r[1], y = r[3], code = r[6];
+    var x = { iso: r[4], name: r[5], v: r[7], n: toNum_(r[8]) || 0, kg: toNum_(r[9]) || 0, src: r[10] };
+    years[y] = true;
+    if (kind === 'SELLER') { (seller[y] = seller[y] || {})[iso] = { name: r[2], v: x.v, n: x.n, kg: x.kg }; return; }
+    if (kind === 'WORLDX') { var w = (wx[y] = wx[y] || {})[code] = wx[y][code] || { world: null, af: {} }; if (iso === 'WORLD') w.world = x; else w.af[iso] = x; return; }
+    if (kind === 'IMPORT' && r[10] === CAR_SELLER_SOURCE && reported[iso + '|' + y]) return; // the country reports now
+    var e = (by[iso] = by[iso] || {})[y] = by[iso][y] || { world: null, partners: [], types: {}, exp: {}, mirror: false };
+    if (kind === 'IMPORT') { if (r[4] === 'WLD') e.world = x; else e.partners.push(x); if (r[10] === CAR_SELLER_SOURCE) e.mirror = true; }
+    else if (kind === 'TYPE') e.types[code] = x;
+    else if (kind === 'EXPORT') e.exp[code] = x;
+  });
+  return { by: by, seller: seller, wx: wx, years: Object.keys(years).map(Number).sort(function (a, b) { return b - a; }), meta: carMeta_() };
+}
+/** Number of cars: as reported, or estimated from the weight (about 1,350 kg a car). */
+function carCount_(x) { return x.n > 0 ? { n: x.n, est: false } : (x.kg > 0 ? { n: x.kg / CAR_KG, est: true } : { n: null, est: false }); }
+/** The seller's usual price per car: its car exports to the whole world (that year, else the other year). */
+function sellerPrice_(CD, iso, year) {
+  var ys = [year].concat(CD.years.filter(function (y) { return y !== year; }));
+  for (var i = 0; i < ys.length; i++) {
+    var s = CD.seller[ys[i]] && CD.seller[ys[i]][iso];
+    if (s && s.v > 0) { var c = carCount_(s); if (c.n > 0) return s.v / c.n; }
+  }
+  return null;
+}
+function carYear_(CD, iso) {
+  var e = CD.by[iso];
+  if (!e) return null;
+  var ys = Object.keys(e).map(Number).filter(function (y) { return e[y].world && e[y].world.v > 0; }).sort(function (a, b) { return b - a; });
+  return ys.length ? ys[0] : null;
+}
+/** Everything about one African country's cars in its newest year. */
+function carSummary_(CD, iso) {
+  var y = carYear_(CD, iso);
+  if (y === null) return null;
+  var e = CD.by[iso][y], af = africaIsos_();
+  var tot = carCount_(e.world);
+  var out = { iso: iso, year: y, v: e.world.v, n: tot.n, est: tot.est, mirror: e.mirror, partners: [], usedV: 0, newV: 0, usedN: 0, newN: 0, unknownV: 0,
+    outsideV: 0, partnerV: 0, types: e.types, exp: e.exp };
+  e.partners.forEach(function (p) {
+    var c = carCount_(p), price = c.n > 0 ? p.v / c.n : null, usual = sellerPrice_(CD, p.iso, y);
+    var used = !isNum_(price) ? null : (isNum_(usual) ? price < CAR_USED_SHARE * usual : price < CAR_USED_PRICE);
+    var z = { iso: p.iso, name: p.name, v: p.v, n: c.n, est: c.est, price: price, usual: usual, used: used, africa: !!af[p.iso] };
+    out.partners.push(z);
+    out.partnerV += p.v;
+    if (!z.africa) out.outsideV += p.v;
+    if (used === true) { out.usedV += p.v; out.usedN += c.n || 0; } else if (used === false) { out.newV += p.v; out.newN += c.n || 0; } else out.unknownV += p.v;
+  });
+  out.partners.sort(function (a, b) { return b.v - a.v; });
+  out.price = out.n > 0 ? out.v / out.n : null;
+  var known = out.usedV + out.newV;
+  out.usedShare = known > 0 ? 100 * out.usedV / known : null;
+  out.usedNShare = out.usedN + out.newN > 0 ? 100 * out.usedN / (out.usedN + out.newN) : null;
+  // new cars in money: the share of new cars applied to the whole total (the sellers do not always add up to the total)
+  out.newTotal = isNum_(out.usedShare) ? out.v * (100 - out.usedShare) / 100 : null;
+  out.outsideShare = out.partnerV > 0 ? 100 * out.outsideV / out.partnerV : null;
+  out.top = out.partners[0] || null;
+  return out;
+}
+function carTypeSums_(types) {
+  var g = { Petrol: { v: 0, n: 0 }, Diesel: { v: 0, n: 0 }, Hybrid: { v: 0, n: 0 }, Electric: { v: 0, n: 0 }, Other: { v: 0, n: 0 } };
+  CAR_TYPES.forEach(function (t) { var x = types[t.code]; if (x) { g[t.group].v += x.v; g[t.group].n += carCount_(x).n || 0; } });
+  return g;
+}
+/** World price per kg of a scrap or metal code (newest year with one). */
+function carWorldPrice_(CD, code) {
+  for (var i = 0; i < CD.years.length; i++) {
+    var w = CD.wx[CD.years[i]] && CD.wx[CD.years[i]][code];
+    if (w && w.world && w.world.kg > 0 && w.world.v > 0) return { p: w.world.v / w.world.kg, year: CD.years[i] };
+  }
+  return null;
+}
+/** A country's own exports of a scrap or metal code (its newest year). */
+function carWorldxOf_(CD, code, iso) {
+  for (var i = 0; i < CD.years.length; i++) {
+    var w = CD.wx[CD.years[i]] && CD.wx[CD.years[i]][code];
+    if (w && w.af[iso]) return { v: w.af[iso].v, kg: w.af[iso].kg, year: CD.years[i] };
+  }
+  return null;
+}
+/** Recycling value: old cars (one car scrapped for each car bought, once the fleet stops growing), tyres and batteries. */
+function carRecycling_(CD, z) {
+  var out = { materials: [], perCar: 0, cars: z && z.n > 0 ? z.n : 0, carsYear: 0, tyres: null, batteries: null };
+  CAR_MATERIALS.forEach(function (m) {
+    var wp = carWorldPrice_(CD, m.code);
+    var per = wp ? m.kg * wp.p : null;
+    out.materials.push({ m: m, price: wp ? wp.p : null, perCar: per, year: per !== null ? per * out.cars : null });
+    if (per !== null) out.perCar += per;
+  });
+  out.carsYear = out.perCar * out.cars;
+  if (z) {
+    var t1 = z.types['4011'], t2 = z.types['4012'], kg = (t1 ? t1.kg : 0) + (t2 ? t2.kg : 0);
+    var rub = carWorldPrice_(CD, '4004'), st = carWorldPrice_(CD, '7204');
+    if (kg > 0) out.tyres = { kg: kg, n: t1 && t1.n > 0 ? t1.n : null, v: (rub ? kg * TYRE_RUBBER * rub.p : 0) + (st ? kg * TYRE_STEEL * st.p : 0) };
+    var b = z.types['850710'], lead = carWorldPrice_(CD, '7801');
+    if (b && b.kg > 0) out.batteries = { kg: b.kg, n: b.n || null, v: lead ? b.kg * BATTERY_LEAD * lead.p : null };
+  }
+  out.total = out.carsYear + (out.tyres ? out.tyres.v : 0) + (out.batteries && out.batteries.v ? out.batteries.v : 0);
+  return out;
+}
+/** Sum of several country summaries (Africa). */
+function carAfrica_(CD) {
+  var zs = COUNTRIES.map(function (c) { return carSummary_(CD, c[0]); }).filter(function (z) { return z; });
+  var a = { iso: 'AFRICA', v: 0, n: 0, usedV: 0, newV: 0, usedN: 0, newN: 0, outsideV: 0, partnerV: 0, types: {}, exp: {}, countries: zs.length, newTotal: 0, years: {} };
+  zs.forEach(function (z) {
+    a.v += z.v; a.n += z.n || 0; a.usedV += z.usedV; a.newV += z.newV; a.usedN += z.usedN; a.newN += z.newN; a.outsideV += z.outsideV; a.partnerV += z.partnerV;
+    a.newTotal += z.newTotal || 0; a.years[z.year] = true;
+    Object.keys(z.types).forEach(function (k) { var t = a.types[k] = a.types[k] || { v: 0, n: 0, kg: 0 }; t.v += z.types[k].v; t.n += z.types[k].n; t.kg += z.types[k].kg; });
+  });
+  a.price = a.n > 0 ? a.v / a.n : null;
+  a.usedShare = a.usedV + a.newV > 0 ? 100 * a.usedV / (a.usedV + a.newV) : null;
+  a.usedNShare = a.usedN + a.newN > 0 ? 100 * a.usedN / (a.usedN + a.newN) : null;
+  a.outsideShare = a.partnerV > 0 ? 100 * a.outsideV / a.partnerV : null;
+  a.list = zs;
+  return a;
+}
+/** Who sells cars to Africa: every seller's sales summed over the African countries. */
+function carSellers_(A) {
+  var s = {};
+  A.list.forEach(function (z) {
+    z.partners.forEach(function (p) {
+      var x = s[p.iso] = s[p.iso] || { iso: p.iso, name: p.name, v: 0, n: 0, usedV: 0, knownV: 0, buyers: [], africa: p.africa };
+      x.v += p.v; x.n += p.n || 0;
+      if (p.used !== null) { x.knownV += p.v; if (p.used) x.usedV += p.v; }
+      x.buyers.push({ iso: z.iso, v: p.v });
+    });
+  });
+  return Object.keys(s).map(function (k) { var x = s[k]; x.price = x.n > 0 ? x.v / x.n : null; x.usedShare = x.knownV > 0 ? 100 * x.usedV / x.knownV : null;
+    x.buyers.sort(function (a, b) { return b.v - a.v; }); return x; }).sort(function (a, b) { return b.v - a.v; });
+}
+/** What a country (or Africa, iso null) sells raw that goes into cars. */
+function carMaterialsSold_(iso) {
+  var LD = readLadder_(), out = [];
+  CAR_LADDERS.forEach(function (cl) {
+    var l = LADDERS.filter(function (x) { return x.id === cl.id; })[0];
+    if (!l) return;
+    var z = LD.years.length ? ladderSummary_(LD, l, iso) : null;
+    if (z && z.raw.v > 0) out.push({ name: l.steps[0].name, v: z.raw.v, year: z.year, as: cl.as });
+  });
+  return out;
+}
+/** The newest value of an indicator on the Data tab. */
+function newestValue_(D, id, iso) {
+  var s = series_(D, id, iso), ys = Object.keys(s).map(Number).filter(function (y) { return isNum_(s[y]); }).sort(function (a, b) { return b - a; });
+  return ys.length ? s[ys[0]] : null;
+}
+function carBrands_(iso) { return CAR_BRANDS[iso] || ''; }
+function carPriceText_(p) { return isNum_(p) ? '$' + Math.round(p).toLocaleString('en-US') : '-'; }
+function carNumText_(n, est) { return isNum_(n) && n > 0 ? (est ? 'about ' : '') + Math.round(n).toLocaleString('en-US') : '-'; }
+function carUsedText_(z) { return z.used === null ? 'unknown' : (z.used ? 'likely used' : 'likely new'); }
+
+// ---------- The page ----------
+function renderCars_() {
+  var sh = sh_(T.CARS);
+  var pv = pickerValues_(sh);
+  var c = null;
+  countries_().forEach(function (x) { if (x.name === pv[0]) c = x; });
+  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  var CD = readCars_(), meta = CD.meta || {};
+  if (!CD.years.length) {
+    C.text('No car figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
+    C.flush(); setNow_(sh, 'no car figures on the Car_Data tab yet.', false); return;
+  }
+  var A = carAfrica_(CD), z = c ? carSummary_(CD, c.iso) : null;
+  var src = (meta.mode === 'SAMPLE' ? 'SAMPLE: invented practice numbers. ' : '') + 'Source: UN Comtrade, cars (HS 8703) imported by each African country, by selling country, ' +
+    carYears_().join(' and ') + ' (each country uses its newest year)' + (meta.when ? ', downloaded ' + meta.when : '') + '. Countries that did not report get the figures their sellers reported (marked *).' +
+    (meta.msg && meta.mode !== 'SAMPLE' ? ' Problems: ' + meta.msg : '');
+  C.text(src, meta.mode === 'SAMPLE' ? 'redtext' : 'note', 140);
+  C.text('Africa bought about ' + carNumText_(A.n) + ' cars for ' + money_(A.v) + ' (' + A.countries + ' countries), ' + carPriceText_(A.price) + ' a car on average. About ' +
+    (isNum_(A.usedNShare) ? Math.round(A.usedNShare) + '% of the cars' : '?') + ' were likely used, and ' + (isNum_(A.outsideShare) ? Math.round(A.outsideShare) + '%' : '?') +
+    ' of the money went to sellers outside Africa.', 'big', 120);
+  if (c && z) {
+    C.text(c.name.toUpperCase() + (z.mirror ? ' *' : '') + ': ' + carNumText_(z.n, z.est) + ' cars for ' + money_(z.v) + ' in ' + z.year + ' (' + carPriceText_(z.price) + ' a car). ' +
+      (isNum_(z.usedNShare) ? 'About ' + Math.round(z.usedNShare) + '% of the cars were likely used; ' : '') + 'new cars about ' + (isNum_(z.newTotal) ? money_(z.newTotal) : '?') + '. ' +
+      (z.top ? 'Biggest seller: ' + z.top.name + ' (' + Math.round(100 * z.top.v / Math.max(z.partnerV, 1)) + '%, ' + carUsedText_(z.top) + ').' : ''), 'big', 120);
+  } else if (c) C.text(c.name.toUpperCase() + ': no car import figures in ' + carYears_().join(' or ') + '.', 'big');
+
+  // ---- A. Sellers to the chosen country ----
+  C.blank();
+  C.text('A. WHERE ' + (c ? c.name.toUpperCase() : 'THE COUNTRY') + '\'S CARS COME FROM' + (z ? ' (' + z.year + ')' : ''), 'h2');
+  var h = C.line(['Seller', 'Value (US$)', 'Share %', 'Cars', 'Price per car', 'Seller\'s usual price per car (all its car exports)', 'New or used?', 'Brands made or sold there (a hint, not trade data)']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 8, 1, L.WIDTH - 7); C.height(h, 48);
+  if (z) {
+    z.partners.slice(0, 15).forEach(function (p) {
+      var r = C.line([p.name, p.v, round_(100 * p.v / Math.max(z.partnerV, 1), 1), p.n > 0 ? Math.round(p.n) : '-', isNum_(p.price) ? Math.round(p.price) : '-',
+        isNum_(p.usual) ? Math.round(p.usual) : '-', carUsedText_(p), carBrands_(p.iso)]);
+      C.merge(r, 8, 1, L.WIDTH - 7); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34); C.fmt('usd', r, 2); C.fmt('dec1', r, 3); C.fmt('int', r, 4); C.fmt('usd', r, 5, 1, 2);
+      C.style(p.used === true ? 'amber' : (p.used === false ? 'green' : 'grey'), r, 7);
+      if (p.africa) C.style('green', r, 1);
+    });
+    C.text('New or used: trade figures do not say. A car costing less than half of what that seller usually gets for a car (all its car exports to the world) is taken as used; ' +
+      'without that price, under ' + carPriceText_(CAR_USED_PRICE) + '. Japan sells most of its cars abroad new for about $20,000-30,000, so a Japanese car at about $5,000 is almost surely used. ' +
+      'Cars with "about" were counted from their weight (1,350 kg a car). Green seller = an African country.' + (z.mirror ? ' * ' + c.name + ' did not report: these are what the sellers reported.' : ''), 'note', 140);
+  } else C.text('No figures for this country.', 'note');
+
+  // ---- B. Kind of car ----
+  C.blank();
+  C.text('B. WHAT KIND OF CARS, AND THE TYRES AND BATTERIES THAT GO WITH THEM' + (z ? ' (' + c.name + ', ' + z.year + ')' : ''), 'h2');
+  h = C.line(['Kind', 'Value (US$)', 'Number', 'Price each', 'Share of car money %']);
+  C.style('head', h, 1, 1, L.WIDTH); C.height(h, 34);
+  if (z) {
+    var tv = 0; CAR_TYPES.forEach(function (t) { if (z.types[t.code]) tv += z.types[t.code].v; });
+    CAR_TYPES.concat(CAR_EXTRA_IMPORTS).forEach(function (t) {
+      var x = z.types[t.code];
+      if (!x) return;
+      var isCar = t.group !== undefined, cnt = isCar ? carCount_(x) : { n: x.n, est: false };
+      var r = C.line([t.name + ' (HS ' + t.code + ')', x.v, cnt.n > 0 ? Math.round(cnt.n) : '-', cnt.n > 0 ? Math.round(x.v / cnt.n) : '-', isCar && tv > 0 ? round_(100 * x.v / tv, 1) : '']);
+      C.fmt('usd', r, 2); C.fmt('int', r, 3); C.fmt('usd', r, 4); C.fmt('dec1', r, 5);
+      if (t.group === 'Hybrid' || t.group === 'Electric') C.style('green', r, 1);
+      if (!isCar) C.style('grey', r, 1);
+    });
+    var g = carTypeSums_(z.types);
+    C.text('Hybrid and electric: ' + money_(g.Hybrid.v + g.Electric.v) + ' (' + (tv > 0 ? Math.round(100 * (g.Hybrid.v + g.Electric.v) / tv) : 0) + '% of the car money). ' +
+      'Small petrol cars (up to 1.5 litres) are what most families buy; large diesel cars are mostly 4x4s for companies, aid agencies and governments.', 'note', 140);
+  }
+
+  // ---- C. All African countries ----
+  C.blank();
+  C.text('C. ALL AFRICAN COUNTRIES (biggest car buyers first)', 'h2');
+  h = C.line(['Country', 'Year', 'Cars bought (US$)', 'Cars', 'Price per car', 'Likely used (% of cars)', 'New cars (US$, estimate)', 'From outside Africa %', 'Biggest seller', 'Hybrid and electric (US$)', 'Cars per 1,000 people a year']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 11, 1, 3); C.height(h, 62);
+  var D = readData_();
+  A.list.slice().sort(function (a, b) { return b.v - a.v; }).forEach(function (q) {
+    var cc = null; countries_().forEach(function (x) { if (x.iso === q.iso) cc = x; });
+    var pop = newestValue_(D, 'POP', q.iso), g = carTypeSums_(q.types);
+    var r = C.line([(cc ? cc.name : q.iso) + (q.mirror ? ' *' : ''), String(q.year), q.v, q.n > 0 ? Math.round(q.n) : '-', isNum_(q.price) ? Math.round(q.price) : '-',
+      isNum_(q.usedNShare) ? round_(q.usedNShare, 0) : '-', isNum_(q.newTotal) ? Math.round(q.newTotal) : '-', isNum_(q.outsideShare) ? round_(q.outsideShare, 0) : '-',
+      q.top ? q.top.name : '-', g.Hybrid.v + g.Electric.v, pop && q.n > 0 ? round_(1000 * q.n / pop, 1) : '-']);
+    C.merge(r, 11, 1, 3); C.fmt('text', r, 2); C.fmt('usd', r, 3); C.fmt('int', r, 4); C.fmt('usd', r, 5); C.fmt('dec1', r, 6); C.fmt('usd', r, 7); C.fmt('dec1', r, 8); C.fmt('usd', r, 10); C.fmt('dec1', r, 11);
+    if (c && q.iso === c.iso) C.style('amber', r, 1, 1, 2);
+    if (isNum_(q.usedNShare) && q.usedNShare >= 70) C.style('amber', r, 6);
+  });
+  var tr = C.line(['AFRICA', '', A.v, Math.round(A.n), isNum_(A.price) ? Math.round(A.price) : '-', isNum_(A.usedNShare) ? round_(A.usedNShare, 0) : '-', Math.round(A.newTotal),
+    isNum_(A.outsideShare) ? round_(A.outsideShare, 0) : '-', '', '', '']);
+  C.style('bold', tr, 1, 1, L.WIDTH); C.fmt('usd', tr, 3); C.fmt('int', tr, 4); C.fmt('usd', tr, 5); C.fmt('usd', tr, 7);
+  C.text('* = the country did not report: figures from the countries that sold to it. Amber = 70% or more of the cars likely used. Some countries buy cars to sell them on (Tanzania, Namibia and Togo re-sell to their neighbours).', 'note', 140);
+
+  // ---- D. Who earns from Africa ----
+  C.blank();
+  C.text('D. WHO EARNS FROM AFRICA\'S CARS (all African countries together)', 'h2');
+  h = C.line(['Seller', 'Sold to Africa (US$)', 'Share of Africa\'s car money %', 'Cars', 'Price per car', 'Likely used (% of value)', 'Biggest African buyers', 'Brands made or sold there (a hint)']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 8, 1, L.WIDTH - 7); C.height(h, 48);
+  var SL = carSellers_(A), sv = SL.reduce(function (s, x) { return s + x.v; }, 0);
+  var nameOf = {}; countries_().forEach(function (x) { nameOf[x.iso] = x.name; });
+  SL.slice(0, 15).forEach(function (x) {
+    var r = C.line([x.name, x.v, round_(100 * x.v / Math.max(sv, 1), 1), x.n > 0 ? Math.round(x.n) : '-', isNum_(x.price) ? Math.round(x.price) : '-', isNum_(x.usedShare) ? round_(x.usedShare, 0) : '-',
+      x.buyers.slice(0, 3).map(function (b) { return nameOf[b.iso] || b.iso; }).join(', '), carBrands_(x.iso)]);
+    C.merge(r, 8, 1, L.WIDTH - 7); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34); C.fmt('usd', r, 2); C.fmt('dec1', r, 3); C.fmt('int', r, 4); C.fmt('usd', r, 5); C.fmt('dec1', r, 6);
+    if (x.africa) C.style('green', r, 1);
+  });
+  var top3 = SL.slice(0, 3).reduce(function (s, x) { return s + x.v; }, 0);
+  C.text('The 3 biggest sellers earn ' + Math.round(100 * top3 / Math.max(sv, 1)) + '% of all the money Africa spends on imported cars. Green = an African seller (some of it is re-selling cars bought elsewhere).', 'note', 140);
+
+  // ---- E. The car ladder ----
+  C.blank();
+  C.text('E. THE CAR LADDER: WHAT ' + (c ? c.name.toUpperCase() : 'THE COUNTRY') + ' SELLS RAW THAT GOES INTO CARS, AND WHAT IT PAYS FOR CARS', 'h2');
+  h = C.line(['Who', 'Raw material sold', 'Year', 'Value (US$)', 'Goes into the car as']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 5, 1, L.WIDTH - 4); C.height(h, 34);
+  var ladderRows = function (who, iso) {
+    var ms = carMaterialsSold_(iso), pgm = iso ? carWorldxOf_(CD, '7110', iso) : null, s = 0;
+    if (!iso) { pgm = { v: 0, year: null }; COUNTRIES.forEach(function (cc) { var p = carWorldxOf_(CD, '7110', cc[0]); if (p) { pgm.v += p.v; pgm.year = p.year; } }); if (!pgm.v) pgm = null; }
+    if (pgm && pgm.v > 0) ms.push({ name: 'Platinum, palladium, rhodium', v: pgm.v, year: pgm.year, as: 'exhaust catalysts' });
+    ms.forEach(function (m) { s += m.v; var r = C.line([who, m.name, String(m.year), m.v, m.as]); C.merge(r, 5, 1, L.WIDTH - 4); C.fmt('text', r, 3); C.fmt('usd', r, 4); });
+    return s;
+  };
+  var cs = c ? ladderRows(c.name, c.iso) : 0, as = ladderRows('Africa', null);
+  if (c && z) C.text(c.name + ' sells ' + money_(cs) + ' a year of raw materials that go into cars and buys cars for ' + money_(z.v) + (z.types['4011'] ? ' and tyres for ' + money_(z.types['4011'].v) : '') +
+    '. Africa: ' + money_(as) + ' of raw car materials sold, ' + money_(A.v) + ' of cars bought. The materials leave raw and come back inside finished cars.', 'big', 140);
+
+  // ---- F. Recycling ----
+  C.blank();
+  C.text('F. RECYCLING OLD CARS, TYRES AND BATTERIES: WHAT IT IS WORTH A YEAR', 'h2');
+  var RC = carRecycling_(CD, z), RA = carRecycling_(CD, { n: A.n, types: A.types });
+  h = C.line(['Material in a car', 'Kg per car', 'World price per kg', 'Worth per car', (c ? c.name : 'Country') + ': per year', 'Africa: per year', 'Price from']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 7, 1, L.WIDTH - 6); C.height(h, 34);
+  RC.materials.forEach(function (x, i) {
+    var r = C.line([x.m.name, x.m.kg, isNum_(x.price) ? round_(x.price, x.price < 1 ? 3 : 2) : '-', isNum_(x.perCar) ? round_(x.perCar, 0) : '-',
+      isNum_(x.year) ? Math.round(x.year) : '-', isNum_(RA.materials[i].year) ? Math.round(RA.materials[i].year) : '-',
+      (x.m.scrap ? 'scrap price' : 'metal price (a recycler gets part of it)') + ', UN Comtrade HS ' + x.m.code]);
+    C.merge(r, 7, 1, L.WIDTH - 6); C.fmt(x.m.kg < 1 ? 'dec3' : 'int', r, 2); C.fmt('usd2', r, 3); C.fmt('usd', r, 4, 1, 3);
+  });
+  var cr = C.line(['Old cars, all materials', '', '', Math.round(RC.perCar), Math.round(RC.carsYear), Math.round(RA.carsYear), 'one car scrapped for each car bought (once the number of cars stops growing)']);
+  C.merge(cr, 7, 1, L.WIDTH - 6); C.style('bold', cr, 1, 1, 6); C.fmt('usd', cr, 4, 1, 3);
+  var ty = C.line(['Old tyres (rubber crumb and steel wire)', '', '', '', RC.tyres ? Math.round(RC.tyres.v) : '-', RA.tyres ? Math.round(RA.tyres.v) : '-',
+    'tyres bought each year: ' + (RC.tyres ? fmtTonnes_(RC.tyres.kg / 1000) : '-') + (RC.tyres && RC.tyres.n ? ' (' + carNumText_(RC.tyres.n) + ' tyres)' : '') + '; Africa ' + (RA.tyres ? fmtTonnes_(RA.tyres.kg / 1000) : '-')]);
+  C.merge(ty, 7, 1, L.WIDTH - 6); C.fmt('usd', ty, 5, 1, 2);
+  var bt = C.line(['Old car batteries (lead)', '', '', '', RC.batteries && RC.batteries.v ? Math.round(RC.batteries.v) : '-', RA.batteries && RA.batteries.v ? Math.round(RA.batteries.v) : '-',
+    'batteries bought each year: ' + (RC.batteries ? fmtTonnes_(RC.batteries.kg / 1000) : '-') + '; Africa ' + (RA.batteries ? fmtTonnes_(RA.batteries.kg / 1000) : '-')]);
+  C.merge(bt, 7, 1, L.WIDTH - 6); C.fmt('usd', bt, 5, 1, 2);
+  var all = C.line(['TOTAL a year', '', '', '', Math.round(RC.total), Math.round(RA.total), '']);
+  C.style('bold', all, 1, 1, 6); C.fmt('usd', all, 5, 1, 2);
+  if (c) {
+    var scrapOut = ['7204', '7602', '7404'].map(function (k) { return carWorldxOf_(CD, k, c.iso); });
+    var so = scrapOut.reduce(function (s, x) { return s + (x ? x.v : 0); }, 0);
+    C.text(so > 0 ? c.name + ' already exports ' + money_(so) + ' a year of scrap steel, aluminium and copper: it is melted and made into new metal abroad, then often bought back.' :
+      c.name + ' reports no exports of scrap steel, aluminium or copper.', 'note', 140);
+  }
+  ['Businesses: car dismantling and used spare parts (often worth more than the metal: engines, gearboxes, doors, lights sold to mechanics); scrap yards and a steel mini-mill that melts scrap into rods for building (see the Iron ore and steel ladder).',
+    'Tyre recycling: rubber crumb for sports fields, mats, floor tiles and road surfaces; tyres as fuel for cement kilns; retreading truck tyres. Burnt or dumped tyres breed mosquitoes and poison the air.',
+    'Battery recycling: lead is worth recovering, but only in a proper smelter with fume control. Informal battery breaking poisons children with lead (WHO): a licensed recycler is both a business and a health gain.',
+    'Values are for the materials at world prices before any cost (collecting, cutting, transport, power). A recycler earns a part of it. The scrap price data are UN Comtrade exports of all countries.'
+  ].forEach(function (t) { C.text(t, null, 150); });
+
+  // ---- G. How to read it ----
+  C.blank();
+  C.text('G. HOW TO READ THIS PAGE', 'h2');
+  ['Values are what the buying country declared at its border (cost, insurance and freight). Used cars are often declared low, so the true price paid can be higher.',
+    'Brands: trade figures name the selling country, not the brand. A used car from the UK or Japan can be any brand that drivers there bought.',
+    'Cars here are passenger cars and 4x4s (HS 8703). Pick-ups, lorries, buses and motorbikes are not included.',
+    'The car figures do not change any score. Use them to see who earns from African car buyers, how old the cars are, and what businesses follow: finance, insurance, spare parts, repair, tyres, recycling.'
+  ].forEach(function (t) { C.text(t, null, 150); });
+  C.flush();
+
+  // chart: the 10 biggest sellers to the chosen country, likely used and likely new
+  var cd = [['Seller', 'Likely used (US$ m)', 'Likely new or unknown (US$ m)']];
+  if (z) z.partners.slice(0, 10).forEach(function (p) { cd.push([p.name, p.used === true ? round_(p.v / 1e6, 1) : 0, p.used === true ? 0 : round_(p.v / 1e6, 1)]); });
+  while (cd.length < 11) cd.push(['', '', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, cd.length, 3).setValues(cd).setFontColor('#999999');
+  setChartTitle_(sh, 0, 'Where ' + (c ? c.name : 'the country') + '\'s cars come from (US$ million)');
+  setNow_(sh, c ? c.name + ': ' + (z ? carNumText_(z.n, z.est) + ' cars for ' + money_(z.v) + ' in ' + z.year + ', ' + (isNum_(z.usedNShare) ? Math.round(z.usedNShare) + '% likely used' : 'new or used unknown') + '.' : 'no car figures.') +
+    ' Africa: ' + money_(A.v) + ' of cars. Chart to the right of the page.' : 'choose a country.');
+}
+
+/** Country_Profile section D5: cars, recycling and skills in a few lines. */
+function renderProfileCars_(C, c) {
+  C.text('D5. CARS, RECYCLING AND SKILLS (see Car_Imports and Skills_Industry)', 'h2');
+  var CD = readCars_();
+  if (!CD.years.length) { C.text('Car figures appear after menu > 2. Download real data.', 'note'); }
+  else {
+    var z = carSummary_(CD, c.iso);
+    if (!z) C.text(c.name + ': no car import figures.', 'note');
+    else {
+      C.text('Cars: ' + c.name + (z.mirror ? ' (figures from its sellers)' : '') + ' bought ' + carNumText_(z.n, z.est) + ' cars for ' + money_(z.v) + ' in ' + z.year + ' (' + carPriceText_(z.price) + ' each)' +
+        (isNum_(z.usedNShare) ? ', about ' + Math.round(z.usedNShare) + '% likely used' : '') + (z.top ? '; biggest seller ' + z.top.name : '') + '. New cars: about ' + (isNum_(z.newTotal) ? money_(z.newTotal) : '?') + '.', null, 140);
+      var RC = carRecycling_(CD, z);
+      C.text('Recycling: when these cars are scrapped, their steel, aluminium, copper, lead and catalyst metals are worth about ' + money_(RC.carsYear) + ' a year' +
+        (RC.tyres ? '; old tyres ' + money_(RC.tyres.v) + ' (' + fmtTonnes_(RC.tyres.kg / 1000) + ')' : '') + (RC.batteries && RC.batteries.v ? '; battery lead ' + money_(RC.batteries.v) : '') + ', at world prices before costs.', null, 140);
+    }
+  }
+  C.text(skillsProfileLine_(c), null, 140);
+  if (CD.meta && CD.meta.mode === 'SAMPLE') C.text('SAMPLE: invented practice numbers.', 'redtext');
+}
+// ======================================================================================
+// SKILLS AND INDUSTRY: what each country makes, what share of its exports come from factories, and how many
+// people are trained, next to the African median and another region. Context only: no score changes.
+// ======================================================================================
+var SKILLS_WB = [
+  // age = the oldest a value may be (years before this year) to be used
+  { k: 'MANF', code: 'NV.IND.MANF.ZS', name: 'Manufacturing (% of the economy)', age: 6, pct: true,
+    means: 'How much of what the country produces is made in factories. Factories are where skills, machines and jobs build up.' },
+  { k: 'TECH', code: 'NV.MNF.TECH.ZS.UN', name: 'Medium and high-tech industry (% of manufacturing)', age: 8, pct: true,
+    means: 'Vehicles, machines, chemicals and electronics, not only food, drinks and cement. These need more skills and pay more.' },
+  { k: 'MANX', code: 'TX.VAL.MANF.ZS.UN', name: 'Factory goods (% of goods exports)', age: 8, pct: true,
+    means: 'What share of what the country sells abroad was made in a factory, not dug up or grown.' },
+  { k: 'HTX', code: 'TX.VAL.TECH.MF.ZS', name: 'High-tech goods (% of factory exports)', age: 8, pct: true,
+    means: 'Computers, phones, medicines, aircraft parts and instruments among the factory exports.' },
+  { k: 'INDJ', code: 'SL.IND.EMPL.ZS', name: 'Jobs in industry (% of all jobs)', age: 6, pct: true,
+    means: 'People working in factories, building, mining and power: where hands-on skills are learnt.' },
+  { k: 'TER', code: 'SE.TER.ENRR', name: 'In university or college (% of young adults)', age: 10, pct: true,
+    means: 'Students in universities and colleges compared with the number of young adults of that age (can pass 100%).' },
+  { k: 'VOC', code: 'SE.SEC.ENRL.VO.ZS', name: 'Vocational students (% of secondary students)', age: 10, pct: true,
+    means: 'Secondary students learning a trade (mechanic, electrician, welder): the people a factory or workshop hires.' },
+  { k: 'RES', code: 'SP.POP.SCIE.RD.P6', name: 'Researchers per million people', age: 12, pct: false,
+    means: 'Scientists and engineers doing research. Few countries in Africa report it often: check the year.' },
+  { k: 'RND', code: 'GB.XPD.RSDV.GD.ZS', name: 'Research spending (% of the economy)', age: 12, pct: true,
+    means: 'Money spent on research and development by government, universities and companies.' }
+];
+var SKILLS_CHART = ['MANF', 'TECH', 'MANX', 'INDJ', 'TER'];
+
+function skillsMeta_() { try { return JSON.parse(props_().getProperty('SKILLS_META') || 'null'); } catch (e) { return null; } }
+function setSkillsMeta_(m) { props_().setProperty('SKILLS_META', JSON.stringify(m)); }
+function skillsHeader_() {
+  var h = ['ISO3', 'Country', 'In Africa'];
+  SKILLS_WB.forEach(function (w) { h.push(w.name, w.name + ' year'); });
+  return h;
+}
+function skillsUrl_(code) { return 'https://api.worldbank.org/v2/country/all/indicator/' + code + '?format=json&mrnev=1&per_page=1000'; }
+function readSkills_() {
+  var out = { list: [], byIso: {}, meta: skillsMeta_() };
+  var sh = sh_(T.SKILLDATA);
+  if (!sh || sh.getLastRow() <= L.CONTENT) return out;
+  var vals = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, sh.getLastColumn()).getValues();
+  var col = {};
+  vals[0].forEach(function (h, i) { col[String(h)] = i; });
+  if (!('ISO3' in col)) return out;
+  var af = africaIsos_();
+  vals.slice(1).forEach(function (r) {
+    var iso = String(r[col.ISO3] || '').trim();
+    if (!iso) return;
+    var row = { iso: iso, name: String(r[col.Country] || iso), africa: !!af[iso], v: {} };
+    SKILLS_WB.forEach(function (w) {
+      var v = w.name in col ? toNum_(r[col[w.name]]) : null;
+      if (v !== null) row.v[w.k] = { v: v, y: toNum_(r[col[w.name + ' year']]) };
+    });
+    out.list.push(row); out.byIso[iso] = row;
+  });
+  try { countries_().forEach(function (c) { if (out.byIso[c.iso]) out.byIso[c.iso].name = c.name; }); } catch (e) { /* tab not ready */ }
+  return out;
+}
+function writeSkills_(byIso, meta) {
+  var sh = sh_(T.SKILLDATA);
+  if (!sh) return;
+  var af = africaIsos_();
+  var isos = Object.keys(byIso).sort(function (a, b) { return (af[b] ? 1 : 0) - (af[a] ? 1 : 0) || (byIso[a].name < byIso[b].name ? -1 : 1); });
+  var rows = isos.map(function (iso) {
+    var x = byIso[iso], r = [iso, x.name, af[iso] ? 'yes' : ''];
+    SKILLS_WB.forEach(function (w) { var e = x.v[w.k]; r.push(e ? e.v : '', e && e.y ? e.y : ''); });
+    return r;
+  });
+  writeTable_(sh, skillsHeader_(), rows);
+  setSkillsMeta_(meta);
+}
+function skillsName_(iso) {
+  var c = COUNTRIES.filter(function (x) { return x[0] === iso; })[0];
+  return c ? c[1] : (WORLD_NAMES[iso] || iso);
+}
+
+/** One background step: the newest value of each skills figure for every country (World Bank). */
+function downloadSkills_(job) {
+  var urls = SKILLS_WB.map(function (w) { return skillsUrl_(w.code); });
+  var resp = [];
+  try { resp = UrlFetchApp.fetchAll(urls.map(function (u) { return { url: u, muteHttpExceptions: true }; })); } catch (e) { resp = []; }
+  var textOf = function (i) {
+    var r = resp[i];
+    var t = r && r.getResponseCode() === 200 ? r.getContentText().replace(/^﻿/, '') : '';
+    if (t.trim()) return t;
+    try { var r2 = UrlFetchApp.fetch(urls[i], { muteHttpExceptions: true }); return r2.getResponseCode() === 200 ? r2.getContentText().replace(/^﻿/, '') : ''; }
+    catch (e2) { return ''; }
+  };
+  var old = readSkills_(), keepOld = old.meta && old.meta.mode === 'REAL';
+  var byIso = {};
+  if (keepOld) old.list.forEach(function (x) { byIso[x.iso] = { name: x.name, v: x.v }; });
+  var get = function (iso) { return byIso[iso] = byIso[iso] || { name: skillsName_(iso), v: {} }; };
+  COUNTRIES.forEach(function (c) { get(c[0]); });
+  var ok = 0, problems = [], Y = thisYear_();
+  SKILLS_WB.forEach(function (w, i) {
+    try {
+      var t = textOf(i);
+      if (!t) throw new Error('no answer');
+      var j = JSON.parse(t);
+      if (!Array.isArray(j) || !Array.isArray(j[1])) throw new Error('answer not understood');
+      var n = 0;
+      // a figure with no new value keeps no stale one: the newest value per country replaces the old
+      Object.keys(byIso).forEach(function (iso) { delete byIso[iso].v[w.k]; });
+      j[1].forEach(function (r) {
+        var iso = r.countryiso3code, v = toNum_(r.value), y = Number(r.date);
+        if (!isCountryCode_(iso) || v === null || !(y >= Y - w.age)) return;
+        get(iso).v[w.k] = { v: round_(v, 2), y: y }; n++;
+      });
+      if (n) ok++;
+    } catch (e) { problems.push(w.name + ': ' + e.message); }
+  });
+  if (!ok) {
+    var m0 = old.meta || {};
+    m0.msg = 'World Bank skills figures could not be downloaded' + (keepOld ? ', older figures kept' : '');
+    if (!keepOld) { writeSkills_({}, { mode: 'FAILED', when: nowText_(), n: 0, msg: m0.msg }); }
+    else setSkillsMeta_(m0);
+    jobError_(job, 'Skills figures: ' + problems.join('; ').slice(0, 300));
+    log_(job ? job.name : 'download', 'Skills figures: ' + problems.join('; ').slice(0, 300));
+    return;
+  }
+  if (problems.length) log_(job ? job.name : 'download', 'Skills figures, some failed (older values kept): ' + problems.join('; ').slice(0, 300));
+  writeSkills_(byIso, { mode: 'REAL', when: nowText_(), n: ok, msg: problems.length ? problems.length + ' of ' + SKILLS_WB.length + ' figures failed, older values kept' : '' });
+}
+function writeSampleSkills_() {
+  var isos = {};
+  COUNTRIES.forEach(function (c) { isos[c[0]] = c[1]; });
+  BENCH_REGIONS.forEach(function (r) { if (r.isos !== '*') r.isos.split(' ').forEach(function (i) { if (!isos[i]) isos[i] = WORLD_NAMES[i] || i; }); });
+  var byIso = {}, y = thisYear_() - 2, af = africaIsos_();
+  Object.keys(isos).forEach(function (iso) {
+    var rnd = rng_('skills|' + iso), lift = af[iso] ? 1 : 1.6;
+    byIso[iso] = { name: isos[iso], v: {
+      MANF: { v: round_((3 + rnd() * 12) * lift, 1), y: y }, TECH: { v: round_((5 + rnd() * 25) * lift, 1), y: y - 1 }, MANX: { v: round_(Math.min(95, (5 + rnd() * 40) * lift), 1), y: y },
+      HTX: { v: round_((0.5 + rnd() * 6) * lift, 1), y: y }, INDJ: { v: round_((6 + rnd() * 15) * lift, 1), y: y }, TER: { v: round_((3 + rnd() * 25) * lift, 1), y: y - 1 },
+      VOC: { v: round_(rnd() * 15 * lift, 1), y: y - 2 }, RES: { v: Math.round((20 + rnd() * 300) * lift), y: y - 4 }, RND: { v: round_((0.1 + rnd() * 0.6) * lift, 2), y: y - 4 } } };
+  });
+  writeSkills_(byIso, { mode: 'SAMPLE', when: nowText_(), n: SKILLS_WB.length, msg: 'Invented practice numbers' });
+}
+
+// ---------- Measures ----------
+function skillsMedian_(SK, k, test) { return median_(SK.list.filter(test).map(function (x) { return x.v[k] ? x.v[k].v : null; })); }
+function skillsRegionTest_(reg) {
+  var set = reg.isos === '*' ? null : reg.isos.split(' ');
+  return function (x) { return !set || set.indexOf(x.iso) >= 0; };
+}
+function skillsVal_(w, v) { return !isNum_(v) ? '-' : (w.pct ? (v < 10 ? v.toFixed(1) : Math.round(v)) + '%' : Math.round(v).toLocaleString('en-US')); }
+/** Share of the value-ladder products a country (iso) or Africa (null) sells processed (the steps above raw). */
+function ladderProcessedShare_(iso) {
+  var LD = readLadder_();
+  if (!LD.years.length) return null;
+  var raw = 0, up = 0;
+  LADDERS.forEach(function (l) {
+    var z = ladderSummary_(LD, l, iso);
+    if (!z) return;
+    z.steps.forEach(function (o, i) { var v = iso ? o.cv : o.av; if (i === 0) raw += v || 0; else up += v || 0; });
+  });
+  return raw + up > 0 ? { share: 100 * up / (raw + up), raw: raw, up: up } : null;
+}
+/** African car and car-part makers: their exports of cars, parts, wiring sets and tyres (newest year each). */
+function carMakers_() {
+  var CD = readCars_(), out = [];
+  COUNTRIES.forEach(function (c) {
+    var e = CD.by[c[0]];
+    if (!e) return;
+    var ys = Object.keys(e).map(Number).filter(function (y) { return Object.keys(e[y].exp).length; }).sort(function (a, b) { return b - a; });
+    if (!ys.length) return;
+    var x = e[ys[0]].exp, g = function (k) { return x[k] ? x[k].v : 0; };
+    var o = { iso: c[0], name: c[1], year: ys[0], cars: g('8703'), carsN: x['8703'] ? carCount_(x['8703']).n : null, parts: g('8708'), wires: g('854430'), tyres: g('4011') };
+    o.total = o.cars + o.parts + o.wires + o.tyres;
+    if (o.total > 1e6) out.push(o);
+  });
+  return out.sort(function (a, b) { return b.total - a.total; });
+}
+function skillsProfileLine_(c) {
+  var SK = readSkills_();
+  if (!SK.list.length) return 'Skills figures appear after menu > 2. Download real data.';
+  var x = SK.byIso[c.iso], reg = targetRegion_(), af = function (k) { return skillsMedian_(SK, k, function (q) { return q.africa; }); };
+  var rm = function (k) { return skillsMedian_(SK, k, skillsRegionTest_(reg)); };
+  var part = function (k) {
+    var w = SKILLS_WB.filter(function (q) { return q.k === k; })[0], e = x && x.v[k];
+    return w.name.replace(/ \(.*$/, '').toLowerCase() + ' ' + (e ? skillsVal_(w, e.v) + ' (' + e.y + ')' : 'no figure') + ' [Africa ' + skillsVal_(w, af(k)) + ', ' + reg.name + ' ' + skillsVal_(w, rm(k)) + ']';
+  };
+  var lp = ladderProcessedShare_(c.iso);
+  return 'Skills: ' + ['MANF', 'MANX', 'TER'].map(part).join('; ') + (lp ? '; ' + Math.round(lp.share) + '% of its value-ladder exports leave processed' : '') + '.';
+}
+/** The target region chosen on Settings (TARGET_REGION), South Asia if none. */
+function targetRegion_() {
+  try { return benchByName_(readSettings_().TARGET_REGION) || BENCH_REGIONS[0]; } catch (e) { return BENCH_REGIONS[0]; }
+}
+
+// ---------- The page ----------
+function renderSkills_() {
+  var sh = sh_(T.SKILLS);
+  var pv = pickerValues_(sh);
+  var c = null;
+  countries_().forEach(function (x) { if (x.name === pv[0]) c = x; });
+  var reg = BENCH_REGIONS.filter(function (r) { return r.name === pv[1]; })[0] || BENCH_REGIONS[0];
+  var SK = readSkills_(), meta = SK.meta || {};
+  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  if (!SK.list.length) {
+    C.text('No skills figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
+    C.flush(); setNow_(sh, 'no skills figures on the Skills_Data tab yet.', false); return;
+  }
+  var isAf = function (x) { return x.africa; }, inReg = skillsRegionTest_(reg);
+  var src = (meta.mode === 'SAMPLE' ? 'SAMPLE: invented practice numbers. ' : '') + 'Source: World Bank World Development Indicators (from UNIDO, UNESCO and the ILO), the newest value of each country' +
+    (meta.when ? ', downloaded ' + meta.when : '') + '. Car exports: UN Comtrade (Car_Data).' + (meta.msg && meta.mode !== 'SAMPLE' ? ' Problems: ' + meta.msg : '');
+  C.text(src, meta.mode === 'SAMPLE' ? 'redtext' : 'note', 140);
+  var x = c ? SK.byIso[c.iso] : null;
+  var mf = SKILLS_WB[0], me = x && x.v.MANF;
+  if (c) C.text(c.name.toUpperCase() + ': manufacturing is ' + (me ? skillsVal_(mf, me.v) + ' of the economy (' + me.y + ')' : 'not reported') + '; the middle African country: ' +
+    skillsVal_(mf, skillsMedian_(SK, 'MANF', isAf)) + ', ' + reg.name + ': ' + skillsVal_(mf, skillsMedian_(SK, 'MANF', inReg)) + '. Buying finished goods (cars, phones, machines) keeps few skills in the country; making, assembling, repairing and processing keeps them.', 'big', 120);
+
+  // ---- A. The country compared ----
+  C.blank();
+  C.text('A. ' + (c ? c.name.toUpperCase() : 'THE COUNTRY') + ' COMPARED WITH AFRICA AND ' + reg.name.toUpperCase(), 'h2');
+  var h = C.line(['Figure', (c ? c.name : 'Country'), 'Year', 'Middle African country (median)', reg.name + ' (median)', 'Best in Africa', 'What it tells you']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 7, 1, L.WIDTH - 6); C.height(h, 48);
+  var chart = [['Figure', c ? c.name : 'Country', 'Africa (median)', reg.name + ' (median)']];
+  SKILLS_WB.forEach(function (w) {
+    var e = x && x.v[w.k], am = skillsMedian_(SK, w.k, isAf), rm = skillsMedian_(SK, w.k, inReg);
+    var best = SK.list.filter(function (q) { return q.africa && q.v[w.k]; }).sort(function (a, b) { return b.v[w.k].v - a.v[w.k].v; })[0];
+    var r = C.line([w.name, e ? skillsVal_(w, e.v) : '-', e ? String(e.y) : '-', skillsVal_(w, am), skillsVal_(w, rm), best ? best.name + ' ' + skillsVal_(w, best.v[w.k].v) : '-', w.means]);
+    C.merge(r, 7, 1, L.WIDTH - 6); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 48); C.fmt('text', r, 2, 1, 5);
+    if (e) C.style(isNum_(rm) && e.v >= rm ? 'green' : (isNum_(am) && e.v >= am ? 'amber' : 'red'), r, 2);
+    if (SKILLS_CHART.indexOf(w.k) >= 0) chart.push([w.name.replace(/ \(.*$/, ''), e ? round_(e.v, 1) : 0, isNum_(am) ? round_(am, 1) : 0, isNum_(rm) ? round_(rm, 1) : 0]);
+  });
+  var lp = c ? ladderProcessedShare_(c.iso) : null, la = ladderProcessedShare_(null);
+  if (lp || la) {
+    var r2 = C.line(['Value-ladder products sold processed (% of their exports)', lp ? Math.round(lp.share) + '%' : '-', '', la ? Math.round(la.share) + '% (all of Africa)' : '-', '', '',
+      'Of the ' + LADDERS.length + ' raw materials on the Value_Ladder page (cocoa, timber, rubber, ores...), how much leaves after a first factory step.']);
+    C.merge(r2, 7, 1, L.WIDTH - 6); C.style('wrap', r2, 1, 1, L.WIDTH); C.height(r2, 48); C.fmt('text', r2, 2, 1, 5);
+  }
+  C.text('Green = at or above ' + reg.name + ', amber = at or above the middle African country, red = below. The region is chosen at the top of the page.', 'note', 140);
+
+  // ---- B. Who makes cars and car parts ----
+  C.blank();
+  C.text('B. WHO MAKES CARS AND CAR PARTS IN AFRICA (exports, UN Comtrade)', 'h2');
+  h = C.line(['Country', 'Year', 'Cars exported (US$)', 'Cars', 'Car parts (US$)', 'Wiring sets for vehicles (US$)', 'Tyres (US$)', 'Total (US$)', 'Brands made there']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 9, 1, L.WIDTH - 8); C.height(h, 48);
+  var MK = carMakers_();
+  MK.slice(0, 15).forEach(function (o) {
+    var r = C.line([o.name, String(o.year), o.cars, o.carsN > 0 ? Math.round(o.carsN) : '-', o.parts, o.wires, o.tyres, o.total, carBrands_(o.iso)]);
+    C.merge(r, 9, 1, L.WIDTH - 8); C.style('wrap', r, 1, 1, L.WIDTH); C.fmt('text', r, 2); C.fmt('usd', r, 3); C.fmt('int', r, 4); C.fmt('usd', r, 5, 1, 4);
+    if (c && o.iso === c.iso) C.style('amber', r, 1);
+  });
+  if (!MK.length) C.text('No car exports downloaded yet (Car_Data).', 'note');
+  C.text('South Africa and Morocco build cars for export; Morocco, Tunisia and Egypt make wiring sets for European car factories (hand work that trains many people). Some figures are re-exports of cars bought abroad.', 'note', 140);
+
+  // ---- C. All African countries ----
+  C.blank();
+  C.text('C. ALL AFRICAN COUNTRIES (most manufacturing first; green = at or above ' + reg.name + ')', 'h2');
+  h = C.line(['Country'].concat(SKILLS_WB.map(function (w) { return w.name; })));
+  C.style('head', h, 1, 1, L.WIDTH); C.height(h, 76);
+  var rmeds = {}; SKILLS_WB.forEach(function (w) { rmeds[w.k] = skillsMedian_(SK, w.k, inReg); });
+  SK.list.filter(isAf).sort(function (a, b) { return (b.v.MANF ? b.v.MANF.v : -1) - (a.v.MANF ? a.v.MANF.v : -1); }).forEach(function (q) {
+    var r = C.line([q.name].concat(SKILLS_WB.map(function (w) { return q.v[w.k] ? skillsVal_(w, q.v[w.k].v) : '-'; })));
+    C.fmt('text', r, 2, 1, SKILLS_WB.length);
+    SKILLS_WB.forEach(function (w, i) { if (q.v[w.k] && isNum_(rmeds[w.k]) && q.v[w.k].v >= rmeds[w.k]) C.style('green', r, 2 + i); });
+    if (c && q.iso === c.iso) C.style('amber', r, 1);
+  });
+  var mr = C.line(['Median: ' + reg.name].concat(SKILLS_WB.map(function (w) { return skillsVal_(w, rmeds[w.k]); })));
+  C.style('bold', mr, 1, 1, L.WIDTH); C.fmt('text', mr, 2, 1, SKILLS_WB.length);
+  var am2 = C.line(['Median: Africa'].concat(SKILLS_WB.map(function (w) { return skillsVal_(w, skillsMedian_(SK, w.k, isAf)); })));
+  C.style('bold', am2, 1, 1, L.WIDTH); C.fmt('text', am2, 2, 1, SKILLS_WB.length);
+
+  // ---- D. What keeps skills ----
+  C.blank();
+  C.text('D. WHAT KEEPS SKILLS IN A COUNTRY, AND THE BUSINESSES THAT DO IT', 'h2');
+  ['Buying finished goods keeps almost no skills: the design, the factory work and the profit stay with the seller (see Car_Imports: who earns from Africa\'s cars).',
+    'Repairing keeps some: mechanics, panel beaters, auto electricians and spare-parts traders learn on used cars. Training centres and certified garages turn this into skilled jobs.',
+    'Assembling from kits (cars, motorbikes, solar systems, phones) is the first factory step: Kenya, Nigeria, Ghana, Ethiopia, Rwanda and Egypt assemble cars from imported kits. Governments often cut duty for local assembly.',
+    'Making parts for foreign factories: wiring sets, seat covers, glass, batteries, tyres. Morocco, Tunisia and Egypt grew this way, starting with hand work.',
+    'Processing raw materials before they leave (see Value_Ladder): grinding cocoa, sawing timber, refining metal. Each step trains people and keeps more of the value.',
+    'Recycling is a skill too: dismantling cars, sorting metal, retreading tyres and recycling batteries safely (see Car_Imports, section F).'
+  ].forEach(function (t) { C.text(t, null, 150); });
+
+  // ---- E. How to read ----
+  C.blank();
+  C.text('E. HOW TO READ THIS PAGE', 'h2');
+  ['Each figure is the newest a country reported (the year is shown). Research figures are old for many African countries.',
+    'A median is the middle country: half the countries are above it, half below. It is not pulled up by one big country.',
+    'These figures do not change any score. They show where skills are built today, and which businesses could build more.'
+  ].forEach(function (t) { C.text(t, null, 150); });
+  C.flush();
+
+  while (chart.length < 6) chart.push(['', '', '', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, 6, 4).setValues(chart.slice(0, 6)).setFontColor('#999999');
+  setChartTitle_(sh, 0, (c ? c.name : 'Country') + ' compared with Africa and ' + reg.name + ' (%)');
+  setNow_(sh, (c ? c.name + ': manufacturing ' + (me ? skillsVal_(mf, me.v) + ' of the economy' : 'not reported') : 'choose a country') + ', compared with ' + reg.name + '. ' +
+    MK.length + ' African countries export cars or car parts. Chart to the right of the page.');
+}
+// =====================================================================================
+// BUSINESS IDEAS: ideas, meanings and business assumptions read from the data on the other pages.
+// Each idea shows the numbers behind it, the assumption it rests on, what to check before
+// investing and the page with the detail. Ideas are hypotheses to test, not advice.
+// Nothing here changes a score.
+// =====================================================================================
+
+// IDEA_ALL ('All themes') is in 01_constants.gs: the picker list needs it when the file loads.
+var IDEA_THEMES = [
+  { k: 'BEST', name: 'Best-scoring businesses', page: 'Country_Profile' },
+  { k: 'FOOD', name: 'Food made at home instead of imported', page: 'Country_Profile (F)' },
+  { k: 'GAP', name: 'Gaps to the target region', page: 'Gap_To_Target' },
+  { k: 'LADDER', name: 'Processing raw exports', page: 'Value_Ladder' },
+  { k: 'CARS', name: 'Cars, parts and car services', page: 'Car_Imports' },
+  { k: 'RECYCLE', name: 'Recycling', page: 'Car_Imports (F)' },
+  { k: 'GROWTH', name: 'Growth and more people', page: 'Growth_Ranking' },
+  { k: 'SKILLS', name: 'Skills, assembly and training', page: 'Skills_Industry' },
+  { k: 'CAUTION', name: 'Caution: risks to price in', page: 'Country_Profile' }
+];
+// Assumptions with a number in them (shown on the page, so the reader can change their mind about them)
+var IDEA_SERVICE_USD = 300;     // parts and repair a used car needs a year (US$)
+var IDEA_FOOD_SSR = 70;         // a food counts as "mostly bought abroad" under this % made in the country
+var IDEA_FOOD_TONNES = 10000;   // ... and when at least this many tonnes are imported a year
+var IDEA_TOP = 20;              // ideas listed for all of Africa
+// Foods whose import price per kg (Suppliers tab, the business's products) is the price of the same food.
+// Milk (powder and cheese against liquid milk), maize (feed), eggs and wheat (flour) are sized in tonnes only.
+var IDEA_FOOD_PRICE = { RICE: 'RIC', POUL: 'POU', BEEF: 'MEA', GOAT: 'MEA', FISH: 'FSH', VOIL: 'OIL' };
+
+function ideaTheme_(k) { for (var i = 0; i < IDEA_THEMES.length; i++) if (IDEA_THEMES[i].k === k || IDEA_THEMES[i].name === k) return IDEA_THEMES[i]; return null; }
+
+/** Everything the ideas need, read once (other pages' tabs): results, ladder, cars, skills, growth, suppliers. */
+function ideaData_() {
+  var R = readResults_();
+  var D = { R: R, LD: readLadder_(), CD: readCars_(), SK: readSkills_(), G: readGrowth_(), sup: {}, bench: {} };
+  readSuppliers_().forEach(function (x) { if (x[5] === 0) D.sup[x[0] + '|' + x[2]] = x; });
+  try { D.bench = JSON.parse(props_().getProperty('GROW_BENCH_VALUES') || '{}'); } catch (e) { D.bench = {}; }
+  D.reg = (R && R.target) || BENCH_REGIONS[0];
+  D.afMed = {}; D.regMed = {};
+  SKILLS_WB.forEach(function (w) {
+    D.afMed[w.k] = skillsMedian_(D.SK, w.k, function (q) { return q.africa; });
+    D.regMed[w.k] = skillsMedian_(D.SK, w.k, skillsRegionTest_(D.reg));
+  });
+  // African car makers (exports of cars, parts and wiring sets), from the rows already read
+  D.makers = {};
+  COUNTRIES.forEach(function (c) {
+    var e = D.CD.by[c[0]];
+    if (!e) return;
+    var ys = Object.keys(e).map(Number).filter(function (y) { return Object.keys(e[y].exp).length; }).sort(function (a, b) { return b - a; });
+    if (!ys.length) return;
+    var x = e[ys[0]].exp, g = function (k) { return x[k] ? x[k].v : 0; };
+    D.makers[c[0]] = { year: ys[0], total: g('8703') + g('8708') + g('854430') + g('4011'), parts: g('8708') + g('854430') };
+  });
+  return D;
+}
+
+/** All ideas for one country: [{theme, title, shows, size (US$ a year or null), sizeText, assume, check, page}]. */
+function ideasFor_(D, c) {
+  var R = D.R, iso = c.iso, out = [];
+  var add = function (k, o) { var t = ideaTheme_(k); o.theme = t.name; o.k = k; o.page = o.page || t.page; o.iso = iso; o.country = c.name; out.push(o); };
+  var cell = function (id) { return R ? cellOf_(R, iso, id) : { v: null, y: '' }; };
+  var num = function (id) { var x = cell(id); return isNum_(x.v) ? x.v : null; };
+  var pop = num('POP');
+
+  // ---- 1. best-scoring businesses ----
+  if (R && R.biz[iso]) {
+    BUSINESSES.map(function (b) { return { b: b, x: R.biz[iso][b.id] }; }).filter(function (z) { return z.x && isNum_(z.x.total); })
+      .sort(function (a, b) { return b.x.total - a.x.total; }).slice(0, 2).forEach(function (z) {
+        var imp = cell(z.b.imp);
+        add('BEST', { title: z.b.name, size: isNum_(imp.v) && imp.v > 0 ? imp.v : null, sizeNote: 'imports a year',
+          shows: 'Score ' + Math.round(z.x.total) + ' of 100, number ' + z.x.rank + ' of ' + R.countries.length + ' countries for this business (' + (MODEL_LABEL[z.x.type] || '') + ').' +
+            (isNum_(imp.v) && imp.v > 0 ? ' The country imports ' + money_(imp.v) + ' of it a year (' + imp.y + ').' : ''),
+          assume: z.x.text || z.b[z.x.type] || '', check: z.b.watch, page: 'Country_Profile, Business_Ranking' });
+      });
+  }
+
+  // ---- 2. food bought abroad that could be made at home, and food people would eat more of ----
+  var foods = [];
+  FOOD_ITEMS.forEach(function (f) {
+    var ssr = num('SSR_' + f.k), im = num('IMQ_' + f.k), gr = num('GROW_' + f.k), kg = num('KGP_' + f.k);
+    var bizId = Object.keys(f.biz).sort(function (a, b) { return f.biz[b] - f.biz[a]; })[0], b = bizById_(bizId);
+    var s = IDEA_FOOD_PRICE[f.k] && D.sup[iso + '|' + IDEA_FOOD_PRICE[f.k]], price = s && isNum_(s[12]) && s[12] > 0 ? s[12] : null;
+    if (isNum_(ssr) && ssr < IDEA_FOOD_SSR && isNum_(im) && im >= IDEA_FOOD_TONNES)
+      foods.push({ t: im, o: { title: 'Produce ' + f.short + ' at home' + (b.short.toLowerCase() === f.short ? '' : ' (' + b.short.toLowerCase() + ')'), size: price ? im * 1000 * price : null, sizeNote: price ? 'of imports at the border price' : '',
+        sizeText: fmtTonnes_(im) + ' imported a year',
+        shows: (ssr < 1 ? 'Under 1%' : 'Only ' + Math.round(ssr) + '%') + ' of the ' + f.short + ' used in the country is produced there; ' + fmtTonnes_(im) + ' are imported a year (' + cell('IMQ_' + f.k).y + ')' +
+          (price ? ', at about $' + perKg_(price) + ' per kg at the border' : '') + '.',
+        assume: 'A local producer can win part of the imports if it matches the import price and quality; transport from abroad and import duty are its head start.',
+        check: 'Why local output is low today (land, feed, water, power, finance), the import duty and any trade-bloc partners that pay none, and who sells today (Country_Profile, section F). ' + b.watch } });
+    if (isNum_(gr) && gr > 0 && isNum_(kg) && isNum_(D.bench[f.k]))
+      foods.push({ t: gr / 2, o: { title: 'More ' + f.short + ' for a growing market' + (b.short.toLowerCase() === f.short ? '' : ' (' + b.short.toLowerCase() + ')'), size: null, sizeText: fmtTonnes_(gr) + ' a year',
+        shows: 'People eat ' + kg.toFixed(1) + ' kg of ' + f.short + ' a year each; in the top quarter of Africa ' + Number(D.bench[f.k]).toFixed(1) + ' kg. Eating that much would need ' + fmtTonnes_(gr) + ' more a year.',
+        assume: 'People eat more when incomes rise and prices fall; small packs and cheaper supply bring the amount closer to the top quarter.',
+        check: 'Whether incomes are rising (Growth_Ranking), local tastes and religion, and the price per kg that families can pay.' } });
+  });
+  foods.sort(function (a, b) { return b.t - a.t; }).slice(0, 3).forEach(function (z) { add('FOOD', z.o); });
+
+  // ---- 3. gaps to the target region ----
+  if (R && hasTargets_(R)) {
+    var G = gapsFor_(R, iso, D.reg.id);
+    G.opp.slice(0, 2).forEach(function (g) {
+      add('GAP', { title: 'Close the gap in ' + g.ind.name.toLowerCase(), size: null, sizeText: g.size || '',
+        shows: c.name + ': ' + fmtWithUnit_(g.v, g.ind) + ' (' + g.y + '); ' + D.reg.name + ' (middle country): ' + fmtWithUnit_(g.target, g.ind) + (g.size ? '. Reaching it means ' + g.size + '.' : '.'),
+        assume: g.p.how + ' Businesses that help: ' + g.p.biz.map(function (id) { return bizById_(id).short; }).join(', ') + '.',
+        check: 'Who pays to close the gap (households, government, donors) and whether a programme already works on it.' });
+    });
+  }
+
+  // ---- 4. processing raw exports (value ladder) ----
+  if (D.LD.years.length) {
+    LADDERS.map(function (l) { return ladderSummary_(D.LD, l, iso); })
+      .filter(function (z) { return z && isNum_(z.extra) && z.extra >= 5e6 && z.upStep; })
+      .sort(function (a, b) { return b.extra - a.extra; }).slice(0, 2).forEach(function (z) {
+        var first = z.l.steps[0].name.toLowerCase();
+        add('LADDER', { title: 'Process ' + first + ' into ' + z.upStep.name.toLowerCase(), size: z.extra, sizeNote: 'more a year (a ceiling)',
+          shows: c.name + ' sold ' + money_(z.raw.v) + ' of ' + first + ' in ' + z.year + (isNum_(z.raw.p) ? ' at $' + perKg_(z.raw.p) + ' per kg' : '') + ' (' + shareText_(z.raw.share) + ' of the world). ' +
+            'Made into ' + z.upStep.name.toLowerCase() + ' first (' + z.l.up.text + '), it would sell for about ' + money_(z.worthUp) + '.',
+          assume: 'The processed product sells at the world price of that step, and the same tonnes are processed at home instead of abroad.',
+          check: 'Cost of power, machines, skills and buyers abroad; import duties the buyers charge on processed goods; any ban or tax on raw exports.' });
+      });
+  }
+
+  // ---- 5. cars, parts and car services ----
+  var z = carSummary_(D.CD, iso);
+  if (z) {
+    var used = z.usedNShare, n = z.n || 0;
+    if (isNum_(used) && used >= 60 && n * used / 100 >= 3000) {
+      var un = n * used / 100;
+      add('CARS', { title: 'Spare parts, garages and mechanics for used cars', size: un * IDEA_SERVICE_USD, sizeNote: 'a year for the cars of one year only',
+        shows: c.name + ' bought about ' + count_(n) + ' cars in ' + z.year + ', about ' + Math.round(used) + '% likely used, at ' + carPriceText_(z.price) + ' each' +
+          (z.top ? '; most from ' + z.top.name : '') + '.',
+        assume: 'A used car needs about $' + IDEA_SERVICE_USD + ' of parts and repair a year (an assumption: check local garages). Each year\'s cars add to the cars already on the road, so the real market is several times bigger.',
+        check: 'The age limit on imported cars (some countries ban cars over 8 years), the brands on the road (mostly from ' + (z.top ? z.top.name : 'the main seller') + '), and genuine versus copied parts.' });
+    }
+    if (isNum_(z.newTotal) && z.newTotal >= 30e6) {
+      add('CARS', { title: 'Car finance, insurance and dealers for new cars', size: z.newTotal, sizeNote: 'of new cars a year',
+        shows: 'About ' + money_(z.newTotal) + ' of new cars a year (' + z.year + ')' + (z.newN > 0 ? ', at about ' + carPriceText_(z.newV / z.newN) + ' a new car' : '') + '.',
+        assume: 'Buyers of new cars borrow and insure; a lender or insurer earns a few per cent of the car price each year.',
+        check: 'The bank lending rate (' + (isNum_(num('LEND')) ? num('LEND').toFixed(1) + '%' : 'not reported') + '), compulsory insurance rules, and who the brand dealers are.' });
+    }
+    var ty = carTypeSums_(z.types), he = ty.Hybrid.v + ty.Electric.v, heN = ty.Hybrid.n + ty.Electric.n;
+    if (he >= 10e6 || (z.v > 0 && he / z.v >= 0.05 && he >= 2e6)) {
+      add('CARS', { title: 'Hybrid and electric car service, batteries and chargers', size: he, sizeNote: 'of hybrid and electric cars a year',
+        shows: count_(heN) + ' hybrid and electric cars for ' + money_(he) + ' (' + Math.round(100 * he / z.v) + '% of the car money, ' + z.year + ').',
+        assume: 'These cars need trained electricians, battery checks and charging points that few garages offer today.',
+        check: 'Electricity access and price (power cuts), duty breaks for electric cars, and the brands sold (many come from ' + (z.top ? z.top.name : 'one seller') + ').' });
+    }
+    var t1 = z.types['4011'];
+    if (t1 && t1.v >= 20e6) {
+      add('CARS', { title: 'Tyre distribution and truck tyre retreading', size: t1.v, sizeNote: 'of new tyres a year',
+        shows: c.name + ' buys ' + money_(t1.v) + ' of new tyres a year (' + (t1.n > 0 ? count_(t1.n) + ' tyres' : fmtTonnes_(t1.kg / 1000)) + ', ' + z.year + ').',
+        assume: 'Retreading a truck tyre costs less than half of a new one; fleets (buses, lorries, mines) buy on cost per kilometre.',
+        check: 'Road conditions, the share of truck tyres, and standards for retreaded tyres.' });
+    }
+    // ---- 6. recycling ----
+    var rc = carRecycling_(D.CD, z);
+    if (rc.total >= 2e6) {
+      add('RECYCLE', { title: 'Car dismantling, scrap metal, tyre and battery recycling', size: rc.total, sizeNote: 'of materials a year at world prices',
+        shows: 'Old cars: ' + money_(rc.carsYear) + ' of steel, aluminium, copper, lead and catalyst metals a year' + (rc.tyres ? '; old tyres ' + money_(rc.tyres.v) : '') +
+          (rc.batteries && rc.batteries.v ? '; battery lead ' + money_(rc.batteries.v) : '') + '.',
+        assume: 'One car is scrapped for each car bought (once the number of cars stops growing). A recycler earns part of the material value; used parts often sell for more than the metal.',
+        check: 'Collection costs, licences for scrap and lead smelting (lead poisoning), and buyers for the metal (mills, foundries, exporters).' });
+    }
+    var scrap = 0, scrapY = null;
+    ['7204', '7602', '7404'].forEach(function (code) { var x = carWorldxOf_(D.CD, code, iso); if (x && x.v > 0) { scrap += x.v; scrapY = x.year; } });
+    if (scrap >= 10e6) {
+      add('RECYCLE', { title: 'Melt scrap at home: a steel mini-mill or foundry', size: scrap, sizeNote: 'of scrap exported a year',
+        shows: c.name + ' exports ' + money_(scrap) + ' of scrap steel, aluminium and copper a year (' + scrapY + '): it is melted abroad and often bought back as rods and sheets.',
+        assume: 'A mini-mill melting local scrap into building rods sells to builders at the import price of steel.',
+        check: 'Electricity (a mill needs a lot), scrap export rules, and steel import duties.', page: 'Car_Imports (F), Value_Ladder (Iron ore and steel)' });
+    }
+  }
+
+  // ---- 7. growth and more people ----
+  var row = D.G.byIso[iso];
+  if (row) {
+    var f5 = growthValue_(row, 'FUT5').v;
+    if (isNum_(f5) && f5 >= 5) add('GROWTH', { title: 'A fast-growing market: building, food, transport', size: null, sizeText: f5.toFixed(1) + '% a year',
+      shows: 'The IMF expects the economy to grow ' + f5.toFixed(1) + '% a year for the next five years. ' + growthWhy_(row, f5),
+      assume: 'Fast growth raises spending on cement, steel, food, transport and phones; growth from oil or mines can stop quickly.',
+      check: 'Whether growth reaches families (growth per person) and whether it rests on one mine or oil field.' });
+    if (isNum_(f5) && f5 < 0) add('CAUTION', { title: 'The economy is expected to shrink', size: null, sizeText: f5.toFixed(1) + '% a year',
+      shows: 'The IMF expects ' + f5.toFixed(1) + '% a year for the next five years.', assume: 'Shrinking incomes cut spending on everything but basics.',
+      check: 'The reason (war, debt, drought) and whether it is ending.', page: 'Growth_Ranking' });
+  }
+  var pg = num('POPG');
+  if (isNum_(pg) && pg >= 2.5 && isNum_(pop)) add('GROWTH', { title: 'More people every year: basics, schools and housing', size: null, sizeText: count_(pop * pg / 100) + ' more people a year',
+    shows: 'The population grows ' + pg.toFixed(1) + '% a year: about ' + count_(pop * pg / 100) + ' more people every year.',
+    assume: 'Every new person needs food, water, soap, clothes and, later, school and a home: demand for basics grows even if incomes do not.',
+    check: 'Income per person (it can fall when the population grows faster than the economy) and where the new people live (towns or villages).' });
+
+  // ---- 8. skills, assembly and training ----
+  var sx = D.SK.byIso[iso];
+  if (sx) {
+    var mf = sx.v.MANF, voc = sx.v.VOC;
+    if (mf && isNum_(D.regMed.MANF) && mf.v < D.regMed.MANF) add('SKILLS', { title: 'Assembly from kits: motorbikes, solar systems, cars, phones', size: null, sizeText: '',
+      shows: 'Manufacturing is ' + skillsVal_(SKILLS_WB[0], mf.v) + ' of the economy (' + mf.y + '); the middle African country ' + skillsVal_(SKILLS_WB[0], D.afMed.MANF) + ', ' + D.reg.name + ' ' + skillsVal_(SKILLS_WB[0], D.regMed.MANF) + '.',
+      assume: 'Assembling imported kits is the first factory step: it needs fewer machines than making parts and governments often cut duty on kits.',
+      check: 'Duty on kits versus finished goods, the size of the market (or its trade bloc), and power and skills.' });
+    var wv = SKILLS_WB.filter(function (q) { return q.k === 'VOC'; })[0];
+    if (z && isNum_(z.usedNShare) && z.usedNShare >= 60 && (!voc || (isNum_(D.afMed.VOC) && voc.v < D.afMed.VOC))) add('SKILLS', { title: 'A training centre for mechanics, auto electricians and welders', size: null, sizeText: '',
+      shows: 'Many used cars (' + Math.round(z.usedNShare) + '% likely used) and ' + (voc ? 'only ' + skillsVal_(wv, voc.v) + ' of secondary students learn a trade (' + voc.y + ')' : 'no figure for trade students') + '; the middle African country ' + skillsVal_(wv, D.afMed.VOC) + '.',
+      assume: 'Garages and fleets pay for trained mechanics, and certified training lets them charge more; hybrid cars need new skills.',
+      check: 'Government or donor training funds, apprenticeship rules, and whether car dealers would hire graduates.' });
+  }
+  var mk = D.makers[iso];
+  if (mk && mk.total >= 300e6) add('SKILLS', { title: 'Supply the car factories: parts, seats, wiring, packaging', size: mk.total, sizeNote: 'of car and part exports a year',
+    shows: c.name + ' exports ' + money_(mk.total) + ' of cars, parts, wiring sets and tyres (' + mk.year + ').',
+    assume: 'Car factories buy many parts nearby to cut transport and duty; a supplier that meets their quality wins long contracts.',
+    check: 'Quality certificates the factories require (IATF 16949), the share of parts they must buy locally, and labour cost.', page: 'Skills_Industry (B)' });
+
+  // ---- 9. caution ----
+  var flags = {};
+  if (R && R.biz[iso]) Object.keys(R.biz[iso]).forEach(function (id) { (R.biz[iso][id].flags || []).forEach(function (f) { if (f) flags[f] = true; }); });
+  if (flags['HIGH RISK'] || flags['CONFLICT']) add('CAUTION', { title: (flags.CONFLICT ? 'Conflict' : 'High risk') + ': start small or wait', size: null, sizeText: '',
+    shows: 'The country is flagged ' + Object.keys(flags).join(', ') + ' (Stability scores).',
+    assume: 'Need can be high, but weak institutions, conflict or a falling currency can wipe out profits.',
+    check: 'A small trial, a local partner, political risk insurance, and selling in hard currency where allowed.' });
+  var inf = num('INFL3'), fx = num('FXDEP5');
+  if ((isNum_(inf) && inf >= 15) || (isNum_(fx) && fx >= 40)) add('CAUTION', { title: 'Prices and the currency move fast', size: null, sizeText: '',
+    shows: (isNum_(inf) ? 'Inflation ' + inf.toFixed(0) + '% a year (3-year average)' : '') + (isNum_(inf) && isNum_(fx) ? '; ' : '') + (isNum_(fx) ? 'the currency lost ' + fx.toFixed(0) + '% against the dollar in 5 years' : '') + '.',
+    assume: 'Imported inputs get dearer every month; prices must be reviewed often and stock kept short.',
+    check: 'Access to dollars for imports, local inputs instead of imported ones, and prices set in stable terms.' });
+  return out;
+}
+
+// ---------- The page ----------
+function renderIdeas_() {
+  var sh = sh_(T.IDEAS);
+  var pv = pickerValues_(sh);
+  var c = null;
+  countries_().forEach(function (x) { if (x.name === pv[0]) c = x; });
+  var th = ideaTheme_(pv[1]);
+  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  var D = ideaData_();
+  if (!D.R) {
+    C.text('No scores yet. Use menu "' + APP.menu + '" > 1. Build workbook, then 2. Download real data.', 'redtext');
+    C.flush(); setNow_(sh, 'no scores yet.', false); return;
+  }
+  var keep = function (o) { return !th || o.k === th.k; };
+  C.text('Ideas read from the data on the other pages. Each idea shows the numbers behind it, the ASSUMPTION it rests on (if the assumption is wrong, the idea is wrong) and what to check before putting money in. ' +
+    'These are hypotheses to test with customers, suppliers and local experts, not investment advice. Size = the market or the value at stake a year, not profit.' +
+    (dataMode_() === 'SAMPLE' ? ' SAMPLE: invented practice numbers.' : ''), dataMode_() === 'SAMPLE' ? 'redtext' : 'note', 140);
+
+  // ---- A. The chosen country ----
+  var mine = c ? ideasFor_(D, c).filter(keep) : [];
+  C.blank();
+  C.text('A. BUSINESS IDEAS FOR ' + (c ? c.name.toUpperCase() : 'THE COUNTRY') + (th ? ' - ' + th.name.toUpperCase() : ' (all themes)'), 'h2');
+  var head = function () {
+    var h = C.line(['#', 'Theme', 'Idea', 'What the data shows', '', '', 'Size a year (US$)', 'Size in words', 'Assumption behind it', '', '', 'What to check first', '', 'Page with the detail']);
+    C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 4, 1, 3); C.merge(h, 9, 1, 3); C.merge(h, 12, 1, 2); C.height(h, 34);
+  };
+  var row = function (o, i, withCountry) {
+    var r = C.line([i + 1, o.theme, (withCountry ? o.country + ': ' : '') + o.title, o.shows, '', '', isNum_(o.size) ? Math.round(o.size) : '',
+      isNum_(o.size) ? money_(o.size) + (o.sizeNote ? ' ' + o.sizeNote : '') : (o.sizeText || '-'), o.assume, '', '', o.check, '', o.page]);
+    C.merge(r, 4, 1, 3); C.merge(r, 9, 1, 3); C.merge(r, 12, 1, 2); C.style('wrap', r, 1, 1, L.WIDTH); C.fmt('usd', r, 7);
+    var len = Math.max(String(o.shows).length / 3, String(o.assume).length / 3, String(o.check).length / 2, String(o.title).length);
+    C.height(r, Math.min(260, Math.max(48, 17 * Math.ceil(len / 15))));
+    C.style(o.k === 'CAUTION' ? 'red' : (isNum_(o.size) && o.size >= 100e6 ? 'green' : 'amber'), r, 3);
+  };
+  if (mine.length) { head(); mine.forEach(function (o, i) { row(o, i, false); }); }
+  else C.text(c ? 'No idea of this theme comes out of the data for ' + c.name + '. Choose "' + IDEA_ALL + '" at the top, or another country.' : 'Choose a country at the top.', 'note');
+  C.text('Green idea = $100 million a year or more at stake; amber = smaller or not measured in money; red = a caution, not an idea.', 'note');
+
+  // ---- B. The biggest ideas in Africa ----
+  C.blank();
+  C.text('B. THE BIGGEST IDEAS IN AFRICA' + (th ? ' - ' + th.name.toUpperCase() : '') + ' (by money at stake a year, all 54 countries)', 'h2');
+  var all = [], each = {};
+  D.R.countries.forEach(function (x) { each[x.iso] = ideasFor_(D, x); each[x.iso].forEach(function (o) { if (keep(o) && isNum_(o.size) && o.k !== 'BEST') all.push(o); }); });
+  all.sort(function (a, b) { return b.size - a.size; });
+  if (all.length) { head(); all.slice(0, IDEA_TOP).forEach(function (o, i) { row(o, i, true); }); }
+  else C.text('No idea with a size in money for this theme yet' + (dataMode_() === 'SAMPLE' ? ' (download real data first).' : '.'), 'note');
+  C.text('Best-scoring businesses are left out of this list (their size is the import bill, not comparable). Value-ladder figures are ceilings: what the same raw material would sell for one step up.', 'note');
+
+  // ---- C. Count by theme ----
+  C.blank();
+  C.text('C. HOW MANY COUNTRIES EACH IDEA FITS', 'h2');
+  var h2 = C.line(['Theme', '', '', 'Countries with an idea', 'Money at stake, all countries (US$ a year)', '', 'Where it fits best']);
+  C.style('head', h2, 1, 1, L.WIDTH); C.merge(h2, 1, 1, 3); C.merge(h2, 5, 1, 2); C.merge(h2, 7, 1, L.WIDTH - 6); C.height(h2, 34);
+  var byTheme = {};
+  D.R.countries.forEach(function (x) {
+    var seen = {};
+    each[x.iso].forEach(function (o) {
+      var t = byTheme[o.k] = byTheme[o.k] || { n: 0, v: 0, top: [] };
+      if (!seen[o.k]) { t.n++; seen[o.k] = true; }
+      if (isNum_(o.size) && o.k !== 'BEST') { t.v += o.size; t.top.push(o); }
+    });
+  });
+  IDEA_THEMES.forEach(function (t) {
+    var b = byTheme[t.k] || { n: 0, v: 0, top: [] };
+    var best = b.top.sort(function (p, q) { return q.size - p.size; }).slice(0, 3).map(function (o) { return o.country + ' (' + money_(o.size) + ')'; }).join(', ');
+    var r = C.line([t.name, '', '', b.n, b.v > 0 ? Math.round(b.v) : '-', '', best || (t.k === 'BEST' ? 'every country (see Business_Ranking)' : '-')]);
+    C.merge(r, 1, 1, 3); C.merge(r, 5, 1, 2); C.merge(r, 7, 1, L.WIDTH - 6); C.fmt('int', r, 4); C.fmt('usd', r, 5); C.style('wrap', r, 1, 1, L.WIDTH);
+  });
+
+  // ---- D. How to read ----
+  C.blank();
+  C.text('D. HOW TO READ THIS PAGE, AND THE ASSUMPTIONS IN IT', 'h2');
+  ['An idea is a question to test, not an answer: talk to 10 possible customers and 3 suppliers before spending money.',
+    'Food: a food counts as "mostly bought abroad" under ' + IDEA_FOOD_SSR + '% made in the country, with at least ' + IDEA_FOOD_TONNES.toLocaleString('en-US') + ' tonnes imported a year. Its size uses the average border price of that business\'s imports (Suppliers tab).',
+    'Cars: a used car is assumed to need $' + IDEA_SERVICE_USD + ' of parts and repair a year. Only the cars bought in one year are counted, so the market of all the cars on the road is several times bigger.',
+    'Recycling: materials at world prices before costs; one old car is scrapped for each car bought.',
+    'Value ladder: the value one step up at world prices; it is a ceiling, not a profit.',
+    'Gaps compare with the target region chosen on Settings (now: ' + D.reg.name + ').',
+    'Nothing on this page changes a score. The detail of each idea is on the page named in the last column.'
+  ].forEach(function (t) { C.text(t, null, 150); });
+  C.flush();
+  setNow_(sh, (c ? c.name + ': ' + mine.length + ' ideas' : 'choose a country') + (th ? ' (' + th.name + ')' : '') + '. ' + all.length + ' sized ideas across Africa; the biggest: ' +
+    (all[0] ? all[0].country + ', ' + all[0].title.toLowerCase() + ' (' + money_(all[0].size) + ')' : 'none') + '.');
+}
+
+/** Section D6 of the Country_Profile: the five biggest ideas for the country. */
+function renderProfileIdeas_(C, c) {
+  C.text('D6. BUSINESS IDEAS FROM THE DATA (see Business_Ideas for the assumptions and what to check)', 'h2');
+  var D = ideaData_();
+  if (!D.R) { C.text('Ideas appear after the scores are calculated.', 'note'); return; }
+  var list = ideasFor_(D, c).filter(function (o) { return o.k !== 'BEST'; });
+  var sized = list.filter(function (o) { return isNum_(o.size); }).sort(function (a, b) { return b.size - a.size; });
+  var rest = list.filter(function (o) { return !isNum_(o.size); });
+  sized.concat(rest).slice(0, 5).forEach(function (o) {
+    C.text((o.k === 'CAUTION' ? 'CAUTION: ' : '') + o.title + (isNum_(o.size) ? ' (' + money_(o.size) + (o.sizeNote ? ' ' + o.sizeNote : '') + ')' : (o.sizeText ? ' (' + o.sizeText + ')' : '')) + ': ' + o.shows, o.k === 'CAUTION' ? 'redtext' : null, 150);
+  });
+  if (!list.length) C.text('No ideas come out of the data for ' + c.name + ' yet.', 'note');
+}
 // =====================================================================================
 // DRAWING THE PAGES
 // =====================================================================================
 
 // Pages drawn after every calculation, each in its own background step (see recalcSteps_).
-var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.TRENDS, T.IND, T.START];
+var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS, T.IND, T.START];
 function renderOne_(page) {
   if (page === 'banners') { writeAllBanners_(); return; }
   if (page === T.TRENDS) { renderTrends_(); return; }
   if (page === T.START) { renderStart_(); return; }
   if (page === T.GROWTH) { renderGrowth_(); return; }
   if (page === T.LADDER) { renderLadder_(); return; }
+  if (page === T.CARS) { renderCars_(); return; }
+  if (page === T.SKILLS) { renderSkills_(); return; }
+  if (page === T.IDEAS) { renderIdeas_(); return; }
   var R = readResults_();
   if (page === T.PROFILE) renderProfile_(R);
   else if (page === T.RANK) renderRanking_(R);
@@ -4440,6 +5808,9 @@ function renderPage_(name) {
   map[T.TRENDS] = function () { renderTrends_(); };
   map[T.GROWTH] = function () { renderGrowth_(); };
   map[T.LADDER] = function () { renderLadder_(); };
+  map[T.CARS] = function () { renderCars_(); };
+  map[T.SKILLS] = function () { renderSkills_(); };
+  map[T.IDEAS] = function () { renderIdeas_(); };
   map[T.IND] = function () { renderIndicators_(readResults_()); };
   if (!map[name]) return false;
   map[name]();
@@ -4595,6 +5966,10 @@ function renderProfile_(R) {
   renderProfileGrowth_(C, c);
   C.blank();
   renderProfileLadder_(C, c);
+  C.blank();
+  renderProfileCars_(C, c);
+  C.blank();
+  renderProfileIdeas_(C, c);
 
   // ---- E. Every indicator ----
   C.blank();
@@ -5054,7 +6429,7 @@ function runAudit_() {
     if (String(sh.getRange(L.PICK, L.KEY_COL).getValue()) !== pickerValues_(sh).join('|')) probs.push('the page was not redrawn after the last dropdown change');
     add('Page ' + n, probs.length ? 'FAIL' : 'PASS', probs.length ? probs.join('; ') + '. Use menu > Refresh the page I am looking at.' : 'Dropdowns work and the page matches the selection.');
   });
-  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1;
+  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1; charts[T.CARS] = 1; charts[T.SKILLS] = 1;
   Object.keys(charts).forEach(function (n) {
     var k = sh_(n).getCharts().length;
     add('Charts on ' + n, k === charts[n] ? 'PASS' : 'WARN', k + ' of ' + charts[n] + ' charts found.' + (k === charts[n] ? '' : ' Use menu > Update workbook to redraw them.'));
@@ -5099,12 +6474,22 @@ function runAudit_() {
   var gm = growthMeta_() || {}, lm = ladderMeta_() || {};
   var gl = readGrowth_().list.length, nl = readLadderRows_().length;
   if (gm.mode === 'REAL') add('Growth figures', gm.imf >= 150 ? 'PASS' : 'WARN', 'IMF growth for ' + (gm.imf || 0) + ' countries, ' + (gm.wb || 0) + ' of ' + GROWTH_WB.length +
-    ' World Bank figures; ' + gl + ' countries on Growth_Data (' + (gm.when || '?') + ').' + (gm.msg ? ' ' + gm.msg + '.' : '') + (gm.imf >= 150 ? '' : ' Run menu > Download growth and value ladder data only again later.'));
-  else if (mode === 'REAL') add('Growth figures', 'WARN', gm.mode === 'FAILED' ? 'The IMF and World Bank growth figures could not be downloaded: ' + (gm.msg || '') + '. Try menu > Download growth and value ladder data only.' :
-    'No real growth figures yet' + (gm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth and value ladder data only.');
+    ' World Bank figures; ' + gl + ' countries on Growth_Data (' + (gm.when || '?') + ').' + (gm.msg ? ' ' + gm.msg + '.' : '') + (gm.imf >= 150 ? '' : ' Run menu > Download growth, ladder, car and skills data only again later.'));
+  else if (mode === 'REAL') add('Growth figures', 'WARN', gm.mode === 'FAILED' ? 'The IMF and World Bank growth figures could not be downloaded: ' + (gm.msg || '') + '. Try menu > Download growth, ladder, car and skills data only.' :
+    'No real growth figures yet' + (gm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
   if (lm.mode === 'REAL') add('Export ladders', !lm.failed ? 'PASS' : 'WARN', nl + ' rows of UN Comtrade exports for ' + LADDERS.length + ' products on Ladder_Data (' + (lm.when || '?') + ').' + (lm.msg ? ' ' + lm.msg + '.' : ''));
-  else if (mode === 'REAL') add('Export ladders', 'WARN', lm.mode === 'FAILED' ? 'UN Comtrade exports could not be downloaded. Try menu > Download growth and value ladder data only later.' :
-    'No real export figures yet' + (lm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth and value ladder data only.');
+  else if (mode === 'REAL') add('Export ladders', 'WARN', lm.mode === 'FAILED' ? 'UN Comtrade exports could not be downloaded. Try menu > Download growth, ladder, car and skills data only later.' :
+    'No real export figures yet' + (lm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+  // car figures (Car_Imports) and skills figures (Skills_Industry)
+  var cm = carMeta_() || {}, sm = skillsMeta_() || {};
+  if (cm.mode === 'REAL') {
+    var CDa = readCars_(), nCar = COUNTRIES.filter(function (c) { return carYear_(CDa, c[0]) !== null; }).length;
+    add('Car imports', !cm.failed && nCar >= 45 ? 'PASS' : 'WARN', nCar + ' of 54 countries have car import figures on Car_Data (' + (cm.when || '?') + ').' + (cm.msg ? ' ' + cm.msg + '.' : ''));
+  } else if (mode === 'REAL') add('Car imports', 'WARN', cm.mode === 'FAILED' ? 'UN Comtrade car figures could not be downloaded. Try menu > Download growth, ladder, car and skills data only later.' :
+    'No real car figures yet' + (cm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+  if (sm.mode === 'REAL') add('Skills figures', sm.n === SKILLS_WB.length ? 'PASS' : 'WARN', sm.n + ' of ' + SKILLS_WB.length + ' World Bank skills figures on Skills_Data (' + (sm.when || '?') + ').' + (sm.msg ? ' ' + sm.msg + '.' : ''));
+  else if (mode === 'REAL') add('Skills figures', 'WARN', sm.mode === 'FAILED' ? 'World Bank skills figures could not be downloaded. Try menu > Download growth, ladder, car and skills data only later.' :
+    'No real skills figures yet' + (sm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
   if (mode === 'REAL') add('Downloads', failed.length ? 'WARN' : 'PASS', real + ' indicators loaded' + (failed.length ? '; failed (left out of scores): ' + failed.join('; ') + '. Try menu > 2 again later.' : '.'));
 
   // 4. Coverage
