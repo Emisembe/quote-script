@@ -114,13 +114,16 @@ These each cost a round of user frustration on the original project; keep them.
   tonnes of liquid milk gave $18bn for DR Congo: wrong); otherwise give tonnes or people. Rank all countries' sized
   ideas for a continent list, compute each country once per draw, and say it is a hypothesis, not advice.
 - **One chart style, set from code after the data is written.** A `styleChart_(sheet, index, spec)` helper sets:
-  a title with the metric, unit and exact year (never "last year"), the source in `subtitle`, a value label on every
-  bar (`series.N.dataLabel = 'value'`, `dataLabelPlacement` 'outsideEnd'; Sheets has no outside label on stacked
-  bars, so use 'insideEnd' there with a contrasting text colour), the number format on the chart's data cells (the
-  labels follow it), no legend for one series and a top legend for several, no gridlines and a value axis from 0 to
-  just above the biggest bar, and a muted colour-blind-friendly palette with one accent (amber for the chosen
-  country). To colour some bars of a one-series chart (African countries), write two columns with one value per
-  row and stack them. Line charts keep soft gridlines and no labels. Test each rule on every chart's options.
+  a title with the metric, unit and exact year (never "last year"), short enough not to be cut (about 65
+  characters on a 620 px chart); a subtitle "Source: <short source> | Chart by <name>" under 70 characters, the name
+  from a Settings row (CHART_CREDIT); a value label after every bar (`series.N.dataLabel = 'value'`,
+  `dataLabelPlacement = 'outsideEnd'`) with the number format set on the chart's data cells (the labels follow it)
+  and the value axis from 0 to about 15% above the biggest bar; no legend for one series, a top legend for several;
+  no gridlines; category names of at most 35 characters; a muted colour-blind-friendly palette with one accent.
+  Do NOT stack bars to colour some of them: Sheets has no outside label on stacked bars, and inside labels on short
+  bars run over the category names. Put the difference in the name instead ("Japan (used)", "Rwanda (Africa)").
+  Methodology notes go on the page, not in the subtitle. Line charts keep soft gridlines and no labels. Test each
+  rule on every chart's options.
 - **Load order.** `make.sh` joins files by name; a top-level `var` in an early file cannot use a `var` from a later
   file at load time (it is still undefined). Use a literal, or read it inside a function.
 

@@ -748,5 +748,6 @@ var SETTINGS_DEFAULTS = [
   ['FAO_FILE', 'https://bulks-faostat.fao.org/production/FoodBalanceSheets_E_Africa.zip', 'Address of the FAO food balance file for Africa (made locally / imported). Change it only if FAO moves the file.'],
   ['TARGET_REGION', 'South Asia', 'The region whose median is the TARGET on Gap_To_Target, Country_Profile, Compare and Trends. Choose from the list: South Asia, East and South-East Asia, Latin America and Caribbean, European Union, North America (USA, Canada), Lower-middle-income countries outside Africa, World (all countries).'],
   ['NEED_PAY_LINE', 55, 'Score that counts as "high" when choosing the suggested business model (Need and Pay scores).'],
+  ['CHART_CREDIT', 'Murdock Emisembe', 'Name shown after "Chart by" in the subtitle of every chart. Leave it empty to show only the source.'],
   ['AUTO_UPDATE', 'OFF', 'ON = download fresh data automatically on the 1st of every month. Change it with the menu, not here.']
 ];

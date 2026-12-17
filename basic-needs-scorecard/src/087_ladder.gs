@@ -652,7 +652,7 @@ function renderLadder_() {
       C.merge(r, 11, 1, 4); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 42);
       C.fmt('usd2', r, 3); C.fmt('usd', r, 4); C.fmt('usd', r, 6); C.fmt('usd2', r, 7); C.fmt('dec1', r, 8); C.fmt('usd', r, 9); C.fmt('dec1', r, 10);
       C.style(i === 0 ? 'amber' : (i === za.steps.length - 1 ? 'green' : 'grey'), r, 1);
-      chart.push([s.name, isNum_(o.wp) ? round_(o.wp, 2) : '', oc && isNum_(oc.cp) ? round_(oc.cp, 2) : '']);
+      chart.push([chartLabel_(s.name), isNum_(o.wp) ? round_(o.wp, 2) : '', oc && isNum_(oc.cp) ? round_(oc.cp, 2) : '']);
     });
     if (lad) { chartYear = za.year; chartYearC = zc ? zc.year : null; }
     if (zc && zc.year !== za.year) C.text(c.name + ' figures are for ' + zc.year + ' (its newest year); Africa and the world are for ' + za.year + '.', 'note');
@@ -703,9 +703,8 @@ function renderLadder_() {
   while (chart.length < 6) chart.push(['', '', '']);
   sh.getRange(L.CONTENT, L.CHART_COL, 6, 3).setValues(chart.slice(0, 6)).setFontColor('#999999');
   sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 5, 2).setNumberFormat(CHART_FORMATS.usd2);
-  styleChart_(sh, 0, { title: lad ? lad.name + ': price per kg at each step, ' + (chartYear || '') + ' (US$ per kg)' : 'Choose one product at the top to see its price ladder',
-    subtitle: lad ? 'Source: UN Comtrade exports (value / weight). World = all exporting countries; ' + (c ? c.name : 'the country') + ' = its own exports' +
-      (chartYearC && chartYearC !== chartYear ? ' (' + chartYearC + ')' : '') + '. Steps run from raw to finished.' : '',
+  styleChart_(sh, 0, { title: lad ? lad.name + ': price per kg at each step, ' + (chartYear || '') + ' (US$' + (chartYearC && chartYearC !== chartYear ? '; ' + c.name + ' ' + chartYearC : '') + ')' : 'Choose one product at the top to see its price ladder',
+    source: 'UN Comtrade exports',
     series: [{ color: CHART_COLORS.world }, { color: CHART_COLORS.country }], max: chartMax_(chart.slice(1), 1, 2) });
   var first = cz[0];
   setNow_(sh, (c ? c.name : 'no country') + (lad ? ', ' + lad.name : ', all products') + '. ' +

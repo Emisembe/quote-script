@@ -308,12 +308,12 @@ function renderIdeas_() {
   // chart data (to the right of the page): the chosen country's ideas with a size in money, biggest first
   var chart = [['Idea', 'US$ million a year']];
   mine.filter(function (o) { return isNum_(o.size) && o.size > 0 && o.k !== 'BEST'; }).sort(function (a, b) { return b.size - a.size; })
-    .slice(0, IDEA_CHART).forEach(function (o) { chart.push([o.title.length > 48 ? o.title.slice(0, 46) + '...' : o.title, round_(o.size / 1e6, 1)]); });
+    .slice(0, IDEA_CHART).forEach(function (o) { chart.push([chartLabel_(o.title), round_(o.size / 1e6, 1)]); });
   while (chart.length < IDEA_CHART + 1) chart.push(['', '']);
   sh.getRange(L.CONTENT, L.CHART_COL, IDEA_CHART + 1, 2).setValues(chart).setFontColor('#999999');
   sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, IDEA_CHART, 1).setNumberFormat(CHART_FORMATS.usdm);
-  styleChart_(sh, 0, { title: (c ? c.name : 'Country') + ': biggest business ideas, ' + chartDataYear_() + ' data (US$ million a year)',
-    subtitle: 'Source: Business_Ideas page (UN Comtrade, FAO, World Bank, IMF). Sizes are markets or values at stake, not profits; value-ladder sizes are ceilings.',
+  styleChart_(sh, 0, { title: (c ? c.name : 'Country') + ': biggest ideas, ' + chartDataYear_() + ' (US$ million a year)',
+    source: 'Comtrade, FAO, World Bank, IMF',
     series: [{ color: CHART_COLORS.main }], max: chartMax_(chart.slice(1), 1, 1), horizontal: true });
   setNow_(sh, (c ? c.name + ': ' + mine.length + ' ideas' : 'choose a country') + (th ? ' (' + th.name + ')' : '') + '. ' + all.length + ' sized ideas across Africa; the biggest: ' +
     (all[0] ? all[0].country + ', ' + all[0].title.toLowerCase() + ' (' + money_(all[0].size) + ')' : 'none') + '. Chart to the right of the page.');

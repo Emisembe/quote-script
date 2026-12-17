@@ -653,15 +653,16 @@ function renderCars_() {
   C.flush();
 
   // chart: the 10 biggest sellers to the chosen country, likely used and likely new
-  var cd = [['Seller', 'Likely used', 'Likely new or unknown']];
-  if (z) z.partners.slice(0, 10).forEach(function (p) { var v = round_(p.v / 1e6, 1); cd.push([p.name, p.used === true ? v : '', p.used === true ? '' : v]); });
-  while (cd.length < 11) cd.push(['', '', '']);
-  sh.getRange(L.CONTENT, L.CHART_COL, cd.length, 3).setValues(cd).setFontColor('#999999');
-  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 10, 2).setNumberFormat(CHART_FORMATS.usdm);
+  var cd = [['Seller', 'US$ million']];
+  if (z) z.partners.slice(0, 10).forEach(function (p) { cd.push([chartLabel_(p.name + (p.used === true ? ' (used)' : '')), round_(p.v / 1e6, 1)]); });
+  while (cd.length < 11) cd.push(['', '']);
+  sh.getRange(L.CONTENT, L.CHART_COL, 11, 3).clearContent();
+  sh.getRange(L.CONTENT, L.CHART_COL, cd.length, 2).setValues(cd).setFontColor('#999999');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 10, 1).setNumberFormat(CHART_FORMATS.usdm);
   var cn = c ? c.name : 'the country';
   styleChart_(sh, 0, { title: 'Where ' + cn + '\'s cars came from, ' + (z ? z.year : '') + ' (US$ million)',
-    subtitle: 'Source: UN Comtrade, passenger cars (HS 8703), as reported by ' + (z && z.mirror ? 'the selling countries' : cn) + '. Amber = likely used (under half the seller\'s usual price per car).',
-    series: [{ color: CHART_COLORS.country }, { color: CHART_COLORS.main }], max: chartMax_(cd.slice(1), 1, 2, true), horizontal: true, stacked: true });
+    source: 'UN Comtrade, cars HS 8703' + (z && z.mirror ? ', sellers\' figures' : ''),
+    series: [{ color: CHART_COLORS.main }], max: chartMax_(cd.slice(1), 1, 1), horizontal: true });
   setNow_(sh, c ? c.name + ': ' + (z ? carNumText_(z.n, z.est) + ' cars for ' + money_(z.v) + ' in ' + z.year + ', ' + (isNum_(z.usedNShare) ? Math.round(z.usedNShare) + '% likely used' : 'new or used unknown') + '.' : 'no car figures.') +
     ' Africa: ' + money_(A.v) + ' of cars. Chart to the right of the page.' : 'choose a country.');
 }

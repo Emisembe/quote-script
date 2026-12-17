@@ -197,24 +197,24 @@ function buildCharts_() {
   p.getCharts().forEach(function (c) { p.removeChart(c); });
   p.insertChart(chartTitleOptions_(p.newChart().setChartType(Charts.ChartType.BAR)
     .addRange(p.getRange(L.CONTENT, L.CHART_COL, BUSINESSES.length + 1, 2)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 320)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 320)
     , 'Opportunity score by business').build());
   p.insertChart(chartTitleOptions_(p.newChart().setChartType(Charts.ChartType.LINE)
     .addRange(p.getRange(L.CONTENT, L.CHART_COL + 3, years + 1, 3)).setNumHeaders(1)
-    .setPosition(L.CONTENT + 17, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 320), 'Human Development Index over time').build());
+    .setPosition(L.CONTENT + 17, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 320), 'Human Development Index over time').build());
 
   var r = sh_(T.RANK);
   r.getCharts().forEach(function (c) { r.removeChart(c); });
   r.insertChart(chartTitleOptions_(r.newChart().setChartType(Charts.ChartType.BAR)
-    .addRange(r.getRange(L.CONTENT, L.CHART_COL, 16, 3)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 480)
-    .setOption('isStacked', true), 'Top 15 countries').build());
+    .addRange(r.getRange(L.CONTENT, L.CHART_COL, 16, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 480)
+    , 'Top 15 countries').build());
 
   var g = sh_(T.GROWTH);
   g.getCharts().forEach(function (c) { g.removeChart(c); });
   g.insertChart(chartTitleOptions_(g.newChart().setChartType(Charts.ChartType.BAR)
-    .addRange(g.getRange(L.CONTENT, L.CHART_COL, 21, 3)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 520).setOption('isStacked', true), 'Fastest-growing economies').build());
+    .addRange(g.getRange(L.CONTENT, L.CHART_COL, 21, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 520), 'Fastest-growing economies').build());
 
   var v = sh_(T.LADDER);
   v.getCharts().forEach(function (c) { v.removeChart(c); });
@@ -225,8 +225,8 @@ function buildCharts_() {
   var ca = sh_(T.CARS);
   ca.getCharts().forEach(function (c) { ca.removeChart(c); });
   ca.insertChart(chartTitleOptions_(ca.newChart().setChartType(Charts.ChartType.BAR)
-    .addRange(ca.getRange(L.CONTENT, L.CHART_COL, 11, 3)).setNumHeaders(1)
-    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 560).setOption('height', 420).setOption('isStacked', true), 'Where the cars come from').build());
+    .addRange(ca.getRange(L.CONTENT, L.CHART_COL, 11, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 420), 'Where the cars come from').build());
 
   var sk = sh_(T.SKILLS);
   sk.getCharts().forEach(function (c) { sk.removeChart(c); });
@@ -251,7 +251,7 @@ function buildCharts_() {
 // Muted, colour-blind-friendly colours. Amber is the accent: the chosen country, or the point to notice.
 var CHART_COLORS = { main: '#3B6EA5', country: '#D9962B', africa: '#2A9D8F', world: '#7A8794', soft: '#B8C2CC', grid: '#EEEEEE', text: '#333333', sub: '#666666' };
 var CHART_FORMATS = { pct: '0.0"%"', usd2: '$0.00', usdm: '$#,##0.0"m"', score: '0', dec3: '0.000' };
-var SOURCE_NAMES = { WB: 'World Bank', WGI: 'World Bank governance indicators', OWID: 'Our World in Data', FAO: 'FAO food balance sheets',
+var SOURCE_NAMES = { WB: 'World Bank', WGI: 'World Bank governance indicators (WGI)', OWID: 'Our World in Data', FAO: 'FAO food balance sheets',
   CT: 'UN Comtrade', CALC: 'calculated from World Bank data', REF: 'Country_Reference tab' };
 
 /** The top of the value axis: the biggest value plus room for the labels, rounded. */
@@ -276,29 +276,42 @@ function chartMax_(rows, from, to, stacked) {
   });
   return m;
 }
+/** Category names on a chart axis: at most 35 characters, so Google Sheets never cuts them with "...". */
+function chartLabel_(t) {
+  t = String(t || '');
+  if (t.length <= 35) return t;
+  var cut = t.slice(0, 34), sp = cut.lastIndexOf(' ');
+  return (sp > 20 ? cut.slice(0, sp) : cut).replace(/[ ,:;(-]+$/, '') + '…';
+}
+/** "Source: UN Comtrade | Chart by <name>", kept under 70 characters (the source is shortened first). */
+function chartSubtitle_(source) {
+  var who = '';
+  try { who = String(readSettings_().CHART_CREDIT || '').trim(); } catch (e) { who = ''; }
+  var tail = who ? ' | Chart by ' + who : '';
+  if (tail.length > 40) tail = tail.slice(0, 40);
+  var room = 69 - 'Source: '.length - tail.length;
+  var src = String(source || '');
+  if (src.length > room) src = src.slice(0, room - 1).replace(/[ ,(]+$/, '') + '…';
+  return 'Source: ' + src + tail;
+}
 /**
  * Styles a chart (index on the sheet) after its data is written.
- * s = { title, subtitle, series: [{ color, dashed }], max, horizontal, line, stacked }
- * (stacked bars that hold one value per row, as Africa or the rest of the world, line up as one bar each)
- * Bar and column charts: a value label at the end of each bar, no gridlines, the value axis from 0 to just above
- * the biggest bar. Line charts: no labels (they would cover the lines), soft gridlines. One series: no legend.
+ * s = { title, source, series: [{ color, dashed }], max, horizontal, line }
+ * Bar and column charts: a value label after each bar (outside end), no gridlines, the value axis from 0 to about
+ * 15% above the biggest bar. Line charts: no labels (they would cover the lines), soft gridlines. One series: no legend.
  */
 function styleChart_(sh, index, s) {
   var charts = sh.getCharts();
   if (!charts[index]) return;
   var b = charts[index].modify();
   b.setOption('title', s.title).setOption('titleTextStyle', COLORS.chartTitle)
-    .setOption('subtitle', s.subtitle || '').setOption('subtitleTextStyle', { color: CHART_COLORS.sub, fontSize: 11, italic: false });
+    .setOption('subtitle', chartSubtitle_(s.source)).setOption('subtitleTextStyle', { color: CHART_COLORS.sub, fontSize: 11, italic: false });
   b.setOption('legend', s.series.length > 1 ? { position: 'top', alignment: 'start', textStyle: { color: CHART_COLORS.text, fontSize: 11 } } : { position: 'none' });
   var series = {};
   s.series.forEach(function (x, i) {
     var o = { color: x.color };
     if (s.line) { o.lineWidth = x.dashed ? 2 : 3; if (x.dashed) o.lineDashStyle = [6, 4]; o.pointSize = 0; }
-    else if (s.stacked) {
-      // Sheets offers no label outside a stacked bar: put it inside, in a colour that reads on the bar
-      o.dataLabel = 'value'; o.dataLabelPlacement = 'insideEnd';
-      o.textStyle = { color: x.color === CHART_COLORS.country || x.color === CHART_COLORS.soft ? '#1A1A1A' : '#FFFFFF', fontSize: 10, bold: true };
-    } else { o.dataLabel = 'value'; o.dataLabelPlacement = 'outsideEnd'; o.textStyle = { color: CHART_COLORS.text, fontSize: 10 }; }
+    else { o.dataLabel = 'value'; o.dataLabelPlacement = 'outsideEnd'; o.textStyle = { color: CHART_COLORS.text, fontSize: 10 }; }
     series[i] = o;
   });
   b.setOption('series', series).setOption('colors', s.series.map(function (x) { return x.color; }));
@@ -308,7 +321,7 @@ function styleChart_(sh, index, s) {
   var cat = { textStyle: text, gridlines: { count: 0 }, minorGridlines: { count: 0 } };
   if (s.line) cat.baselineColor = '#CCCCCC';
   b.setOption(s.horizontal ? 'hAxis' : 'vAxis', val).setOption(s.horizontal ? 'vAxis' : 'hAxis', cat);
-  b.setOption('isStacked', !!s.stacked).setOption('backgroundColor', '#FFFFFF');
+  b.setOption('isStacked', false).setOption('backgroundColor', '#FFFFFF');
   sh.updateChart(b.build());
 }
 

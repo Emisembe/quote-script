@@ -114,6 +114,6 @@ by seller and scrap and metal exports of all countries, and World Bank manufactu
   * `workflows.js`: every menu action, every dropdown value, failed and partial downloads, 6-minute continuation,
     update path, FAO and supplier downloads, region targets and the gap page, the recycling businesses, the growth ranking and value ladders (buyers' figures,
     failed IMF or buyer downloads, no double counting on refresh), car imports, recycling, skills and business ideas (failed downloads keep the old figures),
-    and a simulated Google clock that fails the test if any run passes Google's time limit. 862 checks.
+    and a simulated Google clock that fails the test if any run passes Google's time limit. 864 checks.
   * `verify.js`: recalculates all 972 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow, top suppliers and region medians from the raw files. 45 checks.
 * The tests cannot be a real Google Sheet: check the first build in a real sheet.

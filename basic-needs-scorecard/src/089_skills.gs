@@ -221,7 +221,7 @@ function renderSkills_() {
     C.merge(r, 7, 1, L.WIDTH - 6); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 48); C.fmt('text', r, 2, 1, 5);
     if (e) C.style(isNum_(rm) && e.v >= rm ? 'green' : (isNum_(am) && e.v >= am ? 'amber' : 'red'), r, 2);
     if (SKILLS_CHART.indexOf(w.k) >= 0) {
-      chart.push([w.name.replace(/ \(.*$/, ''), e ? round_(e.v, 1) : '', isNum_(am) ? round_(am, 1) : '', isNum_(rm) ? round_(rm, 1) : '']);
+      chart.push([chartLabel_(w.name.replace(/ \(.*$/, '')), e ? round_(e.v, 1) : '', isNum_(am) ? round_(am, 1) : '', isNum_(rm) ? round_(rm, 1) : '']);
       if (e) chartYears.push(Number(e.y));
     }
   });
@@ -289,8 +289,8 @@ function renderSkills_() {
   sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, 5, 3).setNumberFormat(CHART_FORMATS.pct);
   chartYears.sort();
   var yrs = chartYears.length ? (chartYears[0] === chartYears[chartYears.length - 1] ? String(chartYears[0]) : chartYears[0] + '-' + chartYears[chartYears.length - 1]) : 'newest year';
-  styleChart_(sh, 0, { title: (c ? c.name : 'Country') + ' compared with Africa and ' + reg.name + ', ' + yrs + ' (%)',
-    subtitle: 'Source: World Bank World Development Indicators (from UNIDO, UNESCO and the ILO), newest figure of each country. Africa and ' + reg.name + ' = the middle country (median).',
+  styleChart_(sh, 0, { title: (c ? c.name : 'Country') + ' vs Africa and ' + reg.name + ', ' + yrs + ' (%)',
+    source: 'World Bank WDI (medians)',
     series: [{ color: CHART_COLORS.country }, { color: CHART_COLORS.africa }, { color: CHART_COLORS.world }], max: chartMax_(chart.slice(1), 1, 3) });
   setNow_(sh, (c ? c.name + ': manufacturing ' + (me ? skillsVal_(mf, me.v) + ' of the economy' : 'not reported') : 'choose a country') + ', compared with ' + reg.name + '. ' +
     MK.length + ' African countries export cars or car parts. Chart to the right of the page.');
