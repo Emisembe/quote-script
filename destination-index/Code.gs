@@ -23,7 +23,7 @@
 // ============================================================================
 
 var APP_NAME = 'Destination Index';
-var VERSION = '1.7.0';
+var VERSION = '1.8.0';
 
 // Where "Update code" downloads the newest version from (changeable in the menu).
 var DEFAULT_UPDATE_URL =
@@ -46,9 +46,12 @@ var SHEETS = {
   POLICIES: 'Policies',
   ACTIVITY: 'Policy Activity',
   POLICY_ANALYSIS: 'Policy Analysis',
+  DISCRIM: 'Discrimination',
+  DISCRIM_ANALYSIS: 'Discrimination Analysis',
+  LIBRARY: 'Data Library',
   LOG: 'Log'
 };
-var SHEET_ORDER = ['GUIDE', 'DASHBOARD', 'FINDINGS', 'DATA', 'PROFESSIONS', 'ORGS', 'POLICY_ANALYSIS', 'POLICIES', 'ACTIVITY', 'EVIDENCE', 'WEIGHTS', 'SCORES',
+var SHEET_ORDER = ['GUIDE', 'DASHBOARD', 'FINDINGS', 'DATA', 'PROFESSIONS', 'ORGS', 'POLICY_ANALYSIS', 'POLICIES', 'ACTIVITY', 'DISCRIM_ANALYSIS', 'DISCRIM', 'LIBRARY', 'EVIDENCE', 'WEIGHTS', 'SCORES',
                    'INDICATORS', 'SOURCES', 'RUBRICS', 'LOG'];
 
 // Country name + Eurostat geo code (Eurostat uses EL for Greece).
@@ -144,6 +147,8 @@ function onOpen() {
     .addItem('Add a source link', 'menuAddSource')
     .addItem('Add an indicator', 'menuAddIndicator')
     .addItem('Add a country', 'menuAddCountry')
+    .addItem('Add ticked Data Library items', 'addLibraryItems')
+    .addItem('Send discrimination results to Data', 'sendDiscriminationToData')
     .addSeparator()
     .addItem('Go to Guide', 'goGuide')
     .addItem('Go to Dashboard', 'goDashboard')
@@ -155,6 +160,9 @@ function onOpen() {
     .addItem('Go to Policy Analysis', 'goPolicyAnalysis')
     .addItem('Go to Policies', 'goPolicies')
     .addItem('Go to Policy Activity', 'goActivity')
+    .addItem('Go to Discrimination Analysis', 'goDiscrimAnalysis')
+    .addItem('Go to Discrimination', 'goDiscrim')
+    .addItem('Go to Data Library', 'goLibrary')
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Code updates')
       .addItem('Update code to the latest version', 'updateCode')
@@ -176,6 +184,9 @@ function goOrganisations() { goTo_(SHEETS.ORGS); }
 function goPolicyAnalysis() { goTo_(SHEETS.POLICY_ANALYSIS); }
 function goPolicies() { goTo_(SHEETS.POLICIES); }
 function goActivity() { goTo_(SHEETS.ACTIVITY); }
+function goDiscrimAnalysis() { goTo_(SHEETS.DISCRIM_ANALYSIS); }
+function goDiscrim() { goTo_(SHEETS.DISCRIM); }
+function goLibrary() { goTo_(SHEETS.LIBRARY); }
 function goTo_(name) {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(name);
   if (!sh) { setupIndex(); sh = ss.getSheetByName(name); }
@@ -231,7 +242,14 @@ function controlPanelHtml_(section) {
   '<button class="btn sec" onclick="run(\'goPolicyAnalysis\')">Go to Policy Analysis</button>' +
   '<button class="btn sec" onclick="run(\'goPolicies\')">Go to Policies</button>' +
   '<button class="btn sec" onclick="run(\'goActivity\')">Go to Policy Activity</button>' +
+  '<button class="btn sec" onclick="run(\'goDiscrimAnalysis\')">Go to Discrimination Analysis</button>' +
+  '<button class="btn sec" onclick="run(\'goDiscrim\')">Go to Discrimination</button>' +
+  '<button class="btn sec" onclick="run(\'goLibrary\')">Go to Data Library</button>' +
   '<button class="btn sec" onclick="run(\'goGuide\')">Go to Guide</button>' +
+
+  '<h3>More data</h3>' +
+  '<button class="btn" onclick="run(\'addLibraryItems\')">Add ticked Data Library items</button>' +
+  '<button class="btn" onclick="run(\'sendDiscriminationToData\')">Send discrimination results to Data</button>' +
 
   '<h3>Add your own</h3>' +
 
@@ -323,6 +341,8 @@ function setupIndex() {
   if (!ss.getSheetByName(SHEETS.ORGS)) buildOrganisations_(ss);
   if (!ss.getSheetByName(SHEETS.POLICIES)) buildPolicies_(ss);
   if (!ss.getSheetByName(SHEETS.ACTIVITY)) buildActivity_(ss);
+  if (!ss.getSheetByName(SHEETS.DISCRIM)) buildDiscrimination_(ss);
+  if (!ss.getSheetByName(SHEETS.LIBRARY)) buildLibrary_(ss);
   rebuildFormulas();
   orderSheets_(ss);
   removeDefaultSheet_(ss);
@@ -409,7 +429,7 @@ function guideLines_() {
     ['Contents: 1 What this tool is | 2 First-time setup | 3 Menu | 4 Control panel | 5 Recommended workflow | 6 The tabs | 7 The indicators | ' +
      '8 Source links (Eurostat & CSV) | 9 Adding indicators & countries | 10 How the score is calculated | 11 Weights & thresholds | ' +
      '12 Reading the Dashboard | 13 Evidence rules | 14 Updating the code | 15 Troubleshooting | 16 FAQ | 17 Glossary | 18 Limits | ' +
-     '19 Professions in demand | 20 Organisations that influence policy | 21 Findings & Advice | 22 Policies & who drives them | 23 Policy Analysis', 'sub']
+     '19 Professions in demand | 20 Organisations that influence policy | 21 Findings & Advice | 22 Policies & who drives them | 23 Policy Analysis | 24 Discrimination | 25 Data Library | 26 How the charts are designed', 'sub']
   ]); blank();
 
   // 1
@@ -500,6 +520,8 @@ function guideLines_() {
     ['Sources - the links the script downloads from. One row per link. Columns: Indicator, Type, Link, Filters A, Filters B, Since year, CSV country/value/year column, Enabled (tick box), Note, Last status (written by the script).', 'text'],
     ['Rubrics - the fixed rules for 0-10 ratings (A1, A3, S3). Use them so every country is judged the same way.', 'text'],
     ['Policy Analysis - charts and findings on which policies help African talent uptake, who drives them and which barriers are neglected (section 23).', 'text'],
+    ['Discrimination Analysis - per-country hiring discrimination and reported discrimination, evidence gaps, three charts (section 24). Discrimination - the study tracker behind it.', 'text'],
+    ['Data Library - extra datasets and indexes (Eurostat, MIPEX, OECD, FRA) you can add as indicators with one tick (section 25).', 'text'],
     ['Policies - tracker of policies with their barrier, effect, stage and a strength score (section 22). Policy Activity - your log of what organisations actually do.', 'text'],
     ['Findings & Advice - the answer in plain language: one-sentence answer, what it means, country-by-country advice and two charts (section 21).', 'text'],
     ['Professions - which professions are in shortage in each country, with links to the official lists (section 19).', 'text'],
@@ -838,6 +860,54 @@ function guideLines_() {
     ['E. Activity over time - activities logged per year, to see whether effort is growing or fading.', 'text'],
     ['How to use it: in advocacy (point to the neglected barrier with numbers), when choosing which organisations to contact (Organisations tab), and when advising young professionals (new opening policies = new routes, e.g. a Talent Partnership with their country).', 'text'],
     ['Limits: counting policies is not the same as measuring their effect. Use Evidence of impact and evaluations wherever they exist, and say clearly when a finding rests on counts only.', 'warn']
+  ]); blank();
+
+  // 24
+  add([
+    ['24. DISCRIMINATION (Discrimination and Discrimination Analysis tabs)', 'h'],
+    ['Question: ' + DISCRIM_QUESTION, 'h2'],
+    ['Discrimination tab - one row per study result. It starts with 15 real studies: FRA "Being Black in the EU" and EU-MIDIS II, two large meta-analyses of hiring experiments (Quillian et al. 2019; Zschirnt & Ruedin 2016), ' +
+     'the GEMM cross-country experiment, and national studies for Germany (WZB, SVR, DeZIM NaDiRa), France (DARES testing, Defender of Rights barometer), Netherlands (SCP), Belgium (Baert), Sweden (Carlsson & Rooth) and Ireland (ESRI).', 'text'],
+    ['The numbers are EMPTY on purpose. Open each study, copy the result into Value, the comparison group, the sample size and your one-line summary, and put the date in "Checked on". Nothing is guessed.', 'warn'],
+    ['Columns: Country (one country per row - for a multi-country study, add one row per country result) | Method | Group studied | Stage (hiring, pay, promotion, workplace...) | Metric | Value | Compared with | Sample size | Key finding | Link.', 'text'],
+    ['Metrics:', 'h2'],
+    ['   Callback ratio (majority / minority): from CV field experiments. 1.0 = equal; 1.5 = the minority applicant must send 50% more applications for the same number of callbacks.', 'code'],
+    ['   % reporting discrimination: from surveys (people who say they were discriminated against in the last 12 months or 5 years - note which in Notes).', 'code'],
+    ['   Pay gap (%) and Other: for wage studies, complaint statistics and court cases.', 'code'],
+    ['Discrimination Analysis tab (automatic, rebuilt on Refresh):', 'h2'],
+    ['A. Country by country - number of studies, average callback ratio for African-origin applicants (groups containing African, Black or MENA), the same for all minorities, average % of people of African descent reporting discrimination, the latest study year, and the strongest evidence type.', 'text'],
+    ['B. Strength of evidence - studies by method. Field experiments measure behaviour directly and are the strongest evidence for hiring discrimination.', 'text'],
+    ['Key findings - highest and lowest hiring discrimination, highest reported discrimination, and the EVIDENCE GAP: countries with no study at all.', 'text'],
+    ['Charts - callback ratio by country, % reporting discrimination by country (both sorted high to low), and studies by method.', 'text'],
+    ['Send discrimination results to Data (menu or control panel): copies the callback ratios into indicator F3 (hiring discrimination) and, if you added F6 from the Data Library, the survey shares into F6. ' +
+     'Like the fetch, it never overwrites a value you typed yourself.', 'tip'],
+    ['Careful: a meta-analysis row that lists several countries counts as a study for each of them but its pooled number is not country-specific - leave its Value empty and add per-country rows instead.', 'warn']
+  ]); blank();
+
+  // 25
+  add([
+    ['25. DATA LIBRARY (more data with one tick)', 'h'],
+    ['A shortlist of extra datasets and independent indexes that strengthen the four pillars:', 'text'],
+    ['   Eurostat: unemployment gap of graduates born outside the EU (F4), EU Blue Cards granted (A4), first residence permits for work (A5).', 'code'],
+    ['   MIPEX (Migrant Integration Policy Index): labour market mobility (A6), anti-discrimination (F5), access to nationality (S5) - scores 0-100 per country.', 'code'],
+    ['   FRA "Being Black in the EU" country results (F6) and the OECD Indicators of Talent Attractiveness (A7).', 'code'],
+    ['How to use: tick "Add?" on the rows you want, then menu > Add ticked Data Library items. Each row creates the indicator (pillar, direction, unit) and, for Eurostat rows, a Sources row. Manual rows (MIPEX, FRA, OECD) are filled by hand in Data with the link given.', 'text'],
+    ['Rows without filters (Blue Cards, residence permits) are added to Sources UNticked: open the dataset in the Eurostat data browser, write the filters, tick Enabled, then Fetch.', 'text'],
+    ['Adding an indicator changes the pillar averages and therefore every score. Add the ones you trust, fill them for all countries, and note the change in the Log.', 'warn'],
+    ['You can add your own rows to the Data Library too - it is a menu of ideas you control.', 'tip']
+  ]); blank();
+
+  // 26
+  add([
+    ['26. HOW THE CHARTS ARE DESIGNED', 'h'],
+    ['Every chart follows the same standard so it can be used directly in a presentation or post:', 'text'],
+    ['1) Title names the metric, the unit and the exact years of the data (e.g. "Destination Score by country (index 0-100), data 2021-2024") - the years are read from the Evidence or Discrimination tab on every Refresh.', 'text'],
+    ['2) Subtitle gives the source and how the number is built.', 'text'],
+    ['3) Data labels on every bar, so nobody needs to estimate from gridlines; gridlines are removed.', 'text'],
+    ['4) Legend hidden when there is only one series, at the top when there are several.', 'text'],
+    ['5) Value axis starts at 0 and stops near the largest value. Bars are sorted high to low, except natural orders (stages, years).', 'text'],
+    ['6) One calm, colour-blind-friendly palette: navy, teal, amber and slate; a muted brick only for "Restricts".', 'text'],
+    ['If a subtitle or data label does not show in your Sheets version, open the chart editor (double-click) > Customise > Chart & axis titles / Series > Data labels.', 'tip']
   ]);
   return L;
 }
@@ -1038,6 +1108,7 @@ function rebuildFormulas() {
   buildDashboard_(ss, n, indicators.length, profCountCol);
   buildFindings_(ss, n, indicators.length, profCountCol);
   if (ss.getSheetByName(SHEETS.POLICIES) && ss.getSheetByName(SHEETS.ACTIVITY)) buildPolicyAnalysis_(ss, n, indicators.length);
+  if (ss.getSheetByName(SHEETS.DISCRIM)) buildDiscriminationAnalysis_(ss, n);
   ss.toast('Scores refreshed: ' + n + ' countries, ' + indicators.length + ' indicators.', APP_NAME, 4);
   return 'Scores refreshed: ' + n + ' countries, ' + indicators.length + ' indicators.';
 }
@@ -1169,17 +1240,11 @@ function buildDashboard_(ss, n, nI, profCountCol) {
       '"Mark shortages in the Professions tab to see the ranking here.")');
   }
 
-  var chart = sh.newChart()
-    .setChartType(Charts.ChartType.BAR)
-    .addRange(sh.getRange(3, 1, n + 1, 2))
-    .setPosition(3, 10, 0, 0)
-    .setOption('title', 'Destination Score (0-100)')
-    .setOption('legend', { position: 'none' })
-    .setOption('hAxis', { minValue: 0, maxValue: 100 })
-    .setOption('colors', ['#1F4E78'])
-    .setOption('width', 520).setOption('height', 320)
-    .build();
-  sh.insertChart(chart);
+  // the ranking table above is already sorted high to low by the SORT formula
+  styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(3, 1, n + 1, 2)], row: 3, col: 10,
+    title: 'Destination Score by country (index 0–100), ' + dataYearsLabel_(ss),
+    subtitle: 'Weighted average of Access, Fairness, Reward and Settlement · 100 = best of the listed countries · Source: Eurostat and national sources (Evidence tab)',
+    colors: [CHART_COLORS.navy], width: 560, height: 340 });
 
   sh.setColumnWidth(1, 140); sh.setColumnWidth(2, 130); sh.setColumnWidth(7, 110); sh.setColumnWidth(8, 140);
   sh.setHiddenGridlines(true);
@@ -1923,35 +1988,25 @@ function buildFindings_(ss, n, nI, profCountCol) {
   var cdHead = 18, cdCol = 10; // column J
   sh.getRange(cdHead, cdCol, 1, 6).setValues([['Country', 'Access', 'Fairness', 'Reward', 'Settlement', 'Score']]);
   styleHeader_(sh.getRange(cdHead, cdCol, 1, 6));
-  var cd = [];
-  for (var m = 0; m < Math.max(n, 1); m++) {
-    var rr = DATA_FIRST_ROW + m, row = ['=' + S + '!A' + rr];
-    // missing values become #N/A so the charts show a gap instead of a misleading 0
-    for (var q = 0; q < 4; q++) { var pc = S + '!' + colLetter_(L.pillarStart + q) + rr; row.push('=IF(ISNUMBER(' + pc + '),' + pc + ',NA())'); }
-    var tc = S + '!' + colLetter_(L.total) + rr; row.push('=IF(ISNUMBER(' + tc + '),' + tc + ',NA())');
-    cd.push(row);
-  }
-  sh.getRange(cdHead + 1, cdCol, cd.length, 6).setFormulas(cd).setNumberFormat('0').setFontColor('#888888');
+  // sorted high to low by Destination Score; missing pillars become #N/A so charts show a gap, not a misleading 0
+  var pr = function (k) { return S + '!$' + colLetter_(L.pillarStart + k) + '$' + f + ':$' + colLetter_(L.pillarStart + k) + '$' + l; };
+  var na = function (rng) { return 'IF(ISNUMBER(' + rng + '),ROUND(' + rng + ',0),NA())'; };
+  sh.getRange(cdHead + 1, cdCol).setFormula('=IFERROR(ARRAYFORMULA(SORT(FILTER({' + countries + ',' +
+    [0, 1, 2, 3].map(function (k) { return na(pr(k)); }).join(',') + ',' + na(totals) + '},ISNUMBER(' + totals + ')),6,FALSE)),"")');
+  sh.getRange(cdHead + 1, cdCol, Math.max(n, 1), 6).setNumberFormat('0').setFontColor('#888888');
   sh.getRange(cdHead - 1, cdCol).setValue('Chart data (automatic)').setFontStyle('italic').setFontColor('#888888');
 
   if (n > 0) {
-    sh.insertChart(sh.newChart().setChartType(Charts.ChartType.COLUMN)
-      .addRange(sh.getRange(cdHead, cdCol, n + 1, 5))
-      .setPosition(1, cdCol, 0, 0)
-      .setOption('title', 'Where each country is strong or weak (pillar scores 0-100)')
-      .setOption('vAxis', { minValue: 0, maxValue: 100 })
-      .setOption('legend', { position: 'top' })
-      .setOption('colors', ['#1F4E78', '#2E86AB', '#F2A541', '#6A994E'])
-      .setOption('width', 640).setOption('height', 320).build());
-    sh.insertChart(sh.newChart().setChartType(Charts.ChartType.BAR)
-      .addRange(sh.getRange(cdHead, cdCol, n + 1, 1))
-      .addRange(sh.getRange(cdHead, cdCol + 5, n + 1, 1))
-      .setPosition(cdHead + n + 3, cdCol, 0, 0)
-      .setOption('title', 'Overall Destination Score (0-100)')
-      .setOption('legend', { position: 'none' })
-      .setOption('hAxis', { minValue: 0, maxValue: 100 })
-      .setOption('colors', ['#1F4E78'])
-      .setOption('width', 640).setOption('height', 300).build());
+    var yrs = dataYearsLabel_(ss);
+    styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(cdHead, cdCol, n + 1, 5)], row: 1, col: cdCol, series: 4,
+      title: 'Pillar scores by country (index 0–100), ' + yrs,
+      subtitle: 'Where each country is strong or weak · sorted by Destination Score · 100 = best of the listed countries · Source: Evidence tab',
+      colors: [CHART_COLORS.navy, CHART_COLORS.teal, CHART_COLORS.amber, CHART_COLORS.slate], width: 700, height: 340 });
+    styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(cdHead, cdCol, n + 1, 1), sh.getRange(cdHead, cdCol + 5, n + 1, 1)],
+      row: cdHead + n + 3, col: cdCol,
+      title: 'Destination Score by country (index 0–100), ' + yrs,
+      subtitle: 'Sorted high to low · weights from the Weights tab · Source: Eurostat and national sources',
+      colors: [CHART_COLORS.navy], width: 700, height: 320 });
   }
 
   [190, 70, 130, 120, 120, 150, 560].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
@@ -2185,28 +2240,357 @@ function buildPolicyAnalysis_(ss, n, nI) {
   ];
   sh.getRange(5, 1, findings.length, 1).setFormulas(findings.map(function (x) { return [x]; }));
 
+  // --- sorted chart data (column P onwards) so bars run high to low
+  var hc = 16; // column P
+  sh.getRange(10, hc).setValue('Chart data (automatic, sorted)').setFontStyle('italic').setFontColor('#888888');
+  sh.getRange(12, hc, 1, 4).setValues([['Pillar', 'Opens', 'Mixed', 'Restricts']]);
+  sh.getRange(13, hc).setFormula('=IFERROR(SORT(A13:D16,B13:B16+C13:C16+D13:D16,FALSE),"")');
+  sh.getRange(27, hc, 1, 3).setValues([['Pillar', 'Need', 'Policy attention']]);
+  sh.getRange(28, hc).setFormula('=IFERROR(SORT({A28:A31,B28:C31},IF(ISNUMBER(D28:D31),D28:D31,-999),FALSE),"")');
+  sh.getRange(12, hc, 20, 4).setFontColor('#888888');
+
   // --- charts (right side)
-  var cc = 7; // column G
-  var chart = function (type, ranges, row, title, opts) {
-    var b = sh.newChart().setChartType(type).setPosition(row, cc, 0, 0).setOption('title', title)
-      .setOption('width', 560).setOption('height', 300);
-    ranges.forEach(function (r) { b.addRange(r); });
-    Object.keys(opts || {}).forEach(function (k) { b.setOption(k, opts[k]); });
-    sh.insertChart(b.build());
-  };
-  chart(Charts.ChartType.BAR, [sh.getRange(12, 1, 5, 4)], 1, 'Policies by barrier and effect',
-    { isStacked: true, colors: ['#6A994E', '#F2A541', '#C0392B'], legend: { position: 'top' } });
-  chart(Charts.ChartType.COLUMN, [sh.getRange(19, 1, POL_STAGES.length + 1, 2)], 17, 'Policy pipeline (number of policies per stage)',
-    { colors: ['#1F4E78'], legend: { position: 'none' } });
-  chart(Charts.ChartType.COLUMN, [sh.getRange(27, 1, 5, 3)], 33, 'Need vs policy attention per barrier (0-100)',
-    { colors: ['#C0392B', '#2E86AB'], legend: { position: 'top' }, vAxis: { minValue: 0, maxValue: 100 } });
-  chart(Charts.ChartType.BAR, [sh.getRange(35, 1, 16, 3)], 49, 'Who is driving change (top 15)',
-    { isStacked: true, colors: ['#1F4E78', '#F2A541'], legend: { position: 'top' } });
-  chart(Charts.ChartType.LINE, [sh.getRange(54, 1, years.length + 1, 2)], 65, 'Policy activity logged per year',
-    { colors: ['#1F4E78'], legend: { position: 'none' } });
+  var cc = 7, asOf = asOfLabel_(ss); // column G
+  styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(12, hc, 5, 4)], row: 1, col: cc, series: 3, stacked: true,
+    title: 'Number of policies by barrier and effect, ' + asOf,
+    subtitle: 'Opens = makes entry or fair treatment easier · sorted by total · Source: Policies tab',
+    colors: [CHART_COLORS.teal, CHART_COLORS.amber, CHART_COLORS.brick] });
+  styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(19, 1, POL_STAGES.length + 1, 2)], row: 17, col: cc,
+    title: 'Number of policies by stage, ' + asOf,
+    subtitle: 'Stages in their natural order, from Idea to Evaluated · Source: Policies tab',
+    colors: [CHART_COLORS.navy] });
+  styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(27, hc, 5, 3)], row: 33, col: cc, series: 2,
+    title: 'Need vs policy attention by barrier (index 0–100), ' + asOf,
+    subtitle: 'Need = 100 minus average country score (' + dataYearsLabel_(ss) + ') · attention = % of opening policies · sorted by gap',
+    colors: [CHART_COLORS.amber, CHART_COLORS.teal] });
+  styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(35, 1, 16, 3)], row: 49, col: cc, series: 2, stacked: true,
+    title: 'Policies led and activities logged per organisation (count), ' + asOf,
+    subtitle: 'Top 15, sorted by total · Source: Policies and Policy Activity tabs',
+    colors: [CHART_COLORS.navy, CHART_COLORS.teal], height: 380 });
+  styledChart_(sh, { type: 'LINE', ranges: [sh.getRange(54, 1, years.length + 1, 2)], row: 68, col: cc,
+    title: 'Policy activities logged per year (count), ' + years[0] + '–' + years[years.length - 1],
+    subtitle: 'Years in calendar order · Source: Policy Activity tab',
+    colors: [CHART_COLORS.navy] });
 
   [210, 90, 90, 90, 120, 30].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   sh.setHiddenGridlines(true);
+}
+
+// ============================================================================
+// DISCRIMINATION (study tracker + analysis) and DATA LIBRARY
+// ============================================================================
+
+var DISCRIM_QUESTION = 'How much discrimination do African professionals face in each country - at the door (hiring) and at work - ' +
+  'and how strong is the evidence?';
+
+var DIS_HEAD = ['ID', 'Study / source', 'Authors / organisation', 'Published (year)', 'Data year(s)', 'Country',
+  'Method', 'Group studied', 'Stage', 'Metric', 'Value', 'Compared with', 'Sample size', 'Key finding (your summary)',
+  'Link', 'Checked on', 'Notes'];
+var DIS = { ID: 1, NAME: 2, AUTH: 3, PUB: 4, DATAYR: 5, COUNTRY: 6, METHOD: 7, GROUP: 8, STAGE: 9, METRIC: 10,
+  VALUE: 11, COMPARE: 12, SAMPLE: 13, FINDING: 14, LINK: 15, CHECKED: 16, NOTES: 17 };
+var DIS_METHODS = ['Field experiment (CV test)', 'Survey', 'Meta-analysis', 'Official statistics', 'Court / complaint data'];
+var DIS_GROUPS = ['Black / Sub-Saharan African origin', 'North African / MENA origin', 'African origin (all)',
+  'Migrants / minorities (general)', 'Other specific group'];
+var DIS_STAGES = ['Hiring', 'Pay', 'Promotion', 'Workplace treatment', 'Job search (overall)', 'Overall (all areas)', 'Housing'];
+var METRIC_CALLBACK = 'Callback ratio (majority / minority)';
+var METRIC_SURVEY = '% reporting discrimination';
+var DIS_METRICS = [METRIC_CALLBACK, METRIC_SURVEY, 'Pay gap (%)', 'Other'];
+var AFRICAN_REGEX = 'African|Black|MENA';
+
+// Starting list of real studies. Numbers are left empty on purpose: copy them from each study.
+// ID, study, authors, published, data years, country, method, group, stage, metric, link
+var DEFAULT_STUDIES = [
+  ['D01', 'Being Black in the EU (third survey on minorities and discrimination)', 'EU Agency for Fundamental Rights (FRA)', 2023, '2022',
+   'EU (13 countries)', 'Survey', 'Black / Sub-Saharan African origin', 'Overall (all areas)', METRIC_SURVEY, 'https://fra.europa.eu'],
+  ['D02', 'EU-MIDIS II - Second EU Minorities and Discrimination Survey', 'EU Agency for Fundamental Rights (FRA)', 2017, '2015-2016',
+   'EU (28 countries)', 'Survey', 'African origin (all)', 'Job search (overall)', METRIC_SURVEY, 'https://fra.europa.eu'],
+  ['D03', 'Do some countries discriminate more than others? Evidence from 97 field experiments', 'Quillian, Heath, Pager, Midtboen, Fleischmann, Hexel', 2019, '1990-2015',
+   'Multiple (incl. France, Germany, Netherlands, Belgium, Sweden)', 'Meta-analysis', 'Migrants / minorities (general)', 'Hiring', METRIC_CALLBACK, 'https://sociologicalscience.com'],
+  ['D04', 'Ethnic discrimination in hiring decisions: a meta-analysis of correspondence tests 1990-2015', 'Zschirnt & Ruedin', 2016, '1990-2015',
+   'Multiple (OECD countries)', 'Meta-analysis', 'Migrants / minorities (general)', 'Hiring', METRIC_CALLBACK, 'https://www.tandfonline.com'],
+  ['D05', 'GEMM cross-national field experiment on hiring discrimination', 'GEMM project (Lancee, Di Stasio and others)', 2019, '2016-2018',
+   'Multiple (Germany, Netherlands, Spain, Norway, UK)', 'Field experiment (CV test)', 'African origin (all)', 'Hiring', METRIC_CALLBACK, 'https://gemm2020.eu'],
+  ['D06', 'Taste or statistics? A correlational experiment of ethnic discrimination in hiring', 'Koopmans, Veit & Yemane (WZB)', 2019, '2014-2015',
+   'Germany', 'Field experiment (CV test)', 'Migrants / minorities (general)', 'Hiring', METRIC_CALLBACK, 'https://www.wzb.eu'],
+  ['D07', 'National Discrimination and Racism Monitor (NaDiRa)', 'DeZIM Institute', 2023, '2022',
+   'Germany', 'Survey', 'Black / Sub-Saharan African origin', 'Overall (all areas)', METRIC_SURVEY, 'https://www.rassismusmonitor.de'],
+  ['D08', 'Discrimination in the apprenticeship market (field experiment)', 'SVR research unit', 2014, '2013-2014',
+   'Germany', 'Field experiment (CV test)', 'Migrants / minorities (general)', 'Hiring', METRIC_CALLBACK, 'https://www.svr-migration.de'],
+  ['D09', 'Testing of hiring practices in large French companies', 'DARES (French Ministry of Labour) with ISM Corum', 2020, '2016-2021',
+   'France', 'Field experiment (CV test)', 'North African / MENA origin', 'Hiring', METRIC_CALLBACK, 'https://dares.travail-emploi.gouv.fr'],
+  ['D10', 'Barometer of perceived discrimination in employment', 'Defender of Rights (Defenseur des droits) and ILO', 2020, 'check',
+   'France', 'Survey', 'African origin (all)', 'Workplace treatment', METRIC_SURVEY, 'https://www.defenseurdesdroits.fr'],
+  ['D11', 'Op afkomst afgewezen (Rejected because of origin)', 'Netherlands Institute for Social Research (SCP)', 2010, '2009',
+   'Netherlands', 'Field experiment (CV test)', 'Migrants / minorities (general)', 'Hiring', METRIC_CALLBACK, 'https://www.scp.nl'],
+  ['D12', 'Hiring discrimination: an overview of (almost) all correspondence experiments since 2005', 'Baert (Ghent University)', 2018, '2005-2016',
+   'Multiple (incl. Belgium)', 'Meta-analysis', 'Migrants / minorities (general)', 'Hiring', METRIC_CALLBACK, 'https://www.iza.org'],
+  ['D13', 'Evidence of ethnic discrimination in the Swedish labor market using experimental data', 'Carlsson & Rooth', 2007, '2005-2006',
+   'Sweden', 'Field experiment (CV test)', 'North African / MENA origin', 'Hiring', METRIC_CALLBACK, 'https://www.iza.org'],
+  ['D14', 'Measuring discrimination facing ethnic minority job applicants: an Irish experiment', 'McGinnity & Lunn (ESRI)', 2011, '2008',
+   'Ireland', 'Field experiment (CV test)', 'Black / Sub-Saharan African origin', 'Hiring', METRIC_CALLBACK, 'https://www.esri.ie'],
+  ['D15', 'Equality body annual report - complaints on ethnic origin (add one row per country)', 'National equality body (see Organisations)', '', '',
+   '', 'Court / complaint data', 'African origin (all)', 'Overall (all areas)', 'Other', '']
+];
+
+function buildDiscrimination_(ss) {
+  var sh = freshSheet_(ss, SHEETS.DISCRIM);
+  var rows = DEFAULT_STUDIES.map(function (d) {
+    return [d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8], d[9], '', '', '', '', d[10], '',
+            'Fill Value, Compared with, Sample size and Key finding from the study'];
+  });
+  writeTable_(sh, DIS_HEAD, rows);
+  var n = rows.length + 80;
+  sh.getRange(2, 1, n, DIS_HEAD.length).setBackground(COLORS.input).setVerticalAlignment('top');
+  var list = function (col, values) {
+    sh.getRange(2, col, n, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(values, true).build());
+  };
+  list(DIS.METHOD, DIS_METHODS); list(DIS.GROUP, DIS_GROUPS); list(DIS.STAGE, DIS_STAGES); list(DIS.METRIC, DIS_METRICS);
+  sh.getRange(2, DIS.VALUE, n, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0)
+    .setAllowInvalid(false).setHelpText('A number: e.g. 1.5 for a callback ratio, 45 for 45%').build()).setNumberFormat('0.0#');
+  sh.getRange(2, DIS.CHECKED, n, 1).setNumberFormat('yyyy-mm-dd');
+  sh.getRange(2, DIS.FINDING, n, 1).setWrap(true);
+  [45, 330, 220, 80, 85, 190, 150, 190, 130, 170, 70, 150, 80, 320, 220, 90, 260].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  sh.setFrozenColumns(2);
+  sh.getRange(1, 1, n + 1, DIS_HEAD.length).createFilter();
+}
+
+/** Per-country summary, key findings and three charts. Rebuilt on every Refresh. */
+function buildDiscriminationAnalysis_(ss, n) {
+  var sh = freshSheet_(ss, SHEETS.DISCRIM_ANALYSIS);
+  var D = SHEETS.DISCRIM;
+  var dc = function (col) { return D + '!$' + colLetter_(col) + '$2:$' + colLetter_(col); };
+  var cty = dc(DIS.COUNTRY), met = dc(DIS.METRIC), grp = dc(DIS.GROUP), val = dc(DIS.VALUE),
+      pub = dc(DIS.PUB), meth = dc(DIS.METHOD), name = dc(DIS.NAME);
+  var data = ss.getSheetByName(SHEETS.DATA);
+  var countries = n ? data.getRange(DATA_FIRST_ROW, 1, n, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+
+  sh.getRange('A1').setValue('Discrimination Analysis').setFontSize(20).setFontWeight('bold').setFontColor(COLORS.title);
+  sh.getRange('A2').setValue('THE QUESTION: ' + DISCRIM_QUESTION).setFontStyle('italic');
+
+  // --- per-country table
+  var tHead = 12, tFirst = 13, tLast = tFirst + Math.max(n, 1) - 1;
+  section_(sh, tHead - 1, 'A. COUNTRY BY COUNTRY (from the Discrimination tab)');
+  var head = ['Country', 'Studies', 'Callback ratio - African-origin applicants', 'Callback ratio - all minorities',
+              '% reporting discrimination - African descent', 'Latest study (year)', 'Strongest evidence'];
+  sh.getRange(tHead, 1, 1, head.length).setValues([head]);
+  styleHeader_(sh.getRange(tHead, 1, 1, head.length));
+  var rows = [];
+  countries.forEach(function (c, i) {
+    var r = tFirst + i, A = '$A' + r;
+    var inC = 'REGEXMATCH(' + cty + ',"(?i)"&' + A + ')';
+    rows.push([c,
+      '=IF(' + A + '="","",COUNTIF(' + cty + ',"*"&' + A + '&"*"))',
+      '=IFERROR(ROUND(AVERAGE(FILTER(' + val + ',' + inC + ',' + met + '="' + METRIC_CALLBACK + '",REGEXMATCH(' + grp + ',"' + AFRICAN_REGEX + '"),ISNUMBER(' + val + '))),2),"")',
+      '=IFERROR(ROUND(AVERAGE(FILTER(' + val + ',' + inC + ',' + met + '="' + METRIC_CALLBACK + '",ISNUMBER(' + val + '))),2),"")',
+      '=IFERROR(ROUND(AVERAGE(FILTER(' + val + ',' + inC + ',' + met + '="' + METRIC_SURVEY + '",REGEXMATCH(' + grp + ',"' + AFRICAN_REGEX + '"),ISNUMBER(' + val + '))),1),"")',
+      '=IFERROR(MAX(FILTER(' + pub + ',' + inC + ',ISNUMBER(' + pub + '))),"")',
+      '=IF(' + B(r) + '=0,"No study yet",IF(COUNTIFS(' + cty + ',"*"&' + A + '&"*",' + meth + ',"Field experiment (CV test)")>0,"Field experiment",' +
+        'IF(COUNTIFS(' + cty + ',"*"&' + A + '&"*",' + meth + ',"Survey")>0,"Survey","Other sources")))'
+    ]);
+  });
+  function B(r) { return '$B' + r; }
+  if (rows.length) {
+    sh.getRange(tFirst, 1, rows.length, 1).setValues(rows.map(function (x) { return [x[0]]; })).setFontWeight('bold');
+    sh.getRange(tFirst, 2, rows.length, head.length - 1).setFormulas(rows.map(function (x) { return x.slice(1); }));
+    sh.getRange(tFirst, 3, rows.length, 2).setNumberFormat('0.00');
+    sh.getRange(tFirst, 5, rows.length, 1).setNumberFormat('0.0');
+    sh.getRange(tFirst, 6, rows.length, 1).setNumberFormat('0');
+  }
+  sh.getRange(tLast + 1, 1).setValue('Callback ratio = callbacks for the majority applicant / callbacks for the minority applicant with an identical CV. 1.0 = equal treatment; 1.5 = the majority applicant needs 2 applications for every 3 the minority applicant needs.')
+    .setFontStyle('italic').setFontColor('#666666');
+
+  // --- methods table
+  var mHead = tLast + 4;
+  section_(sh, mHead - 1, 'B. HOW STRONG IS THE EVIDENCE? (studies by method)');
+  sh.getRange(mHead, 1, 1, 2).setValues([['Method', 'Number of studies']]);
+  styleHeader_(sh.getRange(mHead, 1, 1, 2));
+  sh.getRange(mHead + 1, 1, DIS_METHODS.length, 1).setValues(DIS_METHODS.map(function (m) { return [m]; }));
+  sh.getRange(mHead + 1, 2, DIS_METHODS.length, 1).setFormulas(DIS_METHODS.map(function (m, k) {
+    return ['=COUNTIF(' + meth + ',$A' + (mHead + 1 + k) + ')'];
+  }));
+
+  // --- key findings
+  section_(sh, 4, 'KEY FINDINGS');
+  var cR = 'C' + tFirst + ':C' + tLast, eR = 'E' + tFirst + ':E' + tLast, bR = 'B' + tFirst + ':B' + tLast, aR = 'A' + tFirst + ':A' + tLast;
+  var findings = [
+    '="Studies tracked: "&COUNTA(' + name + ')&"   |   with a number filled in: "&COUNT(' + val + ')&"   |   field experiments: "&COUNTIF(' + meth + ',"Field experiment (CV test)")&"   |   surveys: "&COUNTIF(' + meth + ',"Survey")&"."',
+    '=IF(COUNT(' + cR + ')=0,"Highest hiring discrimination against African-origin applicants appears here once callback ratios are filled in.","Highest hiring discrimination against African-origin applicants: "&INDEX(' + aR + ',MATCH(MAX(' + cR + '),' + cR + ',0))&" (callback ratio "&TEXT(MAX(' + cR + '),"0.00")&"). Lowest: "&INDEX(' + aR + ',MATCH(MIN(' + cR + '),' + cR + ',0))&" ("&TEXT(MIN(' + cR + '),"0.00")&").")',
+    '=IF(COUNT(' + eR + ')=0,"Survey results (share of people of African descent reporting discrimination) appear here once filled in.","Highest share of people of African descent reporting discrimination: "&INDEX(' + aR + ',MATCH(MAX(' + eR + '),' + eR + ',0))&" ("&TEXT(MAX(' + eR + '),"0")&"%).")',
+    '=IFERROR("Evidence gap - no study yet for: "&TEXTJOIN(", ",TRUE,FILTER(' + aR + ',' + bR + '=0))&". Treat these countries\' Fairness score with extra care.","Every listed country has at least one study.")',
+    '="Next step: menu > Send discrimination results to Data - copies the callback ratios into indicator F3 (and survey shares into F6 if you added it from the Data Library)."'
+  ];
+  sh.getRange(5, 1, findings.length, 1).setFormulas(findings.map(function (x) { return [x]; }));
+
+  // --- sorted chart data + charts
+  var hc = 10, cc = 9; // chart data in column J.., charts from column I
+  sh.getRange(tHead - 2, hc + 6).setValue('Chart data (automatic, sorted)').setFontStyle('italic').setFontColor('#888888');
+  sh.getRange(tHead, hc + 6, 1, 2).setValues([['Country', 'Callback ratio']]);
+  sh.getRange(tFirst, hc + 6).setFormula('=IFERROR(SORT(FILTER({A' + tFirst + ':A' + tLast + ',C' + tFirst + ':C' + tLast + '},ISNUMBER(C' + tFirst + ':C' + tLast + ')),2,FALSE),"")');
+  sh.getRange(tHead, hc + 8, 1, 2).setValues([['Country', '% reporting']]);
+  sh.getRange(tFirst, hc + 8).setFormula('=IFERROR(SORT(FILTER({A' + tFirst + ':A' + tLast + ',E' + tFirst + ':E' + tLast + '},ISNUMBER(E' + tFirst + ':E' + tLast + ')),2,FALSE),"")');
+  sh.getRange(tHead, hc + 6, Math.max(n, 1) + 1, 4).setFontColor('#888888');
+  sh.getRange(tFirst, hc + 7, Math.max(n, 1), 1).setNumberFormat('0.00');
+  sh.getRange(tFirst, hc + 9, Math.max(n, 1), 1).setNumberFormat('0');
+
+  var yrs = studyYearsLabel_(ss);
+  if (n > 0) {
+    styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(tHead, hc + 6, n + 1, 2)], row: 1, col: cc + 8,
+      title: 'Hiring discrimination against African-origin applicants: callback ratio by country, ' + yrs,
+      subtitle: 'Majority callbacks / African-origin callbacks for identical CVs \u00b7 1.00 = equal treatment \u00b7 average of field experiments in the Discrimination tab',
+      colors: [CHART_COLORS.navy], format: '0.00' });
+    styledChart_(sh, { type: 'BAR', ranges: [sh.getRange(tHead, hc + 8, n + 1, 2)], row: 18, col: cc + 8,
+      title: 'People of African descent reporting discrimination (%), by country, ' + yrs,
+      subtitle: 'Average of surveys in the Discrimination tab (e.g. FRA "Being Black in the EU") \u00b7 sorted high to low',
+      colors: [CHART_COLORS.teal] });
+  }
+  styledChart_(sh, { type: 'COLUMN', ranges: [sh.getRange(mHead, 1, DIS_METHODS.length + 1, 2)], row: 35, col: cc + 8,
+    title: 'Number of discrimination studies by method (count), ' + asOfLabel_(ss),
+    subtitle: 'Field experiments measure behaviour directly; surveys measure experience \u00b7 Source: Discrimination tab',
+    colors: [CHART_COLORS.slate] });
+
+  [180, 70, 150, 140, 160, 100, 130].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  sh.setHiddenGridlines(true);
+}
+
+/** "studies published 2007-2023" from the Discrimination tab (rows with a number first). */
+function studyYearsLabel_(ss) {
+  var sh = ss.getSheetByName(SHEETS.DISCRIM);
+  if (!sh || sh.getLastRow() < 2) return 'study years: see Discrimination tab';
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, DIS.VALUE).getValues();
+  var pick = function (needValue) {
+    return rows.filter(function (r) { return Number(r[DIS.PUB - 1]) >= 1900 && (!needValue || typeof r[DIS.VALUE - 1] === 'number'); })
+      .map(function (r) { return Number(r[DIS.PUB - 1]); });
+  };
+  var ys = pick(true);
+  if (!ys.length) ys = pick(false);
+  if (!ys.length) return 'study years: see Discrimination tab';
+  var lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
+  return 'studies published ' + (lo === hi ? lo : lo + '\u2013' + hi);
+}
+
+/** Copies per-country results into Data: callback ratio -> F3, survey share -> F6 (if that indicator exists). */
+function sendDiscriminationToData() {
+  var ss = SpreadsheetApp.getActive();
+  ensureSetup_();
+  if (!ss.getSheetByName(SHEETS.DISCRIM)) { setupIndex(); }
+  rebuildFormulas();
+  SpreadsheetApp.flush(); // make sure the analysis formulas are calculated before reading them
+  var an = ss.getSheetByName(SHEETS.DISCRIM_ANALYSIS), data = ss.getSheetByName(SHEETS.DATA);
+  var map = dataColumnMap_(data), n = countryCount_(data);
+  if (!n) return 'No countries in the Data tab.';
+  var tbl = an.getRange(13, 1, n, 5).getValues();
+  var today = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  var targets = [{ code: 'F3', col: 2, label: 'callback ratio' }, { code: 'F6', col: 4, label: '% reporting discrimination' }];
+  var written = 0, kept = 0, msgs = [];
+  targets.forEach(function (t) {
+    if (!map[t.code]) return;
+    var rng = data.getRange(DATA_FIRST_ROW, map[t.code], n, 1);
+    var vals = rng.getValues(), notes = rng.getNotes();
+    for (var i = 0; i < n; i++) {
+      var v = tbl[i][t.col];
+      if (typeof v !== 'number') continue;
+      if (String(vals[i][0]) !== '' && String(notes[i][0]).indexOf('fetched') < 0) { kept++; continue; }
+      data.getRange(DATA_FIRST_ROW + i, map[t.code]).setValue(v)
+        .setNote('Discrimination tab, average ' + t.label + ' (fetched ' + today + ')');
+      written++;
+    }
+    msgs.push(t.code);
+  });
+  rebuildFormulas();
+  var m = written + ' values copied into ' + (msgs.join(' and ') || 'no indicator') + (kept ? ', ' + kept + ' manual values kept' : '') + '.';
+  log_('Discrimination', m);
+  ss.toast(m, APP_NAME, 6);
+  return m;
+}
+
+// ---------- DATA LIBRARY ----------
+
+var LIB_HEAD = ['Add?', 'Dataset', 'Type', 'Link or dataset code', 'Indicator code', 'Pillar', 'Direction', 'Indicator name',
+  'Unit', 'Filters A', 'Filters B (gap = A - B)', 'Why it matters', 'Status'];
+// Add?, dataset, type, link, code, pillar, direction, name, unit, filter A, filter B, why
+var DEFAULT_LIBRARY = [
+  ['Unemployment rate by education and country of birth', 'Eurostat', 'lfsa_urgaedcob', 'F4', 'Fairness', DIR_LOWER,
+   'Unemployment-rate gap: non-EU-born minus native-born, tertiary graduates', 'percentage points',
+   'sex=T&age=Y25-64&isced11=ED5-8&c_birth=NEU27_2020_FOR', 'sex=T&age=Y25-64&isced11=ED5-8&c_birth=NAT',
+   'Graduates born outside the EU who cannot find work at all - the sharpest sign of a closed door. Verify filter codes.'],
+  ['EU Blue Cards granted', 'Eurostat', 'migr_resbc1', 'A4', 'Access', DIR_HIGHER,
+   'EU Blue Cards granted (all nationalities, per year)', 'number', '', '',
+   'Shows how much a country actually uses the Blue Card. Needs filters (decision type, citizenship total) - added unticked.'],
+  ['First residence permits for work', 'Eurostat', 'migr_resfirst', 'A5', 'Access', DIR_HIGHER,
+   'First residence permits issued for remunerated activities (per year)', 'number', '', '',
+   'Real entry numbers for work migrants. Needs filters (reason = employment, citizenship) - added unticked.'],
+  ['MIPEX - Labour market mobility', 'Manual', 'https://www.mipex.eu', 'A6', 'Access', DIR_HIGHER,
+   'MIPEX labour market mobility score (0-100)', 'score 0-100', '', '',
+   'Independent policy index: how easily non-EU workers can access jobs, training and recognition.'],
+  ['MIPEX - Anti-discrimination', 'Manual', 'https://www.mipex.eu', 'F5', 'Fairness', DIR_HIGHER,
+   'MIPEX anti-discrimination score (0-100)', 'score 0-100', '', '',
+   'How strong anti-discrimination law, equality bodies and enforcement are.'],
+  ['MIPEX - Access to nationality', 'Manual', 'https://www.mipex.eu', 'S5', 'Settlement', DIR_HIGHER,
+   'MIPEX access to nationality score (0-100)', 'score 0-100', '', '',
+   'How open the path to citizenship is (years, tests, dual citizenship).'],
+  ['FRA - Being Black in the EU (country results)', 'Manual', 'https://fra.europa.eu', 'F6', 'Fairness', DIR_LOWER,
+   'People of African descent reporting discrimination (%)', '%', '', '',
+   'Experience-based measure. Fill the Discrimination tab, then use Send discrimination results to Data.'],
+  ['OECD Indicators of Talent Attractiveness', 'Manual', 'https://www.oecd.org/migration', 'A7', 'Access', DIR_HIGHER,
+   'OECD talent attractiveness score - highly qualified workers', 'score', '', '',
+   'OECD composite of opportunities, income, inclusiveness and visa policy for skilled workers.']
+];
+
+function buildLibrary_(ss) {
+  var sh = freshSheet_(ss, SHEETS.LIBRARY);
+  var rows = DEFAULT_LIBRARY.map(function (d) { return [false].concat(d).concat(['']); });
+  writeTable_(sh, LIB_HEAD, rows);
+  sh.getRange(2, 1, rows.length + 30, 1).insertCheckboxes();
+  sh.getRange(2, 2, rows.length + 30, LIB_HEAD.length - 2).setBackground(COLORS.input);
+  sh.getRange(2, 3, rows.length + 30, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Eurostat', 'CSV link', 'Manual'], true).build());
+  sh.getRange(2, 6, rows.length + 30, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(PILLARS, true).build());
+  sh.getRange(2, 7, rows.length + 30, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList([DIR_HIGHER, DIR_LOWER], true).build());
+  [50, 260, 80, 200, 80, 90, 110, 320, 100, 260, 260, 380, 200].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  sh.setFrozenColumns(2);
+}
+
+/** Adds every ticked Data Library row: creates the indicator (if new) and, for Eurostat/CSV, a Sources row. */
+function addLibraryItems() {
+  ensureSetup_();
+  var ss = SpreadsheetApp.getActive();
+  var lib = ss.getSheetByName(SHEETS.LIBRARY);
+  if (!lib) { buildLibrary_(ss); lib = ss.getSheetByName(SHEETS.LIBRARY); }
+  var last = lib.getLastRow();
+  if (last < 2) return 'The Data Library is empty.';
+  var rows = lib.getRange(2, 1, last - 1, LIB_HEAD.length).getValues();
+  var ind = ss.getSheetByName(SHEETS.INDICATORS), src = ss.getSheetByName(SHEETS.SOURCES);
+  var existing = getIndicators_().map(function (x) { return x.code.toLowerCase(); });
+  var today = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  var added = 0, sources = 0;
+  rows.forEach(function (r, i) {
+    if (r[0] !== true) return;
+    var code = String(r[4]).trim(), type = String(r[2]).trim(), status = [];
+    if (!code) { lib.getRange(i + 2, 13).setValue('No indicator code'); return; }
+    if (existing.indexOf(code.toLowerCase()) < 0) {
+      var row = ind.getLastRow() + 1;
+      ind.getRange(row, 1, 1, 8).setValues([[code, r[5], r[7], r[6] === DIR_LOWER ? DIR_LOWER : DIR_HIGHER, r[8],
+        type === 'Manual' ? 'Manual (from Data Library)' : 'Auto (Sources tab) or manual', r[1], type === 'Manual' ? r[3] : '']]).setWrap(true);
+      formatIndicatorRows_(ind, row, 1);
+      existing.push(code.toLowerCase()); added++; status.push('indicator ' + code + ' added');
+    } else status.push('indicator ' + code + ' already existed');
+    if (type === 'Eurostat' || type === 'CSV link') {
+      var srow = firstEmptyRow_(src);
+      var link = type === 'Eurostat' && !/^https?:/i.test(String(r[3])) ? dbLink_(String(r[3]).trim()) : r[3];
+      var enabled = String(r[9]).trim() !== '';
+      src.getRange(srow, 1, 1, SRC_HEAD.length).setValues([[code, type, link, r[9], r[10], 2018, '', '', '', enabled,
+        'From Data Library: ' + r[1] + (enabled ? '' : ' - add filters, then tick Enabled'), '']]);
+      formatSourceRows_(src, srow, 1);
+      src.getRange(srow, SRC.ENABLED).setValue(enabled);
+      sources++; status.push(enabled ? 'source added' : 'source added (unticked: needs filters)');
+    } else status.push('fill it by hand in Data');
+    lib.getRange(i + 2, 1).setValue(false);
+    lib.getRange(i + 2, 13).setValue(today + ': ' + status.join(', '));
+  });
+  rebuildFormulas();
+  var m = added + ' indicator(s) and ' + sources + ' source(s) added. New indicators are now part of the scores; fetch or fill them.';
+  log_('Data Library', m);
+  ss.toast(m, APP_NAME, 6);
+  return m;
 }
 
 // ============================================================================
@@ -2473,6 +2857,70 @@ function readBackup_() {
   var source = sh.getRange(3, 1, n, 1).getValues().map(function (r) { return String(r[0]).substr(1); }).join('');
   if (!validateCode_(source).ok) return null;
   return { version: String(head[0]), date: String(head[1]), source: source };
+}
+
+// ============================================================================
+// CHART STANDARDS (one style for every chart)
+// ============================================================================
+// Rules: specific title with metric, unit and exact year(s); source and method in the subtitle;
+// data labels on every bar; legend hidden for one series, on top for several; axis starts at 0
+// and fits the data; no gridlines (labels carry the values); categories sorted high to low
+// unless they follow a natural order; calm colour-blind-friendly palette, accents only for takeaways.
+
+var CHART_COLORS = {
+  navy: '#1F4E78', teal: '#2A9D8F', slate: '#64748B', amber: '#E9A23B', brick: '#B5523B', sage: '#5B8C5A'
+};
+
+/**
+ * o = { type: 'BAR'|'COLUMN'|'LINE', ranges: [Range], row, col, title, subtitle,
+ *       series: number of data series, colors: [..], stacked: bool, width, height, format }
+ */
+function styledChart_(sh, o) {
+  var b = sh.newChart().setChartType(Charts.ChartType[o.type]).setPosition(o.row, o.col, 0, 0);
+  o.ranges.forEach(function (r) { b.addRange(r); });
+  var n = o.series || 1, colors = o.colors || [CHART_COLORS.navy];
+  var series = {};
+  for (var i = 0; i < n; i++) {
+    var s = { color: colors[i % colors.length], dataLabel: 'value' };
+    if (o.type !== 'LINE') s.dataLabelPlacement = o.stacked ? 'center' : 'outsideEnd';
+    s.dataLabelTextStyle = { fontSize: 10, color: o.stacked ? '#FFFFFF' : '#333333' };
+    series[i] = s;
+  }
+  var valueAxis = { minValue: 0, viewWindow: { min: 0 }, format: o.format || '0',
+    gridlines: { count: 0, color: '#FFFFFF' }, minorGridlines: { count: 0 },
+    baselineColor: '#9CA3AF', textStyle: { color: '#6B7280', fontSize: 10 } };
+  var catAxis = { textStyle: { color: '#1F2937', fontSize: 10 }, gridlines: { color: '#FFFFFF' } };
+  b.setOption('title', o.title)
+    .setOption('titleTextStyle', { color: '#111827', fontSize: 13, bold: true })
+    .setOption('subtitle', o.subtitle || '')
+    .setOption('subtitleTextStyle', { color: '#6B7280', fontSize: 10, italic: false })
+    .setOption('legend', n > 1 ? { position: 'top', alignment: 'start', textStyle: { fontSize: 10, color: '#374151' } } : { position: 'none' })
+    .setOption('series', series)
+    .setOption('colors', colors.slice(0, Math.max(n, 1)))
+    .setOption('isStacked', !!o.stacked)
+    .setOption('backgroundColor', '#FFFFFF')
+    .setOption('useFirstColumnAsDomain', true)
+    .setOption('width', o.width || 620).setOption('height', o.height || 320)
+    .setOption(o.type === 'BAR' ? 'hAxis' : 'vAxis', valueAxis)
+    .setOption(o.type === 'BAR' ? 'vAxis' : 'hAxis', catAxis);
+  if (o.type === 'LINE') b.setOption('pointSize', 6).setOption('lineWidth', 2);
+  sh.insertChart(b.build());
+}
+
+/** "data 2021-2024" from the Data year column of the Evidence tab (exact years, never "last year"). */
+function dataYearsLabel_(ss) {
+  var ev = ss.getSheetByName(SHEETS.EVIDENCE);
+  if (!ev || ev.getLastRow() < 2) return 'data years: see Evidence tab';
+  var ys = ev.getRange(2, 4, ev.getLastRow() - 1, 1).getValues()
+    .map(function (r) { var m = String(r[0]).match(/(19|20)\d\d/); return m ? Number(m[0]) : null; })
+    .filter(function (y) { return y; });
+  if (!ys.length) return 'data years: see Evidence tab';
+  var lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
+  return lo === hi ? 'data ' + lo : 'data ' + lo + '\u2013' + hi;
+}
+
+function asOfLabel_(ss) {
+  return 'as of ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'd MMM yyyy');
 }
 
 // ============================================================================
