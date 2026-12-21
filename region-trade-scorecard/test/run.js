@@ -24,7 +24,7 @@ function section(t) { console.log('\n== ' + t); }
 function load(env, code, isNew) {
   const ctx = vm.createContext(Object.assign({}, env.globals));
   const expose = isNew
-    ? '\nthis.__T = { REGIONS, APP, L, CRITERIA, VA_CRITERIA, HS2, TAB_HELP, NEED_LABELS, DEFAULT_INDICATORS, BASE_ABBREVIATIONS };'
+    ? '\nthis.__T = { REGIONS, APP, L, CRITERIA, VA_CRITERIA, HS2, TAB_HELP, NEED_LABELS, DEFAULT_INDICATORS, BASE_ABBREVIATIONS, ECO_INDICATORS };'
     : '\nthis.__T = { APP, L, CRITERIA };';
   vm.runInContext(code + expose, ctx, { filename: isNew ? 'Code.gs' : 'old-Code.gs' });
   return ctx;
@@ -101,8 +101,53 @@ function fakeNetwork(env, mode) {
         value: ind === 'SP.POP.TOTL' ? 1e5 + hash(iso) % 9e7 : (hash(iso + ind) % 900) / 10 + 0.5, date: String(2019 + hash(iso) % 5) })));
       return { code: 200, body: JSON.stringify([{ page: 1 }, rows]) };
     }
+    if (url.indexOf('www.imf.org/external/datamapper') >= 0) {
+      if (mode === 'imfdown') return { code: 503, body: 'Service unavailable' };
+      const code = url.split('/api/v1/')[1].split('?')[0];
+      if (code === 'indicators') {
+        return { code: 200, body: JSON.stringify({ indicators: { NGDP_RPCH: { label: 'Real GDP growth', source: 'World Economic Outlook (October 2026)' } } }) };
+      }
+      const vals = {};
+      // IMF codes: Kosovo is UVK; aggregates such as EURO must be ignored; 2027 is a forecast that must not be used.
+      WORLD.map(w => w[0]).concat(['EURO']).forEach(iso => {
+        if (hash(iso + code) % 13 === 0) return;
+        const k = iso === 'XKX' ? 'UVK' : iso, v = {};
+        [2023, 2024, 2025].forEach(y => { v[y] = (hash(iso + code + y) % 2000) / 10 - (/BCA|GGXCNL|RPCH/.test(code) ? 60 : 0); });
+        v[2027] = 9999;
+        vals[k] = v;
+      });
+      return { code: 200, body: JSON.stringify({ values: { [code]: vals } }) };
+    }
+    if (url.indexOf('hdr.undp.org') >= 0) {
+      const lines = ['iso3,country,hdicode,region,hdi_rank_2023,hdi_2021,hdi_2022,hdi_2023,hdi_f_2023'];
+      WORLD.forEach(([iso, name]) => {
+        if (hash(iso + 'hdi') % 9 === 0) return;
+        const v = 0.4 + (hash(iso) % 550) / 1000;
+        lines.push(`${iso},"${name}",High,X,1,${v - 0.01},${v},${hash(iso) % 5 === 0 ? '' : v + 0.002},0.5`);
+      });
+      lines.push('ZZK.WORLD,World,,,,0.74,0.75,0.756,');
+      return { code: 200, body: lines.join('\n') };
+    }
     if (url.indexOf('rplumber.ilo.org') >= 0) {
       const id = url.split('id=')[1].split('&')[0];
+      const ecoIlo = { UNE_2EAP_SEX_AGE_RT_A: 'AGE_YTHADULT_YGE15', EMP_2WAP_SEX_AGE_RT_A: 'AGE_YTHADULT_YGE15', EAP_2WAP_SEX_AGE_RT_A: 'AGE_YTHADULT_YGE15',
+        EAR_EMTA_SEX_CUR_NB_A: 'CUR_TYPE_USD', EAR_INEE_CUR_NB_A: 'CUR_TYPE_USD', GDP_205U_NOC_NB_A: '' };
+      if (id in ecoIlo) {
+        const cls = ecoIlo[id], sexed = /_SEX_/.test(id);
+        const head = ['ref_area', 'source', 'indicator'].concat(sexed ? ['sex'] : []).concat(cls ? ['classif1'] : []).concat(['time', 'obs_value']);
+        const lines = [head.join(',')];
+        WORLD.forEach(([iso]) => {
+          if (hash(iso + id) % 5 === 0) return;
+          const area = iso === 'XKX' ? 'KOS' : iso; // the ILO's code for Kosovo
+          [2022, 2024, 2029].forEach(y => {
+            const v = y === 2029 ? 8888 : (hash(iso + id + y) % 4000) / 10 + 1;
+            const row = [area, 'XA:1', id.replace(/_A$/, '')].concat(sexed ? ['SEX_T'] : []).concat(cls ? [cls] : []).concat([y, v]);
+            lines.push(row.join(','));
+            if (cls) lines.push([area, 'XA:1', id.replace(/_A$/, '')].concat(sexed ? ['SEX_T'] : []).concat(['CUR_TYPE_LCU']).concat([y, v * 100]).join(','));
+          });
+        });
+        return { code: 200, body: lines.join('\n') };
+      }
       const sexed = id !== 'LAI_INDE_NOC_RT_A';
       const lines = [sexed ? 'ref_area,source,indicator,sex,classif1,time,obs_value,obs_status,note_indicator,note_source'
         : 'ref_area,source,indicator,time,obs_value,note_indicator,note_source'];
@@ -186,8 +231,8 @@ function checkTexts(env, label, regionName) {
   const texts = allTexts(env);
   // Governance_Data covers every country in the world on purpose, so its country and region names are left out
   // of the "no Africa wording" check (they are data, not wording).
-  const wording = allTexts(env, ['Governance_Data', 'Governance', 'Governance_Compare', 'Quality_Safety_Data', 'Quality_Safety'])
-      .concat(env.state.texts.filter(x => ['Governance', 'Governance_Compare', 'Quality_Safety'].indexOf(x.sheet) >= 0 &&
+  const wording = allTexts(env, ['Governance_Data', 'Governance', 'Governance_Compare', 'Quality_Safety_Data', 'Quality_Safety', 'Economy_Data', 'Economy'])
+      .concat(env.state.texts.filter(x => ['Governance', 'Governance_Compare', 'Quality_Safety', 'Economy'].indexOf(x.sheet) >= 0 &&
         !/Sub-Saharan Africa|Middle East & North Africa|Nigeria/.test(x.t)).map(x => x.t));
   const emoji = texts.filter(t => /\p{Extended_Pictographic}/u.test(t.replace(/[→−–—·×÷≥≤…Σ½]/g, '')));
   emoji.slice(0, 5).forEach(t => console.log('   emoji: ' + t.slice(0, 100)));
@@ -220,7 +265,9 @@ function checkAbbreviations(env, T, R, label) {
     'GL', 'EDIT', 'LBMA', 'CE', 'ETS', 'FSC', 'PEFC', 'R&D', 'TCA', 'SAA', 'SAAs', 'DCFTA', 'DCFTAs', 'CEFTA', 'EFTA', 'EEA', 'CIS',
     'EAEU', 'CBAM', 'UNMIK', 'PDO', 'REACH', 'UK', 'CH', 'TR', 'UA', 'MD', 'CU', 'FTAs', 'CSV', 'WWW', 'OECD', 'XLSX', 'EDT', 'AM', 'PM',
     'DEU', 'BTC', 'FOR', 'IN', 'OF', 'BE', 'MAY', 'AS', 'AT', 'BY', 'IF', 'AN', 'IMPORTANT', 'REF', 'WHERE', 'RELATIVE',
-    'NOTHING', 'INSIDE', 'TEST', 'BAD', 'ATLANTIS', 'ILOSTAT', 'LOWER', 'WGI', 'SAMPLE'].concat(Object.keys(T.REGIONS));
+    'NOTHING', 'INSIDE', 'TEST', 'BAD', 'ATLANTIS', 'ILOSTAT', 'LOWER', 'WGI', 'SAMPLE',
+    // IMF series codes named in the Economy_Data column notes (codes, not abbreviations).
+    'NGDPD', 'NGDPDPC', 'PCPIPCH'].concat(Object.keys(T.REGIONS));
   plain.forEach(p => known.add(p));
   const unknown = {};
   env.state.texts.forEach(({ t }) => {
@@ -336,7 +383,7 @@ function checkCharts(env, label) {
     if (typeof o.title !== 'string' || !o.title) fail('no title');
     else {
       if (!/\b(19|20)\d{2}\b|sample year/.test(o.title)) fail('title has no calendar year');
-      if (!/USD|%|0–100|number|share|per million|per 100,000|per 10,000|median = 100/.test(o.title)) fail('title has no unit');
+      if (!/USD|%|0–100|0–1\b|years|months|number|share|per million|per 100,000|per 10,000|median = 100/.test(o.title)) fail('title has no unit');
       if (/chosen above|\(live\)|last year|\{|\}/.test(o.title)) fail('title contains template text');
       if (o.title.length > 95) fail(`title too long (${o.title.length})`);
     }
@@ -363,9 +410,13 @@ function checkCharts(env, label) {
       series.forEach(col => { if (typeof col[0] === 'string' && /USD|\(%\)|percent/i.test(col[0])) fail(`series name repeats a unit: ${col[0]}`); });
       // 4. Axes: zero baseline, headroom, no gridlines.
       const ax = spec.type === 'BAR' ? o.hAxis : o.vAxis;
-      if (!ax || !ax.viewWindow || ax.viewWindow.min !== 0) fail('value axis does not start at zero');
       const vals = [];
       series.forEach(col => col.slice(1).forEach(v => { if (typeof v === 'number') vals.push(v); }));
+      const dmin = vals.length ? Math.min.apply(null, vals) : 0;
+      // Zero baseline: the axis starts at zero, or, when some values are below zero, leaves room for them below zero.
+      if (!ax || !ax.viewWindow) fail('value axis has no view window');
+      else if (dmin < 0) { if (!(ax.viewWindow.min <= dmin * 1.15)) fail(`axis min ${ax.viewWindow.min} leaves no room for ${dmin}`); }
+      else if (ax.viewWindow.min !== 0) fail('value axis does not start at zero');
       const dmax = vals.length ? Math.max.apply(null, vals) : 0;
       if (dmax > 0) {
         if (!(ax.viewWindow.max >= dmax * 1.15)) fail(`axis max ${ax.viewWindow.max} is not 15% above the largest value ${dmax}`);
@@ -376,7 +427,7 @@ function checkCharts(env, label) {
       // 5. Sorting: largest first, except natural orders (score bands, indicator profiles and comparisons).
       const natural = /score band|vs median|compared|governance indicators|Points per criterion|Weight of each|enablers vs/.test(o.title);
       // Lower-is-better rankings (work injuries) list the best, lowest value first.
-      const lowerBetter = /injuries/i.test(o.title) && !/vs medians/.test(o.title);
+      const lowerBetter = (/injuries|lowest first/i.test(o.title)) && !/vs medians/.test(o.title);
       if (!natural && cats.length > 1) {
         const tot = cats.map((c, i) => series.reduce((a, col) => a + (typeof col[i + 1] === 'number' ? col[i + 1] : 0), 0));
         const firstOnly = cats.map((c, i) => (typeof series[0][i + 1] === 'number' ? series[0][i + 1] : 0));
@@ -906,6 +957,118 @@ function qualityFlows() {
   check(String(env.sheet('Paste_Data').getRange(P + 1, 2).getValue()) === 'DEU', 'Update keeps what was pasted on Paste_Data');
 }
 
+function economyFlows() {
+  section('ECONOMY — explanations, sample data, every indicator, downloads (IMF, World Bank, ILO, UNDP), missing data');
+  const env = createEnv();
+  const g = load(env, CODE, true);
+  const T = g.__T, L = T.L;
+  const IND = T.ECO_INDICATORS;
+  check(IND.length >= 30, `${IND.length} economic indicators`);
+  check(IND.every(i => i.what && i.read && i.example && i.watch && [1, 0, -1].indexOf(i.dir) >= 0), 'every indicator has what it measures, how to read it, an example, a caveat and a direction');
+  check(new Set(IND.map(i => i.label)).size === IND.length, 'indicator labels are unique (the picker finds each one)');
+  const eT = g.top_('economy');
+  const pageText = () => { const sh = env.sheet('Economy'); return sh.getRange(1, 1, sh.getLastRow(), 2).getValues().map(r => r.join(' ')).join('\n'); };
+  // Before any data: the explanation is still shown, and the situation says what to do.
+  g.buildWorkbook();
+  drain(env, g);
+  const ec = env.sheet('Economy');
+  g.drawEconomy_();
+  let txt = pageText();
+  check(/What this number means: Real GDP growth/.test(txt) && /What it measures: how much more/.test(txt), 'with no data, the explanation of the chosen indicator is shown');
+  check(/No economic data is loaded yet/.test(txt) && /2h/.test(txt), 'with no data, the situation line says how to load it');
+  check(ec.getCharts().length === 0, 'no empty charts are drawn before data is loaded');
+  // Sample data.
+  g.quickStart();
+  drain(env, g);
+  check(ec.getCharts().length === 2, `Economy has 2 charts with sample data (${ec.getCharts().length})`);
+  txt = pageText();
+  check(/SAMPLE data: these are synthetic numbers/.test(txt), 'the situation warns about SAMPLE data');
+  check(/^SAMPLE data: synthetic numbers for testing/m.test(txt), 'the facts warn not to post SAMPLE numbers');
+  check(/3\. Profile of /.test(txt), 'the country profile is drawn');
+  const pick = (label, country, scope) => {
+    ec.getRange(eT, 2, 3, 1).setValues([[label], [country], [scope]]);
+    g.onEdit({ range: ec.getRange(eT, 2), source: env.ss });
+    return pageText();
+  };
+  // Every indicator draws, with its own explanation and charts that follow the chart rules.
+  let missingExpl = 0, chartsBad = 0;
+  IND.forEach(i => {
+    const t = pick(i.label, 'Germany', 'Europe');
+    if (t.indexOf(`What this number means: ${i.name}`) < 0 || t.indexOf(`Which way is better: `) < 0) missingExpl++;
+    if (ec.getCharts().length !== 2 && i.sample) chartsBad++;
+  });
+  check(missingExpl === 0, `every indicator shows its own explanation (${missingExpl} missing)`);
+  check(chartsBad === 0, `every indicator with data draws 2 charts (${chartsBad} without)`);
+  // Values below zero: the axis leaves room on the left.
+  pick(IND.find(i => i.key === 'balance').label, 'Germany', 'World (all countries)');
+  const bal = ec.getCharts()[0].__spec.options;
+  check(bal.hAxis.viewWindow.min < 0, `budget balance (deficits below zero): the axis starts below zero (${bal.hAxis.viewWindow.min})`);
+  checkCharts(env, 'ECONOMY with negative values');
+  // Lower is better: best (lowest) first.
+  txt = pick(IND.find(i => i.key === 'unemp').label, 'Poland', 'Europe');
+  const rk = ec.getCharts()[0].__spec.ranges[0];
+  const vals = [];
+  for (let r = rk.r + 1; r < rk.r + rk.nr; r++) vals.push(ec.__sh.cells.get(`${r},${rk.c + 1}`));
+  check(vals.every((v, i) => i === 0 || vals[i - 1] <= v), 'unemployment (lower is better) ranks the lowest first');
+  check(/\(lowest first\)/.test(ec.getCharts()[0].__spec.options.title), 'the title says lowest first');
+  check(/Which way is better: Lower is better\./.test(txt), 'the explanation says lower is better');
+  txt = pick(IND.find(i => i.key === 'inflation').label, 'Poland', 'Europe');
+  check(/Neither higher nor lower is simply better/.test(txt) && /no "better" direction/.test(txt), 'inflation explains that neither direction is simply better');
+  check(/Example: if inflation is 5%, the general price level is about 5% higher/.test(txt), 'the inflation example is shown');
+  checkCharts(env, 'ECONOMY sample data');
+
+  // Real downloads.
+  fakeNetwork(env, 'firewall');
+  g.fetchEconomyData();
+  drain(env, g);
+  const rows = values(env, 'Economy_Data', L.ecoFirst, IND.length * 2 + 4);
+  const col = key => 3 + 2 * IND.findIndex(i => i.key === key);
+  check(rows.length > 90, `Economy_Data covers every country in the World Bank list (${rows.length})`);
+  check(rows.every(r => r[0] !== 'WLD' && r[0] !== 'EUU' && r[0] !== 'EURO'), 'aggregates are not countries');
+  check(!rows.some(r => r.some(v => v === 'sample')), 'real downloads replace every SAMPLE value');
+  check(!rows.some(r => r.some(v => v === 9999 || v === 8888)), 'IMF and ILO forecast years are never used');
+  check(rows.filter(r => typeof r[col('growth')] === 'number').every(r => Number(r[col('growth') + 1]) <= new Date().getFullYear() - 1), 'IMF values are for last year or earlier');
+  const xkx = rows.find(r => r[0] === 'XKX');
+  check(xkx && typeof xkx[col('gdp')] === 'number', 'Kosovo gets IMF data although the IMF calls it UVK');
+  check(xkx && typeof xkx[col('unemp')] === 'number', 'Kosovo gets ILO data although the ILO calls it KOS');
+  check(rows.filter(r => typeof r[col('hdi')] === 'number').length > 60, 'the UNDP Human Development Index is loaded');
+  check(rows.filter(r => typeof r[col('wage')] === 'number').every(r => r[col('wage')] < 5000), 'wages come from the US-dollar rows, not local currency');
+  check(rows.filter(r => typeof r[col('gnipc')] === 'number').length > 60, 'World Bank indicators load through the firewall fallback');
+  const tb = rows.find(r => typeof r[col('exports')] === 'number' && typeof r[col('imports')] === 'number' && r[col('exports') + 1] === r[col('imports') + 1]);
+  check(tb && Math.abs(tb[col('tradebal')] - Math.round((tb[col('exports')] - tb[col('imports')]) * 10) / 10) < 1e-9, 'trade balance = exports minus imports for the same year');
+  const st = String(env.sheet('Settings').getRange(env.state.named.P_ECO_STATUS.r, 2).getValue());
+  check(/^Economic data \(fetched/.test(st) && /IMF \d+ countries/.test(st) && !/Failed/.test(st), 'the status counts countries per source: ' + st);
+  txt = pick(IND.find(i => i.key === 'growth').label, 'Germany', 'Europe');
+  check(!/SAMPLE data: synthetic|SAMPLE data: these are synthetic/.test(txt), 'no SAMPLE warning once real data is loaded');
+  check(/IMF figures for 2025 are partly IMF estimates/.test(txt), 'recent IMF years are flagged as possible estimates');
+  check(/International Monetary Fund \(IMF\), World Economic Outlook \(October 2026\)/.test(txt), 'the source line names the IMF edition');
+  check(/Source: IMF World Economic Outlook/.test(String(ec.getCharts()[0].__spec.options.subtitle)), 'the chart subtitle names the IMF');
+  // A country with no value.
+  const none = rows.find(r => r[col('lending')] === '' && /Europe/.test(String(r[2])));
+  txt = pick(IND.find(i => i.key === 'lending').label, none[1], 'Europe');
+  check(new RegExp(`${none[1].replace(/[()]/g, '.')} has no value for this indicator`).test(txt) && /It is not a zero/.test(txt), `a country with no value is explained (${none[1]})`);
+  txt = pick(IND.find(i => i.key === 'gdp').label, 'Germany', 'Europe');
+  txt = pick(IND.find(i => i.key === 'gnipc').label, 'Germany', 'Europe');
+  check(/Data years differ by country \(\d{4} to \d{4}\)/.test(txt), 'mixed data years are explained (World Bank values from different years)');
+  pick(IND.find(i => i.key === 'lending').label, none[1], 'Europe');
+  const reading = ec.getRange(1, 7, ec.getLastRow(), 1).getValues().map(r => String(r[0]));
+  check(reading.some(t => t === 'no value for this country') && reading.some(t => /median: (better|weaker)|neither better nor worse/.test(t)),
+    'the profile reads each value against the median and says "no value for this country" where one is missing');
+  checkCharts(env, 'ECONOMY after downloads');
+  // A source that fails is named in the status and flagged on Health_Check.
+  fakeNetwork(env, 'imfdown');
+  g.fetchEconomyData();
+  drain(env, g);
+  const st2 = String(env.sheet('Settings').getRange(env.state.named.P_ECO_STATUS.r, 2).getValue());
+  check(/Failed: IMF/.test(st2), 'a failed IMF download is named in the status: ' + st2.slice(0, 160));
+  const kept = values(env, 'Economy_Data', L.ecoFirst, IND.length * 2 + 4);
+  check(kept.filter(r => typeof r[col('growth')] === 'number').length > 60, 'IMF values already loaded are kept when the IMF download fails');
+  fakeNetwork(env);
+  g.fetchEconomyData();
+  drain(env, g);
+  check(!/Failed/.test(String(env.sheet('Settings').getRange(env.state.named.P_ECO_STATUS.r, 2).getValue())), 'a later successful download clears the failure');
+}
+
 function timingFlows() {
   section('TIMING — no single run near Google\'s 6-minute limit (simulated cost per Apps Script call)');
   const LIMIT = 6 * 60 * 1000, SAFE = 5 * 60 * 1000;
@@ -944,6 +1107,7 @@ function timingFlows() {
   edit('Governance picker', 'Governance', g.top_('governance') + 1, 'Poland');
   edit('Governance_Compare picker', 'Governance_Compare', g.top_('govCompare'), undefined);
   edit('Quality_Safety picker', 'Quality_Safety', g.top_('quality') + 1, 'Poland');
+  edit('Economy picker', 'Economy', g.top_('economy') + 1, 'Poland');
   edit('Country_View picker (4 charts)', 'Country_View', g.top_('country'), 'France');
   edit('Top_Gaps filter', 'Top_Gaps', g.top_('top'), 'Germany');
   edit('Explain_Score picker', 'Explain_Score', g.top_('explain'), 'France');
@@ -961,6 +1125,8 @@ function timingFlows() {
   check(values(env, 'Raw_Trade', T.L.rawFirst, 6).length === rawN, 'Update kept every Raw_Trade row in place');
   check(!env.sheet('_Update_Backup'), 'the hidden backup tab is removed after the update');
   run('Compute', () => g.computeScorecard());
+  fakeNetwork(env, 'firewall');
+  run('Economic indicators download (2h, World Bank firewall fallback)', () => g.fetchEconomyData());
   env.state.promptAnswer = 'AFRICA';
   run('Switch region', () => g.switchRegion());
   check(env.state.props.REGION === 'AFRICA' && values(env, 'Countries', T.L.ctryFirst, 10).length === 54, 'Switch region finished (54 countries)');
@@ -991,6 +1157,7 @@ europeFlows(t0);
 switchFlow();
 africaFlows();
 qualityFlows();
+economyFlows();
 timingFlows();
 
 section('Apps Script members used (all on the whitelist of real methods)');

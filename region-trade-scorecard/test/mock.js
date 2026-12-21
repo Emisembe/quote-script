@@ -18,14 +18,15 @@ const REAL = {
   Sheet: ['getRange', 'getMaxRows', 'getMaxColumns', 'getLastRow', 'getLastColumn', 'insertRowsAfter', 'setColumnWidth',
     'setRowHeight', 'setRowHeights', 'setFrozenRows', 'setFrozenColumns', 'setHiddenGridlines', 'setTabColor', 'getCharts',
     'removeChart', 'insertChart', 'updateChart', 'newChart', 'clear', 'clearConditionalFormatRules', 'setConditionalFormatRules',
-    'getRowGroup', 'setRowGroupControlPosition', 'activate', 'getName', 'insertRowsBefore', 'deleteRows', 'hideSheet'],
+    'getRowGroup', 'setRowGroupControlPosition', 'insertColumnsAfter', 'getRangeList', 'activate', 'getName', 'insertRowsBefore', 'deleteRows', 'hideSheet'],
   Range: ['setValue', 'setValues', 'getValue', 'getValues', 'getDisplayValues', 'setFormula', 'setFormulas', 'setNote', 'setNotes',
     'clearNote', 'setBackground', 'setFontWeight', 'setFontColor', 'setFontSize', 'setFontStyle', 'setWrap', 'setWrapStrategy',
     'setHorizontalAlignment', 'setVerticalAlignment', 'setNumberFormat', 'merge', 'breakApart', 'clear', 'clearContent',
     'clearDataValidations', 'setDataValidation', 'insertCheckboxes', 'setBorder', 'setRichTextValue', 'shiftRowGroupDepth',
     'getA1Notation', 'activate', 'getRow', 'getColumn', 'getNumRows', 'getNumColumns', 'getSheet',
-    'setRichTextValues', 'setBackgrounds', 'mergeAcross'],
+    'setRichTextValues', 'setBackgrounds', 'mergeAcross', 'setNumberFormats'],
   RowGroup: ['remove'],
+  RangeList: ['setFontWeight', 'setFontSize', 'setFontColor', 'setFontStyle', 'getRanges'],
   Ui: ['createMenu', 'alert', 'prompt', 'ButtonSet', 'Button'],
   Menu: ['addItem', 'addSeparator', 'addToUi'],
   PromptResponse: ['getResponseText', 'getSelectedButton'],
@@ -173,6 +174,10 @@ function createEnv(opts) {
         return self();
       };
       R.mergeAcross = () => self();
+      R.setNumberFormats = f => {
+        if (f.length !== nr || f.some(row => row.length !== nc)) throw new Error(`setNumberFormats size mismatch on ${name}`);
+        return self();
+      };
       R.getA1Notation = () => (nr === 1 && nc === 1 ? colLetter(c) + r : `${colLetter(c)}${r}:${colLetter(c + nc - 1)}${r + nr - 1}`);
       R.getRow = () => r; R.getColumn = () => c; R.getNumRows = () => nr; R.getNumColumns = () => nc;
       R.getSheet = () => proxy_sheet;
@@ -206,6 +211,12 @@ function createEnv(opts) {
     };
     api.hideSheet = () => { sh.hidden = true; return proxy_sheet; };
     api.insertRowsAfter = (after, n) => { if (after !== sh.maxRows) throw new Error('insertRowsAfter only at the end in the mock'); sh.maxRows += n; return proxy_sheet; };
+    api.insertColumnsAfter = (after, n) => { if (after !== sh.maxCols) throw new Error('insertColumnsAfter only at the end in the mock'); sh.maxCols += n; return proxy_sheet; };
+    api.getRangeList = a1s => {
+      const ranges = a1s.map(a => { const m = /^([A-Z]+)(\d+)$/.exec(a); if (!m) throw new Error('getRangeList: only single cells in the mock: ' + a); let c = 0; for (const ch of m[1]) c = c * 26 + ch.charCodeAt(0) - 64; return api.getRange(Number(m[2]), c); });
+      const RL = {}; ['setFontWeight', 'setFontSize', 'setFontColor', 'setFontStyle'].forEach(k => { RL[k] = () => proxyRL; }); RL.getRanges = () => ranges;
+      const proxyRL = strict('RangeList', RL); return proxyRL;
+    };
     ['setColumnWidth', 'setRowHeight', 'setRowHeights', 'setFrozenColumns', 'setHiddenGridlines', 'setTabColor',
       'clearConditionalFormatRules', 'setConditionalFormatRules', 'setRowGroupControlPosition'].forEach(m => { api[m] = () => proxy_sheet; });
     api.setFrozenRows = n => { sh.frozen = n; return proxy_sheet; };

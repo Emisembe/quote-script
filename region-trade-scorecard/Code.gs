@@ -676,7 +676,7 @@ const REGIONS = {
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '4.3.0',
+  version: '4.4.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -709,6 +709,8 @@ const APP = {
     govData: 'Governance_Data',
     quality: 'Quality_Safety',
     qualityData: 'Quality_Safety_Data',
+    economy: 'Economy',
+    economyData: 'Economy_Data',
     paste: 'Paste_Data',
   },
   color: {
@@ -756,10 +758,12 @@ function params_() {
     .concat([
       ['P_LANDLOCK', 'Proximity multiplier if landlocked', 0.85, 'Applied when exporter or importer has no sea coast.', true],
       ['P_API_KEY', 'UN Comtrade API key', '', 'Free key: comtradedeveloper.un.org → subscribe to "comtrade - v1". API = Application Programming Interface.', true],
+      ['P_HDI_URL', 'UNDP Human Development Index download link', 'https://hdr.undp.org/sites/default/files/2025_HDR/HDR25_Composite_indices_complete_time_series.csv', 'Free CSV file from hdr.undp.org (UNDP = United Nations Development Programme), used by menu 2h. When the UNDP publishes a new report, paste the link of its new "composite indices complete time series" CSV file here.', true],
       ['P_STATUS', 'Data status', 'No data loaded', 'Set automatically. Shown on the Dashboard.', false],
       ['P_WB_STATUS', 'Enabler data status', 'No enabler data loaded', 'Set automatically: World Bank indicators or SAMPLE.', false],
       ['P_GOV_STATUS', 'Governance data status', 'No governance data loaded', 'Set automatically: World Bank WGI (all countries) or SAMPLE.', false],
       ['P_QS_STATUS', 'Quality and safety data status', 'No quality or safety data loaded', 'Set automatically: ILOSTAT (menu 2f), ISO Survey (Paste_Data and 2g) or SAMPLE.', false],
+      ['P_ECO_STATUS', 'Economic data status', 'No economic data loaded', 'Set automatically: IMF, World Bank, ILOSTAT and UNDP (menu 2h) or SAMPLE.', false],
       ['P_SOURCE', 'Data source', 'NONE', 'Set automatically: SAMPLE, COMTRADE or OWN. Refresh uses it.', false],
       ['P_LAST_REFRESH', 'Last computed', '—', 'Set automatically when step 3 (Compute) finishes.', false],
       ['P_AUTO', 'Monthly auto-refresh', 'OFF', 'Switch with the menu: Monthly auto-refresh ON / OFF.', false],
@@ -1002,6 +1006,23 @@ const TAB_HELP = {
     say: ['"These are the official figures: ISO Survey for certificates, the ILO for workplace safety, the World Bank for population."'],
     watch: ['Do not type here; menus 2f and 2g fill it. Check the Notes column and the years before comparing countries.'],
   },
+  economy: {
+    title: 'Economy — economic indicators for any country, explained in plain English',
+    what: ['Pick one of {NECO} economic indicators (growth, jobs and wages, prices, money, public finances, trade, living standards), a country',
+      'and where to compare it. First a plain-English explanation of the number, then a ranking chart, the country against the medians,',
+      'a profile of the country on every indicator, and "Facts for a post".'],
+    read: ['"Which way is better" says whether higher, lower or neither is better: for inflation, trade or interest rates neither is simply better.',
+      '"What you are looking at now" explains the situation: missing values, mixed years, IMF estimates and SAMPLE data. Each country shows its latest year.'],
+    say: ['"Inflation was 5%: prices were on average about 5% higher than a year earlier. That does not mean every product rose by 5%."'],
+    watch: ['Never post SAMPLE numbers. Recent IMF years can be estimates; IMF and ILO forecasts are never used. A missing value is not a zero.'],
+  },
+  economyData: {
+    title: 'Economy_Data — economic indicators per country (IMF, World Bank, ILOSTAT, UNDP)',
+    what: ['Per country: {NECO} economic indicators, each with the year of its value, plus notes on values that need care.'],
+    read: ['Filled by menu 2h (free, no key, every country). Only actual figures up to last year are kept: forecasts and figures more than 10 years old are left out. "sample" = synthetic.'],
+    say: ['"These are the official international figures: the IMF, the World Bank, the International Labour Organization and the UNDP."'],
+    watch: ['Do not type here; menu 2h replaces it. Check the year columns and the Notes column before comparing countries.'],
+  },
   paste: {
     title: 'Paste_Data — load ISO Survey certificates or World Bank governance figures by hand',
     what: ['A place to paste a table copied from the ISO Survey Excel file (one standard at a time) or from the World Bank WGI dataset.'],
@@ -1054,6 +1075,17 @@ const BASE_ABBREVIATIONS = [
   ['USD', 'United States dollars'],
   ['VA', 'Value addition — processing raw materials into higher-value products'],
   ['ILO', 'International Labour Organization (ILOSTAT = its statistics database)'],
+  ['IMF', 'International Monetary Fund — publishes the World Economic Outlook (growth, inflation, government debt and more for every country)'],
+  ['GNI', 'Gross National Income — income earned by a country\'s residents and businesses, at home and abroad'],
+  ['CPI', 'Consumer Price Index — the prices households pay; its yearly change is inflation'],
+  ['PPI', 'Producer Price Index — prices producers charge (not included: monthly national figures)'],
+  ['HICP', 'Harmonised Index of Consumer Prices — the EU\'s comparable inflation measure (not included: EU only)'],
+  ['FDI', 'Foreign Direct Investment — investment by foreign companies in businesses and property in a country'],
+  ['FX', 'Foreign exchange — foreign currencies (FX reserves = foreign currency held by the central bank)'],
+  ['HDI', 'Human Development Index (UNDP) — health, education and income in one number from 0 to 1'],
+  ['UNDP', 'United Nations Development Programme — publishes the Human Development Report and the HDI'],
+  ['M2 / M3', 'Measures of the money supply: cash plus bank deposits (broad money)'],
+  ['PMI', 'Purchasing Managers\' Index — a monthly business survey (not included: a paid product)'],
   ['ISO 9001 / 14001 / 45001', 'International standards for quality, environmental, and occupational health and safety management systems'],
   ['SDG', 'Sustainable Development Goal (United Nations); indicator 8.8.1 = fatal and non-fatal work injuries'],
   ['WGI', 'Worldwide Governance Indicators (World Bank) — rule of law, regulatory quality, government effectiveness, control of corruption, voice and accountability, political stability'],
@@ -1065,7 +1097,7 @@ const BASE_ABBREVIATIONS = [
 ];
 
 // Tabs whose first content row is a table header (frozen under the blue box).
-const DATA_TABS = ['score', 'raw', 'countries', 'agreements', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4', 'govData', 'qualityData'];
+const DATA_TABS = ['score', 'raw', 'countries', 'agreements', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4', 'govData', 'qualityData', 'economyData'];
 
 function bannerLines_(key) {
   const h = TAB_HELP[key];
@@ -1102,6 +1134,7 @@ const L = (() => {
     hs4Head: top_('rawHs4'), hs4First: top_('rawHs4') + 1,
     govHead: top_('govData'), govFirst: top_('govData') + 1,
     qsHead: top_('qualityData'), qsFirst: top_('qualityData') + 1,
+    ecoHead: top_('economyData'), ecoFirst: top_('economyData') + 1,
   };
 })();
 
@@ -1228,7 +1261,7 @@ function t_(s) {
   const lower = ind.filter(i => i[5] < 0).map(short);
   const map = Object.assign({
     R: R.name, RA: R.adj, INTRA: R.intra, N: R.countries.length, SUB: R.subLabel, MENU: R.menu,
-    TIERS: R.tiers.map(x => x[0]).join(' > '), NCH: R.chains.length, NIND: ind.length,
+    TIERS: R.tiers.map(x => x[0]).join(' > '), NCH: R.chains.length, NIND: ind.length, NECO: ECO_INDICATORS.length,
     IND_LIST: ind.map(short).join(', '),
     IND_DIR: lower.length ? `higher is better except ${lower.join(', ')}, where lower is better` : 'higher is better for all of them',
   }, R.tokens || {});
@@ -1265,6 +1298,7 @@ function onOpen() {
     .addItem('2e. Fetch World Bank governance indicators, all countries (free)', 'fetchGovernanceData')
     .addItem('2f. Fetch ILO health and safety data, all countries (free)', 'fetchSafetyData')
     .addItem('2g. Import pasted data (ISO certificates or governance) from Paste_Data', 'importPastedData')
+    .addItem('2h. Fetch economic indicators, all countries (free: IMF, World Bank, ILO, UNDP)', 'fetchEconomyData')
     .addItem('3. Compute scorecard, dashboard & charts', 'computeScorecard')
     .addSeparator()
     .addItem('Monthly auto-refresh ON / OFF', 'toggleAutoRefresh')
@@ -1632,13 +1666,13 @@ function jobSteps_(mode) {
     steps.push(['Settings', ss => buildSettings_(ss, ss.getRangeByName('P_API_KEY') ? ss.getRangeByName('P_API_KEY').getValue() : '')]);
     steps.push(['Countries, Agreements and Products', ss => { buildCountries_(ss); buildAgreements_(ss); buildProducts_(ss); }]);
     steps.push(['Raw_Trade, Raw_HS4 and Enablers', ss => { buildRawTrade_(ss, keep); buildRawHs4_(ss, keep); buildEnablers_(ss, keep); }]);
-    steps.push(['Value_Chains, Governance_Data, Quality_Safety_Data and Paste_Data', ss => {
-      buildValueChains_(ss); buildGovData_(ss, keep); buildQualityData_(ss, keep); buildPaste_(ss, keep);
+    steps.push(['Value_Chains, Governance_Data, Quality_Safety_Data, Economy_Data and Paste_Data', ss => {
+      buildValueChains_(ss); buildGovData_(ss, keep); buildQualityData_(ss, keep); buildEconomyData_(ss, keep); buildPaste_(ss, keep);
     }]);
     steps.push(['Scorecard and VA_Scorecard', ss => { buildScorecard_(ss); buildVaScorecard_(ss); }]);
     steps.push(['Value_Addition and Value_Lost_Charts', ss => { buildValueAddition_(ss); buildValueLostCharts_(ss); }]);
-    steps.push(['Country_Needs, Governance, Governance_Compare and Quality_Safety', ss => {
-      buildCountryNeeds_(ss); buildGovernance_(ss); buildGovCompare_(ss); buildQuality_(ss);
+    steps.push(['Country_Needs, Governance, Governance_Compare, Quality_Safety and Economy', ss => {
+      buildCountryNeeds_(ss); buildGovernance_(ss); buildGovCompare_(ss); buildQuality_(ss); buildEconomy_(ss);
     }]);
     steps.push(['Top_Gaps, Country_View and Dashboard', ss => { buildTopGaps_(ss); buildCountryView_(ss); buildDashboard_(ss); }]);
     steps.push(['Charts and Explain_Score', ss => { buildCharts_(ss); buildExplainScore_(ss); }]);
@@ -1673,6 +1707,11 @@ function jobSteps_(mode) {
       try { fetchSafety_(); } catch (e) { setParam_('P_QS_STATUS', 'ILO / population download failed: ' + e.message); }
     }]);
   }
+  if (mode === 'economy' || mode === 'afterFetch' || mode === 'worldbank') {
+    steps.push(['Economic indicators: IMF World Economic Outlook and UNDP Human Development Index', () => ecoStep_('imf')]);
+    steps.push(['Economic indicators: World Bank', () => ecoStep_('wb')]);
+    steps.push(['Economic indicators: ILOSTAT jobs and wages', () => ecoStep_('ilo')]);
+  }
   if (['quick', 'update', 'compute', 'sample', 'worldbank', 'afterFetch'].indexOf(mode) >= 0) {
     steps.push(['Scoring trade gaps (Scorecard)', (ss, st) => { if (rawCount_() > 0) st.scored = computeTrade_('score'); }]);
     steps.push(['Dashboard and Charts tabs', () => { if (rawCount_() > 0) computeTrade_('charts'); }]);
@@ -1685,14 +1724,15 @@ function jobSteps_(mode) {
     }]);
     steps.push(['Value_Lost_Charts', () => { if (rawCount_() > 0) computeValueAddition_('charts'); }]);
   }
-  if (['quick', 'update', 'compute', 'sample', 'worldbank', 'afterFetch', 'governance', 'safety'].indexOf(mode) >= 0) {
+  if (['quick', 'update', 'compute', 'sample', 'worldbank', 'afterFetch', 'governance', 'safety', 'economy'].indexOf(mode) >= 0) {
+    steps.push(['Economy charts, profile and facts', () => drawEconomy_()]);
     steps.push(['Governance and Quality_Safety charts', () => {
       drawGovernance_();
       drawGovCompare_();
       drawQuality_();
       drawSettingsCharts_();
       drawReferenceCharts_();
-      if (mode !== 'governance' && rawCount_() > 0) {
+      if (['governance', 'safety', 'economy'].indexOf(mode) < 0 && rawCount_() > 0) {
         setParam_('P_LAST_REFRESH', Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm'));
       }
     }]);
@@ -1713,6 +1753,7 @@ function jobDoneMessage_(st) {
     sample: 'Sample data loaded and scored.' + scored,
     worldbank: 'World Bank indicators loaded and the workbook recomputed.' + scored,
     governance: 'Governance indicators loaded for every country. See the Governance and Governance_Compare tabs.',
+    economy: 'Economic indicators loaded for every country. See the Economy tab; the status on Settings lists any source that failed.',
     safety: 'ILO health and safety data loaded. See the Quality_Safety tab; paste ISO certificates via Paste_Data and 2g.',
     afterFetch: 'UN Comtrade download finished; World Bank indicators loaded and everything recomputed.' + scored,
   }[st.mode] || 'Done.';
@@ -1860,8 +1901,8 @@ function restoreSettings_(ss) {
 function arrangeTabs_(ss) {
   const s = APP.sheets;
   const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.explain, s.score, s.settings,
-    s.vaSummary, s.vaCharts, s.needs, s.vaScore, s.governance, s.govCompare, s.quality, s.method, s.glossary, s.sources, s.updates, s.faq,
-    s.countries, s.agreements, s.products, s.chains, s.paste, s.enablers, s.govData, s.qualityData, s.raw, s.rawHs4];
+    s.vaSummary, s.vaCharts, s.needs, s.vaScore, s.governance, s.govCompare, s.quality, s.economy, s.method, s.glossary, s.sources, s.updates, s.faq,
+    s.countries, s.agreements, s.products, s.chains, s.paste, s.enablers, s.govData, s.qualityData, s.economyData, s.raw, s.rawHs4];
   PropertiesService.getDocumentProperties().setProperty(APP.regionProp, region_().key);
   order.forEach((name, i) => {
     let sh = ss.getSheetByName(name);
@@ -2449,9 +2490,9 @@ function colourTabs_(ss) {
   const groups = [
     ['#4a86e8', [s.guide, s.about, s.method, s.glossary, s.sources, s.updates, s.faq]],
     ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.explain, s.score, s.vaSummary, s.vaCharts, s.needs, s.vaScore,
-      s.governance, s.govCompare, s.quality]],
+      s.governance, s.govCompare, s.quality, s.economy]],
     ['#e8a33d', [s.settings, s.countries, s.agreements, s.products, s.chains, s.paste]],
-    ['#999999', [s.raw, s.enablers, s.govData, s.qualityData, s.rawHs4]],
+    ['#999999', [s.raw, s.enablers, s.govData, s.qualityData, s.economyData, s.rawHs4]],
   ];
   groups.forEach(([colour, names]) => names.forEach(n => {
     const sh = ss.getSheetByName(n);
@@ -2533,8 +2574,8 @@ function buildGuide_(ss) {
   const M = R.menu, n = R.countries.length, nch = R.chains.length;
   const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   const helpRows = ['health', 'dashboard', 'charts', 'top', 'country', 'explain', 'score', 'vaSummary', 'vaCharts', 'needs', 'vaScore',
-    'governance', 'govCompare', 'quality', 'settings', 'countries', 'agreements', 'products', 'chains', 'paste', 'enablers', 'govData',
-    'qualityData', 'raw', 'rawHs4']
+    'governance', 'govCompare', 'quality', 'economy', 'settings', 'countries', 'agreements', 'products', 'chains', 'paste', 'enablers', 'govData',
+    'qualityData', 'economyData', 'raw', 'rawHs4']
     .map(k => {
       const h = TAB_HELP[k];
       return [t_(h.title).split(' — ')[0], t_(h.what.join(' ')), t_(h.read.join(' ')), t_(h.say.join('')).trim(), t_(h.watch.join(' '))];
@@ -2566,6 +2607,7 @@ function buildGuide_(ss) {
       [s.vaCharts, 'Yellow country cell in section 4', 'The green NOW SHOWING line, the table headers and both chart legends show the country name.'],
       [s.governance, 'Yellow indicator, country and "compare within" cells', 'The green NOW SHOWING line, the chart titles and the facts name your choice.'],
       [s.quality, 'Yellow indicator, country and "compare within" cells', 'The green NOW SHOWING line, the chart titles and the facts name your choice.'],
+      [s.economy, 'Yellow indicator, country and "compare within" cells', 'The green NOW SHOWING line, the explanation heading, the chart titles, the profile and the facts name your choice.'],
       [s.govCompare, 'Up to five yellow selection cells', 'The green NOW SHOWING line lists your selections; the chart legend and table use the same names.'],
       [s.settings, 'Yellow weight cells', 'Scores on Scorecard and VA_Scorecard, Top_Gaps order and Explain_Score points and rank change at once.'],
       [s.settings, 'Yellow "Chart credit" cell', 'Every chart subtitle ends with "Chart by <your name>" within about 20 seconds (menu "Apply chart credit to all charts" finishes any that remain).'],
@@ -2590,6 +2632,7 @@ function buildGuide_(ss) {
       [s.governance, 'Results', 'World Bank governance indicators (rule of law, corruption control…) for any country, ranking and profile charts, facts for a post.'],
       [s.govCompare, 'Results', 'Compare up to five countries or regions on the six governance indicators, with facts for a post.'],
       [s.quality, 'Results', 'ISO 9001 / 14001 / 45001 certificates per million people and ILO workplace-safety data for any country, with charts and facts for a post.'],
+      [s.economy, 'Results', 'Economic indicators (GDP, growth, jobs, wages, inflation, interest, public finances, trade, poverty, HDI) for any country, each explained in plain English, with charts, a country profile and facts for a post.'],
       [s.settings, 'Your inputs', 'Weights of the criteria, access score per agreement tier, the region, and other parameters (yellow cells).'],
       [s.method, 'Explanation', 'Every formula, step by step, with a worked example and the known limits.'],
       [s.glossary, 'Explanation', 'Plain-English meaning of every term.'],
@@ -2603,6 +2646,7 @@ function buildGuide_(ss) {
       [s.enablers, 'Data', `World Bank indicators of readiness: ${t_('{IND_LIST}')}.`],
       [s.govData, 'Data', 'Six World Bank governance indicators for every country in the world (menu 2e).'],
       [s.qualityData, 'Data', 'ISO certificates (pasted, menu 2g) and ILO safety data (menu 2f) for every country.'],
+      [s.economyData, 'Data', 'Economic indicators from the IMF, World Bank, ILO and UNDP for every country (menu 2h).'],
       [s.paste, 'Your inputs', 'Paste ISO Survey or World Bank WGI tables here, then run menu 2g.'],
       [s.raw, 'Data', 'The 2-digit trade figures the trade-gap analysis is calculated from.'],
       [s.rawHs4, 'Data', 'The 4-digit trade figures the value-addition analysis is calculated from.'],
@@ -2841,6 +2885,10 @@ function buildDataSources_(ss) {
       ['World Bank WDI (World Development Indicators)', `data.worldbank.org — source of the ${R.indicators.length} enabler indicators (menu 2d, free, no key). The latest available year per country is used; check the "Data years" column.`],
       ['UNCTADstat', 'unctadstat.unctad.org — statistics of the United Nations Conference on Trade and Development, for checking totals.'],
       ['ILOSTAT (International Labour Organization)', 'ilostat.ilo.org — fatal and non-fatal work injuries per 100,000 workers (SDG 8.8.1) and labour inspectors per 10,000 employed. Menu 2f, free, no key, every country.'],
+      ['IMF (International Monetary Fund) DataMapper', 'imf.org/external/datamapper — World Economic Outlook figures for every country: GDP, real GDP growth, GDP per person, inflation, government debt, budget balance and current account; plus government revenue and spending from the IMF Public Finances in Modern History database. Menu 2h, free, no key. Only actual years up to last year are used; IMF forecasts are left out, and the latest year can be an IMF estimate.'],
+      ['ILOSTAT jobs and wages', 'ilostat.ilo.org — unemployment, employment and labour force participation rates (ILO modelled estimates, age 15+), output per worker, average monthly earnings and the monthly minimum wage in US dollars. Menu 2h. ILO forecasts are left out.'],
+      ['UNDP Human Development Report', 'hdr.undp.org — the Human Development Index for every country (menu 2h). The download link is on Settings; when a new report comes out, paste its new link there.'],
+      ['World Bank WDI for the Economy tab', 'GNI per person, industry share, lending rate, broad money, credit, tax revenue, exports, imports, FDI, reserves, poverty, Gini index and life expectancy (menu 2h). Not included: the exchange rate (different currencies cannot be ranked against each other), PMI (Purchasing Managers\' Index, a paid product), confidence indexes, retail sales, job vacancies, core inflation, producer prices and mortgage rates (monthly national figures with no free worldwide source), median household income and wealth distribution (no reliable worldwide source).'],
       ['ISO Survey of certifications', 'iso.org/the-iso-survey.html — yearly Excel files with ISO 9001, 14001 and 45001 certificates per country. No download service: copy a table into Paste_Data and run menu 2g.'],
       ['World Bank WGI (Worldwide Governance Indicators)', 'worldbank.org/wgi — the 6 governance indicators on the Governance tabs (menu 2e, free, no key), every country, governance scores 0–100, codes GOV_WGI_RL.SC, GOV_WGI_RQ.SC, GOV_WGI_GE.SC, GOV_WGI_CC.SC, GOV_WGI_VA.SC, GOV_WGI_PV.SC (source 3). If the World Bank refuses the download, paste its WGI dataset into Paste_Data and run 2g.'],
     ].concat(R.sources)],
@@ -2940,6 +2988,9 @@ function buildFaq_(ss) {
       ['Why does Governance cover the whole world but trade only my region?', 'The World Bank publishes governance indicators for every country in one free download. Trade data needs one UN Comtrade request per country, so it covers the workbook\'s region.'],
       ['Why are there no continents?', 'The World Bank groups countries into regions (e.g. East Asia & Pacific, Europe & Central Asia), the closest official grouping to continents; the Governance tabs use them.'],
       ['How do I load ISO certificate numbers?', 'Download the ISO Survey Excel from iso.org (the-iso-survey), open the sheet for ISO 9001 (or 14001, 45001), copy the table with its heading row, paste it into Paste_Data at the marked cell, choose the standard and year in the yellow cells, and run menu 2g. Repeat for each standard.'],
+      ['Where does the economic data come from?', 'Menu 2h downloads it free for every country: the IMF (growth, inflation, government debt and budget, current account), the World Bank (income, money, trade, poverty, inequality, life expectancy), the ILO (jobs and wages) and the UNDP (Human Development Index). Each value keeps its own year; forecasts are never used.'],
+      ['Why does a country have no value for an indicator on Economy?', 'The source does not publish it for that country. Examples: the World Bank reports no lending rate or broad money for euro-area countries, and the ILO lists no minimum wage where pay is set by collective agreements. A missing value is never a zero; the Economy tab says so under "What you are looking at now".'],
+      ['Which economic indicators are not included, and why?', 'PMI is a paid product; confidence indexes, retail sales, job vacancies, core inflation, producer prices and mortgage rates are monthly national figures with no free worldwide source; exchange rates in different currencies cannot be ranked. Europe-only figures could be added later through Paste_Data.'],
       ['Where does the health and safety data come from?', 'The International Labour Organization (ILOSTAT): menu 2f downloads fatal and non-fatal injury rates and labour inspectors for every country, free. Check each country\'s year and the Notes column.'],
       ['The governance download says "refused" — what now?', 'The World Bank\'s firewall sometimes refuses automated requests. Try 2e again later, or download the WGI dataset from worldbank.org/wgi, paste it into Paste_Data (choose "World Bank governance dataset"), and run 2g.'],
       ['How do I change my name on the charts?', 'Type it in Settings → Chart credit (up to 20 characters). The charts update within about 20 seconds; if a message says some still show the old name, run the menu item "Apply chart credit to all charts".'],
@@ -3673,7 +3724,7 @@ const FMT = {
  * Builds a chart that follows the chart standards. spec:
  *   kind 'bar' | 'column' | 'pie' | 'scatter'; ranges; series (number of data series);
  *   title (metric, unit, year); src (short source for the subtitle); colors;
- *   max (largest value shown: the axis gets 25% headroom); axisMax (fixed axis end);
+ *   max (largest value shown: the axis gets 25% headroom); min (smallest value, when below zero); axisMax (fixed axis end);
  *   hAxis/vAxis (scatter); width; height; row; col. (labelChars is accepted but not used: no fixed plot area.)
  */
 function chart_(sh, spec, existing) {
@@ -3696,6 +3747,8 @@ function chart_(sh, spec, existing) {
     // Gridlines drawn in white (invisible): a gridline count of 0 left charts blank in real sheets.
     const value = { viewWindow: { min: 0 }, format: 'short', gridlines: { color: '#FFFFFF', count: 3 }, minorGridlines: { count: 0 },
       baselineColor: '#9AA5B1', textStyle: { color: '#5F6B7A', fontSize: 9 } };
+    // Values below zero (for example a budget deficit) get room on the left; the zero line stays visible.
+    if (Number(spec.min) < 0) value.viewWindow.min = -niceMax_(-Number(spec.min) * 1.25);
     if (spec.axisMax) value.viewWindow.max = spec.axisMax;
     else if (max > 0 && isFinite(max)) value.viewWindow.max = niceMax_(max * 1.25);
     if (spec.percent) value.format = 'percent';
@@ -3815,6 +3868,7 @@ function onEdit(e) {
     else if (name === APP.sheets.governance && c === 2 && r >= top_('governance') && r <= top_('governance') + 2) drawGovernance_();
     else if (name === APP.sheets.govCompare && c === 2 && r >= top_('govCompare') && r < top_('govCompare') + GOV_PICKS) drawGovCompare_();
     else if (name === APP.sheets.quality && c === 2 && r >= top_('quality') && r <= top_('quality') + 2) drawQuality_();
+    else if (name === APP.sheets.economy && c === 2 && r >= top_('economy') && r <= top_('economy') + 2) drawEconomy_();
     else if (name === APP.sheets.settings) {
       const credit = e.source.getRangeByName('P_CREDIT');
       if (credit && credit.getRow() === r && credit.getColumn() === c) {
@@ -3968,6 +4022,12 @@ function clearSheetBody_(sh, firstRow) {
 function ensureRows_(sh, n) {
   const max = sh.getMaxRows();
   if (n > max) sh.insertRowsAfter(max, n - max);
+}
+
+/** Adds columns when a tab needs more than it has (a new tab has 26). */
+function ensureCols_(sh, n) {
+  const max = sh.getMaxColumns();
+  if (n > max) sh.insertColumnsAfter(max, n - max);
 }
 
 function header_(range, values) {
@@ -4323,6 +4383,7 @@ function loadSampleValueAddition_() {
   writeEnablers_(e.byIso, e.years, 'SAMPLE — synthetic enabler values, NOT real World Bank data');
   loadSampleGov_();
   loadSampleQs_();
+  loadSampleEco_();
 }
 
 /** Menu: real enabler indicators from the World Bank (free, no key). */
@@ -4982,6 +5043,7 @@ function fillMissingValueAddition_() {
     if (source === 'SAMPLE') loadSampleQs_();
     else { try { fetchSafety_(); } catch (e) { setParam_('P_QS_STATUS', 'ILO / population download failed: ' + e.message); } }
   }
+  if (!Object.keys(readEco_()).length && source === 'SAMPLE') loadSampleEco_();
   if (!Object.keys(readGov_()).length) {
     if (source === 'SAMPLE') loadSampleGov_();
     else { try { fetchGovernance_(); } catch (e) { setParam_('P_GOV_STATUS', 'World Bank governance download failed: ' + e.message); } }
@@ -5527,7 +5589,8 @@ function fetchSafetyData() {
 }
 
 /** Latest total value per country from an ILOSTAT CSV (rows for both sexes and all workers, where split). */
-function parseIlo_(csv) {
+function parseIlo_(csv, opts) {
+  opts = opts || {};
   const rows = Utilities.parseCsv(csv);
   if (!rows.length) return {};
   const h = rows[0].map(x => String(x).trim());
@@ -5537,9 +5600,10 @@ function parseIlo_(csv) {
   const out = {};
   rows.slice(1).forEach(r => {
     if (iSex >= 0 && r[iSex] && r[iSex] !== 'SEX_T') return;
-    if (iCls >= 0 && r[iCls] && !/TOTAL$/.test(r[iCls])) return;
-    const iso = r[iArea], y = Number(r[iTime]), v = Number(r[iVal]);
+    if (iCls >= 0 && r[iCls] && (opts.classif ? r[iCls] !== opts.classif : !/TOTAL$/.test(r[iCls]))) return;
+    const iso = ECO_ALIASES[r[iArea]] || r[iArea], y = Number(r[iTime]), v = Number(r[iVal]);
     if (!iso || !(y > 0) || r[iVal] === '' || isNaN(v)) return;
+    if (opts.maxYear && y > opts.maxYear) return; // ILO modelled files run into future years: forecasts are not used
     if (!out[iso] || y > out[iso][1]) out[iso] = [v, y];
   });
   return out;
@@ -5732,6 +5796,705 @@ function drawQuality_() {
   facts.push('Watch out: countries count and report differently (for example records of insured workers only), so compare with care.');
   sh.getRange(r2 + 1, 1, facts.length, 1).setValues(facts.map(f => [f])).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
   if (/^SAMPLE/.test(facts[0])) sh.getRange(r2 + 1, 1).setBackground(APP.color.warn).setFontColor('#a50e0e').setFontWeight('bold');
+}
+
+// ------------------------------------------------------------------
+// Economy: economic indicators for every country (IMF, World Bank, ILOSTAT, UNDP), with a plain-English
+// explanation of every indicator, ranking and comparison charts, a country profile and facts for a post
+// ------------------------------------------------------------------
+
+/** One economic indicator. dir: 1 = higher is better, -1 = lower is better, 0 = neither (read it in context). */
+function eco_(key, group, src, code, dir, name, short, unit, fmt, what, read, example, watch, sample, ilo) {
+  return { key, group, src, code, dir, name, short, unit, fmt, what, read, example, watch, sample, ilo: ilo || null,
+    label: `${name}, ${unit}` };
+}
+
+const ILO_AGE15 = { query: '&sex=SEX_T&classif1=AGE_YTHADULT_YGE15', classif: 'AGE_YTHADULT_YGE15' };
+
+// Sources: IMF = International Monetary Fund DataMapper (World Economic Outlook and Public Finances in Modern History);
+// WB = World Bank World Development Indicators; ILO = ILOSTAT; UNDP = Human Development Report; calc = worked out here.
+const ECO_INDICATORS = [
+  eco_('gdp', 'Growth and output', 'IMF', 'NGDPD', 0, 'GDP (Gross Domestic Product)', 'GDP', 'USD billion', '#,##0.0',
+    'the total value of all goods and services the country produced in one year, in US dollars at current prices and exchange rates.',
+    'it shows the size of the economy, not how well off people are. Big countries have big GDPs; use GDP per person to compare living standards.',
+    '500 means the economy produced goods and services worth about 500 billion US dollars that year.',
+    'exchange-rate swings change the dollar value even when the economy itself did not change.', [5, 4000]),
+  eco_('growth', 'Growth and output', 'IMF', 'NGDP_RPCH', 1, 'Real GDP growth (inflation-adjusted)', 'Real GDP growth', '% per year', '0.0',
+    'how much more (or less) the economy produced than the year before, after removing the effect of rising prices.',
+    'positive = the economy grew; negative = it shrank. Poorer countries often grow faster because they start from a lower level.',
+    '3.0 means the economy produced about 3% more goods and services than the year before, at constant prices.',
+    'one year says little: a quick rebound after a crisis can look like strong growth.', [-2, 7]),
+  eco_('gdppc', 'Growth and output', 'IMF', 'NGDPDPC', 1, 'GDP per person (per capita)', 'GDP per person', 'USD', '#,##0',
+    'GDP divided by the number of people living in the country: the average economic output per person.',
+    'higher usually means higher average incomes. It is an average, so it says nothing about how income is shared (see the Gini index).',
+    '12,000 means the economy produced about 12,000 US dollars of goods and services for every resident.',
+    'prices differ between countries: a dollar buys more in a low-cost country, so real living standards differ less than these numbers suggest.',
+    [500, 90000]),
+  eco_('gnipc', 'Growth and output', 'WB', 'NY.GNP.PCAP.CD', 1, 'GNI per person (Gross National Income, Atlas method)', 'GNI per person', 'USD', '#,##0',
+    'the income earned by the country\'s residents and businesses, at home and abroad, divided by the population. The World Bank uses it to group countries into low, middle and high income.',
+    'close to GDP per person. It is lower where much of the profit goes to foreign owners and higher where residents earn a lot abroad.',
+    '4,500 means residents earned on average about 4,500 US dollars each that year (the Atlas method smooths exchange-rate swings).',
+    'like GDP per person it is an average and hides inequality.', [500, 90000]),
+  eco_('industry', 'Growth and output', 'WB', 'NV.IND.TOTL.ZS', 0, 'Industry share of GDP (manufacturing, mining, construction, utilities)', 'Industry share of GDP', '% of GDP', '0.0',
+    'the value added by industry (manufacturing, mining, construction, electricity, gas and water) as a share of GDP. It is the closest free, worldwide measure to industrial production.',
+    'neither higher nor lower is simply better: oil and mining economies score high, rich service economies lower. It shows how an economy earns its money.',
+    '25 means a quarter of everything the economy produced came from industry.',
+    'it is a share of the economy, not growth. The monthly industrial production index is not available free for every country.', [10, 45]),
+  eco_('productivity', 'Growth and output', 'ILO', 'GDP_205U_NOC_NB_A', 1, 'Labour productivity (output per worker)', 'Output per worker', 'USD (2015 prices)', '#,##0',
+    'GDP divided by the number of people in work, at constant 2015 US dollar prices: how much the average worker produces in a year.',
+    'higher means each worker produces more, usually thanks to machines, skills and organisation. Over time it is the main driver of higher wages.',
+    '40,000 means the average worker produced goods and services worth about 40,000 US dollars (at 2015 prices) that year.',
+    'these are ILO modelled estimates: recent years are estimated, not measured.', [2000, 150000], { query: '', classif: '' }),
+
+  eco_('unemp', 'Jobs and wages', 'ILO', 'UNE_2EAP_SEX_AGE_RT_A', -1, 'Unemployment rate', 'Unemployment rate', '% of labour force', '0.0',
+    'people aged 15 and over without a job who are looking for one and could start, as a share of the labour force (everyone working or looking for work).',
+    'lower is better. A very low rate can hide people working only a few hours or in informal jobs, which is common in low-income countries.',
+    '6.0 means 6 out of every 100 people in the labour force had no job but were looking for one.',
+    'these are ILO modelled estimates, so they are comparable across countries but can differ from the national statistics office figure.', [2, 25], ILO_AGE15),
+  eco_('emp', 'Jobs and wages', 'ILO', 'EMP_2WAP_SEX_AGE_RT_A', 1, 'Employment rate (employment-to-population ratio)', 'Employment rate', '% of people 15+', '0.0',
+    'people in work as a share of everyone aged 15 and over.',
+    'higher means more people of working age have a job. It is lower where many people study, have retired or care for family at home.',
+    '55 means 55 out of every 100 people aged 15 and over were in work.',
+    'any paid work counts, including a few hours a week and informal jobs. ILO modelled estimates.', [35, 75], ILO_AGE15),
+  eco_('lfpr', 'Jobs and wages', 'ILO', 'EAP_2WAP_SEX_AGE_RT_A', 1, 'Labour force participation rate', 'Labour force participation', '% of people 15+', '0.0',
+    'people working or looking for work as a share of everyone aged 15 and over.',
+    'higher means more people take part in the labour market. Ageing populations and long studies lower it.',
+    '60 means 60 out of every 100 people aged 15 and over were working or looking for work.',
+    'read it with the unemployment rate: high participation with high unemployment means many people look for work but do not find it. ILO modelled estimates.',
+    [40, 80], ILO_AGE15),
+  eco_('wage', 'Jobs and wages', 'ILO', 'EAR_EMTA_SEX_CUR_NB_A', 1, 'Average monthly earnings of employees', 'Average monthly earnings', 'USD per month', '#,##0',
+    'the average gross monthly pay of employees (before tax), converted to US dollars at market exchange rates.',
+    'higher means higher pay on average. Compare with care: living costs differ a lot between countries.',
+    '1,200 means the average employee earned about 1,200 US dollars a month before tax.',
+    'many countries report only every few years, and the dollar value moves with the exchange rate. Check the year.', [100, 6000],
+    { query: '&sex=SEX_T&classif1=CUR_TYPE_USD', classif: 'CUR_TYPE_USD' }),
+  eco_('minwage', 'Jobs and wages', 'ILO', 'EAR_INEE_CUR_NB_A', 0, 'Monthly minimum wage', 'Monthly minimum wage', 'USD per month', '#,##0',
+    'the lowest monthly pay allowed by law, converted to US dollars, as at the end of each year.',
+    'neither simply better nor worse: a higher minimum protects low-paid workers but raises costs for employers.',
+    '400 means no employee may legally be paid less than about 400 US dollars a month.',
+    'a missing value does not mean low pay: countries where pay is set by collective agreements (for example the Nordic countries) have no national minimum wage.',
+    [50, 2500], { query: '&classif1=CUR_TYPE_USD', classif: 'CUR_TYPE_USD' }),
+
+  eco_('inflation', 'Prices', 'IMF', 'PCPIPCH', 0, 'Inflation (consumer prices, CPI)', 'Inflation', '% per year', '0.0',
+    'the average yearly change in the prices people pay for goods and services (the Consumer Price Index, CPI).',
+    'neither higher nor lower is simply better: most central banks aim for about 2% a year. Much higher erodes wages and savings; negative (deflation) can signal weak demand.',
+    'if inflation is 5%, the general price level is about 5% higher than a year earlier. This does not mean every product rose by 5%.',
+    'core inflation, producer prices (PPI) and the EU\'s harmonised index (HICP) are monthly national figures and are not included.', [0, 30]),
+
+  eco_('lending', 'Money and credit', 'WB', 'FR.INR.LEND', 0, 'Bank lending interest rate', 'Lending interest rate', '%', '0.0',
+    'the interest rate banks charge businesses on loans, as reported by the central bank.',
+    'lower makes borrowing cheaper for firms. High rates often go with high inflation or risky lending, so read it with inflation.',
+    '12 means a typical bank loan cost about 12% interest a year.',
+    'not reported for euro-area countries and many others. Central bank policy rates and mortgage rates are not available free for every country.',
+    [3, 30]),
+  eco_('broadmoney', 'Money and credit', 'WB', 'FM.LBL.BMNY.GD.ZS', 0, 'Broad money (money supply, close to M2/M3)', 'Broad money', '% of GDP', '0.0',
+    'cash, bank deposits and similar money held by the public (broad money, close to M2 or M3) as a share of GDP.',
+    'it shows how deep the banking system is: higher usually means more people and firms keep their money in banks.',
+    '60 means money held in cash and bank accounts equals 60% of one year\'s GDP.',
+    'not reported for euro-area countries. It is a level, not the growth of the money supply.', [15, 150]),
+  eco_('credit', 'Money and credit', 'WB', 'FS.AST.PRVT.GD.ZS', 0, 'Bank credit to the private sector', 'Credit to private sector', '% of GDP', '0.0',
+    'loans and other credit from banks and lenders to households and businesses, as a share of GDP.',
+    'higher means firms and households can borrow more easily; very high levels can mean too much debt.',
+    '40 means households and firms owed banks and lenders an amount equal to 40% of one year\'s GDP.',
+    'a level, not credit growth. Some countries lag several years: check the year.', [5, 150]),
+
+  eco_('debt', 'Public finances', 'IMF', 'GGXWDG_NGDP', -1, 'Government debt (debt-to-GDP ratio)', 'Government debt', '% of GDP', '0.0',
+    'everything the government (central, regional and local government and social security) owes, as a share of GDP.',
+    'lower usually leaves more room to borrow in a crisis. How much debt a country can carry depends on its interest rates, growth and who lends to it.',
+    '60 means the government owes an amount equal to 60% of one year\'s GDP.',
+    'rich countries often carry high debt at low interest; poorer countries can struggle at much lower levels.', [10, 150]),
+  eco_('balance', 'Public finances', 'IMF', 'GGXCNL_NGDP', 1, 'Government budget balance (fiscal balance)', 'Budget balance', '% of GDP', '0.0',
+    'government revenue minus government spending, as a share of GDP. Below zero = a budget deficit (borrowing); above zero = a budget surplus.',
+    'higher (a smaller deficit, or a surplus) means less new borrowing. Deficits are normal in recessions.',
+    '-3.0 means the government spent more than it collected: a deficit equal to 3% of GDP.',
+    'one year can be distorted by a crisis or a one-off sale of state assets.', [-8, 3]),
+  eco_('revenue', 'Public finances', 'IMF', 'rev', 0, 'Government revenue', 'Government revenue', '% of GDP', '0.0',
+    'all money the government collects (taxes, social contributions, fees and grants) as a share of GDP.',
+    'neither simply better nor worse: high-revenue countries usually fund more public services; low revenue can limit schools, health care and roads.',
+    '35 means the government collected an amount equal to 35% of GDP.',
+    'from the IMF Public Finances in Modern History database, which ends a year or two earlier than the other IMF figures.', [10, 55]),
+  eco_('spending', 'Public finances', 'IMF', 'exp', 0, 'Government expenditure', 'Government spending', '% of GDP', '0.0',
+    'all government spending (wages, services, investment, social payments and interest) as a share of GDP.',
+    'neither simply better nor worse: compare it with revenue. Spending above revenue is the deficit.',
+    '40 means the government spent an amount equal to 40% of GDP.',
+    'same database as government revenue, so it ends a year or two earlier.', [12, 60]),
+  eco_('tax', 'Public finances', 'WB', 'GC.TAX.TOTL.GD.ZS', 0, 'Tax revenue (central government)', 'Tax revenue', '% of GDP', '0.0',
+    'taxes collected by the central government as a share of GDP.',
+    'shows how much the state raises through taxes. Below about 15% of GDP is often considered too low to fund basic services.',
+    '18 means the central government collected taxes equal to 18% of GDP.',
+    'central government only: it leaves out regional taxes and social contributions, so federal countries look lower than they are.', [8, 35]),
+
+  eco_('exports', 'Trade and investment', 'WB', 'NE.EXP.GNFS.ZS', 0, 'Exports of goods and services', 'Exports', '% of GDP', '0.0',
+    'the value of goods and services sold abroad, as a share of GDP.',
+    'shows how open the economy is to selling abroad. Small countries and trading hubs score very high; large economies lower.',
+    '40 means sales abroad were worth 40% of GDP.',
+    'trading hubs can export more than 100% of GDP because they re-export goods they import.', [10, 90]),
+  eco_('imports', 'Trade and investment', 'WB', 'NE.IMP.GNFS.ZS', 0, 'Imports of goods and services', 'Imports', '% of GDP', '0.0',
+    'the value of goods and services bought from abroad, as a share of GDP.',
+    'shows how much the economy relies on foreign goods and services. Read it together with exports.',
+    '35 means purchases from abroad were worth 35% of GDP.',
+    'like exports, very high in small countries and trading hubs.', [15, 90]),
+  eco_('tradebal', 'Trade and investment', 'calc', '', 0, 'Trade balance (exports minus imports)', 'Trade balance', '% of GDP', '0.0',
+    'exports minus imports of goods and services, as a share of GDP. Worked out in this workbook from the two World Bank figures above, only when both are for the same year.',
+    'above zero = a trade surplus (sells more abroad than it buys); below zero = a trade deficit. Neither is simply good or bad.',
+    '-5.0 means the country bought goods and services from abroad worth 5% of GDP more than it sold.',
+    'a deficit can be healthy (importing machines to grow) and a surplus can reflect weak demand at home.', null),
+  eco_('currentacc', 'Trade and investment', 'IMF', 'BCA_NGDPD', 0, 'Current account balance', 'Current account balance', '% of GDP', '0.0',
+    'the trade balance plus income from abroad (profits, interest) and transfers (such as money sent home by workers abroad), as a share of GDP.',
+    'above zero = the country earns more from abroad than it pays; below zero = it relies on money from abroad to cover the gap.',
+    '-4.0 means the country paid out 4% of GDP more to the rest of the world than it received.',
+    'large, lasting deficits can make a country vulnerable if foreign money stops flowing.', [-12, 10]),
+  eco_('fdi', 'Trade and investment', 'WB', 'BX.KLT.DINV.WD.GD.ZS', 0, 'Foreign direct investment (FDI), net inflows', 'FDI net inflows', '% of GDP', '0.0',
+    'new investment by foreign companies in businesses, factories and property in the country (minus what they withdrew), as a share of GDP.',
+    'higher usually brings jobs, technology and links to global supply chains, but read it with care (see watch out).',
+    '3.0 means foreign companies invested an amount equal to 3% of GDP that year.',
+    'it swings a lot from year to year, can be negative, and is distorted in financial hubs (for example Luxembourg, Ireland, the Netherlands) where money passes through holding companies.',
+    [-2, 10]),
+  eco_('reserves', 'Trade and investment', 'WB', 'FI.RES.TOTL.MO', 1, 'Foreign exchange reserves', 'FX reserves', 'months of imports', '0.0',
+    'the foreign currency, gold and other reserves held by the central bank, measured as how many months of imports they could pay for.',
+    'higher gives more protection against a currency crisis; about 3 months is a common minimum benchmark.',
+    '6.0 means the reserves could pay for about six months of imports.',
+    'euro-area members hold most reserves at the European Central Bank, so their national figures look low.', [1, 15]),
+
+  eco_('poverty', 'Living standards', 'WB', 'SI.POV.DDAY', -1, 'Poverty rate at $3.00 a day', 'Poverty rate ($3.00 a day)', '% of people', '0.0',
+    'the share of people living on less than 3.00 US dollars a day, at 2021 prices adjusted for living costs (purchasing power parity, PPP): the World Bank\'s international extreme-poverty line.',
+    'lower is better. Near zero in rich countries, where national poverty lines are much higher.',
+    '20 means one in five people lived on less than 3.00 US dollars a day.',
+    'household surveys are infrequent, so the year can be several years old.', [0, 60]),
+  eco_('gini', 'Living standards', 'WB', 'SI.POV.GINI', -1, 'Gini index (income inequality)', 'Gini index', '0–100', '0.0',
+    'how equally income (or consumption) is shared: 0 = everyone has the same, 100 = one person has everything.',
+    'lower means more equal. Most countries are between 25 and 60.',
+    '35 is moderate inequality, close to many European countries; above 50 is very unequal.',
+    'some countries measure income and others consumption, so compare with care. Wealth inequality is not included (no free worldwide source).', [24, 60]),
+  eco_('lifeexp', 'Living standards', 'WB', 'SP.DYN.LE00.IN', 1, 'Life expectancy at birth', 'Life expectancy', 'years', '0.0',
+    'how many years a newborn baby would live on average if today\'s death rates stayed the same.',
+    'higher is better. It sums up health care, nutrition, safety and living conditions in one number.',
+    '75 means a child born that year could expect to live about 75 years.',
+    'a crisis year (for example a pandemic) can lower it temporarily.', [52, 84]),
+  eco_('hdi', 'Living standards', 'UNDP', 'hdi', 1, 'Human Development Index (HDI)', 'Human Development Index', '0–1', '0.000',
+    'the United Nations Development Programme\'s (UNDP) summary of health (life expectancy), education (years of schooling) and income (GNI per person).',
+    'higher is better, from 0 to 1. The UNDP calls 0.800 and above very high, 0.700 to 0.799 high, 0.550 to 0.699 medium and below 0.550 low.',
+    '0.850 is "very high" human development; 0.500 is "low".',
+    'published once a year about two years after the data year.', [0.4, 0.97]),
+];
+
+const ECO_ALIASES = { UVK: 'XKX', KOS: 'XKX', WBG: 'PSE' }; // IMF and ILO codes that differ from the World Bank's
+const ECO_HEAD = ['ISO3', 'Country', 'World Bank region']
+  .concat([].concat.apply([], ECO_INDICATORS.map(i => [`${i.short} (${i.unit})`, `${i.short}: year`]))).concat(['Notes']);
+const ECO_SOURCE_NAMES = {
+  IMF: 'IMF World Economic Outlook', WB: 'World Bank WDI', ILO: 'ILOSTAT (ILO)', UNDP: 'UNDP Human Development Report', calc: 'World Bank WDI (worked out here)',
+};
+
+function ecoInd_(key) { return ECO_INDICATORS.find(i => i.key === key); }
+
+/** Latest year the downloads may use: last year. Later years in IMF and ILO files are forecasts and are never used. */
+function ecoMaxYear_() { return new Date().getFullYear() - 1; }
+
+// A "latest value" more than this many years old is left out: the World Bank's latest value for a few series is
+// decades old (for example Nigeria's exports share: 1960), which would mislead next to current figures.
+const ECO_MAX_AGE = 10;
+let ECO_OLD_ = 0; // values left out as too old in the current download step
+
+function buildEconomyData_(ss, keep) {
+  const sh = keep ? dataSheet_(ss, APP.sheets.economyData, 'ISO3', L.ecoHead, ECO_HEAD) : resetSheet_(ss, APP.sheets.economyData);
+  ensureCols_(sh, ECO_HEAD.length);
+  writeBanner_(sh, 'economyData');
+  header_(sh.getRange(L.ecoHead, 1, 1, ECO_HEAD.length), ECO_HEAD);
+  sh.getRange(L.ecoHead, 1, 1, ECO_HEAD.length).setWrap(true);
+  sh.setRowHeight(L.ecoHead, 60);
+  const notes = ['ISO3 country code (World Bank list)', '', 'World Bank region']
+    .concat([].concat.apply([], ECO_INDICATORS.map(i => [`${i.name}. Source: ${ECO_SOURCE_NAMES[i.src]}${i.code && i.src !== 'UNDP' ? ' (' + i.code + ')' : ''}.`,
+      'Year of the value on the left ("sample" = synthetic)'])))
+    .concat(['Values that look out of line or need care: check before using']);
+  sh.getRange(L.ecoHead, 1, 1, ECO_HEAD.length).setNotes([notes]);
+  sh.setFrozenRows(L.ecoHead);
+  sh.setFrozenColumns(2);
+  sh.setColumnWidth(2, 200); sh.setColumnWidth(3, 190); sh.setColumnWidth(ECO_HEAD.length, 320);
+}
+
+/** { iso: { iso, name, region, v: { key: [value, year] }, notes } } */
+function readEco_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.economyData);
+  const out = {};
+  if (!sh || sh.getLastRow() < L.ecoFirst) return out;
+  sh.getRange(L.ecoFirst, 1, sh.getLastRow() - L.ecoFirst + 1, ECO_HEAD.length).getValues().forEach(r => {
+    const iso = String(r[0]).trim();
+    if (iso.length !== 3) return;
+    const v = {};
+    ECO_INDICATORS.forEach((ind, i) => {
+      const x = r[3 + 2 * i];
+      if (x !== '' && x !== null && !isNaN(Number(x))) v[ind.key] = [Number(x), String(r[4 + 2 * i] || '')];
+    });
+    out[iso] = { iso, name: String(r[1]), region: String(r[2]), v, notes: String(r[ECO_HEAD.length - 1] || '') };
+  });
+  return out;
+}
+
+function ecoValue_(c, key) { return c && c.v[key] ? c.v[key][0] : null; }
+function ecoYear_(c, key) { return c && c.v[key] ? c.v[key][1] : ''; }
+
+function writeEco_(byIso, status) {
+  const sh = sheet_(APP.sheets.economyData);
+  clearSheetBody_(sh, L.ecoFirst);
+  const rows = Object.keys(byIso).map(k => byIso[k]).sort((a, b) => a.name.localeCompare(b.name)).map(c => {
+    // Trade balance: worked out only when exports and imports are for the same year.
+    delete c.v.tradebal;
+    if (c.v.exports && c.v.imports && c.v.exports[1] === c.v.imports[1]) {
+      c.v.tradebal = [Math.round((c.v.exports[0] - c.v.imports[0]) * 10) / 10, c.v.exports[1]];
+    }
+    const notes = [];
+    const val = k => ecoValue_(c, k);
+    if (val('inflation') !== null && val('inflation') > 50) notes.push('very high inflation');
+    if (val('fdi') !== null && Math.abs(val('fdi')) > 20) notes.push('FDI far from other countries: possibly a financial hub');
+    if (val('exports') !== null && val('exports') > 100) notes.push('exports above 100% of GDP: re-exports through a trading hub');
+    return [c.iso, c.name, c.region || ''].concat([].concat.apply([], ECO_INDICATORS.map(i => (c.v[i.key] ? c.v[i.key] : ['', '']))))
+      .concat([notes.join('; ')]);
+  });
+  if (rows.length) {
+    ensureRows_(sh, L.ecoFirst + rows.length);
+    sh.getRange(L.ecoFirst, 1, rows.length, ECO_HEAD.length).setValues(rows);
+  }
+  if (status) setParam_('P_ECO_STATUS', status);
+}
+
+/** Synthetic economic values (NOT real statistics) for every country in the code's region blocks. */
+function generateSampleEco_() {
+  const rng = mulberry32_(20261221);
+  const out = {};
+  Object.keys(REGIONS).forEach(key => {
+    REGIONS[key].countries.forEach(c => {
+      if (out[c[0]]) return;
+      const x = { iso: c[0], name: c[3], region: sampleWbRegion_(key, c[0]), v: {}, notes: '' };
+      ECO_INDICATORS.forEach(ind => {
+        if (!ind.sample) return;
+        const d = ind.fmt === '0.000' ? 1000 : ind.fmt === '#,##0' ? 1 : 10;
+        x.v[ind.key] = [Math.round((ind.sample[0] + (ind.sample[1] - ind.sample[0]) * rng()) * d) / d, 'sample'];
+      });
+      out[c[0]] = x;
+    });
+  });
+  return out;
+}
+
+function loadSampleEco_() {
+  writeEco_(generateSampleEco_(), 'SAMPLE — synthetic economic values, NOT real IMF, World Bank, ILO or UNDP data');
+}
+
+/** Menu 2h: economic indicators for every country (IMF, World Bank, ILOSTAT, UNDP; free, no key). */
+function fetchEconomyData() {
+  requireBuilt_();
+  startJob_('economy');
+}
+
+/** Every country (World Bank list), keeping real values already downloaded and dropping SAMPLE values. */
+function ecoBase_() {
+  const existing = readEco_();
+  const byIso = {};
+  let world = [];
+  try { world = wbCountries_(); } catch (e) { /* keep the countries already known */ }
+  const clean = c => {
+    const v = {};
+    Object.keys(c.v).forEach(k => { if (c.v[k][1] !== 'sample') v[k] = c.v[k]; });
+    return v;
+  };
+  world.forEach(w => { byIso[w.iso] = { iso: w.iso, name: w.name, region: w.region, v: existing[w.iso] ? clean(existing[w.iso]) : {}, notes: '' }; });
+  Object.keys(existing).forEach(k => { if (!byIso[k]) byIso[k] = Object.assign({}, existing[k], { v: clean(existing[k]) }); });
+  readCountries_().forEach(c => { if (!byIso[c.iso]) byIso[c.iso] = { iso: c.iso, name: c.name, region: '', v: {}, notes: '' }; });
+  return byIso;
+}
+
+function ecoSet_(byIso, iso, key, value, year) {
+  const c = byIso[ECO_ALIASES[iso] || iso];
+  if (!c || value === null || value === undefined || isNaN(Number(value))) return false;
+  if (Number(year) < ecoMaxYear_() - ECO_MAX_AGE) { ECO_OLD_++; delete c.v[key]; return false; }
+  const ind = ecoInd_(key);
+  const d = ind.fmt === '0.000' ? 1000 : ind.fmt === '#,##0' ? 1 : 10;
+  c.v[key] = [Math.round(Number(value) * d) / d, String(year)];
+  return true;
+}
+
+/** Failures per source, kept between the steps of a download. */
+function ecoFails_(part, msg) {
+  const p = PropertiesService.getDocumentProperties();
+  let f = {};
+  try { f = JSON.parse(p.getProperty('ECO_FAILS') || '{}'); } catch (e) { f = {}; }
+  if (part) {
+    if (msg) f[part] = msg; else delete f[part];
+    p.setProperty('ECO_FAILS', JSON.stringify(f));
+  }
+  return f;
+}
+
+function ecoFetchImf_(byIso) {
+  const fails = [];
+  let sources = {};
+  const meta = UrlFetchApp.fetch('https://www.imf.org/external/datamapper/api/v1/indicators', { muteHttpExceptions: true });
+  if (meta.getResponseCode() === 200) {
+    try { sources = JSON.parse(meta.getContentText()).indicators || {}; } catch (e) { sources = {}; }
+  }
+  const maxY = ecoMaxYear_();
+  const editions = {};
+  ECO_INDICATORS.filter(i => i.src === 'IMF').forEach(ind => {
+    const res = UrlFetchApp.fetch(`https://www.imf.org/external/datamapper/api/v1/${ind.code}`, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) { fails.push(`${ind.code} (HTTP ${res.getResponseCode()})`); return; }
+    let vals;
+    try { vals = JSON.parse(res.getContentText()).values[ind.code]; } catch (e) { fails.push(`${ind.code} (unreadable)`); return; }
+    Object.keys(vals || {}).forEach(iso => {
+      const years = Object.keys(vals[iso]).map(Number).filter(y => y <= maxY && vals[iso][y] !== null).sort((a, b) => b - a);
+      if (years.length) ecoSet_(byIso, iso, ind.key, vals[iso][years[0]], years[0]);
+    });
+    const s = sources[ind.code] && sources[ind.code].source;
+    if (s) editions[ind.key] = String(s).trim();
+  });
+  PropertiesService.getDocumentProperties().setProperty('ECO_IMF_SOURCES', JSON.stringify(editions));
+  ecoFails_('IMF', fails.length ? `IMF ${fails.join(', ')}` : '');
+}
+
+function ecoFetchHdi_(byIso) {
+  const url = String(getParam_('P_HDI_URL') || '').trim();
+  if (!url) { ecoFails_('UNDP', 'UNDP: no download link on Settings'); return; }
+  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) { ecoFails_('UNDP', `UNDP HDI (HTTP ${res.getResponseCode()}: check the link on Settings)`); return; }
+  const rows = Utilities.parseCsv(res.getContentText());
+  const h = (rows[0] || []).map(x => String(x).trim());
+  const iIso = h.indexOf('iso3');
+  const cols = h.map((x, i) => { const m = x.match(/^hdi_(\d{4})$/); return m ? [i, Number(m[1])] : null; }).filter(Boolean)
+    .sort((a, b) => b[1] - a[1]);
+  if (iIso < 0 || !cols.length) { ecoFails_('UNDP', 'UNDP HDI (unexpected file layout: check the link on Settings)'); return; }
+  rows.slice(1).forEach(r => {
+    const hit = cols.find(([i]) => r[i] !== '' && r[i] !== undefined && !isNaN(Number(r[i])));
+    if (hit) ecoSet_(byIso, String(r[iIso]).trim(), 'hdi', Number(r[hit[0]]), hit[1]);
+  });
+  ecoFails_('UNDP', '');
+}
+
+function ecoFetchWb_(byIso) {
+  const inds = ECO_INDICATORS.filter(i => i.src === 'WB');
+  const res = wbFetch_(inds.map(i => i.code), Object.keys(byIso), 2, 150 * 1000);
+  if (res.refused) { ecoFails_('WB', 'World Bank refused the download (its firewall): run 2h again later'); return; }
+  Object.keys(res.out).forEach(iso => inds.forEach(ind => {
+    const got = res.out[iso][ind.code];
+    if (got) ecoSet_(byIso, iso, ind.key, got[0], got[1]);
+  }));
+  ecoFails_('WB', res.partial ? `World Bank: ${res.partial} countries not reached in time (run 2h again)` : '');
+}
+
+function ecoFetchIlo_(byIso) {
+  const fails = [];
+  const maxY = ecoMaxYear_();
+  ECO_INDICATORS.filter(i => i.src === 'ILO').forEach(ind => {
+    const url = `https://rplumber.ilo.org/data/indicator/?id=${ind.code}${ind.ilo.query}&timefrom=${maxY - 12}&format=.csv`;
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) { fails.push(`${ind.code} (HTTP ${res.getResponseCode()})`); return; }
+    let vals;
+    try { vals = parseIlo_(res.getContentText(), { classif: ind.ilo.classif, maxYear: maxY }); } catch (e) { fails.push(`${ind.code} (${e.message})`); return; }
+    Object.keys(vals).forEach(iso => ecoSet_(byIso, iso, ind.key, vals[iso][0], vals[iso][1]));
+  });
+  ecoFails_('ILO', fails.length ? `ILOSTAT ${fails.join(', ')}` : '');
+}
+
+/** One step of the economy download: 'imf' (IMF and UNDP), 'wb' (World Bank) or 'ilo' (ILOSTAT). */
+function ecoStep_(part) {
+  const byIso = ecoBase_();
+  ECO_OLD_ = 0;
+  try {
+    if (part === 'imf') { ecoFetchImf_(byIso); ecoFetchHdi_(byIso); }
+    if (part === 'wb') ecoFetchWb_(byIso);
+    if (part === 'ilo') ecoFetchIlo_(byIso);
+  } catch (e) {
+    ecoFails_(part.toUpperCase(), `${part.toUpperCase()} download failed: ${e.message}`);
+  }
+  const p = PropertiesService.getDocumentProperties();
+  let old = {};
+  try { old = JSON.parse(p.getProperty('ECO_OLD') || '{}'); } catch (e) { old = {}; }
+  old[part] = ECO_OLD_;
+  p.setProperty('ECO_OLD', JSON.stringify(old));
+  writeEco_(byIso, ecoStatusText_(byIso));
+}
+
+function ecoStatusText_(byIso) {
+  const isos = Object.keys(byIso);
+  const n = src => isos.filter(k => ECO_INDICATORS.some(i => i.src === src && byIso[k].v[i.key])).length;
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const f = ecoFails_();
+  const failed = Object.keys(f).map(k => f[k]).filter(Boolean);
+  let old = {};
+  try { old = JSON.parse(PropertiesService.getDocumentProperties().getProperty('ECO_OLD') || '{}'); } catch (e) { old = {}; }
+  const nOld = Object.keys(old).reduce((a, k) => a + (Number(old[k]) || 0), 0);
+  return `Economic data (fetched ${stamp}): IMF ${n('IMF')} countries · World Bank ${n('WB')} · ILOSTAT ${n('ILO')} · UNDP ${n('UNDP')}` +
+    (nOld ? `; ${nOld} values older than ${ecoMaxYear_() - ECO_MAX_AGE} left out` : '') +
+    (failed.length ? `. Failed: ${failed.join('; ')}` : '');
+}
+
+function ecoSource_(ind) {
+  const st = String(getParam_('P_ECO_STATUS') || '');
+  if (/SAMPLE/.test(st)) return 'SAMPLE data';
+  return { IMF: 'IMF World Economic Outlook', WB: 'World Bank WDI', ILO: 'ILOSTAT (ILO)', UNDP: 'UNDP', calc: 'World Bank WDI' }[ind.src];
+}
+
+/** Full source line for a post, naming the IMF edition when known. */
+function ecoSourceLine_(ind) {
+  if (ind.src === 'IMF') {
+    let ed = {};
+    try { ed = JSON.parse(PropertiesService.getDocumentProperties().getProperty('ECO_IMF_SOURCES') || '{}'); } catch (e) { ed = {}; }
+    return `International Monetary Fund (IMF), ${ed[ind.key] || 'World Economic Outlook'}`;
+  }
+  return {
+    WB: `World Bank, World Development Indicators (${ind.code})`,
+    ILO: `ILOSTAT, International Labour Organization (${ind.code.replace(/_A$/, '')})`,
+    UNDP: 'United Nations Development Programme (UNDP), Human Development Report',
+    calc: 'World Bank, World Development Indicators (exports minus imports, worked out by the author)',
+  }[ind.src];
+}
+
+/** A number with the indicator's decimals and thousands separators, plus its unit. */
+function ecoFmt_(ind, v, withUnit) {
+  if (v === null || v === undefined || v === '') return 'no value';
+  const d = ind.fmt === '0.000' ? 3 : ind.fmt === '#,##0' ? 0 : 1;
+  const s = Number(v).toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, ',').replace(/^-/, '−');
+  if (!withUnit) return s;
+  if (/^%/.test(ind.unit)) return `${s}${ind.unit}`;
+  if (/^0–1/.test(ind.unit)) return `${s} (scale ${ind.unit})`;
+  return `${s} ${ind.unit}`;
+}
+
+function ecoDirText_(ind) {
+  return ind.dir > 0 ? 'Higher is better.' : ind.dir < 0 ? 'Lower is better.'
+    : 'Neither higher nor lower is simply better: see "How to read it".';
+}
+
+function ecoScope_(eco, scope) {
+  const R = region_();
+  const all = Object.keys(eco).map(k => eco[k]);
+  if (scope === GOV_WORLD) return all;
+  if (scope === R.name) {
+    const isos = readCountries_().map(c => c.iso);
+    return all.filter(c => isos.indexOf(c.iso) >= 0);
+  }
+  return all.filter(c => c.region === scope);
+}
+
+function buildEconomy_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.economy);
+  writeBanner_(sh, 'economy');
+  const T = top_('economy');
+  const R = region_();
+  sh.getRange(T, 1, 3, 2).setValues([['Indicator', ecoInd_('growth').label], ['Country', R.defaults.country], ['Compare within', R.name]]);
+  sh.getRange(T, 1, 3, 1).setFontWeight('bold');
+  sh.getRange(T, 2, 3, 1).setBackground(APP.color.input).setFontWeight('bold')
+    .setNote('Pick from the list. The explanation, charts, country profile and facts below redraw within a few seconds; the green NOW SHOWING line confirms it.');
+  dropdown_(sh.getRange(T, 2), ECO_INDICATORS.map(i => i.label));
+  steps_(sh, T, 4, ['Step 1: choose an indicator, a country and where to compare it (yellow cells).',
+    'Step 2: read "What this number means" first: it says what the indicator measures and which way is better.',
+    'Step 3: the charts, the country profile (all indicators) and the facts for a post follow. Never post SAMPLE numbers.']);
+  nowShowing_(sh.getRange(T + 3, 1), `=IF(COUNTA(Economy_Data!$A$${L.ecoFirst}:$A)=0,` +
+    `"No economic data yet: run ${R.menu} → 2h (IMF, World Bank, ILO and UNDP data, free) or 2a for sample data.",` +
+    `"NOW SHOWING: "&$B$${T}&" · "&$B$${T + 1}&" · compared within "&$B$${T + 2}&".")`);
+  sh.getRange(T + 5, 1).setValue(`Run ${R.menu} → 3. Compute (or 2h) to draw the charts.`).setFontStyle('italic');
+  [24, 300, 120, 120, 120, 150, 120, 120, 120, 120, 120, 120, 120, 240, 120, 120, 260].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+}
+
+/** Draws the explanation, charts, country profile and facts on Economy. Called by Compute, 2h and onEdit. */
+function drawEconomy_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.economy);
+  if (!sh) return;
+  const T = top_('economy');
+  const R = region_();
+  // Charts already on the tab are updated in place (faster than removing and inserting them); extras are removed.
+  const oldCharts = sh.getCharts();
+  let used = 0;
+  const putChart = spec => {
+    const o = oldCharts[used++];
+    if (o) sh.updateChart(chart_(sh, spec, o)); else sh.insertChart(chart_(sh, spec));
+  };
+  const area = sh.getRange(T + 5, 1, Math.max(sh.getMaxRows() - T - 4, 1), sh.getMaxColumns());
+  area.breakApart();
+  area.clear();
+  const eco = readEco_();
+  const isos = Object.keys(eco);
+  const status = String(getParam_('P_ECO_STATUS') || '');
+  const sample = /SAMPLE/.test(status);
+  const pick = sh.getRange(T, 2, 3, 1).getValues().map(r => String(r[0]));
+  const ind = ECO_INDICATORS.find(i => i.label === pick[0]) || ecoInd_('growth');
+  const key = ind.key, lower = ind.dir < 0;
+  // Headings and reading notes are styled together at the end (a few grouped calls keep the picker redraw fast).
+  // Text overflows into empty cells by default after clear(), so no wrap setting is needed.
+  const heads = [], notes = [];
+  const heading = (row, text) => { sh.getRange(row, 1).setValue(text); heads.push(`A${row}`); };
+  const note = (row, text) => { sh.getRange(row, 2).setValue(text); notes.push(`B${row}`); };
+  const styleText = () => {
+    oldCharts.slice(used).forEach(c => sh.removeChart(c));
+    if (heads.length) sh.getRangeList(heads).setFontWeight('bold').setFontSize(12).setFontColor(APP.color.title);
+    if (notes.length) sh.getRangeList(notes).setFontStyle('italic').setFontSize(9).setFontColor('#555555');
+  };
+
+  // What this number means: always shown, also before any data is loaded.
+  const r0 = T + 5;
+  heading(r0, `What this number means: ${ind.name} (${ind.unit})`);
+  const explain = [
+    `What it measures: ${ind.what}`,
+    `How to read it: ${ind.read}`,
+    `Which way is better: ${ecoDirText_(ind)}`,
+    `Example: ${ind.example}`,
+    `Watch out: ${ind.watch}`,
+    `Source: ${ecoSourceLine_(ind)}. Group: ${ind.group}.`,
+  ];
+  sh.getRange(r0 + 1, 2, explain.length, 1).setValues(explain.map(x => [x]));
+  sh.getRange(r0 + 1, 1, explain.length, 17).setBackground('#e8f0fe');
+
+  // The situation: what the reader is looking at right now, and what to keep in mind.
+  const r1 = r0 + explain.length + 2;
+  heading(r1, 'What you are looking at now');
+  const situation = [];
+  if (!isos.length) {
+    situation.push(`No economic data is loaded yet, so there are no charts. Run ${R.menu} → 2h to download real data for every country ` +
+      '(IMF, World Bank, ILO and UNDP; free, no key), or 2a for SAMPLE data to try the tab.');
+    sh.getRange(r1 + 1, 2, situation.length, 1).setValues(situation.map(x => [x]));
+    styleText();
+    return;
+  }
+  const regions = {};
+  isos.forEach(k => { if (eco[k].region) regions[eco[k].region] = true; });
+  const scopes = [R.name].concat(Object.keys(regions).sort()).concat([GOV_WORLD]);
+  dropdown_(sh.getRange(T + 1, 2), isos.map(k => eco[k].name).sort((a, b) => a.localeCompare(b)).slice(0, 500));
+  dropdown_(sh.getRange(T + 2, 2), scopes);
+  const country = isos.map(k => eco[k]).find(c => c.name === pick[1]) || null;
+  const scope = scopes.indexOf(pick[2]) >= 0 ? pick[2] : R.name;
+  const inScope = ecoScope_(eco, scope);
+  const val = c => ecoValue_(c, key);
+  const order = (a, b) => (lower ? val(a) - val(b) : val(b) - val(a)) || a.name.localeCompare(b.name);
+  const ranked = inScope.filter(c => val(c) !== null).sort(order);
+  const chosen = country ? country.name : '(no country)';
+  const years = ranked.map(c => ecoYear_(c, key)).filter(y => /^\d{4}$/.test(y)).map(Number);
+  const count = {};
+  years.forEach(y => { count[y] = (count[y] || 0) + 1; });
+  const year = Object.keys(count).sort((a, b) => count[b] - count[a] || b - a)[0] || (sample ? 'sample year' : 'latest year');
+  const med = list => median_(list.map(val));
+  const mScope = med(inScope), mWorld = med(isos.map(k => eco[k]));
+  if (sample) situation.push('SAMPLE data: these are synthetic numbers made up for testing, NOT real statistics. Do not post or quote them; run 2h for real data.');
+  if (!ranked.length) {
+    situation.push(`No country in ${scope} has a value for ${ind.short}. Choose another indicator or "compare within" a wider group, such as ${GOV_WORLD}.`);
+  } else {
+    situation.push((ranked.length === inScope.length ? `All ${ranked.length} countries in ${scope} have a value. `
+      : `${ranked.length} of ${inScope.length} countries in ${scope} have a value; the others are left out of the ranking and the median. `) +
+      `Median (the middle country): ${ecoFmt_(ind, mScope, true)}.`);
+    if (ranked.length < 5) situation.push(`Only ${ranked.length} countries have a value here, so the ranking and the median say little. Compare within a wider group for context.`);
+  }
+  if (country && val(country) === null) {
+    situation.push(`${country.name} has no value for this indicator. That usually means the source does not publish it for this country, ` +
+      `or its latest figure is more than ${ECO_MAX_AGE} years old and was left out (watch out: ${ind.watch}) It is not a zero.`);
+  } else if (country) {
+    situation.push(`${country.name}: ${ecoFmt_(ind, val(country), true)} in ${ecoYear_(country, key) || 'an unknown year'}.` +
+      (country.notes ? ` Note: ${country.notes}.` : ''));
+    if (inScope.indexOf(country) < 0) situation.push(`${country.name} is not in ${scope}: it is shown for comparison but has no rank there.`);
+  } else {
+    situation.push('No country chosen: pick one in the yellow country cell.');
+  }
+  if (years.length) {
+    const lo = Math.min.apply(null, years), hi = Math.max.apply(null, years);
+    if (hi - lo >= 2) situation.push(`Data years differ by country (${lo} to ${hi}): each country shows its latest figure, so newer and older figures sit side by side. The year of each is in the table on the right.`);
+  }
+  if (ind.src === 'IMF' && Number(year) >= ecoMaxYear_()) {
+    situation.push(`IMF figures for ${year} are partly IMF estimates: the World Economic Outlook is published before every country has final data. IMF forecasts for later years are not used.`);
+  }
+  if (ind.src === 'ILO' && /modelled/.test(ind.watch)) situation.push('These are ILO modelled estimates: the ILO fills gaps with a model so every country can be compared.');
+  if (ranked.some(c => val(c) < 0)) situation.push('Some values are below zero: those bars point left of the zero line.');
+  if (ind.dir === 0) situation.push('This indicator has no "better" direction, so the ranking simply goes from the highest to the lowest value.');
+  sh.getRange(r1 + 1, 2, situation.length, 1).setValues(situation.map(x => [x]));
+  if (sample) sh.getRange(r1 + 1, 2).setBackground(APP.color.warn).setFontColor('#a50e0e').setFontWeight('bold');
+  const r2 = r1 + situation.length + 2;
+  if (!ranked.length) { styleText(); return; }
+
+  // 1. Ranking.
+  const DC = 14;
+  heading(r2, `1. ${ind.name} across ${scope}` + (lower ? ' (lower is better; best first)' : ind.dir > 0 ? ' (higher is better; best first)' : ' (highest first)'));
+  note(r2 + 1, `How to read it: ${lower ? 'shorter bar = better' : ind.dir > 0 ? 'longer bar = better' : 'longer bar = higher value, not necessarily better'}. ` +
+    `${chosen} is marked "(chosen)".` + (ranked.length > 45 ? ' Only the top 12 are shown, plus the chosen country.' : ''));
+  let show = ranked;
+  if (ranked.length > 45) {
+    show = ranked.slice(0, 12);
+    if (country && show.indexOf(country) < 0 && val(country) !== null) show = show.concat([country]);
+  } else if (country && ranked.indexOf(country) < 0 && val(country) !== null) {
+    show = ranked.concat([country]).sort(order);
+  }
+  const rankOf = c => ranked.indexOf(c) + 1;
+  const mark = c => (c === country ? (ranked.length > 45 && rankOf(c) > 12 ? ` (chosen, #${rankOf(c)})` : ' (chosen)') : '');
+  const rows = show.map(c => [shortLabel_(c.name, 32 - mark(c).length) + mark(c), val(c), ecoYear_(c, key), c.notes]);
+  header_(sh.getRange(r2, DC, 1, 4), ['Country', ind.short, 'Data year', 'Notes']);
+  ensureRows_(sh, r2 + rows.length + 160);
+  sh.getRange(r2 + 1, DC, rows.length, 4).setValues(rows);
+  sh.getRange(r2 + 1, DC + 1, rows.length, 1).setNumberFormat(ind.fmt);
+  const h1 = barHeight_(rows.length);
+  const minOf = list => list.reduce((m, r) => Math.min(m, Number(r[1]) || 0), 0);
+  const unitTitle = `${shortLabel_(ind.short, 28)}, ${ind.unit}`;
+  putChart({ kind: 'bar', ranges: [sh.getRange(r2, DC, rows.length + 1, 2)], colors: [PALETTE.blue],
+    max: maxOf_(rows, [1]), min: minOf(rows),
+    title: `${unitTitle}, ${shortLabel_(scope, 24)}, ${year}` + (lower ? ' (lowest first)' : ''), src: ecoSource_(ind),
+    width: 660, height: h1, row: r2 + 2, col: 2 });
+
+  // 2. The chosen country against the medians.
+  const r3 = r2 + 3 + Math.ceil(h1 / 21) + 2;
+  const comp = [[shortLabel_(chosen, 32), country ? val(country) : null], [shortLabel_(`Median: ${scope}`, 32), mScope], ['Median: world', mWorld]]
+    .map(r => [r[0], r[1] === null ? '' : r[1]]);
+  heading(r3, `2. ${chosen} compared with the median of ${scope} and of the world`);
+  note(r3 + 1, `How to read it: amber bars; the median is the middle country, so half the countries are above it and half below. ${ecoDirText_(ind)}`);
+  header_(sh.getRange(r3, DC, 1, 2), ['Comparison', ind.short]);
+  sh.getRange(r3 + 1, DC, comp.length, 2).setValues(comp);
+  sh.getRange(r3 + 1, DC + 1, comp.length, 1).setNumberFormat(ind.fmt);
+  putChart({ kind: 'bar', ranges: [sh.getRange(r3, DC, comp.length + 1, 2)], colors: [PALETTE.amber],
+    max: maxOf_(comp, [1]), min: minOf(comp),
+    title: `${unitTitle}: ${shortLabel_(chosen, 22)} vs medians, ${year}`, src: ecoSource_(ind),
+    width: 660, height: 300, row: r3 + 2, col: 2 });
+
+  // 3. Country profile: every indicator for the chosen country, with the median and a plain reading.
+  const r4 = r3 + 3 + Math.ceil(300 / 21) + 2;
+  heading(r4, `3. Profile of ${chosen}: every indicator against the median of ${scope}`);
+  note(r4 + 1, '"Reading" says whether the value is above or below the median, and whether that is better, worse or neither for this indicator.');
+  const prof = ECO_INDICATORS.map(i => {
+    const v = country ? ecoValue_(country, i.key) : null;
+    const m = median_(inScope.map(c => ecoValue_(c, i.key)));
+    let reading = 'no value for this country';
+    if (v !== null && m !== null) {
+      const side = v > m ? 'above' : v < m ? 'below' : 'equal to';
+      reading = side === 'equal to' ? 'equal to the median'
+        : i.dir === 0 ? `${side} the median (neither better nor worse)`
+          : `${side} the median: ${(side === 'above') === (i.dir > 0) ? 'better' : 'weaker'}`;
+    } else if (v !== null) reading = 'no median: too few countries with a value';
+    return [i.name, v === null ? '' : v, country ? ecoYear_(country, i.key) : '', m === null ? '' : Math.round(m * 1000) / 1000, i.unit, reading];
+  });
+  header_(sh.getRange(r4 + 2, 2, 1, 6), ['Indicator', chosen, 'Year', `Median: ${scope}`, 'Unit', 'Reading']);
+  ensureRows_(sh, r4 + prof.length + 40);
+  sh.getRange(r4 + 3, 2, prof.length, 6).setValues(prof);
+  sh.getRange(r4 + 3, 3, prof.length, 3).setNumberFormats(ECO_INDICATORS.map(i => [i.fmt, '@', i.fmt]));
+  bandRows_(sh, r4 + 3, prof.length, 7);
+
+  // 4. Facts for a post.
+  const r5 = r4 + 3 + prof.length + 2;
+  heading(r5, '4. Facts for a post (built only from the data above; check the years and notes before posting)');
+  const facts = [];
+  if (sample) facts.push('SAMPLE data: synthetic numbers for testing. Do not post them; load real data with 2h.');
+  const best = ranked[0], worst = ranked[ranked.length - 1];
+  const yr = c => ecoYear_(c, key) || 'year n/a';
+  facts.push(ind.dir === 0
+    ? `${ind.name}: in ${scope}, the highest value is ${best.name} (${ecoFmt_(ind, val(best), true)}, ${yr(best)}) and the lowest ${worst.name} ` +
+      `(${ecoFmt_(ind, val(worst), true)}, ${yr(worst)}); the median is ${ecoFmt_(ind, mScope, true)} (${ranked.length} countries with data).`
+    : `${ind.name}: in ${scope}, the best value is ${best.name} (${ecoFmt_(ind, val(best), true)}, ${yr(best)}) and the weakest ${worst.name} ` +
+      `(${ecoFmt_(ind, val(worst), true)}, ${yr(worst)}); the median is ${ecoFmt_(ind, mScope, true)} (${ranked.length} countries with data).`);
+  if (country && val(country) !== null) {
+    const v = val(country);
+    const side = mScope === null ? '' : v > mScope ? 'above' : v < mScope ? 'below' : 'equal to';
+    facts.push(`${country.name}: ${ecoFmt_(ind, v, true)} (${yr(country)})` +
+      (rankOf(country) ? `, ${ind.dir === 0 ? 'number' : 'rank'} ${rankOf(country)} of ${ranked.length} in ${scope}${ind.dir === 0 ? ' counting from the highest' : ''}` : '') +
+      (side ? `, ${side} the median of ${ecoFmt_(ind, mScope, true)}.` : '.') + (country.notes ? ` Note: ${country.notes}.` : ''));
+  } else if (country) {
+    facts.push(`${country.name}: no value for this indicator in the data.`);
+  }
+  facts.push(`In plain words (explanation, not data): ${ind.name} is ${ind.what}`);
+  facts.push(`Source line for the post: ${ecoSourceLine_(ind)}; latest year per country.`);
+  facts.push(`Watch out: ${ind.watch}`);
+  sh.getRange(r5 + 1, 1, facts.length, 1).setValues(facts.map(f => [f]));
+  if (sample) sh.getRange(r5 + 1, 1).setBackground(APP.color.warn).setFontColor('#a50e0e').setFontWeight('bold');
+  styleText();
 }
 
 // ------------------------------------------------------------------
@@ -6137,6 +6900,10 @@ function healthChecks_() {
       'Run menu 2f (ILO safety data, free) and paste ISO certificates via Paste_Data and 2g, or 2a (sample).', 'Quality_Safety_Data'],
     ['Quality and safety data source', '=P_QS_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B})),ISNUMBER(SEARCH("No quality",{B}))),"CHECK","OK")',
       'Run menu 2f for real ILO data and import ISO Survey figures with 2g before posting any chart.', 'Quality_Safety_Data'],
+    ['Countries with economic data', `=COUNTA(Economy_Data!$A$${L.ecoFirst}:$A)`, '=IF({B}>0,"OK","CHECK")',
+      'Run menu 2h (economic indicators, free, all countries) or 2a (sample).', 'Economy_Data'],
+    ['Economic data source', '=P_ECO_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B})),ISNUMBER(SEARCH("No economic",{B}))),"CHECK","OK")',
+      'Run menu 2h for real IMF, World Bank, ILO and UNDP data before posting any chart. If a source failed, run 2h again later.', 'Economy_Data'],
     ['Chart credit fits the subtitle (up to 20 characters)', '=LEN(P_CREDIT)', '=IF({B}<=20,"OK","CHECK")',
       'Shorten Settings → Chart credit to 20 characters or less, so the chart subtitles never get cut.', 'Settings'],
     ['Last computed', '=P_LAST_REFRESH', '=IF(OR({B}="",{B}="—"),"CHECK","OK")', 'Run menu 3 (Compute).', 'Settings'],
@@ -6291,12 +7058,13 @@ function runFullAudit() {
     if (found > 20) problems.push([s[k], '…', `${found - 20} more error cells`, 'See above.']);
   });
   if (rawCount_() > 0) {
-    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.governance, 2], [s.govCompare, 1], [s.quality, 2],
+    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.governance, 2], [s.govCompare, 1], [s.quality, 2], [s.economy, 2],
       [s.top, 1], [s.country, 4], [s.explain, 1], [s.needs, 1], [s.settings, 2], [s.chains, 1], [s.countries, 1], [s.agreements, 1]].forEach(([name, n]) => {
       const sh = ss.getSheetByName(name);
       if (sh && hs4Count_() === 0 && (name === s.vaSummary || name === s.vaCharts)) return;
       if (sh && !Object.keys(readGov_()).length && (name === s.governance || name === s.govCompare)) return;
       if (sh && !Object.keys(readQs_()).length && name === s.quality) return;
+      if (sh && !Object.keys(readEco_()).length && name === s.economy) return;
       if (sh && sh.getCharts().length < n) {
         problems.push([name, '—', `${sh.getCharts().length} of ${n} charts drawn`, 'Run menu 3 (Compute).']);
       }

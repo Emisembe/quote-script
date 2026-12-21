@@ -80,6 +80,58 @@ in one run went past that limit. These menu actions now run as a list of steps:
 
 **What you do:** click the menu item once, then wait until the status on Settings says Done (about 5 to 12 minutes for Quick start or Update). Don't edit the tabs meanwhile.
 
+## Version 4.4: Economy tab, 30 economic indicators for every country
+
+**New tab: Economy.** Pick an indicator, a country and where to compare it (this workbook's region, a World Bank region or the world). Menu **2h** downloads everything free, with no key, for every country (217 in the World Bank list).
+
+| Group | Indicators | Source |
+|---|---|---|
+| Growth and output | GDP, real GDP growth, GDP per person, GNI per person, industry share of GDP, output per worker | IMF, World Bank, ILOSTAT |
+| Jobs and wages | Unemployment rate, employment rate, labour force participation, average monthly earnings, monthly minimum wage | ILOSTAT |
+| Prices | Inflation (consumer prices) | IMF |
+| Money and credit | Lending interest rate, broad money (close to M2/M3), bank credit to the private sector | World Bank |
+| Public finances | Government debt, budget balance, government revenue, government spending, tax revenue | IMF, World Bank |
+| Trade and investment | Exports, imports, trade balance (worked out: exports minus imports, same year only), current account, FDI net inflows, foreign exchange reserves | World Bank, IMF |
+| Living standards | Poverty rate at $3.00 a day, Gini index, life expectancy, Human Development Index | World Bank, UNDP |
+
+Abbreviations: IMF = International Monetary Fund; GNI = Gross National Income; ILO = International Labour Organization; FDI = foreign direct investment; UNDP = United Nations Development Programme.
+
+**Every number is explained, in every situation.** For the chosen indicator the tab shows, in this order:
+1. **What this number means:** what it measures, how to read it, which way is better (higher, lower, or neither), a worked example, a caveat, and the source.
+2. **What you are looking at now:** how many countries have a value and the median. It also covers these situations:
+   - SAMPLE data
+   - no data loaded yet (the explanation still shows)
+   - a country with no value, which is not a zero
+   - data years that differ between countries
+   - recent IMF years that may be IMF estimates
+   - ILO modelled estimates
+   - values below zero
+   - indicators with no "better" direction
+3. **Ranking chart** (best first; lowest first where lower is better; highest first where neither is better). The chosen country is marked "(chosen)". Values below zero, such as budget deficits, get room left of the zero line.
+4. **Comparison chart:** the country against the median of the group and of the world.
+5. **Country profile:** every indicator for the country, with its year, the median, and a plain reading such as "above the median: better" or "below the median (neither better nor worse)".
+6. **Facts for a post,** built only from the data, with a source line that names the IMF edition.
+
+**Rules that keep the numbers honest:**
+- Only actual figures up to last year are used. The IMF and ILO files also contain forecasts for future years; these are never used.
+- A "latest value" more than 10 years old is left out. The World Bank's latest exports figure for Nigeria, for example, is from 1960. The status line on Settings says how many values were left out.
+- Kosovo is UVK at the IMF and KOS at the ILO; West Bank and Gaza is WBG at the IMF. All are matched to the World Bank codes.
+- Taiwan is not in the World Bank country list, so it is not covered.
+
+**Not included, and why:**
+- **Exchange rate:** different currencies cannot be ranked against each other.
+- **PMI** (Purchasing Managers' Index): a paid product.
+- **Monthly national figures with no free worldwide source:** consumer and business confidence, retail sales, job vacancies, core inflation, producer prices (PPI), mortgage rates and central bank policy rates.
+- **HICP** (the EU's Harmonised Index of Consumer Prices) is EU only.
+- **Median household income and wealth distribution:** no reliable worldwide source.
+
+**Checked against the real services** (December 2026): the download code itself ran against the live IMF, World Bank, ILOSTAT and UNDP services.
+- **Countries covered:** IMF 195, World Bank 217, ILOSTAT 197, UNDP 193. 126 values were older than 2015 and left out.
+- **Germany:** GDP 5,115.6 billion USD (2025), unemployment 3.8%, government debt 62.7% of GDP, HDI 0.959 (2023).
+- **Nigeria:** inflation 23.0% (2025), minimum wage 44 USD a month (2024).
+
+**The UNDP link changes with each new report.** It is a yellow cell on Settings (UNDP Human Development Index download link). If 2h says the UNDP download failed, paste the new link of the "composite indices complete time series" CSV there.
+
 ## Version 4.3: charts that show their data, charts on every tab, quality and safety data
 
 **Blank charts fixed.** In a real sheet some charts showed only a title and subtitle with no bars. The cause was two settings Google Sheets handles badly: a fixed plot area ("chartArea") and gridlines with a count of 0. The Africa version found and fixed the same problem. Both settings are gone, and the one stacked chart (governance ranking) is now a plain single-series chart with "(chosen)" after the chosen country. The tests now refuse any chart that uses these settings. If a chart still looks empty after you update, run **Redraw all charts**.
@@ -119,6 +171,7 @@ Every chart is drawn by one helper in `Code.gs`, so they all follow the same fiv
 | Governance | 2: ranking with the chosen country marked "(chosen)"; the country's six indicators against the median |
 | Governance_Compare | 1: up to five countries or regions on the six indicators |
 | Quality_Safety | 2: ranking for the chosen indicator; the chosen country against the medians |
+| Economy | 2: ranking for the chosen indicator (room below zero for negative values); the chosen country against the medians |
 | Top_Gaps, Explain_Score, Country_Needs | 1 each |
 | Country_View | 4: the chosen country's top exports, imports, buyers and suppliers |
 | Settings | 2: criterion weights; access-tier scores |
@@ -240,11 +293,11 @@ No other code needs to change.
 ## How it was tested
 
 `node --check` passes. A static check confirms that `Code.gs` is self-contained:
-- 220 functions, none defined twice
+- 248 functions, none defined twice
 - every helper and every menu item points to a function in the same file
 - no libraries, HTML files or other services beyond Sheets, Properties, Triggers, UrlFetch and Utilities
 
-The suite `test/run.js` runs **2,019 checks, all passing**:
+The suite `test/run.js` runs **2,068 checks, all passing**:
 
 ```
 node region-trade-scorecard/test/run.js path/to/africa-trade-scorecard/Code.gs
@@ -269,6 +322,7 @@ The optional path is the old Africa v3.2 `Code.gs`. It enables the comparison an
 - Switch region: Europe → Africa → Europe, and an unknown region name is refused
 - World Bank downloads through a fake firewall that refuses multi-country requests, with the one-country-at-a-time fallback
 - ILOSTAT safety download, the ISO and WGI paste-in imports, and a refused governance download that keeps the old data
+- Economy: every one of the 30 indicators drawn with its own explanation; no-data, SAMPLE, missing-value, mixed-years and IMF-estimate situations; the 2h download (IMF, World Bank through the firewall, ILOSTAT, UNDP), forecasts and aggregates ignored, Kosovo matched, a failed IMF download named in the status while old values are kept
 - World Bank governance download for every country, with aggregates such as "World" and "European Union" left out
 - Picker changes: the live value-lost charts, the Governance charts and the comparison chart redraw and name the new choice
 - Chart credit: every subtitle ends "Chart by <name>" and stays within 70 characters, even with a very long name
@@ -277,15 +331,16 @@ The optional path is the old Africa v3.2 `Code.gs`. It enables the comparison an
 
 | Action | Runs | Longest run |
 |---|---|---|
-| Quick start | 5 | 165 s |
-| Update workbook | 5 | 165 s |
-| Compute | 3 | 140 s |
-| Switch region | 3 | 154 s |
+| Quick start | 5 | 166 s |
+| Update workbook | 5 | 166 s |
+| Compute | 3 | 141 s |
+| Switch region | 3 | 164 s |
+| Economic indicators download (2h) | 2 | 219 s |
 | Update from Africa v3.2 | 4 | under 5 minutes |
 
-The picker redraws take 4–20 s and the credit update 13 s, all under the 30-second simple-trigger limit. The test fails if any run passes 5 minutes, or any redraw passes 25 seconds. These are estimates: only a real sheet gives exact times.
+The picker redraws take 4–20 s (Economy 14 s) and the credit update 13 s, all under the 30-second simple-trigger limit. The test fails if any run passes 5 minutes, or any redraw passes 25 seconds. These are estimates: only a real sheet gives exact times.
 
-**Chart rules:** every one of the 35 charts is read back and checked against all five rules, in Europe, in Africa, with real-shaped data and after picker changes:
+**Chart rules:** every one of the 37 charts is read back and checked against all five rules, in Europe, in Africa, with real-shaped data and after picker changes:
 - title with year and unit, and no template text
 - subtitle format and length
 - labels, legend and zero baseline
@@ -324,7 +379,7 @@ npm install hyperformula
 node region-trade-scorecard/test/evaluate.js EUROPE   (or AFRICA)
 ```
 
-It calculates 361 of the 437 formulas in a Europe workbook (382 of 458 in Africa), all with no errors: 98 checks pass for Europe and 96 for Africa.
+It calculates 366 of the 442 formulas in a Europe workbook (387 of 463 in Africa), all with no errors: 102 checks pass for Europe and 100 for Africa.
 
 **What it confirms:**
 - **Health_Check:** every live check says OK. The only "need attention" lines are the intended SAMPLE-data warnings (trade, enablers, governance, quality and safety).
@@ -333,7 +388,7 @@ It calculates 361 of the 437 formulas in a Europe workbook (382 of 458 in Africa
 - **Scores:** the composite and value-addition scores equal the weighted averages, and changing a weight on Settings recalculates them.
 - **Country_Needs:** the GAP flags follow the higher-is-better and lower-is-better rules.
 - **Governance:** the NOW SHOWING line calculates, for example "Rule of law · Germany · compared within Europe — governance score 81 of 100".
-- **Charts:** all 35 charts point at a data range with a header and data.
+- **Charts:** all 37 charts point at a data range with a header and data.
 
 **Not calculated here:** the other 76 formulas use Google-only functions (QUERY, SORT, ARRAY_CONSTRAIN, SPARKLINE, COUNTUNIQUE, TEXTJOIN), and HyperFormula has no QUERY, SORT or SPARKLINE. Those 76 were checked for spelling, brackets, tabs and named ranges only. This is why the Top_Gaps NOW SHOWING line reads "no opportunities" in this test: its ranked list is built by SORT and FILTER. It needs a look in Sheets.
 
@@ -341,6 +396,7 @@ It calculates 361 of the 437 formulas in a Europe workbook (382 of 458 in Africa
 - **That the blank-chart fix works in your sheet.** The fix copies the one proven in the Africa version, but only a real sheet shows the bars.
 - **How the charts look,** and **the automatic redraw** when you change a picker. Google runs that as a simple trigger, which the test calls directly.
 - **The 76 formulas that use Google-only functions:** the Top_Gaps list, the Country_View top-10 tables, the live chart tables, and the sparkline bars.
+- **Download times and limits in Apps Script** for the economy download (the parsing was checked against the real services, from a computer),
 - **Real UN Comtrade, World Bank and ILOSTAT responses,** whether the World Bank firewall lets your sheet's governance download through, the real ISO Survey sheet layout, including the Comtrade codes above and the API rate limits.
 - **Appearance:** the look of charts, column widths, and the − / + grouping of the blue boxes.
 - **Authorisation prompts and time-driven triggers** actually firing.
