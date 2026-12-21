@@ -80,6 +80,39 @@ in one run went past that limit. These menu actions now run as a list of steps:
 
 **What you do:** click the menu item once, then wait until the status on Settings says Done (about 5 to 12 minutes for Quick start or Update). Don't edit the tabs meanwhile.
 
+## Version 4.5: AI and jobs tab (generative AI exposure, AI preparedness, unemployment)
+
+**The question this tab answers.** There is no official statistic of jobs lost to AI (artificial intelligence) in any country. So the tab does not claim one. It answers the question the data can answer: *how many workers are in jobs that generative AI could change, and how ready is the country to handle it?* Unemployment is shown next to it for context only, never as an effect of AI.
+
+**New tabs: AI_and_Jobs and AI_Jobs_Data.** Menu **2i** downloads the data free, with no key, for every country.
+
+| Measure | What it shows | Source |
+|---|---|---|
+| Workers in jobs with the highest generative AI exposure | % of all workers in exposure group 4 | ILOSTAT (ILO) |
+| Workers in jobs with significant or highest exposure (groups 3 and 4) | % of all workers | ILOSTAT (ILO) |
+| Workers in jobs with some exposure (groups 1 to 4) | % of all workers | ILOSTAT (ILO) |
+| Workers in jobs with minimal exposure | % of all workers | ILOSTAT (ILO) |
+| Women / men in jobs with the highest exposure | % of working women, % of working men | ILOSTAT (ILO) |
+| AI Preparedness Index | 0 to 1, higher is better (2023 only) | IMF |
+| Unemployment rate | % of the labour force, taken from the Economy tab (2h) | ILOSTAT (ILO) |
+
+**On the tab, for every measure:**
+- what it measures, how to read it, which way is better, an example, a caveat and the source
+- a "Read this first" box: exposure is a potential, not jobs lost; a job can be automated or helped by AI and the data cannot tell which; unemployment has many causes
+- "What you are looking at now" lines for every situation: no data, SAMPLE data, how many countries have a value, the country has no value, data years differ, ILO figures flagged as unreliable
+- five charts: the ranking, the country against the medians, (A) how the country's workers spread across the exposure groups, (B) women against men, (C) exposure against AI preparedness for every country in the comparison (a scatter chart)
+- a profile of the country on every measure, and facts for a post; the reading of chart C is labelled "interpretation, not data", and a value within 5% of the median is called "about the median"
+
+**Checked against the real services** (December 2026): the download code ran against the live ILOSTAT and IMF services.
+- **Countries covered:** ILO generative AI exposure 116 countries; IMF AI Preparedness Index 165 of the 217 countries in the World Bank list.
+- **Germany (2024):** 7.5% of workers in the highest-exposure group, 28.3% in groups 3 and 4; women 11.1%, men 4.3%; AI Preparedness Index 0.75 (2023).
+- **Nigeria (2025):** 0.3% in the highest group, 1.5% in groups 3 and 4; AI Preparedness Index 0.34.
+- The United States has no ILO exposure figures in ILOSTAT, so only its AI Preparedness Index (0.77) shows.
+
+**Please verify:**
+- **"Not elsewhere classified" (ILO code X) is large in many countries** (India 70.5%, Nigeria 68.3%, Germany 31.9%). The ILO code list calls it "not elsewhere classified", so the tab uses that name and says it does not mean "safe from AI". If you quote it, check the ILO's own definition on the ILOSTAT indicator page first.
+- The ILO exposure figures are estimates built from labour force surveys and the ILO's 2025 exposure index. Some years are flagged by the ILO as unreliable; the tab shows a note when they are.
+
 ## Version 4.4: Economy tab, 30 economic indicators for every country
 
 **New tab: Economy.** Pick an indicator, a country and where to compare it (this workbook's region, a World Bank region or the world). Menu **2h** downloads everything free, with no key, for every country (217 in the World Bank list).
@@ -293,11 +326,11 @@ No other code needs to change.
 ## How it was tested
 
 `node --check` passes. A static check confirms that `Code.gs` is self-contained:
-- 248 functions, none defined twice
+- 263 functions, none defined twice
 - every helper and every menu item points to a function in the same file
 - no libraries, HTML files or other services beyond Sheets, Properties, Triggers, UrlFetch and Utilities
 
-The suite `test/run.js` runs **2,068 checks, all passing**:
+The suite `test/run.js` runs **2,102 checks, all passing**:
 
 ```
 node region-trade-scorecard/test/run.js path/to/africa-trade-scorecard/Code.gs
@@ -323,24 +356,26 @@ The optional path is the old Africa v3.2 `Code.gs`. It enables the comparison an
 - World Bank downloads through a fake firewall that refuses multi-country requests, with the one-country-at-a-time fallback
 - ILOSTAT safety download, the ISO and WGI paste-in imports, and a refused governance download that keeps the old data
 - Economy: every one of the 30 indicators drawn with its own explanation; no-data, SAMPLE, missing-value, mixed-years and IMF-estimate situations; the 2h download (IMF, World Bank through the firewall, ILOSTAT, UNDP), forecasts and aggregates ignored, Kosovo matched, a failed IMF download named in the status while old values are kept
+- AI and jobs: every measure drawn with its own explanation and five charts; the six exposure groups add up to 100%; forecast years ignored; Kosovo matched; unreliable ILO years noted; a country with no ILO data explained; the wording never says "not exposed" or "jobs lost" as a fact
 - World Bank governance download for every country, with aggregates such as "World" and "European Union" left out
 - Picker changes: the live value-lost charts, the Governance charts and the comparison chart redraw and name the new choice
 - Chart credit: every subtitle ends "Chart by <name>" and stays within 70 characters, even with a very long name
 
-**Timing (against "Exceeded maximum execution time"):** the mock charges simulated time for every Apps Script call. Charts, sheet inserts and downloads cost the most, and big reads and writes cost more per cell. It is calibrated so the old one-run Africa v3.2 Quick start takes about 475 seconds, past Google's 360-second limit, as it did in a real sheet. With the same costs:
+**Timing (against "Exceeded maximum execution time"):** the mock charges simulated time for every Apps Script call. Charts, sheet inserts and downloads cost the most, and big reads and writes cost more per cell. It is calibrated so the old one-run Africa v3.2 Quick start takes about 407 seconds, past Google's 360-second limit, as it did in a real sheet. With the same costs:
 
 | Action | Runs | Longest run |
 |---|---|---|
-| Quick start | 5 | 166 s |
-| Update workbook | 5 | 166 s |
-| Compute | 3 | 141 s |
-| Switch region | 3 | 164 s |
-| Economic indicators download (2h) | 2 | 219 s |
+| Quick start | 5 | 145 s |
+| Update workbook | 5 | 145 s |
+| Compute | 2 | 163 s |
+| Switch region | 2 | 146 s |
+| Economic indicators download (2h) | 2 | 211 s |
+| AI and jobs download (2i) | 1 | 96 s |
 | Update from Africa v3.2 | 4 | under 5 minutes |
 
-The picker redraws take 4–20 s (Economy 14 s) and the credit update 13 s, all under the 30-second simple-trigger limit. The test fails if any run passes 5 minutes, or any redraw passes 25 seconds. These are estimates: only a real sheet gives exact times.
+The picker redraws take 3–22 s (Economy 8 s, AI and jobs 17 s, or 22 s when the comparison region changes) and the credit update 12 s. A chart whose title, ranges and options have not changed is not redrawn (Sheets refreshes its numbers by itself). Since version 4.5 the mock no longer charges for its own internal sheet look-ups, so all times are a little lower than before, all under the 30-second simple-trigger limit. The test fails if any run passes 5 minutes, or any redraw passes 25 seconds. These are estimates: only a real sheet gives exact times.
 
-**Chart rules:** every one of the 37 charts is read back and checked against all five rules, in Europe, in Africa, with real-shaped data and after picker changes:
+**Chart rules:** every one of the 42 charts is read back and checked against all five rules, in Europe, in Africa, with real-shaped data and after picker changes:
 - title with year and unit, and no template text
 - subtitle format and length
 - labels, legend and zero baseline
@@ -379,7 +414,7 @@ npm install hyperformula
 node region-trade-scorecard/test/evaluate.js EUROPE   (or AFRICA)
 ```
 
-It calculates 366 of the 442 formulas in a Europe workbook (387 of 463 in Africa), all with no errors: 102 checks pass for Europe and 100 for Africa.
+It calculates 371 of the 447 formulas in a Europe workbook (392 of 468 in Africa), all with no errors: 109 checks pass for Europe and 107 for Africa.
 
 **What it confirms:**
 - **Health_Check:** every live check says OK. The only "need attention" lines are the intended SAMPLE-data warnings (trade, enablers, governance, quality and safety).
@@ -388,7 +423,7 @@ It calculates 366 of the 442 formulas in a Europe workbook (387 of 463 in Africa
 - **Scores:** the composite and value-addition scores equal the weighted averages, and changing a weight on Settings recalculates them.
 - **Country_Needs:** the GAP flags follow the higher-is-better and lower-is-better rules.
 - **Governance:** the NOW SHOWING line calculates, for example "Rule of law · Germany · compared within Europe — governance score 81 of 100".
-- **Charts:** all 37 charts point at a data range with a header and data.
+- **Charts:** all 42 charts point at a data range with a header and data.
 
 **Not calculated here:** the other 76 formulas use Google-only functions (QUERY, SORT, ARRAY_CONSTRAIN, SPARKLINE, COUNTUNIQUE, TEXTJOIN), and HyperFormula has no QUERY, SORT or SPARKLINE. Those 76 were checked for spelling, brackets, tabs and named ranges only. This is why the Top_Gaps NOW SHOWING line reads "no opportunities" in this test: its ranked list is built by SORT and FILTER. It needs a look in Sheets.
 

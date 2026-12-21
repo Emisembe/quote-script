@@ -24,7 +24,7 @@ function section(t) { console.log('\n== ' + t); }
 function load(env, code, isNew) {
   const ctx = vm.createContext(Object.assign({}, env.globals));
   const expose = isNew
-    ? '\nthis.__T = { REGIONS, APP, L, CRITERIA, VA_CRITERIA, HS2, TAB_HELP, NEED_LABELS, DEFAULT_INDICATORS, BASE_ABBREVIATIONS, ECO_INDICATORS };'
+    ? '\nthis.__T = { REGIONS, APP, L, CRITERIA, VA_CRITERIA, HS2, TAB_HELP, NEED_LABELS, DEFAULT_INDICATORS, BASE_ABBREVIATIONS, ECO_INDICATORS, AI_INDICATORS, AI_HEAD };'
     : '\nthis.__T = { APP, L, CRITERIA };';
   vm.runInContext(code + expose, ctx, { filename: isNew ? 'Code.gs' : 'old-Code.gs' });
   return ctx;
@@ -112,8 +112,11 @@ function fakeNetwork(env, mode) {
       WORLD.map(w => w[0]).concat(['EURO']).forEach(iso => {
         if (hash(iso + code) % 13 === 0) return;
         const k = iso === 'XKX' ? 'UVK' : iso, v = {};
-        [2023, 2024, 2025].forEach(y => { v[y] = (hash(iso + code + y) % 2000) / 10 - (/BCA|GGXCNL|RPCH/.test(code) ? 60 : 0); });
-        v[2027] = 9999;
+        if (code === 'AI_PI') v[2023] = 0.2 + (hash(iso + code) % 600) / 1000;
+        else {
+          [2023, 2024, 2025].forEach(y => { v[y] = (hash(iso + code + y) % 2000) / 10 - (/BCA|GGXCNL|RPCH/.test(code) ? 60 : 0); });
+          v[2027] = 9999;
+        }
         vals[k] = v;
       });
       return { code: 200, body: JSON.stringify({ values: { [code]: vals } }) };
@@ -132,6 +135,22 @@ function fakeNetwork(env, mode) {
       const id = url.split('id=')[1].split('&')[0];
       const ecoIlo = { UNE_2EAP_SEX_AGE_RT_A: 'AGE_YTHADULT_YGE15', EMP_2WAP_SEX_AGE_RT_A: 'AGE_YTHADULT_YGE15', EAP_2WAP_SEX_AGE_RT_A: 'AGE_YTHADULT_YGE15',
         EAR_EMTA_SEX_CUR_NB_A: 'CUR_TYPE_USD', EAR_INEE_CUR_NB_A: 'CUR_TYPE_USD', GDP_205U_NOC_NB_A: '' };
+      if (id === 'EMP_TEMP_SEX_GAI_NB_A') {
+        // Employment (thousands) by sex and generative AI exposure group; 2029 is a forecast that must be ignored.
+        const lines = ['ref_area,source,indicator,sex,classif1,time,obs_value,obs_status'];
+        const G = ['GAI_GRADIENT_4', 'GAI_GRADIENT_3', 'GAI_GRADIENT_2', 'GAI_GRADIENT_1', 'GAI_GRADIENT_5', 'GAI_GRADIENT_X'];
+        WORLD.forEach(([iso]) => {
+          if (hash(iso + id) % 3 === 0) return; // about two in three countries report
+          const area = iso === 'XKX' ? 'KOS' : iso;
+          [2022, 2024, 2029].forEach(y => ['SEX_T', 'SEX_F', 'SEX_M'].forEach(sex => {
+            const parts = G.map((g, i) => (y === 2029 ? 1 : 100 + hash(iso + g + sex + y) % (i === 0 ? 300 : 1500)));
+            const tot = parts.reduce((a, b) => a + b, 0);
+            lines.push(`${area},XA:1,EMP_TEMP_SEX_GAI_NB,${sex},GAI_GRADIENT_TOTAL,${y},${tot},`);
+            G.forEach((g, i) => lines.push(`${area},XA:1,EMP_TEMP_SEX_GAI_NB,${sex},${g},${y},${parts[i]},${iso === 'ALB' && i === 0 ? 'U' : ''}`));
+          }));
+        });
+        return { code: 200, body: lines.join('\n') };
+      }
       if (id in ecoIlo) {
         const cls = ecoIlo[id], sexed = /_SEX_/.test(id);
         const head = ['ref_area', 'source', 'indicator'].concat(sexed ? ['sex'] : []).concat(cls ? ['classif1'] : []).concat(['time', 'obs_value']);
@@ -231,7 +250,7 @@ function checkTexts(env, label, regionName) {
   const texts = allTexts(env);
   // Governance_Data covers every country in the world on purpose, so its country and region names are left out
   // of the "no Africa wording" check (they are data, not wording).
-  const wording = allTexts(env, ['Governance_Data', 'Governance', 'Governance_Compare', 'Quality_Safety_Data', 'Quality_Safety', 'Economy_Data', 'Economy'])
+  const wording = allTexts(env, ['Governance_Data', 'Governance', 'Governance_Compare', 'Quality_Safety_Data', 'Quality_Safety', 'Economy_Data', 'Economy', 'AI_Jobs_Data', 'AI_and_Jobs'])
       .concat(env.state.texts.filter(x => ['Governance', 'Governance_Compare', 'Quality_Safety', 'Economy'].indexOf(x.sheet) >= 0 &&
         !/Sub-Saharan Africa|Middle East & North Africa|Nigeria/.test(x.t)).map(x => x.t));
   const emoji = texts.filter(t => /\p{Extended_Pictographic}/u.test(t.replace(/[→−–—·×÷≥≤…Σ½]/g, '')));
@@ -425,7 +444,7 @@ function checkCharts(env, label) {
       if (!ax.gridlines || ax.gridlines.count === 0 || String(ax.gridlines.color).toUpperCase() !== '#FFFFFF') fail('value-axis gridlines are not white, or have count 0');
       if (o.isStacked) fail('stacked bars (not used: they are not proven to draw in Sheets)');
       // 5. Sorting: largest first, except natural orders (score bands, indicator profiles and comparisons).
-      const natural = /score band|vs median|compared|governance indicators|Points per criterion|Weight of each|enablers vs/.test(o.title);
+      const natural = /score band|vs median|compared|governance indicators|Points per criterion|Weight of each|enablers vs|exposure groups|women vs men/.test(o.title);
       // Lower-is-better rankings (work injuries) list the best, lowest value first.
       const lowerBetter = (/injuries|lowest first/i.test(o.title)) && !/vs medians/.test(o.title);
       if (!natural && cats.length > 1) {
@@ -1069,6 +1088,80 @@ function economyFlows() {
   check(!/Failed/.test(String(env.sheet('Settings').getRange(env.state.named.P_ECO_STATUS.r, 2).getValue())), 'a later successful download clears the failure');
 }
 
+function aiFlows() {
+  section('AI AND JOBS — exposure explained, sample data, every measure, ILO and IMF downloads, honest wording');
+  const env = createEnv();
+  const g = load(env, CODE, true);
+  const T = g.__T, L = T.L;
+  const IND = T.AI_INDICATORS;
+  check(IND.every(i => i.what && i.read && i.example && i.watch), 'every AI measure has what it measures, how to read it, an example and a caveat');
+  const aT = g.top_('ai');
+  const page = () => { const sh = env.sheet('AI_and_Jobs'); return sh.getRange(1, 1, sh.getLastRow(), 2).getValues().map(r => r.join(' ')).join('\n'); };
+  g.quickStart();
+  drain(env, g);
+  const ai = env.sheet('AI_and_Jobs');
+  check(ai.getCharts().length === 5, `AI_and_Jobs has 5 charts with sample data (${ai.getCharts().length})`);
+  let txt = page();
+  check(/Read this first/.test(txt) && /It is a potential, not a count of jobs lost/.test(txt), '"Read this first" says exposure is not jobs lost');
+  check(/no official statistic yet counts jobs lost to AI/.test(txt), 'it says no statistic counts jobs lost to AI');
+  check(/does not mean those jobs are safe from AI/.test(txt), 'it says "not elsewhere classified" does not mean safe');
+  check(/SAMPLE data: these are synthetic/.test(txt), 'the situation warns about SAMPLE data');
+  const all = ai.getRange(1, 1, ai.getLastRow(), 17).getValues().map(r => r.join(' ')).join('\n');
+  check(/Not elsewhere classified/.test(all) && !/Not exposed/i.test(all), 'the ILO code X is labelled "Not elsewhere classified", never "not exposed"');
+  check(/Keep in mind: exposure is a potential, not jobs lost/.test(txt), 'the facts repeat that exposure is not jobs lost');
+  const pick = (label, country, scope) => {
+    ai.getRange(aT, 2, 3, 1).setValues([[label], [country], [scope]]);
+    g.onEdit({ range: ai.getRange(aT, 2), source: env.ss });
+    return page();
+  };
+  let missing = 0;
+  IND.forEach(i => { if (pick(i.label, 'Germany', 'Europe').indexOf(`What this number means: ${i.name}`) < 0) missing++; });
+  check(missing === 0, `every AI measure shows its own explanation (${missing} missing)`);
+  txt = pick(IND.find(i => i.key === 'unemp').label, 'Germany', 'Europe');
+  check(/shown next to AI exposure for context only/.test(txt), 'unemployment is explained as context, not an effect of AI');
+  check(ai.getCharts().length === 5, 'unemployment (from the Economy tab) draws on AI_and_Jobs');
+  const titles = ai.getCharts().map(c => String(c.__spec.options.title));
+  check(titles.some(t => /^GenAI exposure groups: Germany, % of employed/.test(t)) && titles.some(t => /women vs men: Germany/.test(t)) &&
+    titles.some(t => /^GenAI exposure vs AI preparedness, Europe/.test(t)), 'the exposure-group, women-vs-men and scatter charts name the choice');
+  checkCharts(env, 'AI AND JOBS sample data');
+
+  fakeNetwork(env);
+  g.fetchEconomyData();
+  drain(env, g);
+  g.fetchAiData();
+  drain(env, g);
+  const head = T.AI_HEAD, rows = values(env, 'AI_Jobs_Data', L.aiFirst, head.length);
+  const col = name => head.indexOf(name);
+  const c4 = head.findIndex(h => /^Highest GenAI exposure \(/.test(h)), cP = head.findIndex(h => /^AI Preparedness Index \(/.test(h));
+  check(rows.length > 90 && !rows.some(r => r.some(v => v === 'sample')), `AI_Jobs_Data covers the World Bank country list with real values only (${rows.length})`);
+  const withIlo = rows.filter(r => typeof r[c4] === 'number');
+  check(withIlo.length > 40 && withIlo.length < rows.length, `ILO exposure data for the countries that report (${withIlo.length})`);
+  const sums = withIlo.map(r => [5, 7, 9, 11, 13, 15].map(k => (typeof r[3 + (k - 5)] === 'number' ? r[3 + (k - 5)] : 0)));
+  const groupCols = ['Highest GenAI exposure', 'Exposure group 3', 'Exposure group 2', 'Exposure group 1', 'Minimal exposure', 'Not elsewhere classified']
+    .map(n => head.findIndex(h => h.indexOf(n + ' (') === 0));
+  check(groupCols.every(i => i >= 0) && withIlo.every(r => Math.abs(groupCols.reduce((a, i) => a + r[i], 0) - 100) < 0.5), 'the six exposure groups add up to 100% of workers');
+  check(withIlo.every(r => String(r[c4 + 1]) === '2024'), 'the latest year up to last year is used (2029 forecast rows ignored)');
+  check(rows.some(r => r[0] === 'XKX' && typeof r[c4] === 'number') || !withIlo.length, 'Kosovo (ILO code KOS) is matched');
+  const alb = rows.find(r => r[0] === 'ALB');
+  check(!alb || typeof alb[c4] !== 'number' || /unreliable/.test(String(alb[head.length - 1])), 'years with ILO figures flagged unreliable get a note');
+  check(rows.filter(r => typeof r[cP] === 'number').every(r => r[cP] >= 0 && r[cP] <= 1), 'the IMF AI Preparedness Index is between 0 and 1');
+  const st = String(env.sheet('Settings').getRange(env.state.named.P_AI_STATUS.r, 2).getValue());
+  check(/^AI and jobs data \(fetched/.test(st) && /ILO generative AI exposure \d+ countries/.test(st) && !/Failed/.test(st), 'the status counts countries per source: ' + st);
+  // A country with no ILO data: the group charts are replaced by a plain explanation.
+  const noIlo = rows.find(r => typeof r[c4] !== 'number' && /Europe/.test(String(r[2])));
+  txt = pick(IND.find(i => i.key === 'aipi').label, noIlo[1], 'Europe & Central Asia');
+  check(new RegExp(`No ILO exposure data for ${noIlo[1].replace(/[()]/g, '.')}`).test(txt), `a country with no ILO data is explained (${noIlo[1]})`);
+  check(!/SAMPLE data: these are synthetic/.test(txt), 'no SAMPLE warning once real data is loaded');
+  txt = pick(IND.find(i => i.key === 'g34').label, withIlo[0][1], 'World (all countries)');
+  check(/Reading \(interpretation, not data\)/.test(txt), 'the exposure-vs-preparedness reading is labelled as interpretation, not data');
+  check(!/AI Preparedness Index of/.test(txt) || /AI Preparedness Index of \d\.\d\d\. Medians of the \d+ countries in World \(all countries\) that have both figures/.test(txt),
+    'the preparedness index is shown with two decimals and the scatter medians say which countries they cover');
+  const pts = rows.filter(r => typeof r[cP] === 'number');
+  txt = pick(IND.find(i => i.key === 'aipi').label, pts[0][1], 'World (all countries)');
+  check(new RegExp(`${pts[0][1].replace(/[()]/g, '.')}: \\d\\.\\d\\d \\(scale 0–1\\)`).test(txt), 'the AI Preparedness Index keeps two decimals in the text, as in the table');
+  checkCharts(env, 'AI AND JOBS after downloads');
+}
+
 function timingFlows() {
   section('TIMING — no single run near Google\'s 6-minute limit (simulated cost per Apps Script call)');
   const LIMIT = 6 * 60 * 1000, SAFE = 5 * 60 * 1000;
@@ -1108,6 +1201,8 @@ function timingFlows() {
   edit('Governance_Compare picker', 'Governance_Compare', g.top_('govCompare'), undefined);
   edit('Quality_Safety picker', 'Quality_Safety', g.top_('quality') + 1, 'Poland');
   edit('Economy picker', 'Economy', g.top_('economy') + 1, 'Poland');
+  edit('AI_and_Jobs picker (5 charts)', 'AI_and_Jobs', g.top_('ai') + 1, 'Poland');
+  edit('AI_and_Jobs region change (5 charts)', 'AI_and_Jobs', g.top_('ai') + 2, 'World (all countries)');
   edit('Country_View picker (4 charts)', 'Country_View', g.top_('country'), 'France');
   edit('Top_Gaps filter', 'Top_Gaps', g.top_('top'), 'Germany');
   edit('Explain_Score picker', 'Explain_Score', g.top_('explain'), 'France');
@@ -1127,6 +1222,7 @@ function timingFlows() {
   run('Compute', () => g.computeScorecard());
   fakeNetwork(env, 'firewall');
   run('Economic indicators download (2h, World Bank firewall fallback)', () => g.fetchEconomyData());
+  run('AI and jobs download (2i)', () => g.fetchAiData());
   env.state.promptAnswer = 'AFRICA';
   run('Switch region', () => g.switchRegion());
   check(env.state.props.REGION === 'AFRICA' && values(env, 'Countries', T.L.ctryFirst, 10).length === 54, 'Switch region finished (54 countries)');
@@ -1158,6 +1254,7 @@ switchFlow();
 africaFlows();
 qualityFlows();
 economyFlows();
+aiFlows();
 timingFlows();
 
 section('Apps Script members used (all on the whitelist of real methods)');

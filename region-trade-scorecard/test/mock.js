@@ -265,7 +265,8 @@ function createEnv(opts) {
   }
 
   const ss = {};
-  const findSheet = n => state.sheets.find(s => s.getName() === n) || null;
+  // Mock-internal lookups read the raw object, so they are not billed as Apps Script calls by the cost model.
+  const findSheet = n => state.sheets.find(s => s.__raw.getName() === n) || null;
   ss.getSheetByName = n => findSheet(n);
   ss.insertSheet = (n, i) => {
     if (findSheet(n)) throw new Error('Sheet exists: ' + n);
@@ -275,7 +276,7 @@ function createEnv(opts) {
   };
   ss.setActiveSheet = s => { state.active = s.getName(); return s; };
   ss.moveActiveSheet = pos => {
-    const i = state.sheets.findIndex(s => s.getName() === state.active);
+    const i = state.sheets.findIndex(s => s.__raw.getName() === state.active);
     const [s] = state.sheets.splice(i, 1);
     state.sheets.splice(pos - 1, 0, s);
   };

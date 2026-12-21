@@ -168,7 +168,7 @@ const summary = findRow('Health_Check', /ALL CHECKS|need attention/);
 console.log('   Health_Check summary: ' + (summary ? summary.v : '(not found)'));
 hc.forEach(([l, v, s]) => console.log(`   Health_Check: ${String(l).padEnd(52)} ${String(isErr(v) ? v.type : v).slice(0, 60).padEnd(62)} ${isErr(s) ? s.type : s}`));
 const evaluable = hc.filter(h => !isErr(h[2]));
-const expectCheck = ['Trade data source', 'Enabler data source', 'Governance data source', 'Quality and safety data source', 'Economic data source']; // SAMPLE data is flagged on purpose
+const expectCheck = ['Trade data source', 'Enabler data source', 'Governance data source', 'Quality and safety data source', 'Economic data source', 'AI and jobs data source']; // SAMPLE data is flagged on purpose
 evaluable.forEach(([l, , s]) => check(s === 'OK' || s === 'INFO' || expectCheck.indexOf(l) >= 0,
   `Health_Check "${l}" is OK (got ${s})`));
 check(evaluable.filter(h => expectCheck.indexOf(h[0]) >= 0).every(h => h[2] === 'CHECK'), 'SAMPLE data is flagged CHECK on the data-source lines, as intended');
