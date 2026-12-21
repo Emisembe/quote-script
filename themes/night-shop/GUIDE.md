@@ -5,11 +5,11 @@ how to order (online, WhatsApp, Telegram, email or PayPal), and every order can 
 Google Sheet.
 
 This guide is kept up to date with every change to the theme. The newest version is always in this
-folder (`themes/night-shop/GUIDE.md`). The complete click-by-click version, with every code block to copy,
-is the "Night Shop: complete setup guide" document.
+folder (`themes/night-shop/GUIDE.md`), and Claude sends it to you after every change. Start with section 0:
+it is the complete setup in order, with what to type and a test list. The other sections explain each part.
 
 ## Contents
-0. Quick start: the whole setup in order (with test checklist)
+0. Quick start: the whole setup in order (A–J, test list, what's new)
 1. What's in the folder
 2. Install or update the theme (do this every time)
 3. Shop settings: every line explained
@@ -43,67 +43,192 @@ is the "Night Shop: complete setup guide" document.
 
 ## 0. Quick start: the whole setup in order
 
-Do these steps in this order; each one points to the section with the details. Tick them off.
+Do the parts **in this order** (A → J). Each step says exactly what to click or type and points to the section
+with the details. Tick each box. You need: your logo files, your bank details (IBAN), your PayPal.Me name,
+your WhatsApp number, your Telegram username, your business email, your address, and your carrier prices.
 
-**A. Blogger basics** (once)
-- [ ] Theme → ▾ → **Backup** → Download (keep the file).
-- [ ] Upload `theme-night-shop.xml` (section 2).
-- [ ] Settings → **Title**: `Kreislo` · Description: `Keep good things moving`.
-- [ ] Theme → ▾ → **Mobile settings** → **Desktop**.
-- [ ] Settings → Site feed → Allow blog feed → **Full**.
-- [ ] Settings → Comments → Who can comment → **Anyone**.
+**Before you start: what each part needs from you**
+
+| You need | Where it goes | Without it |
+|---|---|---|
+| WhatsApp number (e.g. `+49 157 …`) | Shop settings `whatsapp:` and "Talk to us" | no WhatsApp ordering, no green button |
+| Telegram username (e.g. `@kreislo`) | Shop settings `telegram:` | no "Send order on Telegram", no "Ask on Telegram" |
+| Business email | Shop settings `email:` | no "Send order by email" |
+| PayPal.Me name (not your email) | Shop settings `paypal:` | no PayPal payment |
+| Bank name + IBAN | Shop settings `bank:` | no bank details after the order |
+| Carrier prices by weight and country | Layout → Delivery options | only the old flat `shipping` price |
+| Google Sheet `/exec` link | Shop settings `google_sheet:` | no order sheet, no "Place order", no forms, no newsletter |
+
+---
+
+**A. Blogger basics** (once, 10 minutes)
+- [ ] **Back up the old theme:** Theme → ▾ (next to Customise) → **Backup** → Download. Keep the file.
+- [ ] **Upload the new theme:** Theme → ▾ → **Restore** → choose the theme file Claude sent you
+      (`kreislo-theme.xml`, or `theme-night-shop.xml` from the folder) → Upload (section 2).
+- [ ] **Phones:** Theme → ▾ → **Mobile settings** → **Desktop**. (With "Mobile", phones get Blogger's own plain
+      theme without the shop.)
+- [ ] Settings → **Title**: `Kreislo` · **Description**: `Keep good things moving`.
+- [ ] Settings → **Site feed** → Allow blog feed → **Full**. (The sheet and the product rows read your posts from it.)
+- [ ] Settings → **Comments** → Who can comment → **Anyone** (reviews without a Google account).
 - [ ] Settings → **Favicon** → Logo Project `03 Favicon` → the 512px file (section 5f).
-- [ ] Layout → **Header** → Image → Logo Project `01 Website header logo` (88px file) → "Instead of title and description" (section 5f).
+- [ ] Layout → **Header** → Image → Logo Project `01 Website header logo` (88px file) → "Instead of title and
+      description" (section 5f).
+- [ ] Nothing to set for the look: the **bold type** style, the **EN ▾ language badge** on phones and the sizes
+      that fit every screen are built in (sections 5 and 5f).
 
-**B. Shop settings and delivery** (Layout, bottom of the page)
-- [ ] **Shop settings**: `shop_name: Kreislo`, whatsapp, telegram, email, paypal, payment, bank, shipping,
-      free_shipping_over, ship_to, default_country, tax_note, language(s) (section 3).
-- [ ] **Delivery options**: your real carriers, prices and countries (section 5d).
+**B. Shop settings** (Layout → bottom of the page → **Shop settings** → Edit; section 3 explains every line)
 
-**C. Order sheet** (once, about 10 minutes)
-- [ ] sheets.new → Extensions → Apps Script → paste the whole `Code.gs` → Save → run **setup** → allow →
-      Deploy as Web app (Anyone) → copy the `/exec` link (section 7).
-- [ ] Shop settings → `google_sheet: ` + the `/exec` link.
+Type one line per setting, exactly like this, with your own values:
+```
+shop_name: Kreislo
+currency: EUR
+language: en
+languages: en, de, fr, es, sw, ar, am, ti, zh
+whatsapp: +49 157 12345678
+telegram: @yourtelegramname
+email: orders@yourdomain.com
+google_sheet: https://script.google.com/macros/s/…/exec
+place_order: yes
+paypal: yourpaypalmename
+payment: Bank transfer, PayPal, Cash on delivery
+bank: Kreislo, IBAN DE00 0000 0000 0000 0000 00, BIC XXXXDEXX
+shipping: 4,90
+free_shipping_over: 50
+tax_note: Incl. VAT, plus shipping
+default_country: DE
+ship_to: Germany = Gießen, Frankfurt, Berlin, Hamburg, Munich, Cologne
+ship_to: Austria
+ship_to: Switzerland
+label_prices: yes
+```
+- [ ] `google_sheet`: leave this line out until part D gives you the real link.
+- [ ] `whatsapp`: with country code, spaces are fine. Also put the same number in **Talk to us** (part E).
+- [ ] `telegram`: your **username** with or without `@` (Telegram → Settings → Username). Must be set, or
+      Telegram does not appear at checkout.
+- [ ] `paypal`: only the PayPal.Me **name** (from `paypal.me/yourname`), not your PayPal email.
+- [ ] `payment`: only the ways you really accept, in the order you want them shown.
+- [ ] `ship_to`: one line for **every country** you deliver to (`Country (fee) = city, city`; fee and cities
+      are optional, and buyers can still pick "Other city…"). No `ship_to` lines at all = every country.
+- [ ] Optional: `delivery_other: no` switches off "Other delivery" (leave it out to keep it; section 5d).
+      It also stays hidden when none of WhatsApp, Telegram, email or the sheet is set, because then nobody
+      could confirm the price with the buyer.
+- [ ] Save. **Copy the whole text into a note on your phone** (a theme upload resets it).
 
-**D. Pages** (Pages → New page; short title first, then the nice title; section 9)
-- [ ] `shipping` · `delivery` · `returns` · `contact` · `impressum` · `privacy` (footer pages, section 9)
-- [ ] `team` (section 5i) · `fulfilment` and `kenya` (section 5k)
+**C. Delivery options** (Layout → bottom → **Delivery options** → Edit; section 5d)
+- [ ] One line per carrier: `Name | price or weight steps | delivery time | info link | countries`.
+- [ ] **Every country in `ship_to` needs at least one line** (or a line with the countries part empty, which
+      means all countries), or buyers there only see "Other delivery".
+      Today Switzerland and Austria only have *DHL International*; add more if you use other carriers.
+- [ ] Use your carriers' **current** prices; check the weight steps (a parcel heavier than the last step hides
+      that option).
+- [ ] Keep "Pickup in Gießen | 0 | By appointment | … | Germany" if buyers can collect.
+- [ ] Nothing to add for **Other delivery**: it appears by itself under your carriers.
+- [ ] Every product needs a **weight** (`data-weight`), or the weight steps can't work (part G).
+- [ ] Save, and copy the text into your note.
+
+**D. Order sheet** (once, about 15 minutes; section 7)
+- [ ] **sheets.new** → name it "Kreislo orders".
+- [ ] Extensions → **Apps Script** → select all (Ctrl+A) → delete → paste the **whole** `Code.gs` Claude sent
+      (about 1,300 lines) → Save.
+- [ ] Function list → **setup** → Run → allow (Advanced → Go to … (unsafe) is normal for your own script).
+      You get a test email; the tabs Settings, Recipients, Orders, Order lines, Downloads, Requests,
+      Newsletter and Questions appear.
+- [ ] **Settings tab:** Blog address (`https://yourshop.blogspot.com`), Owner email, Time zone
+      (`Europe/Berlin`), and **Test mode: send every email to** = your own email while you test.
+- [ ] **Recipients tab:** one row per person who should get orders/requests/reports (or leave it empty:
+      everything goes to the Owner email).
+- [ ] **Deploy → New deployment** → gear → **Web app** → Execute as **Me** → Who has access **Anyone** → Deploy
+      → copy the link ending in `/exec`.
+- [ ] Blogger → Shop settings → `google_sheet: ` + the link → Save.
+- [ ] **Every time Claude sends a new Code.gs** (like now, for Other delivery): paste it over everything →
+      Save → run **setup** → **Deploy → Manage deployments → pencil → Version: New version → Deploy**.
+      The link stays the same. Without the new version, the shop keeps using the old script.
+
+**E. Pages** (Pages → New page; type the short title first, publish, then change to the nice title; section 9)
+- [ ] `shipping` · `delivery` · `returns` · `contact` · `impressum` · `privacy` (footer pages).
+- [ ] `team` (5i) · `fulfilment` and `kenya` (5k).
+- [ ] The `delivery` page: one block per carrier from part C, with the same marker as the info link (`#dhl`…).
 - [ ] Replace every `[square bracket]` with your real details (address, prices, dates, insurance, customs).
 
-**E. Homepage texts** (Layout; edit or delete what you don't need)
-- [ ] Announcement bar (5g) · Banner "Keep good things moving" and its buttons · "Why Kreislo"
-- [ ] Talk to us (5b) · What we do · How it works · What customers say (only real reviews) ·
-      Questions & answers · Stay in the loop (section 5j)
-- [ ] Shipping to Kenya banner · Shop by category · Our partners (5c) · Trust row (5h) · Certified & accredited (5c) ·
-      footer texts and menu.
-- [ ] **News** ticker under the header (5n) · **Our branches** with your real address and numbers (5o).
-- [ ] **Ask assistant (chat bubble)** at the bottom of Layout: check every answer, add your own (5m).
+**F. Homepage texts** (Layout; edit or delete what you don't need)
+- [ ] Announcement bar (5g) · Banner "Keep good things moving" and its buttons · "Why Kreislo".
+- [ ] **Talk to us** (5b): your `call:` and `whatsapp:` lines (and `telegram:` if you want a Telegram button there).
+- [ ] What we do · How it works · What customers say (only real reviews) · Questions & answers ·
+      Stay in the loop (5j).
+- [ ] Shipping to Kenya banner · Shop by category · Our partners (5c) · Trust row (5h) · Certified &
+      accredited (5c) · footer texts and menu.
+- [ ] **News** ticker (5n) · **Our branches** with your real address and numbers (5o).
+- [ ] **Homepage shop blocks** (5p): product rows (labels spelled exactly like in your posts), campaign band
+      (set a new `until:` date or it hides itself), category tiles, guides.
+- [ ] **Ask assistant** (chat bubble, bottom of Layout): check every answer, add your own (5m).
+- [ ] Copy every gadget you changed into your note.
 
-**F. Products** (section 4)
-- [ ] 6–10 products: photos first, then the product block with price, stock, options, **weight**, labels.
-- [ ] One digital product (5e): Drive link in the sheet's **Downloads** tab.
+**G. Products** (section 4)
+- [ ] 6–10 products: photos at the top of the post, then the product block with **price**, **stock**,
+      **options** (size, colour, plug …), **weight** and **labels** (category, `Kits`, `Sale`, `Kenya` …).
+- [ ] Use the samples: `12-any-item-template` for machines/tools/appliances, `08–10` kits, `13–14` reading glasses.
+- [ ] One digital product (5e): its Drive link in the sheet's **Downloads** tab.
 
-**G. Test everything, on your phone and on a computer** (about 20 minutes)
-- [ ] Homepage on the phone: menu opens, language picker works, no sideways scrolling, "Ask Kreislo" bubble bottom-right.
-- [ ] News ticker moves, stops when you touch it, and the pause button works; each link opens the right page.
-- [ ] Our branches: Call rings your number, WhatsApp opens the right chat, Directions opens Google Maps at your address.
-- [ ] Chat bubble: tap a suggested question; type a question in your own words; type something it can't know
-      → "Ask on WhatsApp" opens WhatsApp with the question typed in, and a row appears in the **Questions** tab.
-- [ ] Product page: gallery and video, size/colour required, Ask on WhatsApp / Telegram, "You may also like".
-- [ ] Cart: change the quantity, remove a product, totals and free shipping are right.
-- [ ] Checkout: change country and delivery partner (the shipping price changes); test **each** way:
-      Place order · WhatsApp · Telegram · Email; and both payments: Bank transfer (bank details shown) ·
-      PayPal (button with the amount).
+**H. Test everything, on your phone and on a computer** (about 30 minutes; keep Test mode on)
+- [ ] **Homepage, phone:** menu opens under the header and closes; the **EN ▾** badge opens the language list;
+      no sideways scrolling; "Ask Kreislo" bubble bottom-right; the shop name is not cut off.
+- [ ] **Homepage, computer:** bold titles, menu, search (magnifier), product rows scroll with the arrows.
+- [ ] News ticker moves, stops when touched, pause button works; links open the right page.
+- [ ] Our branches: Call rings your number, WhatsApp opens the right chat, Directions opens Google Maps.
+- [ ] Chat bubble: a suggested question; a question in your own words; something it can't know →
+      "Ask on WhatsApp" opens with the question, and a row appears in the **Questions** tab.
+- [ ] **Product page:** gallery and video, size/colour required, **Ask on WhatsApp** and **Ask on Telegram**
+      both shown, share buttons, "You may also like".
+- [ ] **Cart:** change the quantity, remove a product, free shipping above `free_shipping_over`.
+- [ ] **Checkout, delivery:** change the country → the carriers change (Germany: DHL, Hermes, Pickup;
+      Switzerland: DHL International) and the shipping price changes.
+- [ ] **Checkout, Other delivery:** choose it → a box opens; try to send it empty (it must stop you); type
+      "UPS to my office" → Shipping says **To be confirmed**, Total says "… + shipping".
+- [ ] **Remembered:** go "← Back to cart" and return → your delivery choice, the typed text and the order
+      channel are still selected, and you can change them.
+- [ ] **Checkout, order channels:** test **each** way once: Place order · WhatsApp · **Telegram** (your
+      Telegram opens; paste and send the copied order) · Email.
+- [ ] **Payments:** Bank transfer (bank details on the thank-you screen) · PayPal (blue button with the amount;
+      with Other delivery there is no button: "We confirm the delivery and its price before you pay").
 - [ ] Digital product alone: no address asked; set its order to **Paid** in the sheet → download email arrives.
-- [ ] Fulfilment page and Kenya page: send each form → a row in **Requests** + an email to you.
-- [ ] Newsletter: sign up → confirmation email → click it → Status **Subscribed** in the **Newsletter** tab.
-- [ ] In the sheet: rows in **Orders** and **Order lines** for every test order; you and the buyer got emails.
-- [ ] Delete the test rows when you're done.
+- [ ] Fulfilment and Kenya pages: send each form → a row in **Requests** + an email to you.
+- [ ] Newsletter: sign up → confirmation email → click it → **Subscribed** in the Newsletter tab.
+- [ ] **In the sheet:** rows in **Orders** and **Order lines** for every test order; the Other-delivery order
+      shows `Other: UPS to my office` with an **empty Shipping** cell; you and the buyer got emails.
+- [ ] Click the Other-delivery row → sheet menu **Shop → Send payment reminder for the selected order** → it
+      must refuse until you type a price in Shipping; then it works.
+- [ ] Sheet menu **Shop → Send the daily report now** and **Send the weekly report now**: both arrive.
+- [ ] Arabic once (language badge → العربية): the page turns right-to-left and checkout still works.
+- [ ] Delete the test rows, and **clear Test mode** in the Settings tab.
 
-**H. Before you announce the launch**
-- [ ] Impressum, privacy policy and returns checked (e-recht24.de or a lawyer).
-- [ ] No `[square brackets]`, "Your Name" or example numbers left anywhere.
-- [ ] Copy the text of all your Layout gadgets into a note (you need it after every theme update).
+**I. Before you announce the launch**
+- [ ] Impressum, privacy policy and returns checked (e-recht24.de or a lawyer). Reading glasses: CE marking and
+      the supplier's declaration kept (section 5a).
+- [ ] No `[square brackets]`, "Your Name", `+49 157 0000000` or example prices left anywhere (search your posts
+      and pages for `[`).
+- [ ] Your note with every gadget's text is complete (Shop settings, Shop words, Delivery options, menu,
+      all homepage gadgets).
+- [ ] A theme backup (part A) is saved.
+
+**J. Every day: handling orders** (section 6)
+- [ ] Open the sheet (or the daily report email). New WhatsApp/Telegram orders say "Sent via … – check the chat":
+      check the message arrived.
+- [ ] **Other delivery orders** (Delivery = `Other: …`): agree the carrier and price with the buyer, type the
+      price in **Shipping**, correct **Total**, then send the payment details (click the order row → sheet menu **Shop → Send payment reminder for the
+      selected order**).
+- [ ] When the money is there: Status → **Paid** (digital products send their download link by themselves);
+      then Packed → Shipped → Delivered.
+
+### What's new in this version, and what you must do
+
+| Change | What you do |
+|---|---|
+| **Other delivery** at checkout (buyer types their own carrier; price confirmed by you) | Upload the new theme **and** paste the new `Code.gs` + New version (part D). Without the new Code.gs, an "Other" order is charged the first carrier's price |
+| Delivery and order channel labelled apart, choices remembered | Nothing (comes with the theme) |
+| Telegram ordering | Add `telegram: @yourname` to Shop settings (it is empty after every theme upload) |
+| Bold type look | Nothing |
+| EN ▾ language badge on phones, sizes that fit every screen | Nothing |
+| Countries without a carrier line | Check part C: each `ship_to` country should have at least one line |
 
 ## 1. What's in the folder
 
@@ -137,7 +262,7 @@ Uploading a theme puts every gadget back to the theme's default text. So **save 
 7. **Reviews without a Google account:** Settings → Comments → Who can comment → **Anyone**.
 8. **Check** (5 minutes): homepage, one product, add to cart, checkout, a category page, the language
    picker, the phone menu and the WhatsApp button. After a bigger update, do the full test list in
-   section 0, part G.
+   section 0, part H.
 
 ## 3. Shop settings: every line explained
 
@@ -760,6 +885,18 @@ them in one place. To switch the strip off, add the line `top_strip: no` to the 
 | **Send order on Telegram** | Telegram can't type a message for the buyer, so the order is **copied** and your Telegram chat opens; the buyer pastes and sends. The thank-you screen shows the order with a "Copy order again" button |
 | **Send order by email** | The buyer's email app opens with the order |
 | **Place order** (needs the sheet) | Sent straight to your sheet; you and the buyer get an email |
+
+A way only appears at checkout when its line is filled in Shop settings: WhatsApp needs `whatsapp:`,
+Telegram needs `telegram:`, email needs `email:`, Place order needs `google_sheet:` (and is off with `place_order: no`).
+If Telegram is missing at checkout, `telegram:` is empty. The order way is only **how the order reaches
+you**; how the parcel travels is the separate delivery choice above it.
+
+**Other delivery orders.** When the buyer picks "Other delivery" and types a carrier, the order shows
+Shipping **To be confirmed** and "Total + shipping", no PayPal button, and the buyer is told not to pay yet.
+In the sheet the Delivery cell says `Other: …` and Shipping is empty; your email has a yellow note.
+Agree the carrier and price with the buyer, type the price in **Shipping**, correct **Total**, then send
+the payment details (Shop → Send payment reminder for the selected order). Reminders refuse these orders
+until Shipping has a price.
 
 Then the buyer answers **"How will you pay?"** (your `payment` list). Bank transfer → your bank details
 on the thank-you screen and in the buyer's email. PayPal → a blue "Pay now with PayPal (34,80 €)"
