@@ -42,7 +42,8 @@ Make every chart with one helper (`chart_(sh, spec)` in `example/Code.gs`) so al
    (`[>=1000000000]$#,##0.0,,,"B";[>=1000000]$#,##0.0,,"M";$#,##0`, `0%`, `0`).
 3. Legend hidden for one series, at the top with short labels (no units) for several. Live country charts keep a
    one-entry legend because it names the chosen country.
-4. Value axis from zero (`viewWindow: {min: 0}`), format 'short', soft gridlines (`count: 3`, light colour), no minor
+4. Value axis from zero (`viewWindow: {min: 0}`); when some bars are below zero (growth, trade balance), from a
+   rounded value below the smallest bar instead,, format 'short', soft gridlines (`count: 3`, light colour), no minor
    gridlines. Scatter charts keep light gridlines and axis titles.
 5. Sort bars largest first (write a sorted copy of the data if the visible table is sorted differently), except
    natural orders (score bands, processing stages). Muted colourblind-friendly palette (blue, teal, slate, amber);
@@ -102,3 +103,18 @@ the numbers behind it, its size a year (US$ only when the price is the price of 
 or people), the ASSUMPTION it rests on, what to check first, and the page with the detail. Add a theme picker, a
 list of the biggest ideas across all countries, a count of how many countries each idea fits, the top five ideas
 on the country profile, and a sentence that these are hypotheses to test with customers, not advice.
+
+## An economy page (Basic Needs Scorecard)
+
+Ten to twelve figures (growth, income per person, inflation, unemployment and vulnerable work, lending rate,
+government debt, trade balance, current account, currency loss, output per worker, reserves). For each: the
+country, its year, the IMF forecast, and the median of its own continent, its sub-region, the other continents,
+the high-income countries and the G7. A signal per figure (green = better than both the home and the rich-country
+median, amber = better than one, red = worse than both; "better" is lower for inflation, debt and the like).
+Then a plain reading that puts the figures together ("Growing (4.6% a year), but with mostly informal work,
+expensive loans and high government debt. Growth may not reach ordinary people yet."), the businesses each
+pattern points to with their assumption (high inflation: small packs; falling currency: import substitution and
+export; dear loans: leasing and pay-as-you-go; informal work: services for traders; low reserves or high debt:
+cautions), a ranked list of all countries for the chosen figure, and how to read leading, coincident and lagging
+figures. Two charts: one bar per group for the chosen figure (category names such as "Kenya (this country)"),
+and a line chart since 2000 with the country solid and the medians dashed.

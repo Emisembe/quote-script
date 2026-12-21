@@ -461,7 +461,7 @@ console.log('4d. Car imports, recycling, skills and business ideas');
   check(ish.getCharts().length === 1 && cdata.length >= 5 && cdata.every((r, i) => r[1] > 0 && (i === 0 || r[1] <= cdata[i - 1][1])), 'Business_Ideas chart: ' + cdata.length + ' Kenya ideas, biggest first (' + (cdata[0] && cdata[0][0]) + ' ' + (cdata[0] && cdata[0][1]) + 'm)');
   // every chart follows the chart rules: exact year, source, labels, legend, tight axis, muted colours
   const chartProblems = [];
-  [T.PROFILE, T.RANK, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS].forEach(tab => env.sheet(tab).getCharts().forEach((ch, i) => {
+  [T.PROFILE, T.RANK, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.ECON, T.IDEAS, T.TRENDS].forEach(tab => env.sheet(tab).getCharts().forEach((ch, i) => {
     const o = ch.spec.options, n = tab + ' chart ' + (i + 1), line = ch.spec.type === 'LINE';
     const series = Object.keys(o.series || {}).map(k => o.series[k]);
     if (!/\b20\d\d\b/.test(o.title || '') || /last year|this year|next year/i.test(o.title)) chartProblems.push(n + ': no exact year in "' + o.title + '"');
@@ -473,14 +473,16 @@ console.log('4d. Car imports, recycling, skills and business ideas');
     if (line) { if (series.some(x => x.dataLabel)) chartProblems.push(n + ': labels on a line chart'); return; }
     if (!series.every(x => x.dataLabel === 'value' && x.dataLabelPlacement === 'outsideEnd')) chartProblems.push(n + ': a series without labels after the bar');
     const val = o.hAxis && o.hAxis.viewWindow ? o.hAxis : o.vAxis;
-    if (!val || !val.viewWindow || val.viewWindow.min !== 0 || val.gridlines.count !== 0) chartProblems.push(n + ': axis not from 0 or gridlines left');
     const [, r, c, nr, nc] = ch.spec.ranges[0];
     const rows = env.sheet(tab).getRange(r + 1, c + 1, nr - 1, nc - 1).getValues();
+    const small = Math.min(0, ...rows.map(x => Math.min(...x.map(v => Number(v) || 0))));
+    if (!val || !val.viewWindow || val.gridlines.count !== 0) chartProblems.push(n + ': no fixed axis or gridlines left');
+    else if (small === 0 ? val.viewWindow.min !== 0 : !(val.viewWindow.min <= small && val.viewWindow.min >= small * 1.5 - 1)) chartProblems.push(n + ': axis starts at ' + val.viewWindow.min + ' for a smallest bar of ' + small);
     env.sheet(tab).getRange(r + 1, c, nr - 1, 1).getValues().forEach(x => { if (String(x[0]).length > 35) chartProblems.push(n + ': category "' + x[0] + '" over 35 characters'); });
     const big = Math.max(0, ...rows.map(x => o.isStacked ? x.reduce((a, v) => a + (Number(v) || 0), 0) : Math.max(...x.map(v => Number(v) || 0))));
     if (!(val.viewWindow.max >= big && val.viewWindow.max <= big * 1.5 + 1)) chartProblems.push(n + ': axis to ' + val.viewWindow.max + ' for a biggest bar of ' + big);
   }));
-  check(chartProblems.length === 0, 'all 9 charts: exact year, source, labels, legend, tight axis from 0, no bright red. ' + chartProblems.slice(0, 4).join(' | '));
+  check(chartProblems.length === 0, 'all 11 charts: exact year, source, labels, legend, tight axis from 0, no bright red. ' + chartProblems.slice(0, 4).join(' | '));
   const gch = env.sheet(T.GROWTH).getRange(L.CONTENT + 1, L.CHART_COL, 20, 2).getValues();
   check(gch.some(x => / \(Africa\)$/.test(x[0])) && gch.every((x, i) => i === 0 || x[1] <= gch[i - 1][1]), 'growth chart: African countries marked (Africa), fastest first');
   const cch = env.sheet(T.CARS).getRange(L.CONTENT + 1, L.CHART_COL, 10, 2).getValues();
@@ -506,6 +508,81 @@ console.log('4d. Car imports, recycling, skills and business ideas');
   env.failUrl = null;
   ctx.menuDownloadExtra();
   check(!ctx.carMeta_().failed && ctx.carSummary_(ctx.readCars_(), 'KEN').v === kv, 'downloading again: no failures, same Kenya figures');
+  check(Object.keys(env.props).every(k => env.props[k].length < 9000), 'every saved property is under 9 KB');
+}
+
+// ======================================================================
+console.log('4e. Economy: 12 figures, medians of Africa, the continents, high-income countries and the G7');
+{
+  const pageText = (n) => { const sh = env.sheet(n); return sh.getRange(1, 1, sh.getLastRow(), 14).getValues().map(r => r.filter(v => v !== '').join(' | ')).join('\n'); };
+  const em = ctx.econMeta_();
+  check(em && em.mode === 'REAL' && em.n === ctx.ECON_FIGS.length && em.list === 'World Bank', 'economy figures REAL (' + (em && em.n) + ' of ' + ctx.ECON_FIGS.length + '), regions from the World Bank list');
+  const E = ctx.readEcon_();
+  const g = (key, k) => ctx.econGet_(E, key, k);
+  check(ctx.COUNTRIES.every(c => E.rows[c[0]]) && ['AFRICA', 'ECS', 'EAS', 'SAS', 'LCN', 'MEA', 'NAC', 'HIC', 'G7', 'WLD', 'AF_East', 'AF_North'].every(k => E.rows[k]), 'Economy_Data has the 54 countries, Africa, its regions, the continents, high-income, G7 and world');
+  const ken = k => g('KEN', k) && g('KEN', k).v;
+  check(['GROW', 'GDPPC', 'INFL', 'UNEM', 'VULN', 'DEBT', 'TRADE', 'CA', 'FX5', 'PROD', 'RES'].every(k => typeof ken(k) === 'number'), 'Kenya has 11 or 12 figures (lending rate: ' + ken('LEND') + ')');
+  check(ken('GROW') > 2 && ken('GROW') < 9 && ken('INFL') > 0 && ken('INFL') < 15 && ken('DEBT') > 40 && ken('DEBT') < 100, 'Kenya: growth ' + ken('GROW') + '%, inflation ' + ken('INFL') + '%, debt ' + ken('DEBT') + '% of GDP (realistic)');
+  check(ken('FX5') > 0 && ken('FX5') < 60 && g('NGA', 'FX5').v > 50, 'currency loss in 5 years: Kenya ' + ken('FX5') + '%, Nigeria ' + g('NGA', 'FX5').v + '%');
+  check(typeof g('KEN', 'GROW').fc === 'number' && typeof g('AFRICA', 'GROW').fc === 'number' && g('KEN', 'UNEM').fc === null, 'IMF forecasts for IMF figures only');
+  check(g('HIC', 'GDPPC').v > 20000 && g('AFRICA', 'GDPPC').v < 4000 && g('G7', 'GDPPC').n === 7 && g('HIC', 'GDPPC').n > 60, 'GDP per person: high-income median $' + Math.round(g('HIC', 'GDPPC').v) + ' (' + g('HIC', 'GDPPC').n + ' countries), Africa $' + Math.round(g('AFRICA', 'GDPPC').v) + ', G7 from 7 countries');
+  check(g('AFRICA', 'GDPPC').n >= 50 && g('AFRICA', 'INFL').v > 2 && g('AFRICA', 'INFL').v < 12, 'Africa median inflation ' + g('AFRICA', 'INFL').v.toFixed(1) + '% (' + g('AFRICA', 'INFL').n + ' countries)');
+  check(g('HIC', 'GROW').h[2020] < -2 && g('WLD', 'GROW').h[2020] < 0, 'the 2020 slump shows in the medians (high-income ' + g('HIC', 'GROW').h[2020].toFixed(1) + '%)');
+  const M = ctx.econMembers_(JSON.parse(env.fixtures.WBMETA)[1]);
+  check(M.PAK.includes('SAS') && !M.EGY.includes('MEA') && M.EGY.includes('AFRICA') && M.EGY.includes('AF_North') && M.SYC.includes('HIC') && M.DEU.includes('G7') && M.DEU.includes('ECS'), 'groups: Pakistan in South Asia, Egypt in Africa (not the Middle East), Seychelles high-income, Germany G7 and Europe');
+  const MF = ctx.econMembers_(null);
+  check(Object.keys(MF).length > 200 && MF.USA.includes('NAC') && MF.USA.includes('HIC'), 'the built-in list gives the same groups (' + Object.keys(MF).length + ' countries)');
+  // the page
+  ctx.pickerList_('econ').forEach(f => { env.edit(T.ECON, L.PICK, 6, f); nowOk(env, T.ECON, 'economy ' + f); });
+  ['Kenya', 'Nigeria', 'South Sudan', 'Somalia', 'Eritrea', 'Seychelles', 'Egypt'].forEach(n => { env.edit(T.ECON, L.PICK, 2, n); nowOk(env, T.ECON, 'economy ' + n); });
+  env.edit(T.ECON, L.PICK, 2, 'Kenya'); env.edit(T.ECON, L.PICK, 6, 'Inflation (consumer prices)');
+  const et = pageText(T.ECON);
+  check(['A. KENYA IN 12', 'B. HOW KENYA COMPARES', 'C. WHAT THE FIGURES SAY', 'D. BUSINESS IDEAS', 'E. ALL AFRICAN COUNTRIES', 'F. HOW TO READ'].every(x => et.includes(x)), 'Economy page has sections A to F');
+  check(/High-income countries/.test(et) && /G7/.test(et) && /East Africa/.test(et) && /Latin America/.test(et), 'Economy page compares with East Africa, the continents, high-income countries and the G7');
+  const RD = ctx.econReading_(E, ctx.countries_().find(c => c.iso === 'KEN'), ctx.readGrowth_());
+  check(RD.lines.length >= 9 && /^Growing \(\d/.test(RD.verdict) && !/ (rise|fall)s? fast/.test(RD.verdict), 'Kenya reading: ' + RD.lines.length + ' lines; "' + RD.verdict + '"');
+  const ki = ctx.econIdeas_(E, ctx.countries_().find(c => c.iso === 'KEN'));
+  check(ki.length >= 3 && ki.every(o => o.title && o.shows && o.assume && o.check && o.page === 'Economy'), 'Kenya economy ideas: ' + ki.map(o => o.title.split(':')[0]).join('; '));
+  const ni = ctx.econIdeas_(E, ctx.countries_().find(c => c.iso === 'NGA'));
+  check(ni.some(o => /Export|Make at home/.test(o.title)), 'Nigeria (falling currency): import substitution or export ideas');
+  const ID = ctx.ideaData_();
+  check(ctx.ideasFor_(ID, ctx.countries_().find(c => c.iso === 'KEN')).some(o => o.k === 'ECON' && o.page === 'Economy'), 'Business_Ideas includes the economy ideas');
+  env.edit(T.IDEAS, L.PICK, 6, 'The economy: prices, currency, jobs, credit'); nowOk(env, T.IDEAS, 'ideas theme economy');
+  check(/A\. BUSINESS IDEAS FOR KENYA - THE ECONOMY/.test(pageText(T.IDEAS)), 'Business_Ideas filters the economy theme');
+  env.edit(T.IDEAS, L.PICK, 6, 'All themes');
+  // the charts
+  const esh = env.sheet(T.ECON), ch = esh.getCharts();
+  check(ch.length === 2 && ch[0].spec.type === 'BAR' && ch[1].spec.type === 'LINE', 'Economy: a bar chart and a line chart');
+  const bars = esh.getRange(L.CONTENT + 1, L.CHART_COL, ctx.ECON_BARS, 2).getValues().filter(r => r[0] !== '');
+  check(bars.length >= 11 && bars.some(r => r[0] === 'Kenya (this country)') && bars.some(r => r[0] === 'High-income countries') && bars.some(r => r[0] === 'G7') && bars.every((r, i) => i === 0 || r[1] <= bars[i - 1][1]),
+    'bar chart: Kenya, its region, the continents, high-income and G7, biggest first (' + bars.length + ' bars)');
+  const ln = esh.getRange(L.CONTENT, L.CHART_COL + 3, ctx.econHistYears_().length + 1, 4).getValues();
+  check(ln[0].join('|') === 'Year|Kenya|Africa (median)|High-income (median)' && ln[1][0] === '2000' && ln.slice(1).filter(r => r[1] !== '').length >= 20, 'line chart: Kenya, Africa and high-income since 2000');
+  check(ch[1].spec.options.series[1].lineDashStyle && !ch[1].spec.options.series[0].lineDashStyle, 'line chart: the medians dashed, the country solid');
+  check(ch.every(x => !/…/.test(x.spec.options.subtitle)), 'economy chart sources are not cut: ' + ch.map(x => x.spec.options.subtitle).join(' / '));
+  check(/^Inflation, 20\d\d: Kenya vs the world \(% a year\)$/.test(ch[0].spec.options.title) && ch[0].spec.options.title.length <= 70, 'bar chart title: "' + ch[0].spec.options.title + '"');
+  env.edit(T.ECON, L.PICK, 6, 'Trade balance (% of GDP)');
+  const tw = env.sheet(T.ECON).getCharts()[0].spec.options.hAxis.viewWindow;
+  const tmin = Math.min(...env.sheet(T.ECON).getRange(L.CONTENT + 1, L.CHART_COL + 1, ctx.ECON_BARS, 1).getValues().map(r => Number(r[0]) || 0));
+  check(tmin < 0 && tw.min <= tmin && tw.min < 0, 'negative bars (trade deficit ' + tmin + '%): the axis goes below 0 (' + tw.min + ')');
+  ctx.pickerList_('countries').forEach(n => { const t = ctx.econChartTitle_('Currency loss in 5 years, 2025: ' + n + ' vs the world', '% of value lost'); if (t.length > 70) check(false, 'title too long for ' + n + ': ' + t); });
+  env.edit(T.ECON, L.PICK, 6, 'Inflation (consumer prices)');
+  check(/D7\. THE ECONOMY/.test(pageText(T.PROFILE)), 'Country_Profile has the economy section (D7)');
+  const hr = auditRows(env);
+  check(hr.some(r => r[0] === 'Economy figures' && r[1] === 'PASS') && hr.some(r => r[0] === 'Page ' + T.ECON && r[1] === 'PASS') && hr.some(r => r[0] === 'Charts on ' + T.ECON && r[1] === 'PASS'), 'Health_Check: economy figures, page and 2 charts PASS');
+  // failures keep the old figures
+  const inf0 = ken('INFL'), hic0 = g('HIC', 'GDPPC').v;
+  env.failUrl = /imf\.org.*PCPIPCH/;
+  ctx.menuDownloadExtra();
+  check(ctx.econGet_(ctx.readEcon_(), 'KEN', 'INFL').v === inf0 && /Inflation/.test(ctx.econMeta_().msg) && ctx.econMeta_().n === ctx.ECON_FIGS.length - 1, 'IMF inflation unreachable: the old figures kept, the failure noted');
+  env.failUrl = /worldbank\.org\/v2\/country\?/;
+  ctx.menuDownloadExtra();
+  const hic1 = ctx.econGet_(ctx.readEcon_(), 'HIC', 'GDPPC').v;
+  check(ctx.econMeta_().list === 'built-in' && Math.abs(hic1 - hic0) / hic0 < 0.05, 'World Bank country list unreachable: built-in groups used (high-income $' + Math.round(hic1) + ')');
+  env.failUrl = null;
+  ctx.menuDownloadExtra();
+  check(ctx.econMeta_().list === 'World Bank' && !ctx.econMeta_().msg, 'downloading again: no problems');
+  noJunk(env, 'economy page');
   check(Object.keys(env.props).every(k => env.props[k].length < 9000), 'every saved property is under 9 KB');
 }
 

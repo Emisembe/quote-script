@@ -54,6 +54,11 @@ function BOXES_() {
     how: 'Choose a country in B8 and a region to compare with in F8. Green = at or above the region, amber = at or above the middle African country, red = below. Section D lists the steps that keep skills in a country.',
     say: '"Buying a car keeps no skills in Kenya. Morocco started with wiring sets for European cars and now builds more cars than it buys: the skills stayed."',
     watch: 'Each figure is a country\'s newest; research figures are often 5-10 years old. A median is the middle country. Nothing here changes a score.' };
+  b[T.ECON] = { title: 'Economy - 12 economic figures, compared with Africa, the continents and the rich countries, and what they mean for business',
+    what: 'For each African country: growth, GDP per person, inflation, unemployment and vulnerable work, the bank lending rate, government debt, the trade balance and current account, the currency\'s loss against the US$, output per worker and foreign currency reserves. Each next to the median of Africa, the country\'s African region, the other continents, the high-income countries and the G7, with IMF forecasts.',
+    how: 'Choose a country in B8 and a figure in F8 (for the charts and the list of all African countries). Section C reads the figures together in plain words; section D lists the businesses they point to and the assumption behind each. Green = better than the African and the rich-country median, amber = better than one, red = worse than both.',
+    say: '"Kenya grows about 5% a year, faster than rich countries, but most people work for themselves and loans cost about 15%: equipment hire and services for small traders fit that economy."',
+    watch: 'A median is the middle country of a group. Most figures are one or two years old and IMF forecasts change. Low unemployment in Africa often means informal work, not good jobs. Nothing here changes a score.' };
   b[T.IDEAS] = { title: 'Business ideas - what the data suggests, the assumption behind each idea, and what to check first',
     what: 'Ideas read from all the other pages for one country: the best-scoring businesses, food bought abroad that could be made at home, gaps to the target region, raw exports that could be processed, car parts and services, recycling, growth and population, skills and assembly, and the risks to price in. Then the biggest ideas in all of Africa, and how many countries each idea fits.',
     how: 'Choose a country in B8 and a theme in F8 ("All themes" shows every idea). Each row: the numbers behind the idea, the size a year in US$, the ASSUMPTION it rests on, what to check before investing, and the page with the detail.',
@@ -108,7 +113,7 @@ function BOXES_() {
     what: 'One row per country in the world: IMF real GDP growth for ' + GROWTH_BACK + ' past years, this year and ' + GROWTH_AHEAD + ' years ahead (World Economic Outlook), and the World Bank\'s newest growth, growth per person, population, oil and metal exports and investment.',
     how: 'The Growth_Ranking page and the Country_Profile read this tab. The IMF figures for this year and later are estimates and forecasts.',
     say: '"These are the IMF\'s own figures, the same ones newspapers use for rankings of the fastest-growing economies."',
-    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car and skills data only). SAMPLE = invented practice numbers.' };
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car, skills and economy data only). SAMPLE = invented practice numbers.' };
   b[T.LADDATA] = { title: 'Ladder data - exports of every country for each step of the value ladders (do not edit)',
     what: 'UN Comtrade exports for ' + ladderCodes_().length + ' product codes and the years ' + ladderYears_().join(' and ') + ': per code and year the world total (WORLD), the top ' + LADDER_TOP + ' exporters in the world (TOP) and every African exporter (its ISO3 code).',
     how: 'Filter on "Ladder ID" or "Who". Value_Ladder and the Country_Profile read this tab.',
@@ -118,12 +123,17 @@ function BOXES_() {
     what: 'Kind IMPORT = an African country\'s car imports from each seller (WLD = from everyone); TYPE = imports by kind of car, tyres and batteries; EXPORT = African exports of cars, parts, wiring sets and tyres; SELLER = every country\'s car exports (its usual price per car); WORLDX = scrap and metal exports (WORLD = all countries, for the world price per kg).',
     how: 'Car_Imports, Skills_Industry and the Country_Profile read this tab. Source "sellers" = the country did not report, so its sellers\' figures are used.',
     say: '"These are the figures each country reported to the United Nations."',
-    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car and skills data only). SAMPLE = invented practice numbers.' };
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car, skills and economy data only). SAMPLE = invented practice numbers.' };
   b[T.SKILLDATA] = { title: 'Skills data - World Bank manufacturing, export and education figures for every country (do not edit)',
     what: 'One row per country in the world: the newest value (and its year) of ' + SKILLS_WB.length + ' World Bank figures on industry, factory exports, jobs, education and research.',
     how: 'The Skills_Industry page and the Country_Profile read this tab.',
     say: '"These are World Bank figures from UNIDO, UNESCO and the ILO."',
-    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car and skills data only). SAMPLE = invented practice numbers.' };
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car, skills and economy data only). SAMPLE = invented practice numbers.' };
+  b[T.ECONDATA] = { title: 'Economy data - IMF and World Bank economic figures since ' + ECON_FROM + ', with the medians of each region (do not edit)',
+    what: 'One row per African country and per group (Africa, its five regions, the continents, high-income countries, G7, world) for each of the ' + ECON_FIGS.length + ' figures: the newest value and year, how many countries are in the median, the IMF forecast for next year, and one column per year.',
+    how: 'The Economy page, Business_Ideas and the Country_Profile read this tab. Medians are worked out when the figures are downloaded.',
+    say: '"These are IMF World Economic Outlook and World Bank figures."',
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car, skills and economy data only). SAMPLE = invented practice numbers.' };
   b[T.SUPPLIERS] = { title: 'Suppliers - which countries sell each product to each African country (do not edit)',
     what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports, tonnes and price per kg, for the newest year that country reported to UN Comtrade.',
     how: 'Rank 0 is the total from all countries. Filter on "Country" or "Business ID". Country_Profile section F shows the same list for the chosen country.',
@@ -155,7 +165,7 @@ function renderStart_() {
     '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (10-20 minutes, no key needed). Wait for the message "Done".',
     '2. Opportunity_Map: see all countries and businesses at once. Note the green cells without HIGH RISK.',
     '3. Business_Ranking: choose your business and see the 54 countries in order, with the reasons (pillar scores) and the import bill you could replace.',
-    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, how fast the economy grows, the value lost on raw exports, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), Growth_Ranking to see where it ranks among the fastest-growing economies in the world, Value_Ladder to see what it earns selling raw materials and what the processing steps are worth, Car_Imports to see how many cars it buys and from whom (and what old cars are worth recycled), Skills_Industry to see what it makes and the skills it keeps, Business_Ideas for ideas and the assumptions behind them (each with what to check first), and Trends to see direction over time.',
+    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, how fast the economy grows, the value lost on raw exports, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), Growth_Ranking to see where it ranks among the fastest-growing economies in the world, Value_Ladder to see what it earns selling raw materials and what the processing steps are worth, Car_Imports to see how many cars it buys and from whom (and what old cars are worth recycled), Skills_Industry to see what it makes and the skills it keeps, Economy to read 12 economic figures (growth, inflation, jobs, debt, currency...) against Africa, the continents and the rich countries, Business_Ideas for ideas and the assumptions behind them (each with what to check first), and Trends to see direction over time.',
     '5. Investor_Checklist: before any decision, answer the questions the data cannot (costs, currency, competition, rules, partners). Change Weights if your priorities differ, then menu > 3. Recalculate.'
   ].forEach(function (t) { C.text(t); });
   C.blank();

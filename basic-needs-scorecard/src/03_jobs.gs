@@ -7,7 +7,7 @@ function onOpen() {
     .addItem('1. Build workbook (sample data, about 5 minutes)', 'menuBuild')
     .addItem('2. Download real data (World Bank, UNDP, FAO, UN Comtrade)', 'menuDownload')
     .addItem('3. Recalculate scores and pages (after changing weights)', 'menuRecalculate')
-    .addItem('Download growth, ladder, car and skills data only (about 8 minutes)', 'menuDownloadExtra')
+    .addItem('Download growth, ladder, car, skills and economy data only (about 9 minutes)', 'menuDownloadExtra')
     .addSeparator()
     .addItem('Refresh the page I am looking at', 'menuRefreshPage')
     .addItem('Run full audit (Health_Check)', 'menuAudit')
@@ -39,13 +39,13 @@ function menuDownload() {
 /** Only the IMF / World Bank growth figures and the UN Comtrade export ladders (the scores do not change). */
 function menuDownloadExtra() {
   if (!sh_(T.DATA)) { alert_('Please run "1. Build workbook" first.'); return; }
-  if (!sh_(T.GROWDATA) || !sh_(T.LADDATA) || !sh_(T.CARDATA) || !sh_(T.SKILLDATA)) { alert_('This workbook was built by an older version. Use menu > Update workbook to this code version first.'); return; }
-  startJob_('download extra', extraSteps_().concat([T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.PROFILE].map(function (p) { return { fn: 'stepRender', arg: { page: p } }; }), [{ fn: 'stepAudit' }]),
-    'Downloading growth figures (IMF, World Bank), export ladders and car figures (UN Comtrade) and skills figures (World Bank) in the background, in steps (about 8 minutes).');
+  if (!sh_(T.GROWDATA) || !sh_(T.LADDATA) || !sh_(T.CARDATA) || !sh_(T.SKILLDATA) || !sh_(T.ECONDATA)) { alert_('This workbook was built by an older version. Use menu > Update workbook to this code version first.'); return; }
+  startJob_('download extra', extraSteps_().concat([T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.ECON, T.IDEAS, T.PROFILE].map(function (p) { return { fn: 'stepRender', arg: { page: p } }; }), [{ fn: 'stepAudit' }]),
+    'Downloading growth figures (IMF, World Bank), export ladders and car figures (UN Comtrade), skills figures (World Bank) and economy figures (IMF, World Bank) in the background, in steps (about 9 minutes).');
 }
-/** Growth, skills, value ladders and cars: one step each for growth and skills, then UN Comtrade a few questions at a time. */
+/** Growth, skills, economy, value ladders and cars: one step each for growth, skills and the economy, then UN Comtrade a few questions at a time. */
 function extraSteps_() {
-  return [{ fn: 'stepGrowth' }, { fn: 'stepSkills' }, { fn: 'stepLadderReset' }].concat(ladderSteps_(), [{ fn: 'stepLadderFinish' }, { fn: 'stepCarReset' }], carSteps_(), [{ fn: 'stepCarFinish' }]);
+  return [{ fn: 'stepGrowth' }, { fn: 'stepSkills' }, { fn: 'stepEcon' }, { fn: 'stepLadderReset' }].concat(ladderSteps_(), [{ fn: 'stepLadderFinish' }, { fn: 'stepCarReset' }], carSteps_(), [{ fn: 'stepCarFinish' }]);
 }
 
 function menuRecalculate() {
@@ -67,7 +67,7 @@ function recalcSteps_() {
 
 function menuRefreshPage() {
   var name = ss_().getActiveSheet().getName();
-  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare, Gap_To_Target, Growth_Ranking, Value_Ladder, Car_Imports, Skills_Industry, Business_Ideas or Trends.');
+  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare, Gap_To_Target, Growth_Ranking, Value_Ladder, Car_Imports, Skills_Industry, Economy, Business_Ideas or Trends.');
   else toast_('Page redrawn.');
 }
 
@@ -169,7 +169,7 @@ function setWeightsStale_(stale) {
 var JOB_BUDGET_MS = 200000;
 // first guess of a step's duration (ms) before it has been timed in this workbook
 var STEP_GUESS_MS = { stepFao: 60000, stepSuppliers: 45000, stepWorldBank: 40000, stepBuildTabs: 60000, stepBuildFrames: 40000, stepBuildWeights: 40000,
-  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepGrowth: 60000, stepSkills: 60000, stepLadder: 40000, stepCars: 45000, stepSampleData: 40000, stepAudit: 50000 };
+  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepGrowth: 60000, stepSkills: 60000, stepEcon: 60000, stepLadder: 40000, stepCars: 45000, stepSampleData: 40000, stepAudit: 50000 };
 function stepGuess_(job, fn) { return Math.max((job.est || {})[fn] || 0, STEP_GUESS_MS[fn] || 20000); }
 var AUDIT_INSIDE_JOB = false;
 
@@ -303,6 +303,7 @@ function describeStep_(step) {
     case 'stepLadder': return 'UN Comtrade exports ' + a.year + ': ' + ladderPart_(a).join(', ');
     case 'stepLadderFinish': return 'UN Comtrade exports: checking';
     case 'stepSkills': return 'World Bank skills and industry figures (every country)';
+    case 'stepEcon': return 'IMF and World Bank economy figures (every country, since ' + ECON_FROM + ')';
     case 'stepCarReset': return 'UN Comtrade car figures: preparing';
     case 'stepCars': return 'UN Comtrade car figures ' + a.year + ': ' + carStepQueries_(a).map(carQueryText_).join('; ');
     case 'stepCarFinish': return 'UN Comtrade car figures: checking';
@@ -336,6 +337,7 @@ var STEP_FUNCTIONS = {
   stepLadder: function (arg, job) { downloadLadder_(arg, job); },
   stepLadderFinish: function (arg, job) { finishLadder_(job); },
   stepSkills: function (arg, job) { downloadSkills_(job); },
+  stepEcon: function (arg, job) { downloadEcon_(job); },
   stepCarReset: function () { resetCarCount_(); },
   stepCars: function (arg, job) { downloadCars_(arg, job); },
   stepCarFinish: function (arg, job) { finishCars_(job); }

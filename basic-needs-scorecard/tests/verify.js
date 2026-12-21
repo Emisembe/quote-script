@@ -189,4 +189,31 @@ ctx.BUSINESSES.forEach(b => {
   console.log('  ' + c.name.padEnd(8) + ' best: ' + best.map(b => b.short + ' ' + Math.round(R.biz[iso][b.id].total)).join(', ') + ' | stability ' + Math.round(R.biz[iso].WAT.pillars.STABLE) + ' | HDI ' + R.val[iso].HDI.v);
 });
 
+// Economy medians, recalculated from the raw IMF and World Bank answers (a second implementation)
+{
+  const E = ctx.readEcon_(), Y = new ctx.Date().getFullYear();
+  const med = (a) => { a = a.slice().sort((x, y) => x - y); const n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; };
+  const list = JSON.parse(env.fixtures.WBMETA)[1].filter(c => c.region.id && c.region.id !== 'NA' && c.region.value.trim() !== 'Aggregates');
+  const africa = new Set(ctx.COUNTRIES.map(c => c[0])), hic = new Set(list.filter(c => c.incomeLevel.id === 'HIC').map(c => c.id));
+  const known = new Set(list.map(c => c.id).concat([...africa]));
+  // newest IMF inflation (last year back to 3 years before), median of Africa and of the high-income countries
+  const imf = JSON.parse(env.fixtures['IMF|PCPIPCH']).values.PCPIPCH;
+  const newest = {};
+  Object.keys(imf).forEach(iso => { if (!known.has(iso)) return; for (let y = Y - 1; y >= Y - 3; y--) if (typeof imf[iso][y] === 'number') { newest[iso] = imf[iso][y]; break; } });
+  const afW = med(Object.keys(newest).filter(i => africa.has(i)).map(i => newest[i])), hiW = med(Object.keys(newest).filter(i => hic.has(i)).map(i => newest[i]));
+  const afG = ctx.econGet_(E, 'AFRICA', 'INFL').v, hiG = ctx.econGet_(E, 'HIC', 'INFL').v;
+  check(Math.abs(afW - afG) < 0.011 && Math.abs(hiW - hiG) < 0.011, 'inflation medians recalculated from the IMF file: Africa ' + afW + '% (workbook ' + afG + '), high-income ' + hiW + '% (workbook ' + hiG + ')');
+  // G7 unemployment in 2020 from the World Bank answer
+  const wb = JSON.parse(env.fixtures['WBH|SL.UEM.TOTL.ZS'])[1];
+  const g7 = 'USA JPN DEU GBR FRA ITA CAN'.split(' ');
+  const g7W = med(wb.filter(r => g7.includes(r.countryiso3code) && r.date === '2020' && r.value !== null).map(r => r.value));
+  const g7G = ctx.econGet_(E, 'G7', 'UNEM').h[2020];
+  check(Math.abs(g7W - g7G) < 0.011, 'G7 unemployment 2020 recalculated: ' + g7W + '% (workbook ' + g7G + ')');
+  // Kenya currency loss over 5 years from the exchange rates
+  const fx = JSON.parse(env.fixtures['WBH|PA.NUS.FCRF'])[1].filter(r => r.countryiso3code === 'KEN');
+  const rate = y => (fx.find(r => Number(r.date) === y) || {}).value;
+  const ky = ctx.econGet_(E, 'KEN', 'FX5').y, kW = Math.round((1 - rate(ky - 5) / rate(ky)) * 1000) / 10;
+  check(Math.abs(kW - ctx.econGet_(E, 'KEN', 'FX5').v) < 0.11, 'Kenya currency loss ' + (ky - 5) + '-' + ky + ' recalculated: ' + kW + '%');
+}
+
 process.exitCode = summary('verify') ? 1 : 0;

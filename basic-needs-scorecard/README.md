@@ -65,10 +65,18 @@ prices. Countries that do not report (Libya, Ethiopia and others) get their sell
 exports, jobs in industry, university and vocational students, researchers and research spending (World Bank), each
 next to the middle African country and a chosen region, and who makes cars and car parts in Africa.
 
+**Economy** (Economy tab, Country_Profile section D7): 12 economic figures for each African country (growth, GDP per
+person, inflation, unemployment and vulnerable work, bank lending rate, government debt, trade balance, current
+account, currency loss against the US$, output per worker, foreign currency reserves), each next to the median of
+Africa, the country's African region, the other continents (World Bank regions), the high-income countries and the G7,
+with IMF forecasts. A plain reading of what the figures say together, the businesses they point to (each with its
+assumption), all African countries for one figure, and two charts: the country against the world, and since 2000.
+Consumer confidence is not measured in most of Africa, so reserves are used in its place.
+
 **Business ideas** (Business_Ideas tab, Country_Profile section D6): ideas read from all the other pages for one
 country, each with the numbers behind it, its size a year, the ASSUMPTION it rests on and what to check first: the
 best-scoring businesses, food bought abroad, gaps to the target region, raw exports to process, car parts and
-services, recycling, growth and population, skills and assembly, and cautions (conflict, inflation, currency). Then the
+services, recycling, growth and population, skills and assembly, the economy (prices, currency, jobs, credit), and cautions (conflict, inflation, currency). Then the
 biggest ideas in all of Africa and how many countries each idea fits. Ideas are hypotheses to test, not advice.
 
 ## Set it up (5 minutes)
@@ -79,15 +87,15 @@ biggest ideas in all of Africa and how many countries each idea fits. Ideas are 
 4. Menu **Basic Needs Scorecard > 1. Build workbook (sample data)**. Google asks for permission the first time: allow it.
    Wait for the message **"Done"** (about 3-6 minutes; it works in small steps so Google never stops it). Everything works now with invented SAMPLE numbers (red banner).
 5. Menu **2. Download real data**. It runs in the background for 15-25 minutes, in steps (the supplier countries take the longest). Wait for **"Done"**.
-   Only the growth ranking, value ladders, cars and skills: menu **Download growth, ladder, car and skills data only (about 8 minutes)**.
+   Only the growth ranking, value ladders, cars, skills and economy: menu **Download growth, ladder, car, skills and economy data only (about 9 minutes)**.
    The banner turns green (REAL DATA).
 6. Menu **Run full audit** and look at the **Health_Check** tab.
 
 ## Tabs
 
 Start_Here (guide) · Country_Profile · Business_Ranking · Opportunity_Map · Compare · Gap_To_Target · Growth_Ranking · Value_Ladder ·
-Car_Imports · Skills_Industry · Business_Ideas · Trends · Investor_Checklist · Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Targets · Growth_Data ·
-Ladder_Data · Car_Data · Skills_Data · Suppliers · Scores · Scores_Detail · Log
+Car_Imports · Skills_Industry · Economy · Business_Ideas · Trends · Investor_Checklist · Weights · Indicators · Country_Reference · Settings · Health_Check · Data · Targets · Growth_Data ·
+Ladder_Data · Car_Data · Skills_Data · Economy_Data · Suppliers · Scores · Scores_Detail · Log
 
 ## Keeping it up to date
 
@@ -104,16 +112,19 @@ address on Settings: FAO_FILE), UN Comtrade totals and imports by supplier count
 call, so large countries are fetched in several parts; an optional key can be entered on Settings), UN Comtrade exports
 of the 15 ladder products (all countries, the two newest complete years, plus the buyers' figures for African countries
 that did not report), IMF real GDP growth with forecasts (World Economic Outlook, IMF DataMapper), UN Comtrade car, tyre and battery imports
-by seller and scrap and metal exports of all countries, and World Bank manufacturing and skills figures.
+by seller and scrap and metal exports of all countries, World Bank manufacturing and skills figures, and for the Economy
+page IMF World Economic Outlook figures (growth, GDP per person, inflation, government debt, current account, with
+forecasts) and World Bank figures since 1995 (unemployment, vulnerable work, lending rate, trade balance, exchange rate,
+output per worker, reserves) for every country, with the World Bank's regions and income groups.
 
 ## For developers
 
 * `src/` holds the parts; `./make.sh` joins them into `Code.gs`.
 * `tests/run_all.sh` runs the tests against a strict mock of Google Apps Script, using real API answers saved in
-  `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp wbb owid car skills`).
+  `tests/fixtures/` (refresh them with `node tests/fetch_fixtures.js`, or only some: `node tests/fetch_fixtures.js fao ctp wbb owid car skills econ`).
   * `workflows.js`: every menu action, every dropdown value, failed and partial downloads, 6-minute continuation,
     update path, FAO and supplier downloads, region targets and the gap page, the recycling businesses, the growth ranking and value ladders (buyers' figures,
-    failed IMF or buyer downloads, no double counting on refresh), car imports, recycling, skills and business ideas (failed downloads keep the old figures),
-    and a simulated Google clock that fails the test if any run passes Google's time limit. 864 checks.
-  * `verify.js`: recalculates all 972 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow, top suppliers and region medians from the raw files. 45 checks.
+    failed IMF or buyer downloads, no double counting on refresh), car imports, recycling, skills, the economy page (medians, groups, charts) and business ideas (failed downloads keep the old figures),
+    and a simulated Google clock that fails the test if any run passes Google's time limit. 952 checks.
+  * `verify.js`: recalculates all 972 scores with a separate implementation and compares; recalculates the made-in-country shares, room to grow, top suppliers and region medians and the economy medians from the raw files. 48 checks.
 * The tests cannot be a real Google Sheet: check the first build in a real sheet.

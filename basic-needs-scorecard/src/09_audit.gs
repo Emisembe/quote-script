@@ -26,7 +26,7 @@ function runAudit_() {
     var now = String(sh.getRange(L.NOW, 1).getValue());
     // a page whose data tab is still empty: nothing is broken, the data was not downloaded yet
     if (/^NOTHING TO SHOW: no .* tab yet/.test(now)) {
-      add('Page ' + n, 'WARN', 'No data yet (' + now.replace(/^NOTHING TO SHOW: /, '') + '). Use menu > Download growth, ladder, car and skills data only (about 8 minutes), then Run full audit again.');
+      add('Page ' + n, 'WARN', 'No data yet (' + now.replace(/^NOTHING TO SHOW: /, '') + '). Use menu > Download growth, ladder, car, skills and economy data only (about 9 minutes), then Run full audit again.');
       return;
     }
     if (now.indexOf('NOW SHOWING') !== 0) probs.push('NOW SHOWING line says: "' + now.slice(0, 80) + '"');
@@ -34,7 +34,7 @@ function runAudit_() {
     if (String(sh.getRange(L.PICK, L.KEY_COL).getValue()) !== pickerValues_(sh).join('|')) probs.push('the page was not redrawn after the last dropdown change');
     add('Page ' + n, probs.length ? 'FAIL' : 'PASS', probs.length ? probs.join('; ') + '. Use menu > Refresh the page I am looking at.' : 'Dropdowns work and the page matches the selection.');
   });
-  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1; charts[T.CARS] = 1; charts[T.SKILLS] = 1; charts[T.IDEAS] = 1;
+  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1; charts[T.CARS] = 1; charts[T.SKILLS] = 1; charts[T.ECON] = 2; charts[T.IDEAS] = 1;
   Object.keys(charts).forEach(function (n) {
     var k = sh_(n).getCharts().length;
     add('Charts on ' + n, k === charts[n] ? 'PASS' : 'WARN', k + ' of ' + charts[n] + ' charts found.' + (k === charts[n] ? '' : ' Use menu > Update workbook to redraw them.'));
@@ -79,22 +79,26 @@ function runAudit_() {
   var gm = growthMeta_() || {}, lm = ladderMeta_() || {};
   var gl = readGrowth_().list.length, nl = readLadderRows_().length;
   if (gm.mode === 'REAL') add('Growth figures', gm.imf >= 150 ? 'PASS' : 'WARN', 'IMF growth for ' + (gm.imf || 0) + ' countries, ' + (gm.wb || 0) + ' of ' + GROWTH_WB.length +
-    ' World Bank figures; ' + gl + ' countries on Growth_Data (' + (gm.when || '?') + ').' + (gm.msg ? ' ' + gm.msg + '.' : '') + (gm.imf >= 150 ? '' : ' Run menu > Download growth, ladder, car and skills data only again later.'));
-  else if (mode === 'REAL') add('Growth figures', 'WARN', gm.mode === 'FAILED' ? 'The IMF and World Bank growth figures could not be downloaded: ' + (gm.msg || '') + '. Try menu > Download growth, ladder, car and skills data only.' :
-    'No real growth figures yet' + (gm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+    ' World Bank figures; ' + gl + ' countries on Growth_Data (' + (gm.when || '?') + ').' + (gm.msg ? ' ' + gm.msg + '.' : '') + (gm.imf >= 150 ? '' : ' Run menu > Download growth, ladder, car, skills and economy data only again later.'));
+  else if (mode === 'REAL') add('Growth figures', 'WARN', gm.mode === 'FAILED' ? 'The IMF and World Bank growth figures could not be downloaded: ' + (gm.msg || '') + '. Try menu > Download growth, ladder, car, skills and economy data only.' :
+    'No real growth figures yet' + (gm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
   if (lm.mode === 'REAL') add('Export ladders', !lm.failed ? 'PASS' : 'WARN', nl + ' rows of UN Comtrade exports for ' + LADDERS.length + ' products on Ladder_Data (' + (lm.when || '?') + ').' + (lm.msg ? ' ' + lm.msg + '.' : ''));
-  else if (mode === 'REAL') add('Export ladders', 'WARN', lm.mode === 'FAILED' ? 'UN Comtrade exports could not be downloaded. Try menu > Download growth, ladder, car and skills data only later.' :
-    'No real export figures yet' + (lm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+  else if (mode === 'REAL') add('Export ladders', 'WARN', lm.mode === 'FAILED' ? 'UN Comtrade exports could not be downloaded. Try menu > Download growth, ladder, car, skills and economy data only later.' :
+    'No real export figures yet' + (lm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
   // car figures (Car_Imports) and skills figures (Skills_Industry)
   var cm = carMeta_() || {}, sm = skillsMeta_() || {};
   if (cm.mode === 'REAL') {
     var CDa = readCars_(), nCar = COUNTRIES.filter(function (c) { return carYear_(CDa, c[0]) !== null; }).length;
     add('Car imports', !cm.failed && nCar >= 45 ? 'PASS' : 'WARN', nCar + ' of 54 countries have car import figures on Car_Data (' + (cm.when || '?') + ').' + (cm.msg ? ' ' + cm.msg + '.' : ''));
-  } else if (mode === 'REAL') add('Car imports', 'WARN', cm.mode === 'FAILED' ? 'UN Comtrade car figures could not be downloaded. Try menu > Download growth, ladder, car and skills data only later.' :
-    'No real car figures yet' + (cm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+  } else if (mode === 'REAL') add('Car imports', 'WARN', cm.mode === 'FAILED' ? 'UN Comtrade car figures could not be downloaded. Try menu > Download growth, ladder, car, skills and economy data only later.' :
+    'No real car figures yet' + (cm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
   if (sm.mode === 'REAL') add('Skills figures', sm.n === SKILLS_WB.length ? 'PASS' : 'WARN', sm.n + ' of ' + SKILLS_WB.length + ' World Bank skills figures on Skills_Data (' + (sm.when || '?') + ').' + (sm.msg ? ' ' + sm.msg + '.' : ''));
-  else if (mode === 'REAL') add('Skills figures', 'WARN', sm.mode === 'FAILED' ? 'World Bank skills figures could not be downloaded. Try menu > Download growth, ladder, car and skills data only later.' :
-    'No real skills figures yet' + (sm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+  else if (mode === 'REAL') add('Skills figures', 'WARN', sm.mode === 'FAILED' ? 'World Bank skills figures could not be downloaded. Try menu > Download growth, ladder, car, skills and economy data only later.' :
+    'No real skills figures yet' + (sm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
+  var em = econMeta_() || {};
+  if (em.mode === 'REAL') add('Economy figures', em.n === ECON_FIGS.length && em.list === 'World Bank' ? 'PASS' : 'WARN', em.n + ' of ' + ECON_FIGS.length + ' IMF and World Bank economy figures on Economy_Data (' + (em.when || '?') + ').' + (em.msg ? ' ' + em.msg + '.' : ''));
+  else if (mode === 'REAL') add('Economy figures', 'WARN', em.mode === 'FAILED' ? 'IMF and World Bank economy figures could not be downloaded. Try menu > Download growth, ladder, car, skills and economy data only later.' :
+    'No real economy figures yet' + (em.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
   if (mode === 'REAL') add('Downloads', failed.length ? 'WARN' : 'PASS', real + ' indicators loaded' + (failed.length ? '; failed (left out of scores): ' + failed.join('; ') + '. Try menu > 2 again later.' : '.'));
 
   // 4. Coverage

@@ -21,6 +21,7 @@
  * and Value_Ladder (what a country earns selling raw materials, and what the same goods are worth once processed),
  * Car_Imports (cars bought from abroad: from whom, new or used, and what old cars and tyres are worth recycled) and
  * Skills_Industry (manufacturing, factory exports and training compared with Africa and another region) and
+ * Economy (12 economic figures against the median of Africa, the continents, the high-income countries and the G7, a plain reading and the businesses they point to) and
  * Business_Ideas (ideas and business assumptions read from all the other pages, each with its numbers and what to check).
  *
  * Layout of this file: constants (this part), helpers, background jobs, data download, scoring,
@@ -30,7 +31,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.5.0'
+  version: '1.6.0'
 };
 
 // ---------- Tab names ----------
@@ -45,6 +46,7 @@ var T = {
   LADDER: 'Value_Ladder',
   CARS: 'Car_Imports',
   SKILLS: 'Skills_Industry',
+  ECON: 'Economy',
   IDEAS: 'Business_Ideas',
   TRENDS: 'Trends',
   CHECKLIST: 'Investor_Checklist',
@@ -59,6 +61,7 @@ var T = {
   LADDATA: 'Ladder_Data',
   CARDATA: 'Car_Data',
   SKILLDATA: 'Skills_Data',
+  ECONDATA: 'Economy_Data',
   SUPPLIERS: 'Suppliers',
   SCORES: 'Scores',
   DETAIL: 'Scores_Detail',
@@ -66,12 +69,12 @@ var T = {
 };
 var IDEA_ALL = 'All themes';
 var IDEA_CHART = 10; // ideas in the Business_Ideas chart // first choice of the Theme picker on Business_Ideas
-var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
-  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.CARDATA, T.SKILLDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
+var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.ECON, T.IDEAS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
+  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.CARDATA, T.SKILLDATA, T.ECONDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};
 TAB_COLORS[T.START] = '#1a73e8'; TAB_COLORS[T.PROFILE] = '#0b8043'; TAB_COLORS[T.RANK] = '#0b8043';
 TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.GAPS] = '#0b8043'; TAB_COLORS[T.TARGETS] = '#999999';
-TAB_COLORS[T.GROWTH] = '#0b8043'; TAB_COLORS[T.LADDER] = '#0b8043'; TAB_COLORS[T.GROWDATA] = '#999999'; TAB_COLORS[T.LADDATA] = '#999999'; TAB_COLORS[T.CARS] = '#0b8043'; TAB_COLORS[T.SKILLS] = '#0b8043'; TAB_COLORS[T.IDEAS] = '#e69138'; TAB_COLORS[T.CARDATA] = '#999999'; TAB_COLORS[T.SKILLDATA] = '#999999';
+TAB_COLORS[T.GROWTH] = '#0b8043'; TAB_COLORS[T.LADDER] = '#0b8043'; TAB_COLORS[T.GROWDATA] = '#999999'; TAB_COLORS[T.LADDATA] = '#999999'; TAB_COLORS[T.CARS] = '#0b8043'; TAB_COLORS[T.SKILLS] = '#0b8043'; TAB_COLORS[T.IDEAS] = '#e69138'; TAB_COLORS[T.CARDATA] = '#999999'; TAB_COLORS[T.SKILLDATA] = '#999999'; TAB_COLORS[T.ECON] = '#0b8043'; TAB_COLORS[T.ECONDATA] = '#999999';
 TAB_COLORS[T.TRENDS] = '#0b8043';
 TAB_COLORS[T.CHECKLIST] = '#0b8043'; TAB_COLORS[T.WEIGHTS] = '#f6b26b'; TAB_COLORS[T.IND] = '#f6b26b';
 TAB_COLORS[T.REF] = '#f6b26b'; TAB_COLORS[T.SETTINGS] = '#f6b26b'; TAB_COLORS[T.HEALTH] = '#cc0000';

@@ -499,7 +499,7 @@ function renderCars_() {
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   var CD = readCars_(), meta = CD.meta || {};
   if (!CD.years.length) {
-    C.text('No car figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
+    C.text('No car figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car, skills and economy data only.', 'redtext');
     C.flush(); setNow_(sh, 'no car figures on the Car_Data tab yet.', false); return;
   }
   var A = carAfrica_(CD), z = c ? carSummary_(CD, c.iso) : null;

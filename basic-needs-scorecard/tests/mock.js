@@ -263,7 +263,9 @@ function makeEnv(opts) {
     if (env.failUrl && env.failUrl.test(url)) return response(500, 'Internal error');
     if (env.flakyUrl && env.flakyUrl.test(url) && !env.flakySeen[url]) { env.flakySeen[url] = true; return response(503, ''); }
     let key = null, m;
-    if ((m = /api\.worldbank\.org\/v2\/country\/all\/indicator\/([^?]+)/.exec(url))) key = 'WBB|' + m[1];
+    if ((m = /api\.worldbank\.org\/v2\/country\/all\/indicator\/([^?]+)\?.*date=/.exec(url))) key = 'WBH|' + m[1];
+    else if ((m = /api\.worldbank\.org\/v2\/country\/all\/indicator\/([^?]+)/.exec(url))) key = 'WBB|' + m[1];
+    else if (/api\.worldbank\.org\/v2\/country\?/.test(url)) key = 'WBMETA';
     else if ((m = /api\.worldbank\.org\/v2\/country\/[^/]+\/indicator\/([^?]+)/.exec(url))) key = 'WB|' + m[1];
     else if ((m = /ourworldindata\.org\/grapher\/([^.]+)\.csv/.exec(url))) key = 'OWID|' + m[1];
     else if (/bulks-faostat\.fao\.org/.test(url)) {
@@ -272,6 +274,7 @@ function makeEnv(opts) {
     }
     else if (/imf\.org\/external\/datamapper\/api\/v1\/NGDP_RPCH/.test(url)) key = 'IMF|growth';
     else if (/imf\.org\/external\/datamapper\/api\/v1\/countries/.test(url)) key = 'IMF|names';
+    else if ((m = /imf\.org\/external\/datamapper\/api\/v1\/([A-Z_]+)$/.exec(url))) key = 'IMF|' + m[1];
     else if (/comtradeapi\.un\.org/.test(url) && fixtures[ccKey(url)]) key = ccKey(url);
     else if (/comtradeapi\.un\.org/.test(url) && /flowCode=X/.test(url) && (m = /period=(\d+)&.*cmdCode=([^&]+)/.exec(url))) key = 'CTX|' + m[1] + '|' + m[2];
     else if (/comtradeapi\.un\.org/.test(url) && /flowCode=M/.test(url) && !/reporterCode=/.test(url) && (m = /period=(\d+)&partnerCode=([^&]+)&.*cmdCode=([^&]+)/.exec(url))) key = 'CTM|' + m[1] + '|' + m[2] + '|' + m[3];

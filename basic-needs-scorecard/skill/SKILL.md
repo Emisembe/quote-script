@@ -7,7 +7,7 @@ description: Build a self-building Google Sheets app in one Apps Script file —
 
 This skill captures how two projects were built: the Africa Trade Gap Scorecard and the Africa Basic Needs
 Opportunity Scorecard (54 countries x 18 basic-needs businesses, with growth ranking, value ladders, car imports,
-recycling, skills and a business-ideas page). Each is one `Code.gs` file that a user pastes into
+recycling, skills, an economy page and a business-ideas page). Each is one `Code.gs` file that a user pastes into
 Extensions → Apps Script, which then builds its tabs, downloads real data, scores it, draws charts, explains
 itself, updates itself safely, and audits itself. The first project is in `example/` — read it for any pattern
 below before inventing your own. The lessons from the second are in the references (sections marked
@@ -26,7 +26,7 @@ lose their data.
 | Download data (UN Comtrade, World Bank) or write scoring formulas | `references/data-and-scoring.md` |
 | Test, audit, or debug "it doesn't work in my sheet" | `references/testing-and-limits.md` |
 | Plan a job that downloads or draws a lot (Google's 6-minute and 30-second limits) | `references/testing-and-limits.md`, section 7 |
-| Add region targets, trade ladders with mirror data, new-or-used trade, recycling values or a business-ideas page | `references/data-and-scoring.md`, section 8 |
+| Add region targets, trade ladders with mirror data, new-or-used trade, recycling values, economic indicators against continents or a business-ideas page | `references/data-and-scoring.md`, section 8 |
 | Style or fix a chart (titles, labels, legend, cut-off text) | `references/ux-patterns.md`, Charts |
 | See a working implementation of anything | `example/Code.gs` (search for the function names the references give) |
 

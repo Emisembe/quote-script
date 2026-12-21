@@ -192,6 +192,7 @@ function writeSampleData_() {
   writeSampleLadder_();
   writeSampleCars_();
   writeSampleSkills_();
+  writeSampleEcon_();
   setStatus_(status);
   writeSetting_('LAST_DOWNLOAD', '');
   props_().deleteProperty('LAST_DOWNLOAD_TEXT');

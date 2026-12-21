@@ -196,7 +196,7 @@ function renderSkills_() {
   var SK = readSkills_(), meta = SK.meta || {};
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   if (!SK.list.length) {
-    C.text('No skills figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
+    C.text('No skills figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car, skills and economy data only.', 'redtext');
     C.flush(); setNow_(sh, 'no skills figures on the Skills_Data tab yet.', false); return;
   }
   var isAf = function (x) { return x.africa; }, inReg = skillsRegionTest_(reg);

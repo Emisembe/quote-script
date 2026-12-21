@@ -21,6 +21,7 @@
  * and Value_Ladder (what a country earns selling raw materials, and what the same goods are worth once processed),
  * Car_Imports (cars bought from abroad: from whom, new or used, and what old cars and tyres are worth recycled) and
  * Skills_Industry (manufacturing, factory exports and training compared with Africa and another region) and
+ * Economy (12 economic figures against the median of Africa, the continents, the high-income countries and the G7, a plain reading and the businesses they point to) and
  * Business_Ideas (ideas and business assumptions read from all the other pages, each with its numbers and what to check).
  *
  * Layout of this file: constants (this part), helpers, background jobs, data download, scoring,
@@ -30,7 +31,7 @@
 var APP = {
   name: 'Africa Basic Needs Opportunity Scorecard',
   menu: 'Basic Needs Scorecard',
-  version: '1.5.0'
+  version: '1.6.0'
 };
 
 // ---------- Tab names ----------
@@ -45,6 +46,7 @@ var T = {
   LADDER: 'Value_Ladder',
   CARS: 'Car_Imports',
   SKILLS: 'Skills_Industry',
+  ECON: 'Economy',
   IDEAS: 'Business_Ideas',
   TRENDS: 'Trends',
   CHECKLIST: 'Investor_Checklist',
@@ -59,6 +61,7 @@ var T = {
   LADDATA: 'Ladder_Data',
   CARDATA: 'Car_Data',
   SKILLDATA: 'Skills_Data',
+  ECONDATA: 'Economy_Data',
   SUPPLIERS: 'Suppliers',
   SCORES: 'Scores',
   DETAIL: 'Scores_Detail',
@@ -66,12 +69,12 @@ var T = {
 };
 var IDEA_ALL = 'All themes';
 var IDEA_CHART = 10; // ideas in the Business_Ideas chart // first choice of the Theme picker on Business_Ideas
-var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
-  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.CARDATA, T.SKILLDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
+var TAB_ORDER = [T.START, T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.ECON, T.IDEAS, T.TRENDS, T.CHECKLIST, T.WEIGHTS,
+  T.IND, T.REF, T.SETTINGS, T.HEALTH, T.DATA, T.TARGETS, T.GROWDATA, T.LADDATA, T.CARDATA, T.SKILLDATA, T.ECONDATA, T.SUPPLIERS, T.SCORES, T.DETAIL, T.LOG];
 var TAB_COLORS = {};
 TAB_COLORS[T.START] = '#1a73e8'; TAB_COLORS[T.PROFILE] = '#0b8043'; TAB_COLORS[T.RANK] = '#0b8043';
 TAB_COLORS[T.MAP] = '#0b8043'; TAB_COLORS[T.COMPARE] = '#0b8043'; TAB_COLORS[T.GAPS] = '#0b8043'; TAB_COLORS[T.TARGETS] = '#999999';
-TAB_COLORS[T.GROWTH] = '#0b8043'; TAB_COLORS[T.LADDER] = '#0b8043'; TAB_COLORS[T.GROWDATA] = '#999999'; TAB_COLORS[T.LADDATA] = '#999999'; TAB_COLORS[T.CARS] = '#0b8043'; TAB_COLORS[T.SKILLS] = '#0b8043'; TAB_COLORS[T.IDEAS] = '#e69138'; TAB_COLORS[T.CARDATA] = '#999999'; TAB_COLORS[T.SKILLDATA] = '#999999';
+TAB_COLORS[T.GROWTH] = '#0b8043'; TAB_COLORS[T.LADDER] = '#0b8043'; TAB_COLORS[T.GROWDATA] = '#999999'; TAB_COLORS[T.LADDATA] = '#999999'; TAB_COLORS[T.CARS] = '#0b8043'; TAB_COLORS[T.SKILLS] = '#0b8043'; TAB_COLORS[T.IDEAS] = '#e69138'; TAB_COLORS[T.CARDATA] = '#999999'; TAB_COLORS[T.SKILLDATA] = '#999999'; TAB_COLORS[T.ECON] = '#0b8043'; TAB_COLORS[T.ECONDATA] = '#999999';
 TAB_COLORS[T.TRENDS] = '#0b8043';
 TAB_COLORS[T.CHECKLIST] = '#0b8043'; TAB_COLORS[T.WEIGHTS] = '#f6b26b'; TAB_COLORS[T.IND] = '#f6b26b';
 TAB_COLORS[T.REF] = '#f6b26b'; TAB_COLORS[T.SETTINGS] = '#f6b26b'; TAB_COLORS[T.HEALTH] = '#cc0000';
@@ -1101,7 +1104,7 @@ function onOpen() {
     .addItem('1. Build workbook (sample data, about 5 minutes)', 'menuBuild')
     .addItem('2. Download real data (World Bank, UNDP, FAO, UN Comtrade)', 'menuDownload')
     .addItem('3. Recalculate scores and pages (after changing weights)', 'menuRecalculate')
-    .addItem('Download growth, ladder, car and skills data only (about 8 minutes)', 'menuDownloadExtra')
+    .addItem('Download growth, ladder, car, skills and economy data only (about 9 minutes)', 'menuDownloadExtra')
     .addSeparator()
     .addItem('Refresh the page I am looking at', 'menuRefreshPage')
     .addItem('Run full audit (Health_Check)', 'menuAudit')
@@ -1133,13 +1136,13 @@ function menuDownload() {
 /** Only the IMF / World Bank growth figures and the UN Comtrade export ladders (the scores do not change). */
 function menuDownloadExtra() {
   if (!sh_(T.DATA)) { alert_('Please run "1. Build workbook" first.'); return; }
-  if (!sh_(T.GROWDATA) || !sh_(T.LADDATA) || !sh_(T.CARDATA) || !sh_(T.SKILLDATA)) { alert_('This workbook was built by an older version. Use menu > Update workbook to this code version first.'); return; }
-  startJob_('download extra', extraSteps_().concat([T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.PROFILE].map(function (p) { return { fn: 'stepRender', arg: { page: p } }; }), [{ fn: 'stepAudit' }]),
-    'Downloading growth figures (IMF, World Bank), export ladders and car figures (UN Comtrade) and skills figures (World Bank) in the background, in steps (about 8 minutes).');
+  if (!sh_(T.GROWDATA) || !sh_(T.LADDATA) || !sh_(T.CARDATA) || !sh_(T.SKILLDATA) || !sh_(T.ECONDATA)) { alert_('This workbook was built by an older version. Use menu > Update workbook to this code version first.'); return; }
+  startJob_('download extra', extraSteps_().concat([T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.ECON, T.IDEAS, T.PROFILE].map(function (p) { return { fn: 'stepRender', arg: { page: p } }; }), [{ fn: 'stepAudit' }]),
+    'Downloading growth figures (IMF, World Bank), export ladders and car figures (UN Comtrade), skills figures (World Bank) and economy figures (IMF, World Bank) in the background, in steps (about 9 minutes).');
 }
-/** Growth, skills, value ladders and cars: one step each for growth and skills, then UN Comtrade a few questions at a time. */
+/** Growth, skills, economy, value ladders and cars: one step each for growth, skills and the economy, then UN Comtrade a few questions at a time. */
 function extraSteps_() {
-  return [{ fn: 'stepGrowth' }, { fn: 'stepSkills' }, { fn: 'stepLadderReset' }].concat(ladderSteps_(), [{ fn: 'stepLadderFinish' }, { fn: 'stepCarReset' }], carSteps_(), [{ fn: 'stepCarFinish' }]);
+  return [{ fn: 'stepGrowth' }, { fn: 'stepSkills' }, { fn: 'stepEcon' }, { fn: 'stepLadderReset' }].concat(ladderSteps_(), [{ fn: 'stepLadderFinish' }, { fn: 'stepCarReset' }], carSteps_(), [{ fn: 'stepCarFinish' }]);
 }
 
 function menuRecalculate() {
@@ -1161,7 +1164,7 @@ function recalcSteps_() {
 
 function menuRefreshPage() {
   var name = ss_().getActiveSheet().getName();
-  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare, Gap_To_Target, Growth_Ranking, Value_Ladder, Car_Imports, Skills_Industry, Business_Ideas or Trends.');
+  if (!renderPage_(name)) toast_('This tab has no picker to refresh. Open Country_Profile, Business_Ranking, Opportunity_Map, Compare, Gap_To_Target, Growth_Ranking, Value_Ladder, Car_Imports, Skills_Industry, Economy, Business_Ideas or Trends.');
   else toast_('Page redrawn.');
 }
 
@@ -1263,7 +1266,7 @@ function setWeightsStale_(stale) {
 var JOB_BUDGET_MS = 200000;
 // first guess of a step's duration (ms) before it has been timed in this workbook
 var STEP_GUESS_MS = { stepFao: 60000, stepSuppliers: 45000, stepWorldBank: 40000, stepBuildTabs: 60000, stepBuildFrames: 40000, stepBuildWeights: 40000,
-  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepGrowth: 60000, stepSkills: 60000, stepLadder: 40000, stepCars: 45000, stepSampleData: 40000, stepAudit: 50000 };
+  stepBuildPickers: 40000, stepBuildTexts: 40000, stepBuildSetup: 40000, stepRender: 40000, stepCompute: 60000, stepGrowth: 60000, stepSkills: 60000, stepEcon: 60000, stepLadder: 40000, stepCars: 45000, stepSampleData: 40000, stepAudit: 50000 };
 function stepGuess_(job, fn) { return Math.max((job.est || {})[fn] || 0, STEP_GUESS_MS[fn] || 20000); }
 var AUDIT_INSIDE_JOB = false;
 
@@ -1397,6 +1400,7 @@ function describeStep_(step) {
     case 'stepLadder': return 'UN Comtrade exports ' + a.year + ': ' + ladderPart_(a).join(', ');
     case 'stepLadderFinish': return 'UN Comtrade exports: checking';
     case 'stepSkills': return 'World Bank skills and industry figures (every country)';
+    case 'stepEcon': return 'IMF and World Bank economy figures (every country, since ' + ECON_FROM + ')';
     case 'stepCarReset': return 'UN Comtrade car figures: preparing';
     case 'stepCars': return 'UN Comtrade car figures ' + a.year + ': ' + carStepQueries_(a).map(carQueryText_).join('; ');
     case 'stepCarFinish': return 'UN Comtrade car figures: checking';
@@ -1430,6 +1434,7 @@ var STEP_FUNCTIONS = {
   stepLadder: function (arg, job) { downloadLadder_(arg, job); },
   stepLadderFinish: function (arg, job) { finishLadder_(job); },
   stepSkills: function (arg, job) { downloadSkills_(job); },
+  stepEcon: function (arg, job) { downloadEcon_(job); },
   stepCarReset: function () { resetCarCount_(); },
   stepCars: function (arg, job) { downloadCars_(arg, job); },
   stepCarFinish: function (arg, job) { finishCars_(job); }
@@ -1628,6 +1633,7 @@ function writeSampleData_() {
   writeSampleLadder_();
   writeSampleCars_();
   writeSampleSkills_();
+  writeSampleEcon_();
   setStatus_(status);
   writeSetting_('LAST_DOWNLOAD', '');
   props_().deleteProperty('LAST_DOWNLOAD_TEXT');
@@ -2545,6 +2551,8 @@ PICKERS[T.LADDER] = [{ col: 2, label: 'Choose a country:', list: 'countries', de
 PICKERS[T.CARS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' }];
 PICKERS[T.SKILLS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
   { col: 6, label: 'Compare with:', list: 'targets', def: 'South Asia' }];
+PICKERS[T.ECON] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
+  { col: 6, label: 'Figure:', list: 'econ', def: 'Inflation (consumer prices)' }];
 PICKERS[T.IDEAS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
   { col: 6, label: 'Theme:', list: 'ideas', def: IDEA_ALL }];
 PICKERS[T.TRENDS] = [{ col: 2, label: 'Indicator:', list: 'indicators', def: 'Human Development Index (HDI)' },
@@ -2563,6 +2571,7 @@ function pickerList_(kind) {
     case 'indicators': return INDICATORS.map(function (i) { return i.name; });
     case 'targets': return BENCH_REGIONS.map(function (r) { return r.name; });
     case 'growth': return GROWTH_MEASURES.map(function (m) { return m.name; });
+    case 'econ': return ECON_FIGS.map(function (f) { return f.name; });
     case 'ideas': return [IDEA_ALL].concat(IDEA_THEMES.map(function (t) { return t.name; }));
     case 'ladders': return [ALL_PRODUCTS].concat(LADDERS.map(function (l) { return l.name; }));
   }
@@ -2616,17 +2625,18 @@ function buildSetup_(fresh) {
 }
 /** Headers of the Growth_Data and Ladder_Data tabs (their rows are kept). */
 function ensureExtraLayout_(fresh) {
-  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA), cd = sh_(T.CARDATA), sk = sh_(T.SKILLDATA);
+  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA), cd = sh_(T.CARDATA), sk = sh_(T.SKILLDATA), ec = sh_(T.ECONDATA);
   if (g && (fresh || g.getLastRow() <= L.CONTENT)) writeTable_(g, growthHeader_(), []);
   if (l && (fresh || l.getLastRow() <= L.CONTENT)) writeTable_(l, LADDER_COLS, []);
   if (cd && (fresh || cd.getLastRow() <= L.CONTENT)) writeTable_(cd, CAR_COLS, []);
   if (sk && (fresh || sk.getLastRow() <= L.CONTENT)) writeTable_(sk, skillsHeader_(), []);
-  if (fresh) ['GROWTH_META', 'LADDER_META', 'CAR_META', 'SKILLS_META'].forEach(function (k) { props_().deleteProperty(k); });
+  if (ec && (fresh || ec.getLastRow() <= L.CONTENT)) writeTable_(ec, econHeader_(), []);
+  if (fresh) ['GROWTH_META', 'LADDER_META', 'CAR_META', 'SKILLS_META', 'ECON_META'].forEach(function (k) { props_().deleteProperty(k); });
 }
 
 /** Build step 4: dropdowns on the result pages and the charts. */
 function buildPickersAndCharts_(fresh) {
-  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.ECON, T.IDEAS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
   buildCharts_();
 }
 
@@ -2699,7 +2709,7 @@ function buildPickers_(sh, fresh) {
     cell.setBackground(COLORS.input).setFontWeight('bold').setBorder(true, true, true, true, false, false, '#f6b26b', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
     refs.push(a1_(L.PICK, p.col));
   });
-  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER || name === T.CARS || name === T.SKILLS || name === T.IDEAS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER || name === T.CARS || name === T.SKILLS || name === T.ECON || name === T.IDEAS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
   if (name === T.GROWTH) sh.getRange(L.PICK, 1).setValue('Rank by:');
   // The CHECK line: shows a warning if the dropdown changed but the page was not redrawn
   var key = a1_(L.PICK, L.KEY_COL);
@@ -2756,6 +2766,15 @@ function buildCharts_() {
     .addRange(sk.getRange(L.CONTENT, L.CHART_COL, 6, 4)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380), 'Skills and industry').build());
 
+  var ec = sh_(T.ECON);
+  ec.getCharts().forEach(function (c) { ec.removeChart(c); });
+  ec.insertChart(chartTitleOptions_(ec.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(ec.getRange(L.CONTENT, L.CHART_COL, ECON_BARS + 1, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 440), 'Compared with the world').build());
+  ec.insertChart(chartTitleOptions_(ec.newChart().setChartType(Charts.ChartType.LINE)
+    .addRange(ec.getRange(L.CONTENT, L.CHART_COL + 3, econHistYears_().length + 1, 4)).setNumHeaders(1)
+    .setPosition(L.CONTENT + 23, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 360), 'Since 2000').build());
+
   var id = sh_(T.IDEAS);
   id.getCharts().forEach(function (c) { id.removeChart(c); });
   id.insertChart(chartTitleOptions_(id.newChart().setChartType(Charts.ChartType.BAR)
@@ -2772,7 +2791,7 @@ function buildCharts_() {
 // ---------- One look for every chart ----------
 // Muted, colour-blind-friendly colours. Amber is the accent: the chosen country, or the point to notice.
 var CHART_COLORS = { main: '#3B6EA5', country: '#D9962B', africa: '#2A9D8F', world: '#7A8794', soft: '#B8C2CC', grid: '#EEEEEE', text: '#333333', sub: '#666666' };
-var CHART_FORMATS = { pct: '0.0"%"', usd2: '$0.00', usdm: '$#,##0.0"m"', score: '0', dec3: '0.000' };
+var CHART_FORMATS = { pct: '0.0"%"', usd0: '$#,##0', usd2: '$0.00', usdm: '$#,##0.0"m"', score: '0', dec1: '0.0', dec3: '0.000' };
 var SOURCE_NAMES = { WB: 'World Bank', WGI: 'World Bank governance indicators (WGI)', OWID: 'Our World in Data', FAO: 'FAO food balance sheets',
   CT: 'UN Comtrade', CALC: 'calculated from World Bank data', REF: 'Country_Reference tab' };
 
@@ -2818,7 +2837,7 @@ function chartSubtitle_(source) {
 }
 /**
  * Styles a chart (index on the sheet) after its data is written.
- * s = { title, source, series: [{ color, dashed }], max, horizontal, line }
+ * s = { title, source, series: [{ color, dashed }], max, min (only when some bars are below 0), horizontal, line }
  * Bar and column charts: a value label after each bar (outside end), no gridlines, the value axis from 0 to about
  * 15% above the biggest bar. Line charts: no labels (they would cover the lines), soft gridlines. One series: no legend.
  */
@@ -2839,7 +2858,7 @@ function styleChart_(sh, index, s) {
   b.setOption('series', series).setOption('colors', s.series.map(function (x) { return x.color; }));
   var text = { color: CHART_COLORS.text, fontSize: 11 };
   var val = s.line ? { gridlines: { color: CHART_COLORS.grid, count: 5 }, minorGridlines: { count: 0 }, textStyle: text, baselineColor: '#CCCCCC' } :
-    { gridlines: { count: 0 }, minorGridlines: { count: 0 }, textPosition: 'none', baselineColor: '#BBBBBB', viewWindow: { min: 0, max: niceMax_(s.max) } };
+    { gridlines: { count: 0 }, minorGridlines: { count: 0 }, textPosition: 'none', baselineColor: '#BBBBBB', viewWindow: s.min < 0 ? { min: -niceMax_(-s.min), max: s.max > 0 ? niceMax_(s.max) : 0 } : { min: 0, max: niceMax_(s.max) } };
   var cat = { textStyle: text, gridlines: { count: 0 }, minorGridlines: { count: 0 } };
   if (s.line) cat.baselineColor = '#CCCCCC';
   b.setOption(s.horizontal ? 'hAxis' : 'vAxis', val).setOption(s.horizontal ? 'vAxis' : 'hAxis', cat);
@@ -2982,6 +3001,11 @@ function BOXES_() {
     how: 'Choose a country in B8 and a region to compare with in F8. Green = at or above the region, amber = at or above the middle African country, red = below. Section D lists the steps that keep skills in a country.',
     say: '"Buying a car keeps no skills in Kenya. Morocco started with wiring sets for European cars and now builds more cars than it buys: the skills stayed."',
     watch: 'Each figure is a country\'s newest; research figures are often 5-10 years old. A median is the middle country. Nothing here changes a score.' };
+  b[T.ECON] = { title: 'Economy - 12 economic figures, compared with Africa, the continents and the rich countries, and what they mean for business',
+    what: 'For each African country: growth, GDP per person, inflation, unemployment and vulnerable work, the bank lending rate, government debt, the trade balance and current account, the currency\'s loss against the US$, output per worker and foreign currency reserves. Each next to the median of Africa, the country\'s African region, the other continents, the high-income countries and the G7, with IMF forecasts.',
+    how: 'Choose a country in B8 and a figure in F8 (for the charts and the list of all African countries). Section C reads the figures together in plain words; section D lists the businesses they point to and the assumption behind each. Green = better than the African and the rich-country median, amber = better than one, red = worse than both.',
+    say: '"Kenya grows about 5% a year, faster than rich countries, but most people work for themselves and loans cost about 15%: equipment hire and services for small traders fit that economy."',
+    watch: 'A median is the middle country of a group. Most figures are one or two years old and IMF forecasts change. Low unemployment in Africa often means informal work, not good jobs. Nothing here changes a score.' };
   b[T.IDEAS] = { title: 'Business ideas - what the data suggests, the assumption behind each idea, and what to check first',
     what: 'Ideas read from all the other pages for one country: the best-scoring businesses, food bought abroad that could be made at home, gaps to the target region, raw exports that could be processed, car parts and services, recycling, growth and population, skills and assembly, and the risks to price in. Then the biggest ideas in all of Africa, and how many countries each idea fits.',
     how: 'Choose a country in B8 and a theme in F8 ("All themes" shows every idea). Each row: the numbers behind the idea, the size a year in US$, the ASSUMPTION it rests on, what to check before investing, and the page with the detail.',
@@ -3036,7 +3060,7 @@ function BOXES_() {
     what: 'One row per country in the world: IMF real GDP growth for ' + GROWTH_BACK + ' past years, this year and ' + GROWTH_AHEAD + ' years ahead (World Economic Outlook), and the World Bank\'s newest growth, growth per person, population, oil and metal exports and investment.',
     how: 'The Growth_Ranking page and the Country_Profile read this tab. The IMF figures for this year and later are estimates and forecasts.',
     say: '"These are the IMF\'s own figures, the same ones newspapers use for rankings of the fastest-growing economies."',
-    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car and skills data only). SAMPLE = invented practice numbers.' };
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car, skills and economy data only). SAMPLE = invented practice numbers.' };
   b[T.LADDATA] = { title: 'Ladder data - exports of every country for each step of the value ladders (do not edit)',
     what: 'UN Comtrade exports for ' + ladderCodes_().length + ' product codes and the years ' + ladderYears_().join(' and ') + ': per code and year the world total (WORLD), the top ' + LADDER_TOP + ' exporters in the world (TOP) and every African exporter (its ISO3 code).',
     how: 'Filter on "Ladder ID" or "Who". Value_Ladder and the Country_Profile read this tab.',
@@ -3046,12 +3070,17 @@ function BOXES_() {
     what: 'Kind IMPORT = an African country\'s car imports from each seller (WLD = from everyone); TYPE = imports by kind of car, tyres and batteries; EXPORT = African exports of cars, parts, wiring sets and tyres; SELLER = every country\'s car exports (its usual price per car); WORLDX = scrap and metal exports (WORLD = all countries, for the world price per kg).',
     how: 'Car_Imports, Skills_Industry and the Country_Profile read this tab. Source "sellers" = the country did not report, so its sellers\' figures are used.',
     say: '"These are the figures each country reported to the United Nations."',
-    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car and skills data only). SAMPLE = invented practice numbers.' };
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car, skills and economy data only). SAMPLE = invented practice numbers.' };
   b[T.SKILLDATA] = { title: 'Skills data - World Bank manufacturing, export and education figures for every country (do not edit)',
     what: 'One row per country in the world: the newest value (and its year) of ' + SKILLS_WB.length + ' World Bank figures on industry, factory exports, jobs, education and research.',
     how: 'The Skills_Industry page and the Country_Profile read this tab.',
     say: '"These are World Bank figures from UNIDO, UNESCO and the ILO."',
-    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car and skills data only). SAMPLE = invented practice numbers.' };
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car, skills and economy data only). SAMPLE = invented practice numbers.' };
+  b[T.ECONDATA] = { title: 'Economy data - IMF and World Bank economic figures since ' + ECON_FROM + ', with the medians of each region (do not edit)',
+    what: 'One row per African country and per group (Africa, its five regions, the continents, high-income countries, G7, world) for each of the ' + ECON_FIGS.length + ' figures: the newest value and year, how many countries are in the median, the IMF forecast for next year, and one column per year.',
+    how: 'The Economy page, Business_Ideas and the Country_Profile read this tab. Medians are worked out when the figures are downloaded.',
+    say: '"These are IMF World Economic Outlook and World Bank figures."',
+    watch: 'Filled by menu > 2. Download real data (or > Download growth, ladder, car, skills and economy data only). SAMPLE = invented practice numbers.' };
   b[T.SUPPLIERS] = { title: 'Suppliers - which countries sell each product to each African country (do not edit)',
     what: 'For every country and business: total imports, and the top ' + SUPPLIER_TOP + ' supplier countries with their value in US$, their share of imports, tonnes and price per kg, for the newest year that country reported to UN Comtrade.',
     how: 'Rank 0 is the total from all countries. Filter on "Country" or "Business ID". Country_Profile section F shows the same list for the chosen country.',
@@ -3083,7 +3112,7 @@ function renderStart_() {
     '1. If the red SAMPLE banner is showing, use menu "' + APP.menu + '" > 2. Download real data (10-20 minutes, no key needed). Wait for the message "Done".',
     '2. Opportunity_Map: see all countries and businesses at once. Note the green cells without HIGH RISK.',
     '3. Business_Ranking: choose your business and see the 54 countries in order, with the reasons (pillar scores) and the import bill you could replace.',
-    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, how fast the economy grows, the value lost on raw exports, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), Growth_Ranking to see where it ranks among the fastest-growing economies in the world, Value_Ladder to see what it earns selling raw materials and what the processing steps are worth, Car_Imports to see how many cars it buys and from whom (and what old cars are worth recycled), Skills_Industry to see what it makes and the skills it keeps, Business_Ideas for ideas and the assumptions behind them (each with what to check first), and Trends to see direction over time.',
+    '4. Country_Profile: choose a country for the full story: verdict, flags, the biggest gaps to the target region, how fast the economy grows, the value lost on raw exports, every number, where its food comes from and from which countries, room to grow, trend, and who to contact. Use Compare to put 2-3 finalists side by side, Gap_To_Target to see how far the country is from South Asia, Europe or another region (and which businesses close each gap), Growth_Ranking to see where it ranks among the fastest-growing economies in the world, Value_Ladder to see what it earns selling raw materials and what the processing steps are worth, Car_Imports to see how many cars it buys and from whom (and what old cars are worth recycled), Skills_Industry to see what it makes and the skills it keeps, Economy to read 12 economic figures (growth, inflation, jobs, debt, currency...) against Africa, the continents and the rich countries, Business_Ideas for ideas and the assumptions behind them (each with what to check first), and Trends to see direction over time.',
     '5. Investor_Checklist: before any decision, answer the questions the data cannot (costs, currency, competition, rules, partners). Change Weights if your priorities differ, then menu > 3. Recalculate.'
   ].forEach(function (t) { C.text(t); });
   C.blank();
@@ -3703,7 +3732,7 @@ function renderGrowth_() {
   var G = readGrowth_();
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   if (!G.list.length) {
-    C.text('No growth figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
+    C.text('No growth figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car, skills and economy data only.', 'redtext');
     C.flush(); setNow_(sh, 'no growth figures on the Growth_Data tab yet.', false); return;
   }
   var R = growthRanking_(G, m.id);
@@ -4422,7 +4451,7 @@ function renderLadder_() {
   var LD = readLadder_();
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   if (!LD.years.length) {
-    C.text('No export figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
+    C.text('No export figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car, skills and economy data only.', 'redtext');
     C.flush(); setNow_(sh, 'no export figures on the Ladder_Data tab yet.', false); return;
   }
   var cs = countries_(), c = countryByName_(cs, pv[0]);
@@ -5064,7 +5093,7 @@ function renderCars_() {
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   var CD = readCars_(), meta = CD.meta || {};
   if (!CD.years.length) {
-    C.text('No car figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
+    C.text('No car figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car, skills and economy data only.', 'redtext');
     C.flush(); setNow_(sh, 'no car figures on the Car_Data tab yet.', false); return;
   }
   var A = carAfrica_(CD), z = c ? carSummary_(CD, c.iso) : null;
@@ -5449,7 +5478,7 @@ function renderSkills_() {
   var SK = readSkills_(), meta = SK.meta || {};
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   if (!SK.list.length) {
-    C.text('No skills figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
+    C.text('No skills figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car, skills and economy data only.', 'redtext');
     C.flush(); setNow_(sh, 'no skills figures on the Skills_Data tab yet.', false); return;
   }
   var isAf = function (x) { return x.africa; }, inReg = skillsRegionTest_(reg);
@@ -5549,6 +5578,620 @@ function renderSkills_() {
     MK.length + ' African countries export cars or car parts. Chart to the right of the page.');
 }
 // =====================================================================================
+// ECONOMY: twelve economic indicators for each African country, compared with the median of Africa, its African
+// region, the other continents, the high-income countries and the G7. A plain reading of what the figures say
+// together, and the businesses they point to. Context only: nothing here changes a score.
+// History and forecasts: IMF World Economic Outlook (growth, income, prices, debt, current account) and
+// World Bank World Development Indicators (jobs, interest, trade, currency, productivity, reserves).
+// =====================================================================================
+
+var ECON_FROM = 2000;   // first year kept
+// dir: 1 = higher is better, -1 = lower is better. age = the oldest a "newest" value may be (years before this year).
+// core = one of the ten indicators to follow; the other two help read them.
+var ECON_FIGS = [
+  { k: 'GROW', name: 'Economic growth', short: 'Economic growth', unit: '% a year', src: 'IMF', code: 'NGDP_RPCH', dir: 1, fmt: 'pct', age: 3, core: true, when: 'Coincident',
+    means: 'How much more the country produced than the year before, after taking out price rises (real GDP growth).' },
+  { k: 'GDPPC', name: 'GDP per person (US$)', short: 'GDP per person', unit: 'US$', src: 'IMF', code: 'NGDPDPC', dir: 1, fmt: 'usd', age: 3, core: true, when: 'Coincident',
+    means: 'What the country produces in a year divided by its people, in US dollars: a rough guide to how much people can spend.' },
+  { k: 'INFL', name: 'Inflation (consumer prices)', short: 'Inflation', unit: '% a year', src: 'IMF', code: 'PCPIPCH', dir: -1, fmt: 'pct', age: 3, core: true, when: 'Lagging',
+    means: 'How much prices rose in a year. 5% means prices are about 5% higher than a year before; not every product rose by 5%.' },
+  { k: 'UNEM', name: 'Unemployment', short: 'Unemployment', unit: '% of the labour force', src: 'WB', code: 'SL.UEM.TOTL.ZS', dir: -1, fmt: 'pct', age: 4, core: true, when: 'Lagging',
+    means: 'People without a job who are looking for one (ILO estimate). Low in many African countries because few people can afford to have no work at all.' },
+  { k: 'VULN', name: 'Vulnerable work', short: 'Vulnerable work', unit: '% of all jobs', src: 'WB', code: 'SL.EMP.VULN.ZS', dir: -1, fmt: 'pct', age: 4, core: false, when: 'Lagging',
+    means: 'People working for themselves or unpaid in a family business: mostly informal, without a contract or steady pay. Read it next to unemployment.' },
+  { k: 'LEND', name: 'Bank lending rate', short: 'Bank lending rate', unit: '% a year', src: 'WB', code: 'FR.INR.LEND', dir: -1, fmt: 'pct', age: 5, core: true, when: 'Leading',
+    means: 'The interest banks charge on loans: the cost of borrowing for a business. Many countries do not report it; euro countries are missing.' },
+  { k: 'DEBT', name: 'Government debt (% of GDP)', short: 'Government debt', unit: '% of GDP', src: 'IMF', code: 'GGXWDG_NGDP', dir: -1, fmt: 'pct', age: 3, core: true, when: 'Lagging',
+    means: 'Everything the government owes, compared with one year of the economy\'s output. High debt means more of the budget goes on interest.' },
+  { k: 'TRADE', name: 'Trade balance (% of GDP)', short: 'Trade balance', unit: '% of GDP', src: 'WB', code: 'NE.RSB.GNFS.ZS', dir: 1, fmt: 'pct', age: 4, core: true, when: 'Coincident',
+    means: 'Goods and services sold abroad minus those bought abroad. Negative = the country buys more from abroad than it sells.' },
+  { k: 'CA', name: 'Current account (% of GDP)', short: 'Current account', unit: '% of GDP', src: 'IMF', code: 'BCA_NGDPD', dir: 1, fmt: 'pct', age: 3, core: false, when: 'Coincident',
+    means: 'Trade plus income from abroad and money sent home by people working abroad. Negative = the country needs foreign money to pay its way.' },
+  { k: 'FX5', name: 'Currency loss against the US$ (5 years)', short: 'Currency loss in 5 years', unit: '% of value lost', src: 'WB', code: 'PA.NUS.FCRF', dir: -1, fmt: 'pct', age: 4, core: true, when: 'Coincident',
+    means: 'How much of its value against the US dollar the currency lost in five years (exchange rate). Above 0 = imports cost more in local money.' },
+  { k: 'PROD', name: 'Output per worker (productivity)', short: 'Output per worker', unit: 'US$ a year, local prices', src: 'WB', code: 'SL.GDP.PCAP.EM.KD', dir: 1, fmt: 'usd', age: 4, core: true, when: 'Lagging',
+    means: 'What one worker produces in a year (2021 dollars, adjusted for local prices). Rises with machines, skills, roads and power.' },
+  { k: 'RES', name: 'Foreign currency reserves (months of imports)', short: 'Reserves', unit: 'months of imports', src: 'WB', code: 'FI.RES.TOTL.MO', dir: 1, fmt: 'dec1', age: 4, core: true, when: 'Leading',
+    means: 'How many months of imports the central bank could pay from its reserves. Under 3 months is a warning sign. (Used here in place of consumer confidence, which few African countries measure.)' }
+];
+var ECON_DEF_FIG = 'Inflation (consumer prices)';
+// The groups each figure is compared with (a median: the middle country of the group).
+var ECON_G7 = 'USA JPN DEU GBR FRA ITA CAN';
+var ECON_GROUPS = [
+  { k: 'AFRICA', name: 'Africa', long: 'Africa (54 countries)' },
+  { k: 'ECS', name: 'Europe and Central Asia', long: 'Europe and Central Asia' },
+  { k: 'EAS', name: 'East Asia and Pacific', long: 'East Asia and Pacific' },
+  { k: 'SAS', name: 'South Asia', long: 'South Asia (with Afghanistan and Pakistan)' },
+  { k: 'LCN', name: 'Latin America', long: 'Latin America and Caribbean' },
+  { k: 'MEA', name: 'Middle East', long: 'Middle East (outside Africa)' },
+  { k: 'NAC', name: 'North America', long: 'North America (USA, Canada, Bermuda)' },
+  { k: 'HIC', name: 'High-income countries', long: 'High-income countries (World Bank list)' },
+  { k: 'G7', name: 'G7', long: 'G7 (USA, Japan, Germany, UK, France, Italy, Canada)' },
+  { k: 'WLD', name: 'World', long: 'World (all countries)' }
+];
+// The World Bank's regions and high-income list (July 2025), used when its country list cannot be downloaded.
+var ECON_FALLBACK = 'EAS:ASM AUS BRN CHN FJI FSM GUM HKG IDN JPN KHM KIR KOR LAO MAC MHL MMR MNG MNP MYS NCL NRU NZL PHL PLW PNG PRK PYF SGP SLB THA TLS TON TUV VNM VUT WSM|' +
+  'ECS:ALB AND ARM AUT AZE BEL BGR BIH BLR CHE CHI CYP CZE DEU DNK ESP EST FIN FRA FRO GBR GEO GIB GRC GRL HRV HUN IMN IRL ISL ITA KAZ KGZ LIE LTU LUX LVA MCO MDA MKD MNE NLD NOR POL PRT ROU RUS SMR SRB SVK SVN SWE TJK TKM TUR UKR UZB XKX|' +
+  'LCN:ABW ARG ATG BHS BLZ BOL BRA BRB CHL COL CRI CUB CUW CYM DMA DOM ECU GRD GTM GUY HND HTI JAM KNA LCA MAF MEX NIC PAN PER PRI PRY SLV SUR SXM TCA TTO URY VCT VEN VGB VIR|' +
+  'MEA:AFG ARE BHR DJI DZA EGY IRN IRQ ISR JOR KWT LBN LBY MAR MLT OMN PAK PSE QAT SAU SYR TUN YEM|NAC:BMU CAN USA|SAS:BGD BTN IND LKA MDV NPL|' +
+  'SSF:AGO BDI BEN BFA BWA CAF CIV CMR COD COG COM CPV ERI ETH GAB GHA GIN GMB GNB GNQ KEN LBR LSO MDG MLI MOZ MRT MUS MWI NAM NER NGA RWA SDN SEN SLE SOM SSD STP SWZ SYC TCD TGO TZA UGA ZAF ZMB ZWE|' +
+  'HIC:ABW AND ARE ASM ATG AUS AUT BEL BGR BHR BHS BMU BRB BRN CAN CHE CHI CHL CRI CUW CYM CYP CZE DEU DNK ESP EST FIN FRA FRO GBR GIB GRC GRL GUM GUY HKG HRV HUN IMN IRL ISL ISR ITA JPN KNA KOR KWT ' +
+  'LIE LTU LUX LVA MAC MAF MCO MLT MNP NCL NLD NOR NRU NZL OMN PAN PLW POL PRI PRT PYF QAT ROU RUS SAU SGP SMR SVK SVN SWE SXM SYC TCA TTO URY USA VGB VIR';
+var ECON_META_URL = 'https://api.worldbank.org/v2/country?format=json&per_page=400';
+var ECON_COLS_FIXED = ['Key', 'Name', 'Kind', 'Figure ID', 'Figure', 'Newest value', 'Newest year', 'Countries in the median', 'IMF forecast'];
+
+function econFig_(k) { for (var i = 0; i < ECON_FIGS.length; i++) if (ECON_FIGS[i].k === k || ECON_FIGS[i].name === k) return ECON_FIGS[i]; return null; }
+function econYears_() { var out = []; for (var y = ECON_FROM; y <= thisYear_() + 1; y++) out.push(y); return out; }
+function econHistYears_() { var out = []; for (var y = ECON_FROM; y <= thisYear_() - 1; y++) out.push(y); return out; }
+function econHeader_() { return ECON_COLS_FIXED.concat(econYears_().map(String)); }
+function econMeta_() { try { return JSON.parse(props_().getProperty('ECON_META') || 'null'); } catch (e) { return null; } }
+function setEconMeta_(m) { props_().setProperty('ECON_META', JSON.stringify(m)); }
+function econRegionKey_(region) { return 'AF_' + region; }
+function econRegionName_(region) { return region + ' Africa'; }
+function econImfUrl_(code) { return 'https://www.imf.org/external/datamapper/api/v1/' + code; }
+function econWbUrl_(code) { return 'https://api.worldbank.org/v2/country/all/indicator/' + code + '?format=json&date=' + (ECON_FROM - 5) + ':' + thisYear_() + '&per_page=20000'; }
+
+/** Which countries are in which group: {iso: [group keys]}, from the World Bank list (or the built-in one). */
+function econMembers_(wbList) {
+  var reg = {}, hic = {};
+  if (wbList) {
+    wbList.forEach(function (c) {
+      if (!c || !c.id || !c.region || !c.region.id || c.region.id === 'NA' || String(c.region.value || '').trim() === 'Aggregates') return;
+      reg[c.id] = c.region.id;
+      if (c.incomeLevel && c.incomeLevel.id === 'HIC') hic[c.id] = true;
+    });
+  } else {
+    ECON_FALLBACK.split('|').forEach(function (part) {
+      var k = part.slice(0, 3), isos = part.slice(4).split(' ');
+      isos.forEach(function (iso) { if (k === 'HIC') hic[iso] = true; else reg[iso] = k; });
+    });
+  }
+  var af = africaIsos_(), g7 = ECON_G7.split(' '), out = {};
+  var add = function (iso, k) { (out[iso] = out[iso] || []).push(k); };
+  COUNTRIES.forEach(function (c) { add(c[0], 'AFRICA'); add(c[0], econRegionKey_(c[3])); });
+  Object.keys(reg).forEach(function (iso) {
+    var r = reg[iso];
+    if (iso === 'AFG' || iso === 'PAK') r = 'SAS'; // the World Bank moved them to its Middle East region in 2025; most people still call them South Asia
+    if (!af[iso] && r !== 'SSF') add(iso, r);
+    if (hic[iso]) add(iso, 'HIC');
+    if (g7.indexOf(iso) >= 0) add(iso, 'G7');
+    add(iso, 'WLD');
+  });
+  COUNTRIES.forEach(function (c) { if (!reg[c[0]]) add(c[0], 'WLD'); });
+  return out;
+}
+
+/** Reads the Economy_Data tab: {meta, years, rows: {key: {figK: {v, y, n, fc, h: {year: v}}}}, names: {key: name}}. */
+function readEcon_() {
+  var out = { meta: econMeta_(), years: [], rows: {}, names: {} };
+  var sh = sh_(T.ECONDATA);
+  if (!sh || sh.getLastRow() <= L.CONTENT) return out;
+  var vals = sh.getRange(L.CONTENT, 1, sh.getLastRow() - L.CONTENT + 1, sh.getLastColumn()).getValues();
+  var col = {};
+  vals[0].forEach(function (h, i) { col[String(h)] = i; });
+  if (!('Key' in col)) return out;
+  Object.keys(col).forEach(function (h) { if (/^\d{4}$/.test(h)) out.years.push(Number(h)); });
+  out.years.sort();
+  vals.slice(1).forEach(function (r) {
+    var key = String(r[col.Key] || '').trim(), fk = String(r[col['Figure ID']] || '').trim();
+    if (!key || !fk) return;
+    var h = {};
+    out.years.forEach(function (y) { var v = toNum_(r[col[String(y)]]); if (v !== null) h[y] = v; });
+    (out.rows[key] = out.rows[key] || {})[fk] = { v: toNum_(r[col['Newest value']]), y: toNum_(r[col['Newest year']]), n: toNum_(r[col['Countries in the median']]),
+      fc: toNum_(r[col['IMF forecast']]), h: h };
+    out.names[key] = String(r[col.Name] || key);
+  });
+  return out;
+}
+function writeEcon_(rows, meta) {
+  var sh = sh_(T.ECONDATA);
+  if (!sh) return;
+  writeTable_(sh, econHeader_(), rows);
+  sh.setColumnWidth(2, 200); sh.setColumnWidth(5, 220);
+  if (meta) setEconMeta_(meta);
+}
+/** The value of a figure for a key (a country ISO3 or a group key). */
+function econGet_(E, key, k) { return (E.rows[key] && E.rows[key][k]) || null; }
+
+/** Turns a series {iso: {year: rate}} of local money per US$ into the share of value lost over 5 years. */
+function econFxLoss_(rates) {
+  var out = {};
+  Object.keys(rates).forEach(function (iso) {
+    var r = rates[iso], s = {};
+    Object.keys(r).forEach(function (y) {
+      var a = r[Number(y) - 5], b = r[y];
+      if (isNum_(a) && isNum_(b) && a > 0 && b > 0) s[y] = round_((1 - a / b) * 100, 1);
+    });
+    out[iso] = s;
+  });
+  return out;
+}
+/** The newest value of a series no older than age years: {v, y} or null. */
+function econNewest_(s, age) {
+  var Y = thisYear_(), best = null;
+  Object.keys(s || {}).forEach(function (y) { y = Number(y); if (y <= Y - 1 && y >= Y - age && isNum_(s[y]) && (best === null || y > best)) best = y; });
+  return best === null ? null : { v: s[best], y: best };
+}
+/** Rows for one figure: the 54 countries, then the median of each group, by year and newest. */
+function econRowsFor_(f, series, members) {
+  var years = econYears_(), Y = thisYear_(), rows = [];
+  var row = function (key, name, kind, newest, n, h) {
+    var fc = f.src === 'IMF' && isNum_(h[Y + 1]) ? h[Y + 1] : '';
+    return [key, name, kind, f.k, f.name, newest ? round_(newest.v, 2) : '', newest ? newest.y : '', n === null ? '' : n, fc === '' ? '' : round_(fc, 2)]
+      .concat(years.map(function (y) { return isNum_(h[y]) ? round_(h[y], 2) : ''; }));
+  };
+  COUNTRIES.forEach(function (c) {
+    var s = series[c[0]] || {};
+    rows.push(row(c[0], c[1], 'Country', econNewest_(s, f.age), null, s));
+  });
+  var groups = {};
+  Object.keys(members).forEach(function (iso) { if (series[iso]) members[iso].forEach(function (g) { (groups[g] = groups[g] || []).push(iso); }); });
+  var keys = ECON_GROUPS.map(function (g) { return g.k; }).concat(REGIONS.map(econRegionKey_));
+  keys.forEach(function (g) {
+    var isos = groups[g] || [], h = {};
+    var reporting = isos.length, minN = Math.max(2, Math.ceil(reporting * 0.5));
+    years.forEach(function (y) {
+      var v = isos.map(function (iso) { return series[iso][y]; }).filter(isNum_);
+      if (v.length >= minN && (y <= Y - 1 || f.src === 'IMF')) h[y] = median_(v);
+    });
+    var nv = isos.map(function (iso) { return econNewest_(series[iso], f.age); }).filter(function (x) { return x; });
+    var ys = {}, mode = null;
+    nv.forEach(function (x) { ys[x.y] = (ys[x.y] || 0) + 1; if (mode === null || ys[x.y] > ys[mode] || (ys[x.y] === ys[mode] && x.y > mode)) mode = x.y; });
+    var newest = nv.length ? { v: median_(nv.map(function (x) { return x.v; })), y: mode } : null;
+    var grp = ECON_GROUPS.filter(function (q) { return q.k === g; })[0];
+    rows.push(row(g, grp ? grp.long : econRegionName_(g.replace(/^AF_/, '')), 'Median', newest, nv.length, h));
+  });
+  return rows;
+}
+
+/** One background step: 5 IMF files, 7 World Bank figures (every country, 1995 on) and the World Bank country list. */
+function downloadEcon_(job) {
+  var urls = ECON_FIGS.map(function (f) { return f.src === 'IMF' ? econImfUrl_(f.code) : econWbUrl_(f.code); }).concat([ECON_META_URL]);
+  var resp = [];
+  try { resp = UrlFetchApp.fetchAll(urls.map(function (u) { return { url: u, muteHttpExceptions: true }; })); } catch (e) { resp = []; }
+  // the answer as JSON, asked once more if it is missing or not JSON (the World Bank sometimes answers with a web page)
+  var jsonOf = function (i) {
+    var parse = function (r) {
+      if (!r || r.getResponseCode() !== 200) return null;
+      try { return JSON.parse(r.getContentText().replace(/^\uFEFF/, '')); } catch (e) { return null; }
+    };
+    var j = parse(resp[i]);
+    if (j) return j;
+    try { return parse(UrlFetchApp.fetch(urls[i], { muteHttpExceptions: true })); } catch (e2) { return null; }
+  };
+  var listJ = jsonOf(urls.length - 1);
+  var wbList = Array.isArray(listJ) && Array.isArray(listJ[1]) && listJ[1].length > 150 ? listJ[1] : null;
+  var members = econMembers_(wbList);
+  var old = readEcon_(), oldMeta = old.meta || {}, keepOld = oldMeta.mode === 'REAL';
+  var oldRows = {};
+  if (keepOld) {
+    var osh = sh_(T.ECONDATA);
+    osh.getRange(L.CONTENT + 1, 1, osh.getLastRow() - L.CONTENT, osh.getLastColumn()).getValues().forEach(function (r) {
+      (oldRows[r[3]] = oldRows[r[3]] || []).push(r);
+    });
+  }
+  var width = econHeader_().length, oldHead = keepOld ? sh_(T.ECONDATA).getRange(L.CONTENT, 1, 1, sh_(T.ECONDATA).getLastColumn()).getValues()[0].map(String) : [];
+  var reshape = function (r) { // an old row in the new column layout (the years move on)
+    var h = econHeader_();
+    return h.map(function (name) { var i = oldHead.indexOf(name); return i >= 0 ? r[i] : ''; });
+  };
+  var rows = [], ok = 0, problems = [];
+  ECON_FIGS.forEach(function (f, i) {
+    var series = {};
+    try {
+      var j = jsonOf(i);
+      if (!j) throw new Error('no answer');
+      if (f.src === 'IMF') {
+        var vals = j.values && j.values[f.code];
+        if (!vals) throw new Error('answer not understood');
+        Object.keys(vals).forEach(function (iso) {
+          if (!members[iso]) return; // regions and groups are not in the country list
+          var s = {};
+          Object.keys(vals[iso]).forEach(function (y) { var v = toNum_(vals[iso][y]); if (v !== null && Number(y) >= ECON_FROM) s[y] = v; });
+          series[iso] = s;
+        });
+      } else {
+        if (!Array.isArray(j) || !Array.isArray(j[1])) throw new Error('answer not understood');
+        j[1].forEach(function (r) {
+          var iso = r.countryiso3code, v = toNum_(r.value);
+          if (!members[iso] || v === null) return;
+          (series[iso] = series[iso] || {})[Number(r.date)] = v;
+        });
+        if (f.k === 'FX5') series = econFxLoss_(series);
+      }
+      var n = Object.keys(series).filter(function (iso) { return Object.keys(series[iso]).length; }).length;
+      if (n < 50) throw new Error('only ' + n + ' countries');
+      rows = rows.concat(econRowsFor_(f, series, members));
+      ok++;
+    } catch (e) {
+      problems.push(f.name + ': ' + e.message);
+      if (oldRows[f.k]) rows = rows.concat(oldRows[f.k].map(reshape)); // keep the last good figures
+    }
+  });
+  rows.forEach(function (r) { while (r.length < width) r.push(''); });
+  var msg = (problems.length ? problems.length + ' of ' + ECON_FIGS.length + ' figures failed' + (keepOld ? ', older values kept' : '') + ': ' + problems.join('; ') : '') +
+    (wbList ? '' : (problems.length ? '. ' : '') + 'World Bank country list not reached: built-in regions used');
+  if (!ok && !keepOld) { writeEcon_([], { mode: 'FAILED', when: nowText_(), n: 0, msg: msg.slice(0, 400) }); }
+  else if (!ok) { oldMeta.msg = ('Refresh failed, older figures kept: ' + msg).slice(0, 400); setEconMeta_(oldMeta); }
+  else writeEcon_(rows, { mode: 'REAL', when: nowText_(), n: ok, msg: msg.slice(0, 400), list: wbList ? 'World Bank' : 'built-in' });
+  if (problems.length) { jobError_(job, 'Economy figures: ' + problems.join('; ').slice(0, 300)); log_(job ? job.name : 'download', 'Economy figures: ' + problems.join('; ').slice(0, 300)); }
+  if (ok) log_(job ? job.name : 'download', 'Economy: ' + ok + ' of ' + ECON_FIGS.length + ' figures, groups from the ' + (wbList ? 'World Bank list' : 'built-in list') + '.');
+}
+
+/** SAMPLE economy figures (invented): the 54 countries and the group medians. */
+function writeSampleEcon_() {
+  var base = { GROW: [4, 3], GDPPC: [2000, 1800], INFL: [7, 6], UNEM: [8, 6], VULN: [65, 20], LEND: [13, 6], DEBT: [55, 30], TRADE: [-5, 8], CA: [-4, 6], FX5: [25, 30], PROD: [12000, 9000], RES: [4, 3] };
+  var rich = { GROW: 1.8, GDPPC: 45000, INFL: 3, UNEM: 5, VULN: 8, LEND: 5, DEBT: 65, TRADE: 1, CA: 1, FX5: 3, PROD: 95000, RES: 6 };
+  var years = econYears_(), Y = thisYear_(), rows = [];
+  ECON_FIGS.forEach(function (f) {
+    var b = base[f.k];
+    var mk = function (key, name, kind, centre, spread, n) {
+      var rnd = rng_('econ|' + f.k + '|' + key), lvl = centre + (rnd() - 0.5) * spread, h = {};
+      years.forEach(function (y) { if (f.k === 'FX5' && y < ECON_FROM + 5) return; h[y] = round_(lvl * (f.k === 'GDPPC' || f.k === 'PROD' ? (0.6 + 0.4 * (y - ECON_FROM) / (Y - ECON_FROM)) : 1) + (rnd() - 0.5) * spread * 0.3, 2); });
+      if (f.src !== 'IMF') { delete h[Y]; delete h[Y + 1]; }
+      var r = [key, name, kind, f.k, f.name, h[Y - 1], Y - 1, n === null ? '' : n, f.src === 'IMF' ? h[Y + 1] : ''];
+      return r.concat(years.map(function (y) { return isNum_(h[y]) ? h[y] : ''; }));
+    };
+    COUNTRIES.forEach(function (c) { rows.push(mk(c[0], c[1], 'Country', b[0], b[1] * 2, null)); });
+    ECON_GROUPS.forEach(function (g) {
+      var richG = ['ECS', 'NAC', 'HIC', 'G7'].indexOf(g.k) >= 0;
+      rows.push(mk(g.k, g.long, 'Median', g.k === 'AFRICA' ? b[0] : (richG ? rich[f.k] : (b[0] + rich[f.k]) / 2), Math.abs(b[1]) * 0.2, 20));
+    });
+    REGIONS.forEach(function (r) { rows.push(mk(econRegionKey_(r), econRegionName_(r), 'Median', b[0], Math.abs(b[1]) * 0.4, 10)); });
+  });
+  writeEcon_(rows, { mode: 'SAMPLE', when: nowText_(), n: ECON_FIGS.length, msg: 'Invented practice numbers' });
+}
+
+// ---------- Reading the figures ----------
+/** A figure in words: "6.1%", "$2,547", "3.4 months". */
+function econVal_(f, v) {
+  if (!isNum_(v)) return '-';
+  if (f.fmt === 'usd') return '$' + Math.round(v).toLocaleString('en-US');
+  if (f.k === 'RES') return v.toFixed(1) + ' months';
+  return (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v)) + '%';
+}
+/** -1 worse than both medians, 0 between, 1 at or better than both (Africa and high-income). */
+function econSignal_(f, v, af, hic) {
+  if (!isNum_(v)) return null;
+  var better = function (m) { return isNum_(m) && (f.dir > 0 ? v >= m : v <= m); };
+  var known = [af, hic].filter(isNum_).length;
+  if (!known) return null;
+  var n = (better(af) ? 1 : 0) + (better(hic) ? 1 : 0);
+  return n === known ? 1 : (n === 0 ? -1 : 0);
+}
+function econSignalText_(s) { return s === 1 ? 'Better than Africa and rich countries' : (s === 0 ? 'Between Africa and rich countries' : (s === -1 ? 'Worse than both' : 'No figure')); }
+
+/** The plain reading of a country's economy: {verdict, lines: [{fig, text, tone}]}. tone: good, warn, bad. */
+function econReading_(E, c, G) {
+  var iso = c.iso, v = function (k) { var x = econGet_(E, iso, k); return x && isNum_(x.v) ? x.v : null; };
+  var yr = function (k) { var x = econGet_(E, iso, k); return x && x.y ? ' (' + x.y + ')' : ''; };
+  var af = function (k) { var x = econGet_(E, 'AFRICA', k); return x ? x.v : null; };
+  var hi = function (k) { var x = econGet_(E, 'HIC', k); return x ? x.v : null; };
+  var F = function (k, x) { return econVal_(econFig_(k), x); };
+  var lines = [], good = [], bad = [];
+  var add = function (k, text, tone) { lines.push({ fig: econFig_(k).short, text: text, tone: tone }); };
+  var g = v('GROW'), pcg = null;
+  var grow = G && G.byIso && G.byIso[iso];
+  if (grow && grow.wb && grow.wb.PCG && isNum_(grow.wb.PCG.v)) pcg = grow.wb.PCG.v;
+  if (isNum_(g)) {
+    var gw = g >= 5 ? 'growing fast' : (g >= 3 ? 'growing steadily' : (g >= 0 ? 'growing slowly' : 'shrinking'));
+    add('GROW', 'The economy is ' + gw + ': ' + F('GROW', g) + yr('GROW') + ' against ' + F('GROW', af('GROW')) + ' for the middle African country and ' + F('GROW', hi('GROW')) + ' in rich countries.' +
+      (isNum_(pcg) ? ' Per person: ' + F('GROW', pcg) + (pcg < 1 ? ', so most of the growth goes to more people, not richer people.' : '.') : ''), g >= 3 ? 'good' : (g >= 0 ? 'warn' : 'bad'));
+    if (g >= 3) good.push('growing (' + F('GROW', g) + ')');
+  }
+  var pc = v('GDPPC');
+  if (isNum_(pc)) {
+    var band = pc < 1150 ? 'low-income' : (pc < 4500 ? 'lower-middle-income' : (pc < 14000 ? 'upper-middle-income' : 'high-income'));
+    add('GDPPC', 'Each person produces about ' + F('GDPPC', pc) + ' a year' + yr('GDPPC') + ', a ' + band + ' level (rich countries: ' + F('GDPPC', hi('GDPPC')) + '). ' +
+      (pc < 1150 ? 'Most people buy only basics: sell small packs at low prices.' : (pc < 4500 ? 'A growing group can buy more than basics in towns.' : 'There is a real middle class for branded goods and services.')), pc >= 4500 ? 'good' : 'warn');
+  }
+  var inf = v('INFL');
+  if (isNum_(inf)) {
+    var iw = inf < 0 ? 'falling' : (inf <= 5 ? 'stable' : (inf <= 10 ? 'rising' : (inf <= 20 ? 'rising fast' : 'rising very fast')));
+    add('INFL', 'Prices are ' + iw + ': ' + F('INFL', inf) + ' a year' + yr('INFL') + '. ' + (inf > 10 ? 'Wages and savings lose value; people buy in small amounts and cheaper brands.' :
+      (inf < 0 ? 'Falling prices can mean weak demand.' : 'Businesses can plan prices for months ahead.')), inf > 10 ? 'bad' : (inf > 5 || inf < 0 ? 'warn' : 'good'));
+    if (inf > 10) bad.push('fast-rising prices (' + F('INFL', inf) + ')'); else if (inf >= 0 && inf <= 5) good.push('stable prices');
+  }
+  var un = v('UNEM'), vu = v('VULN');
+  if (isNum_(un) || isNum_(vu)) {
+    add('VULN', (isNum_(un) ? 'Unemployment is ' + F('UNEM', un) + yr('UNEM') : 'No unemployment figure') + (isNum_(vu) ? ', and ' + F('VULN', vu) + ' of workers work for themselves or in the family' + yr('VULN') +
+      (vu >= 60 ? ': most work is informal, so the low unemployment figure hides how few people have a steady wage.' : '.') : '.'),
+      (isNum_(un) && un >= 15) || (isNum_(vu) && vu >= 60) ? 'bad' : ((isNum_(un) && un >= 8) || (isNum_(vu) && vu >= 40) ? 'warn' : 'good'));
+    if (isNum_(un) && un >= 15) bad.push('high unemployment (' + F('UNEM', un) + ')');
+    if (isNum_(vu) && vu >= 60) bad.push('mostly informal work (' + F('VULN', vu) + ')');
+  }
+  var ld = v('LEND');
+  if (isNum_(ld)) {
+    add('LEND', 'Bank loans cost ' + F('LEND', ld) + ' a year' + yr('LEND') + (isNum_(inf) ? ' (' + (ld - inf >= 0 ? (ld - inf).toFixed(0) + ' points above' : (inf - ld).toFixed(0) + ' points below') + ' inflation)' : '') + '. ' +
+      (ld >= 15 ? 'Few small firms can borrow at this rate: start with little capital, rent or lease equipment.' : (ld >= 10 ? 'Borrowing is possible for businesses with good margins.' : 'Borrowing is fairly cheap.')), ld >= 15 ? 'bad' : (ld >= 10 ? 'warn' : 'good'));
+    if (ld >= 15) bad.push('expensive loans (' + F('LEND', ld) + ')');
+  }
+  var db = v('DEBT');
+  if (isNum_(db)) {
+    add('DEBT', 'Government debt is ' + F('DEBT', db) + ' of a year\'s output' + yr('DEBT') + ' (' + (db >= 90 ? 'very high' : (db >= 70 ? 'high' : (db >= 40 ? 'moderate' : 'low'))) + '; middle African country ' + F('DEBT', af('DEBT')) + '). ' +
+      (db >= 70 ? 'Expect new taxes, spending cuts and late payments to government suppliers.' : 'The government has some room to spend on roads, power and schools.'), db >= 70 ? 'bad' : (db >= 40 ? 'warn' : 'good'));
+    if (db >= 70) bad.push('high government debt (' + F('DEBT', db) + ')');
+  }
+  var tb = v('TRADE'), ca = v('CA');
+  if (isNum_(tb) || isNum_(ca)) {
+    var t0 = isNum_(tb) ? tb : ca;
+    add('TRADE', (isNum_(tb) ? 'Trade balance ' + F('TRADE', tb) + ' of output' + yr('TRADE') : '') + (isNum_(tb) && isNum_(ca) ? '; ' : '') + (isNum_(ca) ? 'current account ' + F('CA', ca) + yr('CA') : '') + '. ' +
+      (t0 <= -5 ? 'The country buys much more from abroad than it sells: room to make some of those imports at home.' : (t0 >= 3 ? 'It sells more abroad than it buys (often oil, metals or crops).' : 'Exports and imports are about even.')), t0 <= -5 ? 'warn' : 'good');
+  }
+  var fx = v('FX5');
+  if (isNum_(fx)) {
+    add('FX5', (fx > 0 ? 'The currency lost ' + F('FX5', fx) + ' of its value against the US$ in 5 years' : 'The currency held its value against the US$ over 5 years') + yr('FX5') + '. ' +
+      (fx >= 30 ? 'Imports get dearer in local money every year; exporters and local producers gain.' : 'Import prices are fairly predictable.'), fx >= 30 ? 'bad' : (fx >= 10 ? 'warn' : 'good'));
+    if (fx >= 30) bad.push('a falling currency (' + F('FX5', fx) + ' lost in 5 years)'); else if (fx < 10) good.push('a steady currency');
+  }
+  var pr = v('PROD');
+  if (isNum_(pr)) {
+    var ratio = isNum_(hi('PROD')) && pr > 0 ? hi('PROD') / pr : null;
+    add('PROD', 'One worker produces about ' + F('PROD', pr) + ' a year' + yr('PROD') + (ratio ? ', ' + (ratio >= 1.5 ? Math.round(ratio) + ' times less than in rich countries' : 'close to rich countries') : '') +
+      '. ' + (ratio && ratio >= 3 ? 'Simple machines, tools, power and training can multiply output.' : ''), ratio && ratio >= 5 ? 'warn' : 'good');
+  }
+  var rs = v('RES');
+  if (isNum_(rs)) {
+    add('RES', 'Reserves cover ' + F('RES', rs) + ' of imports' + yr('RES') + '. ' + (rs < 3 ? 'Under 3 months: dollars can run short, imports can be limited and the currency can fall.' :
+      (rs < 6 ? 'Enough for normal times.' : 'A good cushion against shocks.')), rs < 3 ? 'bad' : (rs < 6 ? 'warn' : 'good'));
+    if (rs < 3) bad.push('low reserves (' + F('RES', rs) + ')');
+  }
+  // the verdict: what the figures say together
+  var verdict;
+  if (!lines.length) verdict = 'No economic figures for ' + c.name + ' yet.';
+  else {
+    var head = isNum_(g) ? (g >= 3 ? 'Growing (' + F('GROW', g) + ' a year)' : (g >= 0 ? 'Growing slowly (' + F('GROW', g) + ' a year)' : 'Shrinking (' + F('GROW', g) + ' a year)')) : 'No growth figure';
+    var list = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]; };
+    var rest = bad.length ? ', but with ' + list(bad.slice(0, 3)) + '.' : (good.length > 1 ? ', with ' + good.slice(1, 3).join(' and ') + '.' : '.');
+    var tail = '';
+    if (isNum_(g) && g >= 3 && ((isNum_(inf) && inf > 10) || (isNum_(vu) && vu >= 60) || (isNum_(pcg) && pcg < 1))) tail = ' Growth may not reach ordinary people yet.';
+    else if (isNum_(g) && g < 3 && isNum_(pcg) && pcg < 0) tail = ' Income per person is falling.';
+    else if (!bad.length) tail = ' A stable economy by African standards.';
+    verdict = head + rest + tail;
+  }
+  return { verdict: verdict, lines: lines, bad: bad, good: good };
+}
+
+/** Business ideas and cautions from the economy, in the Business_Ideas format. */
+function econIdeas_(E, c) {
+  var iso = c.iso, out = [], v = function (k) { var x = econGet_(E, iso, k); return x && isNum_(x.v) ? x.v : null; };
+  var y = function (k) { var x = econGet_(E, iso, k); return x && x.y ? ' (' + x.y + ')' : ''; };
+  var F = function (k, x) { return econVal_(econFig_(k), x); };
+  var med = function (g, k) { var x = econGet_(E, g, k); return x ? x.v : null; };
+  var add = function (k, o) { o.k = k; o.sizeText = o.sizeText || ''; o.size = null; o.page = 'Economy'; out.push(o); };
+  var inf = v('INFL'), fx = v('FX5'), tb = v('TRADE'), ca = v('CA'), un = v('UNEM'), vu = v('VULN'), ld = v('LEND'), db = v('DEBT'), pr = v('PROD'), rs = v('RES'), g = v('GROW'), pc = v('GDPPC');
+  if (isNum_(inf) && inf >= 10) add('ECON', { title: 'Everyday needs in small packs, made or packed locally', sizeText: 'inflation ' + F('INFL', inf),
+    shows: 'Prices rise ' + F('INFL', inf) + ' a year' + y('INFL') + '; the middle African country ' + F('INFL', med('AFRICA', 'INFL')) + '.',
+    assume: 'When prices rise fast, families cut other spending first and buy food, soap and fuel in small amounts; goods made locally change price less than imports.',
+    check: 'Which prices you can pass on and how often, the cost of packaging, and whether your inputs are imported.' });
+  if ((isNum_(fx) && fx >= 25) || (isNum_(tb) && tb <= -5) || (isNum_(ca) && ca <= -5)) add('ECON', { title: 'Make at home what the country now imports', sizeText: isNum_(tb) ? 'trade balance ' + F('TRADE', tb) : '',
+    shows: (isNum_(fx) ? 'The currency lost ' + F('FX5', fx) + ' in 5 years' + y('FX5') : '') + (isNum_(fx) && (isNum_(tb) || isNum_(ca)) ? '; ' : '') +
+      (isNum_(tb) ? 'trade balance ' + F('TRADE', tb) + ' of output' + y('TRADE') : (isNum_(ca) ? 'current account ' + F('CA', ca) + y('CA') : '')) + '.',
+    assume: 'A weaker currency and a big import bill make imported goods dearer in local money, so local products win on price.',
+    check: 'Which imports are biggest (Country_Profile, Suppliers), whether your machines and inputs are imported too, and import duties.' });
+  if (isNum_(fx) && fx >= 25) add('ECON', { title: 'Export: sell abroad and earn dollars', sizeText: F('FX5', fx) + ' currency loss',
+    shows: 'The currency lost ' + F('FX5', fx) + ' of its value against the US$ in 5 years' + y('FX5') + ': local wages and costs are cheaper in dollars.',
+    assume: 'Buyers abroad pay in dollars while costs are in local money; a falling currency raises the margin.',
+    check: 'Export rules, whether export dollars must be changed into local money, transport costs, and quality standards abroad (see Value_Ladder).' });
+  if ((isNum_(vu) && vu >= 60) || (isNum_(un) && un >= 10)) add('ECON', { title: 'Labour-heavy work and paid training', sizeText: isNum_(vu) ? F('VULN', vu) + ' informal work' : '',
+    shows: (isNum_(un) ? 'Unemployment ' + F('UNEM', un) + y('UNEM') : '') + (isNum_(un) && isNum_(vu) ? '; ' : '') + (isNum_(vu) ? F('VULN', vu) + ' of workers work for themselves or in the family' + y('VULN') : '') + '.',
+    assume: 'Many people want steady paid work: a business that trains and employs them (sewing, food processing, assembly, building) finds workers at local wages, and governments and donors often pay part of the training.',
+    check: 'Skills available, labour law and minimum wage, and government or donor job programmes.' });
+  if (isNum_(vu) && vu >= 60) add('ECON', { title: 'Services for informal traders: mobile payments, small loans, savings', sizeText: F('VULN', vu) + ' informal work',
+    shows: F('VULN', vu) + ' of workers are self-employed or family workers' + y('VULN') + '.',
+    assume: 'Informal traders have few bank services and pay high fees; small, reliable services (payments, stock loans, savings groups, shared stalls) win them.',
+    check: 'Mobile money rules, licences for lending, and how others in the market are doing.' });
+  if (isNum_(ld) && ld >= 12) add('ECON', { title: 'Equipment hire, leasing and pay-as-you-go', sizeText: 'loans at ' + F('LEND', ld),
+    shows: 'Bank loans cost ' + F('LEND', ld) + ' a year' + y('LEND') + '; rich countries ' + F('LEND', med('HIC', 'LEND')) + '.',
+    assume: 'Small firms and farmers cannot pay this interest; they will rent a machine, a solar system or a vehicle and pay in small amounts instead of buying it.',
+    check: 'How customers repay (mobile money), the deposit, and how to take back equipment that is not paid for.' });
+  if (isNum_(pr) && isNum_(med('HIC', 'PROD')) && pr > 0 && med('HIC', 'PROD') / pr >= 3) add('ECON', { title: 'Machines, tools and repair that raise output per worker', sizeText: F('PROD', pr) + ' per worker',
+    shows: 'One worker produces ' + F('PROD', pr) + ' a year' + y('PROD') + ', about ' + Math.round(med('HIC', 'PROD') / pr) + ' times less than in rich countries (' + F('PROD', med('HIC', 'PROD')) + ').',
+    assume: 'Simple machines (mills, pumps, tillers, sewing machines, cold rooms) and repair services multiply what one person produces; owners pay for them from the extra output.',
+    check: 'Electricity, spare parts and mechanics, and whether buyers can pay or need to rent (see the idea above).' });
+  if (isNum_(g) && g >= 5 && isNum_(pc) && pc >= 1500) add('ECON', { title: 'A growing middle class: shops, homes, transport, phones', sizeText: 'growth ' + F('GROW', g),
+    shows: 'Growth ' + F('GROW', g) + y('GROW') + ' and ' + F('GDPPC', pc) + ' per person.',
+    assume: 'Fast growth with incomes above basics raises spending on better food, homes, transport and phones, mostly in towns.',
+    check: 'Whether growth reaches households (growth per person, Growth_Ranking) or stays in mines and oil.' });
+  if (isNum_(db) && db >= 70) add('CAUTION', { title: 'High government debt: do not rely on government contracts', sizeText: 'debt ' + F('DEBT', db),
+    shows: 'Government debt is ' + F('DEBT', db) + ' of a year\'s output' + y('DEBT') + '; the middle African country ' + F('DEBT', med('AFRICA', 'DEBT')) + '.',
+    assume: 'Governments with high debt pay suppliers late, raise taxes and cut spending.',
+    check: 'Ministries\' payment record, new taxes in the next budget, and whether there is an IMF programme.' });
+  if (isNum_(rs) && rs < 3) add('CAUTION', { title: 'Few dollars in the central bank: imports can be limited', sizeText: F('RES', rs) + ' of imports',
+    shows: 'Reserves cover only ' + F('RES', rs) + ' of imports' + y('RES') + '.',
+    assume: 'With reserves under 3 months, governments ration dollars, delay import payments or let the currency fall.',
+    check: 'Hold more stock, buy local inputs, agree prices in local money with suppliers, and export to earn dollars.' });
+  return out;
+}
+
+// ---------- The page ----------
+function renderEcon_() {
+  var sh = sh_(T.ECON);
+  var pv = pickerValues_(sh);
+  var c = null;
+  countries_().forEach(function (x) { if (x.name === pv[0]) c = x; });
+  var f = econFig_(pv[1]) || econFig_(ECON_DEF_FIG);
+  var E = readEcon_(), meta = E.meta || {};
+  var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
+  if (!Object.keys(E.rows).length) {
+    C.text('No economy figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car, skills and economy data only.', 'redtext');
+    C.flush(); setNow_(sh, 'no economy figures on the Economy_Data tab yet.', false); return;
+  }
+  if (!c) c = countries_()[0];
+  var G = readGrowth_();
+  var regKey = econRegionKey_(c.region), regName = econRegionName_(c.region);
+  var src = (meta.mode === 'SAMPLE' ? 'SAMPLE: invented practice numbers. ' : '') + 'Sources: IMF World Economic Outlook (growth, GDP per person, inflation, government debt, current account; ' +
+    'with forecasts) and World Bank World Development Indicators (jobs, lending rate, trade, exchange rate, productivity, reserves)' + (meta.when ? ', downloaded ' + meta.when : '') + '. ' +
+    'Regions and the high-income list: ' + (meta.list === 'built-in' ? 'built-in World Bank list (2025)' : 'World Bank') + '.' + (meta.msg && meta.mode !== 'SAMPLE' ? ' Problems: ' + meta.msg : '');
+  C.text(src, meta.mode === 'SAMPLE' ? 'redtext' : 'note', 140);
+  var RD = econReading_(E, c, G);
+  C.text(c.name.toUpperCase() + ': ' + RD.verdict, 'big', 120);
+
+  // ---- A. The figures ----
+  var Y = thisYear_();
+  C.blank();
+  C.text('A. ' + c.name.toUpperCase() + ' IN 12 ECONOMIC FIGURES, AGAINST THE MEDIAN OF AFRICA, ' + regName.toUpperCase() + ' AND THE RICH COUNTRIES', 'h2');
+  var h = C.line(['Figure', '', c.name, 'Year', 'IMF forecast ' + (Y + 1), 'Africa', regName, 'High-income countries', 'G7', 'World', 'Signal', 'What it measures']);
+  C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 1, 1, 2); C.merge(h, 12, 1, L.WIDTH - 11); C.height(h, 48);
+  ECON_FIGS.forEach(function (q) {
+    var x = econGet_(E, c.iso, q.k), m = function (k) { var z = econGet_(E, k, q.k); return z ? econVal_(q, z.v) : '-'; };
+    var afv = econGet_(E, 'AFRICA', q.k), hv = econGet_(E, 'HIC', q.k);
+    var s = econSignal_(q, x ? x.v : null, afv ? afv.v : null, hv ? hv.v : null);
+    var r = C.line([q.name + (q.core ? '' : ' (helps read the others)'), '', x ? econVal_(q, x.v) : '-', x && x.y ? String(x.y) : '-', q.src === 'IMF' && x && isNum_(x.fc) ? econVal_(q, x.fc) : '-',
+      m('AFRICA'), m(regKey), m('HIC'), m('G7'), m('WLD'), econSignalText_(s), q.means]);
+    C.merge(r, 1, 1, 2); C.merge(r, 12, 1, L.WIDTH - 11); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 48); C.fmt('text', r, 3, 1, 8);
+    if (s !== null) C.style(s === 1 ? 'green' : (s === 0 ? 'amber' : 'red'), r, 3);
+    if (q.k === f.k) C.style('bold', r, 1);
+  });
+  C.text('Each comparison is a median: the middle country of the group, so one big country does not pull it. Green = at or better than both the African and the high-income median; ' +
+    'amber = better than one of them; red = worse than both. "Better" means lower for inflation, unemployment, interest, debt and currency loss.', 'note', 150);
+
+  // ---- B. The continents ----
+  C.blank();
+  C.text('B. HOW ' + c.name.toUpperCase() + ' COMPARES WITH THE CONTINENTS (median of each region, newest year)', 'h2');
+  var cols = [{ k: c.iso, n: c.name }, { k: regKey, n: regName }].concat(ECON_GROUPS.map(function (g) { return { k: g.k, n: g.name }; }));
+  h = C.line(['Figure'].concat(cols.map(function (x) { return x.n; })));
+  C.style('head', h, 1, 1, L.WIDTH); C.style('wrap', h, 1, 1, L.WIDTH); C.height(h, 48);
+  ECON_FIGS.forEach(function (q) {
+    var r = C.line([q.short].concat(cols.map(function (x) { var z = econGet_(E, x.k, q.k); return z ? econVal_(q, z.v) : '-'; })));
+    C.fmt('text', r, 2, 1, cols.length);
+    if (q.k === f.k) C.style('bold', r, 1, 1, cols.length + 1);
+  });
+  C.text('Europe and Central Asia includes Russia, Turkiye and Central Asia; the Middle East leaves out the North African countries (they are in Africa); South Asia includes Afghanistan and Pakistan. ' +
+    'High-income countries: the World Bank\'s list (about 85 countries, including Seychelles). The G7 are the seven largest rich economies.', 'note', 150);
+
+  // ---- C. The reading ----
+  C.blank();
+  C.text('C. WHAT THE FIGURES SAY ABOUT ' + c.name.toUpperCase() + ' (one figure alone rarely tells the whole story)', 'h2');
+  RD.lines.forEach(function (l) {
+    var r = C.line([l.fig, '', l.text]);
+    C.merge(r, 1, 1, 2); C.merge(r, 3, 1, L.WIDTH - 2); C.style('wrap', r, 1, 1, L.WIDTH); C.height(r, 34);
+    C.style(l.tone === 'good' ? 'green' : (l.tone === 'warn' ? 'amber' : 'red'), r, 1);
+  });
+  var vr = C.text('Together: ' + RD.verdict, 'bold', 150);
+
+  // ---- D. Business ideas ----
+  C.blank();
+  C.text('D. BUSINESS IDEAS FROM ' + c.name.toUpperCase() + '\'S ECONOMY (each rests on an assumption: check it first)', 'h2');
+  var ideas = econIdeas_(E, c);
+  if (ideas.length) {
+    h = C.line(['Idea', '', '', 'What the data shows', '', '', 'Assumption behind it', '', '', '', 'What to check first', '', '', '']);
+    C.style('head', h, 1, 1, L.WIDTH); C.merge(h, 1, 1, 3); C.merge(h, 4, 1, 3); C.merge(h, 7, 1, 4); C.merge(h, 11, 1, 4);
+    ideas.forEach(function (o) {
+      var r = C.line([(o.k === 'CAUTION' ? 'CAUTION: ' : '') + o.title, '', '', o.shows, '', '', o.assume, '', '', '', o.check, '', '', '']);
+      C.merge(r, 1, 1, 3); C.merge(r, 4, 1, 3); C.merge(r, 7, 1, 4); C.merge(r, 11, 1, 4); C.style('wrap', r, 1, 1, L.WIDTH);
+      C.height(r, Math.min(200, Math.max(48, 17 * Math.ceil(Math.max(o.assume.length, o.check.length, o.shows.length * 1.3) / 55))));
+      C.style(o.k === 'CAUTION' ? 'red' : 'green', r, 1);
+    });
+  } else C.text('No economy idea stands out for ' + c.name + ': its figures are close to the African middle. See Business_Ideas for ideas from trade, food, cars and skills.', 'note', 150);
+  C.text('These ideas also appear on Business_Ideas (theme "' + ideaTheme_('ECON').name + '"). They are hypotheses to test with customers and suppliers, not investment advice.', 'note', 150);
+
+  // ---- E. All African countries for the chosen figure ----
+  C.blank();
+  C.text('E. ALL AFRICAN COUNTRIES: ' + f.name.toUpperCase() + ' (' + (f.dir > 0 ? 'highest' : 'lowest') + ' first; change the figure at the top)', 'h2');
+  h = C.line(['#', 'Country', '', 'Value', 'Year', 'IMF forecast ' + (Y + 1), 'Signal']);
+  C.style('head', h, 1, 1, 7); C.merge(h, 2, 1, 2);
+  var afv0 = econGet_(E, 'AFRICA', f.k), hv0 = econGet_(E, 'HIC', f.k);
+  var list = COUNTRIES.map(function (q) { return { iso: q[0], name: q[1], x: econGet_(E, q[0], f.k) }; }).filter(function (q) { return q.x && isNum_(q.x.v); })
+    .sort(function (a, b) { return f.dir > 0 ? b.x.v - a.x.v : a.x.v - b.x.v; });
+  list.forEach(function (q, i) {
+    var s = econSignal_(f, q.x.v, afv0 ? afv0.v : null, hv0 ? hv0.v : null);
+    var r = C.line([i + 1, q.name, '', econVal_(f, q.x.v), String(q.x.y || '-'), f.src === 'IMF' && isNum_(q.x.fc) ? econVal_(f, q.x.fc) : '-', econSignalText_(s)]);
+    C.merge(r, 2, 1, 2); C.fmt('text', r, 4, 1, 3);
+    if (s !== null) C.style(s === 1 ? 'green' : (s === 0 ? 'amber' : 'red'), r, 4);
+    if (q.iso === c.iso) C.style('bold', r, 1, 1, 7);
+  });
+  var miss = COUNTRIES.length - list.length;
+  if (miss) C.text(miss + ' African countries have no recent figure for this.', 'note');
+
+  // ---- F. How to read ----
+  C.blank();
+  C.text('F. HOW TO READ THIS PAGE', 'h2');
+  ['Leading figures hint at where the economy is going (lending rate, reserves); coincident figures show today (growth, trade, currency); lagging figures confirm what already happened (inflation, unemployment, debt, output per worker). ' +
+    'Each figure\'s kind: ' + ECON_FIGS.map(function (q) { return q.short + ' ' + q.when.toLowerCase(); }).join(', ') + '.',
+    'Example: growth 3.5%, inflation 8%, unemployment 12% and debt 95% of output mean the economy grows, but prices rise fast, many people have no job and the government owes a lot: growth does not yet mean better lives.',
+    'Most figures are one or two years old. The IMF forecast is a forecast: it is often revised.',
+    'Unemployment is low in many African countries because most people cannot afford to be without work: they work informally. Read it next to vulnerable work.',
+    'Consumer and business confidence and the purchasing managers\' index are measured in only a few African countries, so foreign currency reserves are used instead.',
+    'Nothing on this page changes a score.'
+  ].forEach(function (t) { C.text(t, null, 150); });
+  C.flush();
+
+  // ---- chart data (to the right of the page) ----
+  var lab = function (k, n) { return chartLabel_(n); };
+  var bars = [{ n: c.name + ' (this country)', k: c.iso }, { n: regName, k: regKey }].concat(ECON_GROUPS.map(function (g) { return { n: g.name, k: g.k }; }));
+  var bd = bars.map(function (b) { var z = econGet_(E, b.k, f.k); return [lab(b.k, b.n), z && isNum_(z.v) ? round_(z.v, f.fmt === 'usd' ? 0 : 1) : '', z && z.y ? z.y : null]; })
+    .filter(function (r) { return r[1] !== ''; }).sort(function (a, b) { return b[1] - a[1]; });
+  var cy = econGet_(E, c.iso, f.k), byear = cy && cy.y ? cy.y : (bd[0] ? bd[0][2] : Y - 1);
+  var chart = [[f.short, f.unit]].concat(bd.map(function (r) { return [r[0], r[1]]; }));
+  while (chart.length < ECON_BARS + 1) chart.push(['', '']);
+  var fmtC = f.fmt === 'usd' ? CHART_FORMATS.usd0 : (f.k === 'RES' ? CHART_FORMATS.dec1 : CHART_FORMATS.pct);
+  sh.getRange(L.CONTENT, L.CHART_COL, ECON_BARS + 1, 2).setValues(chart.slice(0, ECON_BARS + 1)).setFontColor('#999999');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 1, ECON_BARS, 1).setNumberFormat(fmtC);
+  var vals0 = bd.map(function (r) { return r[1]; });
+  styleChart_(sh, 0, { title: econChartTitle_(f.short + ', ' + byear + ': ' + c.name + ' vs the world', f.unit),
+    source: f.src === 'IMF' ? 'IMF WEO; regions are medians' : 'World Bank; regions are medians',
+    series: [{ color: CHART_COLORS.main }], max: Math.max(0, Math.max.apply(null, vals0.concat([0]))), min: Math.min(0, Math.min.apply(null, vals0.concat([0]))), horizontal: true });
+  // line chart: the country, Africa and the high-income countries since 2000
+  var hy = econHistYears_();
+  var sc = econGet_(E, c.iso, f.k), sa = econGet_(E, 'AFRICA', f.k), shi = econGet_(E, 'HIC', f.k);
+  var line = [['Year', c.name, 'Africa (median)', 'High-income (median)']];
+  var first = null, last = null, lo = 0;
+  hy.forEach(function (yy) {
+    var p = function (s) { return s && isNum_(s.h[yy]) ? round_(s.h[yy], 2) : ''; };
+    var r = [String(yy), p(sc), p(sa), p(shi)];
+    if (r[1] !== '' || r[2] !== '' || r[3] !== '') { if (first === null) first = yy; last = yy; }
+    [r[1], r[2], r[3]].forEach(function (x) { if (x !== '' && x < lo) lo = x; });
+    line.push(r);
+  });
+  sh.getRange(L.CONTENT, L.CHART_COL + 3, line.length, 4).setValues(line).setFontColor('#999999');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 3, line.length - 1, 1).setNumberFormat('@');
+  sh.getRange(L.CONTENT + 1, L.CHART_COL + 4, line.length - 1, 3).setNumberFormat(fmtC);
+  styleChart_(sh, 1, { title: econChartTitle_(f.short + ', ' + (first || ECON_FROM) + '-' + (last || Y - 1) + ': ' + c.name + ' and the medians', f.unit),
+    source: f.src === 'IMF' ? 'IMF World Economic Outlook' : 'World Bank WDI',
+    series: [{ color: CHART_COLORS.country }, { color: CHART_COLORS.africa, dashed: true }, { color: CHART_COLORS.world, dashed: true }], line: true });
+  setNow_(sh, c.name + ': ' + RD.verdict.replace(/\.$/, '') + '. Charts: ' + f.short.toLowerCase() + ' compared with the continents, and since ' + (first || ECON_FROM) + ' (to the right of the page).');
+}
+var ECON_BARS = 12; // bars on the comparison chart: the country, its African region and the 10 groups
+/** A chart title under 70 characters: "<text> (<unit>)", shortened from the middle if needed. */
+function econChartTitle_(text, unit) {
+  var t = text + ' (' + unit + ')';
+  if (t.length <= 70) return t;
+  t = text.replace(' vs the world', ' vs regions').replace(' and the medians', '') + ' (' + unit + ')';
+  if (t.length <= 70) return t;
+  return text.replace(' vs the world', '').replace(' and the medians', '').slice(0, 68 - unit.length - 3).replace(/[ ,:]+$/, '') + ' (' + unit + ')';
+}
+
+/** Section D7 of the Country_Profile: the reading of the economy in a few lines. */
+function renderProfileEcon_(C, c) {
+  C.text('D7. THE ECONOMY (see Economy for the 12 figures, the continents and the charts)', 'h2');
+  var E = readEcon_();
+  if (!Object.keys(E.rows).length) { C.text('Economy figures appear after menu > 2. Download real data.', 'note'); return; }
+  var RD = econReading_(E, c, readGrowth_());
+  C.text(RD.verdict, 'bold', 150);
+  RD.lines.filter(function (l) { return l.tone !== 'good'; }).slice(0, 4).forEach(function (l) { C.text(l.fig + ': ' + l.text, null, 150); });
+}
+// =====================================================================================
 // BUSINESS IDEAS: ideas, meanings and business assumptions read from the data on the other pages.
 // Each idea shows the numbers behind it, the assumption it rests on, what to check before
 // investing and the page with the detail. Ideas are hypotheses to test, not advice.
@@ -5565,6 +6208,7 @@ var IDEA_THEMES = [
   { k: 'RECYCLE', name: 'Recycling', page: 'Car_Imports (F)' },
   { k: 'GROWTH', name: 'Growth and more people', page: 'Growth_Ranking' },
   { k: 'SKILLS', name: 'Skills, assembly and training', page: 'Skills_Industry' },
+  { k: 'ECON', name: 'The economy: prices, currency, jobs, credit', page: 'Economy' },
   { k: 'CAUTION', name: 'Caution: risks to price in', page: 'Country_Profile' }
 ];
 // Assumptions with a number in them (shown on the page, so the reader can change their mind about them)
@@ -5581,7 +6225,7 @@ function ideaTheme_(k) { for (var i = 0; i < IDEA_THEMES.length; i++) if (IDEA_T
 /** Everything the ideas need, read once (other pages' tabs): results, ladder, cars, skills, growth, suppliers. */
 function ideaData_() {
   var R = readResults_();
-  var D = { R: R, LD: readLadder_(), CD: readCars_(), SK: readSkills_(), G: readGrowth_(), sup: {}, bench: {} };
+  var D = { R: R, LD: readLadder_(), CD: readCars_(), SK: readSkills_(), G: readGrowth_(), E: readEcon_(), sup: {}, bench: {} };
   readSuppliers_().forEach(function (x) { if (x[5] === 0) D.sup[x[0] + '|' + x[2]] = x; });
   try { D.bench = JSON.parse(props_().getProperty('GROW_BENCH_VALUES') || '{}'); } catch (e) { D.bench = {}; }
   D.reg = (R && R.target) || BENCH_REGIONS[0];
@@ -5758,7 +6402,10 @@ function ideasFor_(D, c) {
     assume: 'Car factories buy many parts nearby to cut transport and duty; a supplier that meets their quality wins long contracts.',
     check: 'Quality certificates the factories require (IATF 16949), the share of parts they must buy locally, and labour cost.', page: 'Skills_Industry (B)' });
 
-  // ---- 9. caution ----
+  // ---- 9. the economy (Economy page): ideas and cautions from prices, the currency, jobs, credit, debt and reserves ----
+  if (D.E) econIdeas_(D.E, c).forEach(function (o) { var k = o.k; delete o.k; add(k, o); });
+
+  // ---- 10. caution ----
   var flags = {};
   if (R && R.biz[iso]) Object.keys(R.biz[iso]).forEach(function (id) { (R.biz[iso][id].flags || []).forEach(function (f) { if (f) flags[f] = true; }); });
   if (flags['HIGH RISK'] || flags['CONFLICT']) add('CAUTION', { title: (flags.CONFLICT ? 'Conflict' : 'High risk') + ': start small or wait', size: null, sizeText: '',
@@ -5887,7 +6534,7 @@ function renderProfileIdeas_(C, c) {
 // =====================================================================================
 
 // Pages drawn after every calculation, each in its own background step (see recalcSteps_).
-var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS, T.IND, T.START];
+var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.ECON, T.IDEAS, T.TRENDS, T.IND, T.START];
 function renderOne_(page) {
   if (page === 'banners') { writeAllBanners_(); return; }
   if (page === T.TRENDS) { renderTrends_(); return; }
@@ -5896,6 +6543,7 @@ function renderOne_(page) {
   if (page === T.LADDER) { renderLadder_(); return; }
   if (page === T.CARS) { renderCars_(); return; }
   if (page === T.SKILLS) { renderSkills_(); return; }
+  if (page === T.ECON) { renderEcon_(); return; }
   if (page === T.IDEAS) { renderIdeas_(); return; }
   var R = readResults_();
   if (page === T.PROFILE) renderProfile_(R);
@@ -5921,6 +6569,7 @@ function renderPage_(name) {
   map[T.LADDER] = function () { renderLadder_(); };
   map[T.CARS] = function () { renderCars_(); };
   map[T.SKILLS] = function () { renderSkills_(); };
+  map[T.ECON] = function () { renderEcon_(); };
   map[T.IDEAS] = function () { renderIdeas_(); };
   map[T.IND] = function () { renderIndicators_(readResults_()); };
   if (!map[name]) return false;
@@ -6081,6 +6730,8 @@ function renderProfile_(R) {
   renderProfileCars_(C, c);
   C.blank();
   renderProfileIdeas_(C, c);
+  C.blank();
+  renderProfileEcon_(C, c);
 
   // ---- E. Every indicator ----
   C.blank();
@@ -6552,7 +7203,7 @@ function runAudit_() {
     var now = String(sh.getRange(L.NOW, 1).getValue());
     // a page whose data tab is still empty: nothing is broken, the data was not downloaded yet
     if (/^NOTHING TO SHOW: no .* tab yet/.test(now)) {
-      add('Page ' + n, 'WARN', 'No data yet (' + now.replace(/^NOTHING TO SHOW: /, '') + '). Use menu > Download growth, ladder, car and skills data only (about 8 minutes), then Run full audit again.');
+      add('Page ' + n, 'WARN', 'No data yet (' + now.replace(/^NOTHING TO SHOW: /, '') + '). Use menu > Download growth, ladder, car, skills and economy data only (about 9 minutes), then Run full audit again.');
       return;
     }
     if (now.indexOf('NOW SHOWING') !== 0) probs.push('NOW SHOWING line says: "' + now.slice(0, 80) + '"');
@@ -6560,7 +7211,7 @@ function runAudit_() {
     if (String(sh.getRange(L.PICK, L.KEY_COL).getValue()) !== pickerValues_(sh).join('|')) probs.push('the page was not redrawn after the last dropdown change');
     add('Page ' + n, probs.length ? 'FAIL' : 'PASS', probs.length ? probs.join('; ') + '. Use menu > Refresh the page I am looking at.' : 'Dropdowns work and the page matches the selection.');
   });
-  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1; charts[T.CARS] = 1; charts[T.SKILLS] = 1; charts[T.IDEAS] = 1;
+  var charts = {}; charts[T.PROFILE] = 2; charts[T.RANK] = 1; charts[T.TRENDS] = 1; charts[T.GROWTH] = 1; charts[T.LADDER] = 1; charts[T.CARS] = 1; charts[T.SKILLS] = 1; charts[T.ECON] = 2; charts[T.IDEAS] = 1;
   Object.keys(charts).forEach(function (n) {
     var k = sh_(n).getCharts().length;
     add('Charts on ' + n, k === charts[n] ? 'PASS' : 'WARN', k + ' of ' + charts[n] + ' charts found.' + (k === charts[n] ? '' : ' Use menu > Update workbook to redraw them.'));
@@ -6605,22 +7256,26 @@ function runAudit_() {
   var gm = growthMeta_() || {}, lm = ladderMeta_() || {};
   var gl = readGrowth_().list.length, nl = readLadderRows_().length;
   if (gm.mode === 'REAL') add('Growth figures', gm.imf >= 150 ? 'PASS' : 'WARN', 'IMF growth for ' + (gm.imf || 0) + ' countries, ' + (gm.wb || 0) + ' of ' + GROWTH_WB.length +
-    ' World Bank figures; ' + gl + ' countries on Growth_Data (' + (gm.when || '?') + ').' + (gm.msg ? ' ' + gm.msg + '.' : '') + (gm.imf >= 150 ? '' : ' Run menu > Download growth, ladder, car and skills data only again later.'));
-  else if (mode === 'REAL') add('Growth figures', 'WARN', gm.mode === 'FAILED' ? 'The IMF and World Bank growth figures could not be downloaded: ' + (gm.msg || '') + '. Try menu > Download growth, ladder, car and skills data only.' :
-    'No real growth figures yet' + (gm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+    ' World Bank figures; ' + gl + ' countries on Growth_Data (' + (gm.when || '?') + ').' + (gm.msg ? ' ' + gm.msg + '.' : '') + (gm.imf >= 150 ? '' : ' Run menu > Download growth, ladder, car, skills and economy data only again later.'));
+  else if (mode === 'REAL') add('Growth figures', 'WARN', gm.mode === 'FAILED' ? 'The IMF and World Bank growth figures could not be downloaded: ' + (gm.msg || '') + '. Try menu > Download growth, ladder, car, skills and economy data only.' :
+    'No real growth figures yet' + (gm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
   if (lm.mode === 'REAL') add('Export ladders', !lm.failed ? 'PASS' : 'WARN', nl + ' rows of UN Comtrade exports for ' + LADDERS.length + ' products on Ladder_Data (' + (lm.when || '?') + ').' + (lm.msg ? ' ' + lm.msg + '.' : ''));
-  else if (mode === 'REAL') add('Export ladders', 'WARN', lm.mode === 'FAILED' ? 'UN Comtrade exports could not be downloaded. Try menu > Download growth, ladder, car and skills data only later.' :
-    'No real export figures yet' + (lm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+  else if (mode === 'REAL') add('Export ladders', 'WARN', lm.mode === 'FAILED' ? 'UN Comtrade exports could not be downloaded. Try menu > Download growth, ladder, car, skills and economy data only later.' :
+    'No real export figures yet' + (lm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
   // car figures (Car_Imports) and skills figures (Skills_Industry)
   var cm = carMeta_() || {}, sm = skillsMeta_() || {};
   if (cm.mode === 'REAL') {
     var CDa = readCars_(), nCar = COUNTRIES.filter(function (c) { return carYear_(CDa, c[0]) !== null; }).length;
     add('Car imports', !cm.failed && nCar >= 45 ? 'PASS' : 'WARN', nCar + ' of 54 countries have car import figures on Car_Data (' + (cm.when || '?') + ').' + (cm.msg ? ' ' + cm.msg + '.' : ''));
-  } else if (mode === 'REAL') add('Car imports', 'WARN', cm.mode === 'FAILED' ? 'UN Comtrade car figures could not be downloaded. Try menu > Download growth, ladder, car and skills data only later.' :
-    'No real car figures yet' + (cm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+  } else if (mode === 'REAL') add('Car imports', 'WARN', cm.mode === 'FAILED' ? 'UN Comtrade car figures could not be downloaded. Try menu > Download growth, ladder, car, skills and economy data only later.' :
+    'No real car figures yet' + (cm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
   if (sm.mode === 'REAL') add('Skills figures', sm.n === SKILLS_WB.length ? 'PASS' : 'WARN', sm.n + ' of ' + SKILLS_WB.length + ' World Bank skills figures on Skills_Data (' + (sm.when || '?') + ').' + (sm.msg ? ' ' + sm.msg + '.' : ''));
-  else if (mode === 'REAL') add('Skills figures', 'WARN', sm.mode === 'FAILED' ? 'World Bank skills figures could not be downloaded. Try menu > Download growth, ladder, car and skills data only later.' :
-    'No real skills figures yet' + (sm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car and skills data only.');
+  else if (mode === 'REAL') add('Skills figures', 'WARN', sm.mode === 'FAILED' ? 'World Bank skills figures could not be downloaded. Try menu > Download growth, ladder, car, skills and economy data only later.' :
+    'No real skills figures yet' + (sm.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
+  var em = econMeta_() || {};
+  if (em.mode === 'REAL') add('Economy figures', em.n === ECON_FIGS.length && em.list === 'World Bank' ? 'PASS' : 'WARN', em.n + ' of ' + ECON_FIGS.length + ' IMF and World Bank economy figures on Economy_Data (' + (em.when || '?') + ').' + (em.msg ? ' ' + em.msg + '.' : ''));
+  else if (mode === 'REAL') add('Economy figures', 'WARN', em.mode === 'FAILED' ? 'IMF and World Bank economy figures could not be downloaded. Try menu > Download growth, ladder, car, skills and economy data only later.' :
+    'No real economy figures yet' + (em.mode === 'SAMPLE' ? ' (SAMPLE)' : '') + '. Use menu > Download growth, ladder, car, skills and economy data only.');
   if (mode === 'REAL') add('Downloads', failed.length ? 'WARN' : 'PASS', real + ' indicators loaded' + (failed.length ? '; failed (left out of scores): ' + failed.join('; ') + '. Try menu > 2 again later.' : '.'));
 
   // 4. Coverage

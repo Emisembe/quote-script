@@ -15,6 +15,7 @@ var IDEA_THEMES = [
   { k: 'RECYCLE', name: 'Recycling', page: 'Car_Imports (F)' },
   { k: 'GROWTH', name: 'Growth and more people', page: 'Growth_Ranking' },
   { k: 'SKILLS', name: 'Skills, assembly and training', page: 'Skills_Industry' },
+  { k: 'ECON', name: 'The economy: prices, currency, jobs, credit', page: 'Economy' },
   { k: 'CAUTION', name: 'Caution: risks to price in', page: 'Country_Profile' }
 ];
 // Assumptions with a number in them (shown on the page, so the reader can change their mind about them)
@@ -31,7 +32,7 @@ function ideaTheme_(k) { for (var i = 0; i < IDEA_THEMES.length; i++) if (IDEA_T
 /** Everything the ideas need, read once (other pages' tabs): results, ladder, cars, skills, growth, suppliers. */
 function ideaData_() {
   var R = readResults_();
-  var D = { R: R, LD: readLadder_(), CD: readCars_(), SK: readSkills_(), G: readGrowth_(), sup: {}, bench: {} };
+  var D = { R: R, LD: readLadder_(), CD: readCars_(), SK: readSkills_(), G: readGrowth_(), E: readEcon_(), sup: {}, bench: {} };
   readSuppliers_().forEach(function (x) { if (x[5] === 0) D.sup[x[0] + '|' + x[2]] = x; });
   try { D.bench = JSON.parse(props_().getProperty('GROW_BENCH_VALUES') || '{}'); } catch (e) { D.bench = {}; }
   D.reg = (R && R.target) || BENCH_REGIONS[0];
@@ -208,7 +209,10 @@ function ideasFor_(D, c) {
     assume: 'Car factories buy many parts nearby to cut transport and duty; a supplier that meets their quality wins long contracts.',
     check: 'Quality certificates the factories require (IATF 16949), the share of parts they must buy locally, and labour cost.', page: 'Skills_Industry (B)' });
 
-  // ---- 9. caution ----
+  // ---- 9. the economy (Economy page): ideas and cautions from prices, the currency, jobs, credit, debt and reserves ----
+  if (D.E) econIdeas_(D.E, c).forEach(function (o) { var k = o.k; delete o.k; add(k, o); });
+
+  // ---- 10. caution ----
   var flags = {};
   if (R && R.biz[iso]) Object.keys(R.biz[iso]).forEach(function (id) { (R.biz[iso][id].flags || []).forEach(function (f) { if (f) flags[f] = true; }); });
   if (flags['HIGH RISK'] || flags['CONFLICT']) add('CAUTION', { title: (flags.CONFLICT ? 'Conflict' : 'High risk') + ': start small or wait', size: null, sizeText: '',

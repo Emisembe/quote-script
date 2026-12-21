@@ -145,3 +145,16 @@ pickers, Health_Check, tests) carries over unchanged.
   `SL.IND.EMPL.ZS`, `SE.TER.ENRR`, `SE.SEC.ENRL.VO.ZS`, `SP.POP.SCIE.RD.P6`, `GB.XPD.RSDV.GD.ZS`): one `mrnev=1`
   call each gives the newest value of every country. Research figures are old or missing for half of Africa:
   show the year next to every value and compare with medians, not averages.
+- **Economic indicators against continents and rich countries.** IMF DataMapper files
+  (`/api/v1/NGDP_RPCH`, `NGDPDPC`, `PCPIPCH`, `GGXWDG_NGDP`, `BCA_NGDPD`; about 100 KB each) hold 1980 to five years
+  ahead for every country: history and forecasts in one call. World Bank history for every country is one call per
+  figure: `country/all/indicator/<code>?format=json&date=1995:<this year>&per_page=20000` (about 1.6 MB; it once
+  answered with an HTML page, so parse, and ask once more if the parse fails). Groups come from
+  `api.worldbank.org/v2/country?format=json&per_page=400` (`region.id`, `incomeLevel.id`; skip
+  `region.value == "Aggregates"`), with a built-in copy as fallback. Keep African countries out of the Middle East,
+  and put Afghanistan and Pakistan back in South Asia (the World Bank moved them in 2025). Compute medians once at
+  download time (per year: only when at least half of the group's reporting countries have the year; newest: the
+  median of each member's newest value) and store one row per country or group and figure. Consumer confidence and
+  PMI are not measured in most of Africa: say so and use foreign currency reserves (months of imports) instead.
+  Read unemployment next to vulnerable work (`SL.EMP.VULN.ZS`). Exchange rates are not comparable between
+  countries: compare the share of value lost against the US$ over 5 years.

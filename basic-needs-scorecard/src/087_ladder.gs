@@ -589,7 +589,7 @@ function renderLadder_() {
   var LD = readLadder_();
   var C = new Canvas_(sh, L.CONTENT, L.WIDTH);
   if (!LD.years.length) {
-    C.text('No export figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car and skills data only.', 'redtext');
+    C.text('No export figures yet. Use menu "' + APP.menu + '" > 2. Download real data, or > Download growth, ladder, car, skills and economy data only.', 'redtext');
     C.flush(); setNow_(sh, 'no export figures on the Ladder_Data tab yet.', false); return;
   }
   var cs = countries_(), c = countryByName_(cs, pv[0]);

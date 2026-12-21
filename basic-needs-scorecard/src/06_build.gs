@@ -23,6 +23,8 @@ PICKERS[T.LADDER] = [{ col: 2, label: 'Choose a country:', list: 'countries', de
 PICKERS[T.CARS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' }];
 PICKERS[T.SKILLS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
   { col: 6, label: 'Compare with:', list: 'targets', def: 'South Asia' }];
+PICKERS[T.ECON] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
+  { col: 6, label: 'Figure:', list: 'econ', def: 'Inflation (consumer prices)' }];
 PICKERS[T.IDEAS] = [{ col: 2, label: 'Choose a country:', list: 'countries', def: 'Kenya' },
   { col: 6, label: 'Theme:', list: 'ideas', def: IDEA_ALL }];
 PICKERS[T.TRENDS] = [{ col: 2, label: 'Indicator:', list: 'indicators', def: 'Human Development Index (HDI)' },
@@ -41,6 +43,7 @@ function pickerList_(kind) {
     case 'indicators': return INDICATORS.map(function (i) { return i.name; });
     case 'targets': return BENCH_REGIONS.map(function (r) { return r.name; });
     case 'growth': return GROWTH_MEASURES.map(function (m) { return m.name; });
+    case 'econ': return ECON_FIGS.map(function (f) { return f.name; });
     case 'ideas': return [IDEA_ALL].concat(IDEA_THEMES.map(function (t) { return t.name; }));
     case 'ladders': return [ALL_PRODUCTS].concat(LADDERS.map(function (l) { return l.name; }));
   }
@@ -94,17 +97,18 @@ function buildSetup_(fresh) {
 }
 /** Headers of the Growth_Data and Ladder_Data tabs (their rows are kept). */
 function ensureExtraLayout_(fresh) {
-  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA), cd = sh_(T.CARDATA), sk = sh_(T.SKILLDATA);
+  var g = sh_(T.GROWDATA), l = sh_(T.LADDATA), cd = sh_(T.CARDATA), sk = sh_(T.SKILLDATA), ec = sh_(T.ECONDATA);
   if (g && (fresh || g.getLastRow() <= L.CONTENT)) writeTable_(g, growthHeader_(), []);
   if (l && (fresh || l.getLastRow() <= L.CONTENT)) writeTable_(l, LADDER_COLS, []);
   if (cd && (fresh || cd.getLastRow() <= L.CONTENT)) writeTable_(cd, CAR_COLS, []);
   if (sk && (fresh || sk.getLastRow() <= L.CONTENT)) writeTable_(sk, skillsHeader_(), []);
-  if (fresh) ['GROWTH_META', 'LADDER_META', 'CAR_META', 'SKILLS_META'].forEach(function (k) { props_().deleteProperty(k); });
+  if (ec && (fresh || ec.getLastRow() <= L.CONTENT)) writeTable_(ec, econHeader_(), []);
+  if (fresh) ['GROWTH_META', 'LADDER_META', 'CAR_META', 'SKILLS_META', 'ECON_META'].forEach(function (k) { props_().deleteProperty(k); });
 }
 
 /** Build step 4: dropdowns on the result pages and the charts. */
 function buildPickersAndCharts_(fresh) {
-  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
+  [T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.ECON, T.IDEAS, T.TRENDS].forEach(function (n) { buildPickers_(sh_(n), fresh); });
   buildCharts_();
 }
 
@@ -177,7 +181,7 @@ function buildPickers_(sh, fresh) {
     cell.setBackground(COLORS.input).setFontWeight('bold').setBorder(true, true, true, true, false, false, '#f6b26b', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
     refs.push(a1_(L.PICK, p.col));
   });
-  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER || name === T.CARS || name === T.SKILLS || name === T.IDEAS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
+  if (name === T.PROFILE || name === T.GAPS || name === T.LADDER || name === T.CARS || name === T.SKILLS || name === T.ECON || name === T.IDEAS) sh.getRange(L.PICK, 1).setValue('Choose a country:');
   if (name === T.GROWTH) sh.getRange(L.PICK, 1).setValue('Rank by:');
   // The CHECK line: shows a warning if the dropdown changed but the page was not redrawn
   var key = a1_(L.PICK, L.KEY_COL);
@@ -234,6 +238,15 @@ function buildCharts_() {
     .addRange(sk.getRange(L.CONTENT, L.CHART_COL, 6, 4)).setNumHeaders(1)
     .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 380), 'Skills and industry').build());
 
+  var ec = sh_(T.ECON);
+  ec.getCharts().forEach(function (c) { ec.removeChart(c); });
+  ec.insertChart(chartTitleOptions_(ec.newChart().setChartType(Charts.ChartType.BAR)
+    .addRange(ec.getRange(L.CONTENT, L.CHART_COL, ECON_BARS + 1, 2)).setNumHeaders(1)
+    .setPosition(L.CONTENT, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 440), 'Compared with the world').build());
+  ec.insertChart(chartTitleOptions_(ec.newChart().setChartType(Charts.ChartType.LINE)
+    .addRange(ec.getRange(L.CONTENT, L.CHART_COL + 3, econHistYears_().length + 1, 4)).setNumHeaders(1)
+    .setPosition(L.CONTENT + 23, L.WIDTH + 2, 0, 0).setOption('width', 620).setOption('height', 360), 'Since 2000').build());
+
   var id = sh_(T.IDEAS);
   id.getCharts().forEach(function (c) { id.removeChart(c); });
   id.insertChart(chartTitleOptions_(id.newChart().setChartType(Charts.ChartType.BAR)
@@ -250,7 +263,7 @@ function buildCharts_() {
 // ---------- One look for every chart ----------
 // Muted, colour-blind-friendly colours. Amber is the accent: the chosen country, or the point to notice.
 var CHART_COLORS = { main: '#3B6EA5', country: '#D9962B', africa: '#2A9D8F', world: '#7A8794', soft: '#B8C2CC', grid: '#EEEEEE', text: '#333333', sub: '#666666' };
-var CHART_FORMATS = { pct: '0.0"%"', usd2: '$0.00', usdm: '$#,##0.0"m"', score: '0', dec3: '0.000' };
+var CHART_FORMATS = { pct: '0.0"%"', usd0: '$#,##0', usd2: '$0.00', usdm: '$#,##0.0"m"', score: '0', dec1: '0.0', dec3: '0.000' };
 var SOURCE_NAMES = { WB: 'World Bank', WGI: 'World Bank governance indicators (WGI)', OWID: 'Our World in Data', FAO: 'FAO food balance sheets',
   CT: 'UN Comtrade', CALC: 'calculated from World Bank data', REF: 'Country_Reference tab' };
 
@@ -296,7 +309,7 @@ function chartSubtitle_(source) {
 }
 /**
  * Styles a chart (index on the sheet) after its data is written.
- * s = { title, source, series: [{ color, dashed }], max, horizontal, line }
+ * s = { title, source, series: [{ color, dashed }], max, min (only when some bars are below 0), horizontal, line }
  * Bar and column charts: a value label after each bar (outside end), no gridlines, the value axis from 0 to about
  * 15% above the biggest bar. Line charts: no labels (they would cover the lines), soft gridlines. One series: no legend.
  */
@@ -317,7 +330,7 @@ function styleChart_(sh, index, s) {
   b.setOption('series', series).setOption('colors', s.series.map(function (x) { return x.color; }));
   var text = { color: CHART_COLORS.text, fontSize: 11 };
   var val = s.line ? { gridlines: { color: CHART_COLORS.grid, count: 5 }, minorGridlines: { count: 0 }, textStyle: text, baselineColor: '#CCCCCC' } :
-    { gridlines: { count: 0 }, minorGridlines: { count: 0 }, textPosition: 'none', baselineColor: '#BBBBBB', viewWindow: { min: 0, max: niceMax_(s.max) } };
+    { gridlines: { count: 0 }, minorGridlines: { count: 0 }, textPosition: 'none', baselineColor: '#BBBBBB', viewWindow: s.min < 0 ? { min: -niceMax_(-s.min), max: s.max > 0 ? niceMax_(s.max) : 0 } : { min: 0, max: niceMax_(s.max) } };
   var cat = { textStyle: text, gridlines: { count: 0 }, minorGridlines: { count: 0 } };
   if (s.line) cat.baselineColor = '#CCCCCC';
   b.setOption(s.horizontal ? 'hAxis' : 'vAxis', val).setOption(s.horizontal ? 'vAxis' : 'hAxis', cat);

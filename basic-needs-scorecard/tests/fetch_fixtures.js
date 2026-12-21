@@ -236,5 +236,30 @@ if (want('car') || want('skills')) {
   }
 }
 
+// ---- Economy: IMF files (history and forecasts), World Bank figures for every country since 1995, the World Bank country list ----
+if (want('econ')) {
+  const cx = { Utilities: { formatDate: () => '2026-12-09 12:00', sleep() {} }, Session: { getScriptTimeZone: () => 'GMT' } }; vm.createContext(cx);
+  vm.runInContext(['01_constants', '02_util', '086_growth', '089a_econ'].map(f => fs.readFileSync(__dirname + '/../src/' + f + '.gs', 'utf8')).join('\n') +
+    '\nthis.API={ECON_FIGS,econImfUrl_,econWbUrl_,ECON_META_URL};', cx);
+  const A = cx.API;
+  const tryGet = (url, ok) => { for (let k = 0; k < 6; k++) { const t = get(url).replace(/^\uFEFF/, ''); try { const j = JSON.parse(t); if (ok(j)) return j; } catch (e) {} execFileSync('sleep', ['3']); } return null; };
+  for (const f of A.ECON_FIGS) {
+    if (f.src === 'IMF') {
+      const j = tryGet(A.econImfUrl_(f.code), j => j && j.values);
+      if (!j) { console.log('FAILED econ', f.code); continue; }
+      out['IMF|' + f.code] = JSON.stringify({ values: j.values });
+      console.log('econ IMF', f.code, Object.keys(j.values[f.code]).length);
+    } else {
+      const j = tryGet(A.econWbUrl_(f.code), j => Array.isArray(j) && Array.isArray(j[1]));
+      if (!j) { console.log('FAILED econ', f.code); continue; }
+      j[1] = j[1].filter(r => r.value !== null).map(r => ({ countryiso3code: r.countryiso3code, date: r.date, value: r.value }));
+      out['WBH|' + f.code] = JSON.stringify(j);
+      console.log('econ WB', f.code, j[1].length);
+    }
+  }
+  const meta = tryGet(A.ECON_META_URL, j => Array.isArray(j) && Array.isArray(j[1]));
+  if (meta) { meta[1] = meta[1].map(c => ({ id: c.id, name: c.name, region: { id: c.region.id, value: c.region.value }, incomeLevel: { id: c.incomeLevel.id } })); out.WBMETA = JSON.stringify(meta); console.log('econ country list', meta[1].length); }
+}
+
 fs.writeFileSync(__dirname + '/fixtures/fixtures.json.gz', zlib.gzipSync(JSON.stringify(out)));
 console.log('saved', Object.keys(out).length, 'answers');

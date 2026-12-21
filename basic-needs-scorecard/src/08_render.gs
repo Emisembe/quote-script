@@ -3,7 +3,7 @@
 // =====================================================================================
 
 // Pages drawn after every calculation, each in its own background step (see recalcSteps_).
-var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.IDEAS, T.TRENDS, T.IND, T.START];
+var RENDER_PAGES = ['banners', T.PROFILE, T.RANK, T.MAP, T.COMPARE, T.GAPS, T.GROWTH, T.LADDER, T.CARS, T.SKILLS, T.ECON, T.IDEAS, T.TRENDS, T.IND, T.START];
 function renderOne_(page) {
   if (page === 'banners') { writeAllBanners_(); return; }
   if (page === T.TRENDS) { renderTrends_(); return; }
@@ -12,6 +12,7 @@ function renderOne_(page) {
   if (page === T.LADDER) { renderLadder_(); return; }
   if (page === T.CARS) { renderCars_(); return; }
   if (page === T.SKILLS) { renderSkills_(); return; }
+  if (page === T.ECON) { renderEcon_(); return; }
   if (page === T.IDEAS) { renderIdeas_(); return; }
   var R = readResults_();
   if (page === T.PROFILE) renderProfile_(R);
@@ -37,6 +38,7 @@ function renderPage_(name) {
   map[T.LADDER] = function () { renderLadder_(); };
   map[T.CARS] = function () { renderCars_(); };
   map[T.SKILLS] = function () { renderSkills_(); };
+  map[T.ECON] = function () { renderEcon_(); };
   map[T.IDEAS] = function () { renderIdeas_(); };
   map[T.IND] = function () { renderIndicators_(readResults_()); };
   if (!map[name]) return false;
@@ -197,6 +199,8 @@ function renderProfile_(R) {
   renderProfileCars_(C, c);
   C.blank();
   renderProfileIdeas_(C, c);
+  C.blank();
+  renderProfileEcon_(C, c);
 
   // ---- E. Every indicator ----
   C.blank();
