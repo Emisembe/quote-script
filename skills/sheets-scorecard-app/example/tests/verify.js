@@ -208,8 +208,8 @@ for (const name of names) {
     ok(V('Economy_View', c.econChartSpecs_()[0].dataRow, 12) === name, `${name} Economy chart legend`);
     if (have) econStats.withData++; }
   // Country_Needs section 9: buyers, Africa as one market, outside markets.
-  { const Z = NL.Z, A9 = Z + 3, F9 = A9 + 16, B9 = A9 + 25;
-    const top3 = [0, 1, 2].map(i => V('Country_Needs', Q, 9 + i)).filter(Boolean);
+  { const Z = NL.Z, A9 = Z + 3, F9 = A9 + 16, B9 = F9 + 16;
+    const top3 = []; for (let i = 0; i < 10; i++) if (typeof V('Country_Needs', O + 2 + i, 4) === 'number') top3.push(V('Country_Needs', O + 2 + i, 1));
     const exp = buyersRows.filter(b => top3.includes(b.chain) && b.iso !== iso).sort((a, b) => b.out - a.out).slice(0, 10);
     let n9 = 0; const outs = [];
     while (typeof V('Country_Needs', A9 + 1 + n9, 4) === 'number' && n9 < 12) { outs.push(V('Country_Needs', A9 + 1 + n9, 4)); n9++; }
@@ -220,7 +220,7 @@ for (const name of names) {
       ok(bIso !== iso && top3.map(x => x.split(' → ')[0]).includes(V('Country_Needs', A9 + 1 + i, 2)), `${name} 9a row ${i} buyer/chain`);
       const want = c.accessTier_(ctryObj[iso], ctryObj[bIso], { cu: 1, rec: 0.8, afcfta: 0.6, other: 0.3 }).label;
       ok(V('Country_Needs', A9 + 1 + i, 6) === want, `${name} 9a route ${bIso}: ${V('Country_Needs', A9 + 1 + i, 6)} vs ${want}`);
-      ok(V('Country_Needs', A9 + 1 + i, 14) === bIso + ': ' + V('Country_Needs', A9 + 1 + i, 2), `${name} 9a chart label ${i}`);
+      ok(V('Country_Needs', A9 + 1 + i, 14) === V('Country_Needs', A9 + 1 + i, 1) + ': ' + V('Country_Needs', A9 + 1 + i, 2), `${name} 9a chart label ${i}`);
     }
     let totOut = 0;
     top3.forEach((ch, i) => {
@@ -230,7 +230,9 @@ for (const name of names) {
       ok(Math.abs(V('Country_Needs', F9 + 1 + i, 2) - imp) < 1 && Math.abs(V('Country_Needs', F9 + 1 + i, 3) - out) < 1, `${name} Africa market ${ch}`);
       ok(Math.abs(V('Country_Needs', F9 + 1 + i, 5) - Math.round(out * shareAf)) <= 1, `${name} Africa revenue ${ch}`);
     });
-    if (top3.length) ok(Math.abs(V('Country_Needs', F9 + 4, 3) - totOut) < 1 && /^Africa already pays about/.test(V('Country_Needs', F9 + 5, 1)), `${name} Africa total`);
+    if (top3.length) ok(Math.abs(V('Country_Needs', F9 + 11, 3) - totOut) < 1 && /^Africa already pays about/.test(V('Country_Needs', F9 + 12, 1)), `${name} Africa total`);
+    { const C9 = B9 + 15; let stdRows = 0; for (let i = 0; i < 10; i++) if (/^Meet the standards: /.test(String(V('Country_Needs', C9 + 1 + i, 1)))) stdRows++;
+      ok(stdRows === top3.length, `${name} 9c standards rows ${stdRows} vs ${top3.length}`); }
     let nm = 0; const imps = [];
     while (typeof V('Country_Needs', B9 + 1 + nm, 2) === 'number' && nm < 12) { imps.push(V('Country_Needs', B9 + 1 + nm, 2)); nm++; }
     ok(imps.every((x, i) => !i || imps[i - 1] >= x), `${name} 9b sorted`);
@@ -250,7 +252,7 @@ for (const name of names) {
     for (let i = 0; i < 10; i++) {
       if (typeof V('Country_View', O + 2 + i, 3) === 'number') opps++;
       const lab = V('Country_View', KC + 5 + i, CD);
-      if (typeof lab === 'string' && lab) { labels++; if (lab.length > 40) long++; }
+      if (typeof lab === 'string' && lab) { labels++; if (lab.length > 60 || lab !== V('Country_View', O + 2 + i, 1) + ': ' + V('Country_View', O + 2 + i, 2)) long++; }
       if (typeof lab === 'string' && lab) ok(V('Country_View', KC + 5 + i, CD + 1) === V('Country_View', O + 2 + i, 3), `${name} opportunity gap ${i}`);
     }
     ok(labels === opps && !long, `${name} Country_View opportunity labels ${labels} vs ${opps}, ${long} too long`);

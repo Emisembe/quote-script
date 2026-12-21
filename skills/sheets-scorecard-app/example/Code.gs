@@ -23,7 +23,7 @@
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '3.12.0',
+  version: '3.13.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -1919,7 +1919,7 @@ function buildCountryView_(ss) {
   for (let i = 0; i < 10; i++) {
     const r = O + 2 + i;
     sh.getRange(K + 5 + i, CD, 1, 2).setValues([[
-      `=IF(OR(A${r}="",A${r}="—"),"",IFERROR(INDEX(Countries!$A$${L.ctryFirst}:$A,MATCH(A${r},Countries!$C$${L.ctryFirst}:$C,0)),A${r})&": "&B${r})`,
+      `=IF(OR(A${r}="",A${r}="—"),"",A${r}&": "&B${r})`,
       `=IF(OR(A${r}="",A${r}="—"),"",C${r})`]]);
   }
   sh.getRange(K + 1, CD + 1, 15, 1).setNumberFormat(FMT.usd);
@@ -1961,8 +1961,8 @@ function insertCountryViewCharts_(sh) {
     { kind: 'pie', colors: [PALETTE.teal, PALETTE.slate], ranges: [sh.getRange(K, CD, 3, 2)],
       title: `Exports to Africa vs rest of world, ${country}, share of USD value, ${Y}` });
   const gap = r(K + 4, CD + 1);
-  put(R3, L2, 'Buyer (ISO3 code): product. Largest untapped gap first; the table on the left has the scores.',
-    { kind: 'bar', colors: [PALETTE.amber], ranges: [r(K + 4, CD), gap], max: rangeMax_([gap]),
+  put(R3, L2, 'Buyer country: product. Largest untapped gap first; the table on the left has the scores.',
+    { kind: 'bar', colors: [PALETTE.amber], ranges: [r(K + 4, CD), gap], max: rangeMax_([gap]), width: 720,
       title: `Best opportunities to sell in Africa, ${country}, untapped gap, USD, ${Y}` });
 }
 
@@ -4852,11 +4852,11 @@ function insertNeedsCharts_(sh) {
   // Section 9 chart: African buyers of its processed goods.
   const { Z } = needsLayout_(), out = range(Z + 3, 15, 11);
   sh.getRange(Z + 1, 9).setValue('');
-  sh.getRange(Z + 2, 9).setValue('Buyer (ISO3 code): value chain. Longest bar = the biggest market now supplied from outside Africa.')
+  sh.getRange(Z + 2, 9).setValue('Buyer country: value chain. Longest bar = the biggest market now supplied from outside Africa.')
     .setFontStyle('italic').setFontSize(9).setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
   sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.amber], ranges: [range(Z + 3, 14, 11), out], max: rangeMax_([out]),
     title: `African buyers of ${country}'s processed goods, bought from outside Africa, USD, ${Y}`,
-    width: 620, height: 400, row: Z + 3, col: 9 }));
+    width: 760, height: 420, row: Z + 3, col: 9 }));
 }
 
 function buildNeedsEquipment_(sh, S, O, iso) {
@@ -5779,23 +5779,28 @@ function writeBuyers_(mk, countries) {
 
 /** Country_Needs section 9 (below section 8): where to sell the processed goods of the top 3 chains, and how to get in. */
 function buildNeedsMarkets_(sh, iso) {
-  const { Q, Z } = needsLayout_();
+  const { O, Z } = needsLayout_();
   const heading = (row, text) => sh.getRange(row, 1).setValue(text).setFontWeight('bold').setFontSize(12)
     .setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
   const note = (row, text) => sh.getRange(row, 1).setValue(text).setFontStyle('italic').setFontColor('#555555')
     .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
-  const chain = i => `$${colLetter_(9 + i)}$${Q}`, key = i => `$${colLetter_(9 + i)}$${Q + 1}`;
-  heading(Z, '9. Where to sell the processed goods, and how to get in (top 3 value chains from section 2)');
+  // Every value chain of section 2 (up to 10): full name in column A of rows O+2…O+11, value lost in column D.
+  const NCH = 10;
+  const chain = i => `IF(ISNUMBER($D$${O + 2 + i}),$A$${O + 2 + i},"")`;
+  const key = i => `IFERROR(LEFT(${chain(i)},FIND(" → ",${chain(i)})-1),${chain(i)})`;
+  const all = [...Array(NCH).keys()];
+  heading(Z, '9. Where to sell the processed goods, and how to get in (every value chain of section 2)');
   note(Z + 1, 'After processing, these are the buyers to target. Start with African buyers that now buy from outside Africa: ' +
     'the product is already in demand there, and African suppliers are closer and can pay lower tariffs under the AfCFTA.');
 
   // 9a. African buyers.
   const A = Z + 3;
-  sh.getRange(A - 1, 1).setValue('9a. African buyers of these finished products (largest amount bought from outside Africa first)')
+  sh.getRange(A - 1, 1).setValue('9a. African buyers of these finished products (largest amount bought from outside Africa first, top 10)')
     .setFontWeight('bold').setFontColor(APP.color.title);
   header_(sh.getRange(A, 1, 1, 7), ['Buyer', 'Value chain', 'Imports of the finished products (USD)', 'Bought from outside Africa (USD)',
     'Buyer ISO3', 'Access route from this country', 'Distance (km)']);
-  const match = `((${by_('A')}=${chain(0)})+(${by_('A')}=${chain(1)})+(${by_('A')}=${chain(2)}))*(${by_('A')}<>"")*(${by_('C')}<>${iso})`;
+  const inChains = all.map(i => `(${by_('A')}=${chain(i)})`).join('+');
+  const match = `(${inChains})*(${by_('A')}<>"")*(${by_('C')}<>${iso})`;
   sh.getRange(A + 1, 1).setFormula(`=IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({${by_('D')},${by_('B')},${by_('E')},${by_('G')},${by_('C')}},${match}),4,FALSE),10,5),` +
     `IF(COUNTA(${by_('A')})=0,"No buyer data yet: run Africa Trade → 3. Compute (it needs Raw_HS4 data).","No African country imports these finished products in this data."))`);
   for (let i = 0; i < 10; i++) {
@@ -5818,20 +5823,20 @@ function buildNeedsMarkets_(sh, iso) {
   header_(sh.getRange(F, 1, 1, 5), ['Value chain', 'African imports of the finished products (USD)', 'Bought from outside Africa (USD)',
     'Share bought from outside Africa', 'Estimated revenue at the Africa target share (USD per year)']);
   const others = `${by_('C')},"<>"&${iso}`;
-  [0, 1, 2].forEach(i => {
+  all.forEach(i => {
     const r = F + 1 + i;
-    sh.getRange(r, 1, 1, 5).setValues([[`=IF(${chain(i)}="","",${key(i)})`,
+    sh.getRange(r, 1, 1, 5).setValues([[`=${key(i)}`,
       `=IF(${chain(i)}="","",SUMIFS(${by_('E')},${by_('A')},${chain(i)},${others}))`,
       `=IF(${chain(i)}="","",SUMIFS(${by_('G')},${by_('A')},${chain(i)},${others}))`,
       `=IF(AND(ISNUMBER(B${r}),B${r}>0),C${r}/B${r},"")`,
       `=IF(ISNUMBER(C${r}),ROUND(C${r}*P_SH_AF,0),"")`]]);
   });
-  const tot = F + 4;
-  sh.getRange(tot, 1, 1, 5).setValues([['All 3 chains together', `=SUM(B${F + 1}:B${F + 3})`, `=SUM(C${F + 1}:C${F + 3})`,
-    `=IF(B${tot}>0,C${tot}/B${tot},"")`, `=SUM(E${F + 1}:E${F + 3})`]]).setFontWeight('bold');
-  sh.getRange(F + 1, 2, 4, 2).setNumberFormat(FMT.usd);
-  sh.getRange(F + 1, 4, 4, 1).setNumberFormat('0%');
-  sh.getRange(F + 1, 5, 4, 1).setNumberFormat(FMT.usd);
+  const tot = F + NCH + 1;
+  sh.getRange(tot, 1, 1, 5).setValues([['All its value chains together', `=SUM(B${F + 1}:B${F + NCH})`, `=SUM(C${F + 1}:C${F + NCH})`,
+    `=IF(B${tot}>0,C${tot}/B${tot},"")`, `=SUM(E${F + 1}:E${F + NCH})`]]).setFontWeight('bold');
+  sh.getRange(F + 1, 2, NCH + 1, 2).setNumberFormat(FMT.usd);
+  sh.getRange(F + 1, 4, NCH + 1, 1).setNumberFormat('0%');
+  sh.getRange(F + 1, 5, NCH + 1, 1).setNumberFormat(FMT.usd);
   sh.getRange(tot + 1, 1).setFormula(`=IF(NOT(ISNUMBER(C${tot})),"",IF(C${tot}=0,"No African imports of these finished products in this data.",` +
     `"Africa already pays about "&TEXT(B${tot},"$#,##0")&" a year for these products; "&TEXT(C${tot},"$#,##0")&" of it goes to suppliers outside Africa. ` +
     `Winning "&TEXT(P_SH_AF,"0%")&" of that (Africa target share on Settings) is about "&TEXT(E${tot},"$#,##0")&" a year."))`)
@@ -5840,19 +5845,19 @@ function buildNeedsMarkets_(sh, iso) {
     .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
 
   // 9b. Outside markets.
-  const B = A + 25;
+  const B = tot + 5;
   sh.getRange(B - 1, 1).setValue('9b. Outside markets for these finished products, and how to enter them (largest market first)')
     .setFontWeight('bold').setFontColor(APP.color.title);
   header_(sh.getRange(B, 1, 1, 7), ['Outside market', 'Imports of these products (USD)', 'Bought from Africa (USD)', 'Africa\'s share',
     'Trade scheme for African exporters', 'Main entry requirements', 'Where to check']);
-  const markets = readMarkets_();
-  const HC = 20; // helper columns T–V: per market, totals for the 3 chains
-  markets.slice(0, 12).forEach((m, i) => {
+  const markets = readMarkets_().slice(0, 12);
+  const HC = 20; // helper columns T–V: per market, totals over the value chains
+  markets.forEach((m, i) => {
     const r = B + 1 + i;
-    const sum = col => [0, 1, 2].map(j => `SUMIFS(${by_(col)},${by_('K')},$${colLetter_(HC)}${r},${by_('I')},${chain(j)})`).join('+');
+    const sum = col => all.map(j => `SUMIFS(${by_(col)},${by_('K')},$${colLetter_(HC)}${r},${by_('I')},${chain(j)})`).join('+');
     sh.getRange(r, HC, 1, 3).setValues([[m.name, `=${sum('L')}`, `=${sum('M')}`]]);
   });
-  const hEnd = B + markets.slice(0, 12).length;
+  const hEnd = B + markets.length;
   sh.getRange(B + 1, HC, Math.max(hEnd - B, 1), 3).setFontColor('#999999').setFontSize(8);
   sh.getRange(B, HC).setValue('Helper →').setFontColor('#999999').setFontSize(8);
   sh.getRange(B + 1, 1).setFormula(`=IFERROR(SORT(FILTER(${colLetter_(HC)}${B + 1}:${colLetter_(HC + 2)}${hEnd},${colLetter_(HC + 1)}${B + 1}:${colLetter_(HC + 1)}${hEnd}>0),2,FALSE),` +
@@ -5875,10 +5880,10 @@ function buildNeedsMarkets_(sh, iso) {
   sh.getRange(C - 1, 1).setValue('9c. Steps to get into these markets').setFontWeight('bold').setFontColor(APP.color.title);
   header_(sh.getRange(C, 1, 1, 3), ['Step', 'What to do', 'Notes']);
   const chainReq = `Market_Access!$A$${L.acChainHead + 1}:$C$${L.acChainHead + 40}`;
-  const steps = [0, 1, 2].map(i => [`=IF(${chain(i)}="","","Meet the standards: "&${key(i)})`,
+  const steps = all.map(i => [`=IF(${chain(i)}="","","Meet the standards: "&${key(i)})`,
     `=IF(${chain(i)}="","",IFERROR(VLOOKUP(${chain(i)},${chainReq},2,FALSE),"Add the requirements on the Market_Access tab."))`,
     `=IF(${chain(i)}="","",IFERROR(VLOOKUP(${chain(i)},${chainReq},3,FALSE),""))`]);
-  const fairs = [0, 1, 2].map(i => `IF(${key(i)}="",0,ISNUMBER(SEARCH(${key(i)},${sup_('E')})))`).join('+');
+  const fairs = all.map(i => `IF(${key(i)}="",0,ISNUMBER(SEARCH(${key(i)},${sup_('E')})))`).join('+');
   steps.push(['Prove where the goods come from', 'AfCFTA certificate of origin for African buyers (from customs or the chamber of commerce); EUR.1 or a statement on origin for the EU and UK; the origin certificate of each market\'s scheme.',
     'Rules of origin decide whether the lower tariff applies: processing at home is what makes the goods "originating".']);
   steps.push(['Check the tariff and the rules', 'ITC Market Access Map (macmap.org) shows the tariff each market charges on the product from this country, and its rules of origin.',
@@ -5891,12 +5896,13 @@ function buildNeedsMarkets_(sh, iso) {
     'A first order that goes well is the best reference for the next buyer.']);
   steps.forEach((row, i) => sh.getRange(C + 1 + i, 1, 1, 3).setValues([row]));
   sh.getRange(C + 1, 2, steps.length, 2).setWrap(true);
+  note(C + 1 + steps.length, 'Empty "Meet the standards" rows = the country has fewer than 10 value chains in section 2.');
 
-  // Chart data (columns N–O): short labels "ISO3: chain" and the amount bought from outside Africa.
+  // Chart data (columns N–O): labels "Country: chain" and the amount bought from outside Africa.
   header_(sh.getRange(A, 14, 1, 2), ['Buyer (chart)', 'From outside Africa']);
   for (let i = 0; i < 10; i++) {
     const r = A + 1 + i;
-    sh.getRange(r, 14, 1, 2).setValues([[`=IF(E${r}="","",E${r}&": "&B${r})`, `=IF(E${r}="","",D${r})`]]);
+    sh.getRange(r, 14, 1, 2).setValues([[`=IF(E${r}="","",A${r}&": "&B${r})`, `=IF(E${r}="","",D${r})`]]);
   }
   sh.getRange(A + 1, 15, 10, 1).setNumberFormat(FMT.usd);
   sh.getRange(A, 14, 11, 2).setFontSize(9);
