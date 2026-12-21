@@ -114,8 +114,14 @@ function doPost(e) {
     if (digital && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email || '')) return reply_({ ok: false, error: 'email needed for the download link' });
     var sub = lines.reduce(function (s, l) { return s + l.total; }, 0);
     var weight = lines.reduce(function (s, l) { return s + (l.digital ? 0 : l.weight * l.qty); }, 0);
-    var fee = 0, option = null;
-    if (physical && shop.delivery.length) {
+    var fee = 0, option = null, tbc = false;
+    if (physical && shop.delivery.length && c.delivery === '*other*' && shop.deliveryOther) {
+      // The buyer's own carrier or wish: no fee is charged now, the shop confirms the price before payment.
+      var wish = String(c.deliveryOther || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      if (!wish) return reply_({ ok: false, error: 'please say how you want the order delivered' });
+      option = { name: 'Other: ' + wish, time: 'To be confirmed', other: true };
+      tbc = true;
+    } else if (physical && shop.delivery.length) {
       var opts = deliveriesFor_(shop, c.country, weight);
       // The buyer's choice, checked for this weight; the first option that fits otherwise.
       // A country written differently on the blog (e.g. "Deutschland") falls back to the chosen option's name.
@@ -145,7 +151,7 @@ function doPost(e) {
     // A leading apostrophe keeps phone numbers and postcodes as text (no lost leading zeros).
     orders.appendRow([id, now, status, METHOD_NAMES[method], text_(c.payment), text_(c.name), "'" + c.phone, text_(c.email),
                       text_(c.street || c.address), "'" + (c.postcode || ''), text_(c.city), text_(c.country), text_(c.note),
-                      text_(summary), sub, ship, total, shop.currency, text_(order.lang), text_(order.page),
+                      text_(summary), sub, tbc ? '' : ship, total, shop.currency, text_(order.lang), text_(order.page),
                       option ? text_(option.name) : '', option ? text_(option.time) : '', physical && weight ? Math.round(weight * 1000) / 1000 : '',
                       digital ? '' : 'n/a', returning.label, '']);
     var linesSheet = sheet_(book, 'Order lines', LINE_HEADERS);
@@ -156,7 +162,7 @@ function doPost(e) {
     lock.releaseLock();
 
     var o = { id: id, method: method, customer: c, lines: lines, sub: sub, ship: ship, total: total, shop: shop,
-              option: option, weight: weight, physical: physical, digital: digital, returning: returning };
+              option: option, tbc: tbc, weight: weight, physical: physical, digital: digital, returning: returning };
     if (method === 'order' || S_('EMAIL_OWNER_FOR_CHAT_ORDERS')) {
       mail_({
         to: recipients_('orders'),
@@ -392,7 +398,9 @@ function shopSettings_() {
     telegram: (s.telegram || '').replace(/^https?:\/\/(www\.)?t\.me\//i, '').replace(/^@/, ''),
     email: s.email || '',
     paypalMe: /@/.test(s.paypal || '') ? '' : (s.paypal || '').replace(/^https?:\/\/(www\.)?(paypal\.me|paypal\.com\/paypalme)\//i, '').split(/[/?#\s]/)[0],
-    labelPrices: /^(yes|true|on|1|ja|oui)$/i.test(s.label_prices || '')
+    labelPrices: /^(yes|true|on|1|ja|oui)$/i.test(s.label_prices || ''),
+    // "Other delivery" at checkout (the buyer names a carrier; you confirm the price). On unless "delivery_other: no".
+    deliveryOther: !/^(no|off|false|0|nein|non)$/i.test(String(s.delivery_other || '').trim())
   };
 }
 
@@ -509,7 +517,8 @@ function plainText_(o) {
   o.lines.forEach(function (l) {
     out.push(l.qty + ' x ' + l.title + (l.chosen.length ? ' (' + l.chosen.join(', ') + ')' : '') + ' = ' + money_(l.total, cur));
   });
-  out.push('', 'Subtotal: ' + money_(o.sub, cur), 'Shipping' + (o.option ? ' (' + o.option.name + ')' : '') + ': ' + money_(o.ship, cur), 'Total: ' + money_(o.total, cur));
+  out.push('', 'Subtotal: ' + money_(o.sub, cur), 'Shipping' + (o.option ? ' (' + o.option.name + ')' : '') + ': ' + (o.tbc ? 'to be confirmed' : money_(o.ship, cur)),
+    'Total: ' + money_(o.total, cur) + (o.tbc ? ' + shipping (to be confirmed)' : ''));
   if (c.payment) out.push('Payment: ' + c.payment);
   if (o.option) out.push('Delivery: ' + o.option.name + (o.option.time ? ' · ' + o.option.time : ''));
   if (o.physical && o.weight) out.push('Parcel weight: ' + (Math.round(o.weight * 1000) / 1000) + ' kg');
@@ -576,8 +585,8 @@ function itemsTable_(o, b) {
   };
   return '<table role="presentation" style="width:100%;border-collapse:collapse;margin-bottom:8px;">' + rows +
     sum('Subtotal', money_(o.sub, cur)) +
-    (o.physical === false ? '' : sum('Shipping' + (o.option ? ' · ' + o.option.name : ''), o.ship ? money_(o.ship, cur) : 'Free')) +
-    sum('Total', money_(o.total, cur), true) + '</table>';
+    (o.physical === false ? '' : sum('Shipping' + (o.option ? ' · ' + o.option.name : ''), o.tbc ? 'To be confirmed' : o.ship ? money_(o.ship, cur) : 'Free')) +
+    sum(o.tbc ? 'Total (without shipping)' : 'Total', money_(o.total, cur), true) + '</table>';
 }
 
 function detailsTable_(pairs, b) {
@@ -599,6 +608,10 @@ function address_(c) {
 
 function payment_(o, b) {
   var pay = o.customer.payment || '';
+  if (o.tbc) {
+    return section_('Payment', b) + '<p style="font-size:14px;color:#444444;line-height:1.7;margin:0;">You chose your own delivery (' + esc_(o.option.name.replace(/^Other: /, '')) +
+      '). We confirm it and its price, then send you the full amount to pay' + (pay ? ' by ' + esc_(pay) : '') + '. Please don\'t pay yet.</p>';
+  }
   if (payPal_(pay) && o.shop.paypalMe) {
     var link = 'https://www.paypal.com/paypalme/' + encodeURIComponent(o.shop.paypalMe) + '/' + o.total.toFixed(2) + o.shop.currency;
     return section_('Payment', b) + '<p style="font-size:14px;color:#444444;line-height:1.7;margin:0;">Please pay ' + esc_(money_(o.total, o.shop.currency)) +
@@ -619,6 +632,8 @@ function ownerEmail_(o) {
     ' · ' + esc_(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd.MM.yyyy HH:mm')) + '</p>' +
     (o.method === 'order' ? '' : '<p style="font-size:13px;color:#7A5800;background:#FFF3CD;padding:10px 12px;margin:10px 0 0;">The buyer was sent to ' +
       esc_(METHOD_NAMES[o.method]) + ' to finish the order. Check that the message arrived.</p>') +
+    (o.tbc ? '<p style="font-size:13px;color:#7A5800;background:#FFF3CD;padding:10px 12px;margin:10px 0 0;">🚚 The buyer chose their own delivery: <strong>' +
+      esc_(o.option.name.replace(/^Other: /, '')) + '</strong>. Confirm it and the shipping price with them, then write the price in the Shipping column and update the Total.</p>' : '') +
     (o.returning && o.returning.count ? '<p style="font-size:13px;color:#1f4d40;background:#EEF6F3;padding:10px 12px;margin:10px 0 0;">↩︎ Returning customer: ' +
       esc_(o.returning.label) + '</p>' : '') +
     section_('Products', b) + itemsTable_(o, b) +
@@ -930,6 +945,8 @@ function orderFromRow_(book, row) {
       street: String(r[col('Street')] || ''), postcode: String(r[col('Postcode')] || ''), city: String(r[col('City')] || ''),
       country: String(r[col('Country')] || ''), note: String(r[col('Note')] || ''), payment: String(r[col('Payment')] || '') },
     sub: sub, ship: ship, total: total, shop: shop,
+    // Still "to be confirmed" while an "Other: …" delivery has an empty Shipping cell.
+    tbc: /^Other: /.test(String(r[col('Delivery')] || '')) && r[col('Shipping')] === '',
     option: r[col('Delivery')] ? { name: String(r[col('Delivery')]), time: String(r[col('Delivery time')] || '') } : null,
     physical: lines.some(function (l) { return !l.digital; }) || !lines.length, digital: lines.some(function (l) { return l.digital; }),
     weight: Number(r[col('Weight (kg)')]) || 0, reminded: r[col('Reminder sent')]
@@ -948,6 +965,7 @@ function unpaidOrders_(book, days) {
     if (!/^new$/i.test(status) || r[col('Method')] !== 'Website') return;
     if (!(payBank_(String(r[col('Payment')])) || payPal_(String(r[col('Payment')])))) return;
     if (isNaN(received) || received > limit) return;
+    if (/^Other: /.test(String(r[col('Delivery')] || '')) && r[col('Shipping')] === '') return; // shipping price not confirmed yet
     out.push({ row: i + 2, id: String(r[0]), name: String(r[col('Name')]), email: String(r[col('Email')]), total: Number(r[col('Total')]) || 0,
       currency: String(r[col('Currency')] || ''), received: received, reminded: r[col('Reminder sent')] });
   });
@@ -961,6 +979,7 @@ function sendReminder_(row) {
   if (!o) return 'No order in row ' + row + '.';
   if (PAID.test(o.status)) return 'Order ' + o.id + ' is already paid.';
   if (/cancel|refund/i.test(o.status)) return 'Order ' + o.id + ' is ' + o.status + '.';
+  if (o.tbc) return 'Order ' + o.id + ': the buyer chose their own delivery. Write the shipping price in the Shipping column and update the Total first.';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.customer.email)) return 'Order ' + o.id + ' has no valid email address. Remind the customer on WhatsApp instead.';
   var b = brand_(o), c = o.customer, days = Math.max(0, Math.round((new Date() - new Date(o.received)) / 86400000));
   var contact = [];

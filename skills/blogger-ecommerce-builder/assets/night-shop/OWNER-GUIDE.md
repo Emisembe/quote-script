@@ -182,6 +182,7 @@ banner_image:
 | `email` | Adds "Send order by email" (opens the buyer's email app) |
 | `google_sheet` | The link of your order inbox (section 7). Every order is then saved in the sheet |
 | `place_order` | `yes` shows "Place order (we confirm by email)", which sends straight to the sheet. `no` hides it but still records WhatsApp/Telegram orders |
+| `delivery_other` | Optional. Leave it out (or `yes`) and checkout offers **Other delivery**: the buyer types their own carrier or wish and you confirm the price (section 5d). `no` switches it off |
 | `paypal` | Your **PayPal.Me name** (the part after `paypal.me/`). Buyers who choose PayPal get a "Pay now with PayPal" button with the amount filled in. Works with any PayPal account. (A PayPal email instead uses PayPal's older cart page, which needs a verified business account and often shows "Things don't appear to be working".) |
 | `payment` | The answers to "How will you pay?" at checkout, in your own words. "Bank transfer" shows your bank details after ordering; "PayPal" shows the PayPal button; anything else (Cash on delivery, Cash on pickup…) is just noted on the order. Empty = Bank transfer and/or PayPal if `bank`/`paypal` are filled in |
 | `bank` | Shown after ordering when the buyer chose bank transfer, with the order number as the payment reference |
@@ -418,6 +419,26 @@ Good to know:
 - The order message, the sheet (columns **Delivery**, **Delivery time**, **Weight (kg)**) and the emails
   show the chosen option. The sheet recalculates the price from your posts, so it can't be cheated.
 - German/French names of options and times go into Shop words: `[de] By appointment: Nach Absprache`.
+
+**Other delivery (the buyer's own carrier or wish)**
+
+Under your options checkout always shows **Other delivery · Price on request**. The buyer types how they
+want it delivered (`UPS Express to my office`, `my own courier`, `sea freight to Mombasa`, `pickup by my
+cousin`). Nothing to set up; to switch it off write `delivery_other: no` in Shop settings.
+- The total shows "29,90 € + shipping" and Shipping says **To be confirmed**. No delivery fee is charged.
+- The order message, the sheet and the emails show `Other: UPS Express to my office`. In the sheet the
+  **Shipping** cell stays empty and Delivery time says "To be confirmed".
+- Your next step: agree the delivery and price with the buyer, then write the price in **Shipping** and
+  update **Total**. Payment reminders wait until Shipping is filled in, and the buyer is told not to pay
+  yet (no "Pay now with PayPal" button for these orders).
+- A country in `ship_to` without any line here no longer stops the order: the buyer gets Other delivery.
+- The buyer's choice (option, typed text, WhatsApp/Telegram/email) is remembered on their device, so going
+  back to the cart keeps it, and they can still change it.
+
+**Delivery and order channel are two different things at checkout:** *Delivery* (DHL, Hermes, pickup,
+Other) is how the parcel travels. *How do you want to order?* (WhatsApp, Telegram, email, Place order) is
+where the buyer sends you the order. Each list only shows what you set up: Telegram appears there only when
+Shop settings has `telegram: @yourname` (or the Talk to us gadget has a `telegram:` line).
 
 **The Delivery partners page** (explains each partner): create it like the other footer pages (section 9)
 with the short title `delivery` and paste `pages/delivery.html`. Each partner has a marker
@@ -867,6 +888,8 @@ Impressum and Widerruf at all.
 |---|---|
 | Checkout says "Online ordering is not available yet" | Shop settings has no `whatsapp`, `telegram`, `email`, `paypal` or `google_sheet` value |
 | "Sorry, the order could not be sent" (Place order) | The script in the sheet is incomplete or the newest version isn't deployed: section 7, "Replacing an older script". If the message shows a reason in brackets (e.g. "Product not found"), see the next rows |
+| Telegram missing at checkout ("How do you want to order?") | Shop settings → `telegram: @yourname` (your Telegram username). It is empty in a freshly uploaded theme. Then checkout shows "Send order on Telegram" and product pages "Ask on Telegram" |
+| Only one delivery choice (e.g. only DHL International) | That country has only one line in Layout → Delivery options (Switzerland and Austria: DHL International). Add more lines with that country in the 5th part; Other delivery is always offered as well |
 | "Ask on WhatsApp" / "Ask on Telegram" missing on product pages | Your `whatsapp:`/`telegram:` lines are empty (a theme upload resets Shop settings). Paste them back into Shop settings, or keep `whatsapp:`/`telegram:` lines in the "Talk to us" gadget: the buttons use those too |
 | A delivery option doesn't appear at checkout | Its country (5th part) isn't spelled like the `ship_to` country, or the parcel is heavier than its last weight step |
 | The announcement bar is gone for me | You pressed × : it stays hidden until the browser is closed. Other visitors still see it |

@@ -218,6 +218,12 @@ body .shop-reviews .comment-thread ol { list-style: none; margin: 0; padding: 0;
 .shop-delivery-head { display: flex; justify-content: space-between; gap: 10px; }
 .shop-delivery-fee { font-weight: 700; white-space: nowrap; }
 .shop-delivery-info { font-size: .85rem; color: $(shop.accent); }
+.shop-legend-hint { margin: -2px 0 6px; font-size: .85rem; color: #666; }
+.shop-deliveries .shop-msg { margin: 4px 0 8px; }
+.shop-delivery-other { margin: 0 0 10px 28px; }
+.shop-delivery-other[hidden] { display: none; }
+.shop-delivery-other .shop-note { display: block; margin-top: 4px; font-size: .82rem; color: #666; font-weight: 400; }
+[dir="rtl"] .shop-delivery-other { margin: 0 28px 10px 0; }
 
 /* partner logos and accreditation symbols (gadget with <div class="shop-logos">) */
 .shop-logos:not(.is-ready) { white-space: pre-line; }

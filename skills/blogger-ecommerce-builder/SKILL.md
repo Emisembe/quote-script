@@ -190,6 +190,12 @@ controls; it warns on unknown emails/IBANs, vendor licence switches and third-pa
 - **Bold type look:** the last block of skin.css (heavier, bigger headings, uppercase buttons, heavier prices,
   4 px header line). It uses `html body … !important` to beat earlier `.shop …` rules; keep `letter-spacing: normal`
   for `:lang(ar|zh|am|ti)` so Arabic letters stay joined. Tests must measure the header, not assume 70 px.
+- **Other delivery:** value `*other*` + `customer.deliveryOther` (max 120 chars). shop.js `totals()` returns
+  `tbc: true` (no fee, "To be confirmed", total "+ shipping", no PayPal pay-now); Code.gs accepts it only with text
+  and `delivery_other` not `no`, saves `Other: …` with an empty Shipping cell, and reminders skip it until Shipping
+  is filled. Off → the old fallback to the first real option. Checkout choices persist in `shop-checkout-v1`.
+- Order channels (WhatsApp/Telegram/email/Place order) only appear when configured: "Telegram is missing" is
+  almost always an empty `telegram:` line, not a code bug.
 - A failing check can be the test: read the reason before changing shop code.
 - Say plainly what was not tested: the live blog, the real Apps Script deployment, real email delivery,
   real phones.

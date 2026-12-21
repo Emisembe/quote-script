@@ -73,6 +73,7 @@
       'Clear cart': 'Warenkorb leeren', 'Ask on WhatsApp': 'Per WhatsApp fragen', 'Ask on Telegram': 'Per Telegram fragen',
       'Hi, I am interested in': 'Hallo, ich interessiere mich für', 'Place order (we confirm by email)': 'Bestellen (Bestätigung per E-Mail)',
       'Send order on WhatsApp': 'Bestellung per WhatsApp senden', 'Send order on Telegram': 'Bestellung per Telegram senden',
+      "How the parcel reaches you": "So kommt das Paket zu Ihnen", "Where you send us the order (this is not the delivery)": "Wohin Sie uns die Bestellung schicken (das ist nicht der Versand)", "No fixed delivery option for this country. Choose “Other delivery” and tell us how.": "Für dieses Land gibt es keine feste Versandart. Wählen Sie „Andere Lieferung“ und schreiben Sie uns, wie.", "e.g. UPS, my own courier, sea freight to Mombasa": "z. B. UPS, eigener Kurier, Seefracht nach Mombasa", "Your carrier or delivery method": "Ihr Versanddienst oder Ihre Lieferart", "We confirm the delivery and its price before you pay.": "Wir bestätigen die Lieferung und ihren Preis, bevor Sie bezahlen.", "Other delivery": "Andere Lieferung", "Price on request": "Preis auf Anfrage", "To be confirmed": "Wird bestätigt", "shipping": "Versand",
       'Pay with PayPal': 'Mit PayPal bezahlen', 'Send order by email': 'Bestellung per E-Mail senden', 'Sending…': 'Wird gesendet…',
       'New order': 'Neue Bestellung', 'Order': 'Bestellung', 'Customer': 'Kunde', 'Delivery address': 'Lieferadresse',
       'WhatsApp opened with your order. Press send there to complete it.': 'WhatsApp wurde mit Ihrer Bestellung geöffnet. Tippen Sie dort auf Senden, um sie abzuschließen.',
@@ -168,6 +169,7 @@
       'Clear cart': 'Vider le panier', 'Ask on WhatsApp': 'Demander sur WhatsApp', 'Ask on Telegram': 'Demander sur Telegram',
       'Hi, I am interested in': 'Bonjour, je suis intéressé(e) par', 'Place order (we confirm by email)': 'Commander (confirmation par e-mail)',
       'Send order on WhatsApp': 'Envoyer la commande sur WhatsApp', 'Send order on Telegram': 'Envoyer la commande sur Telegram',
+      "How the parcel reaches you": "Comment le colis vous parvient", "Where you send us the order (this is not the delivery)": "Où vous nous envoyez la commande (ce n’est pas la livraison)", "No fixed delivery option for this country. Choose “Other delivery” and tell us how.": "Aucune livraison fixe pour ce pays. Choisissez « Autre livraison » et dites-nous comment.", "e.g. UPS, my own courier, sea freight to Mombasa": "ex. UPS, mon propre coursier, fret maritime vers Mombasa", "Your carrier or delivery method": "Votre transporteur ou mode de livraison", "We confirm the delivery and its price before you pay.": "Nous confirmons la livraison et son prix avant votre paiement.", "Other delivery": "Autre livraison", "Price on request": "Prix sur demande", "To be confirmed": "À confirmer", "shipping": "livraison",
       'Pay with PayPal': 'Payer avec PayPal', 'Send order by email': 'Envoyer la commande par e-mail', 'Sending…': 'Envoi…',
       'New order': 'Nouvelle commande', 'Order': 'Commande', 'Customer': 'Client', 'Delivery address': 'Adresse de livraison',
       'WhatsApp opened with your order. Press send there to complete it.': 'WhatsApp s’est ouvert avec votre commande. Appuyez sur Envoyer pour la terminer.',
@@ -293,6 +295,7 @@
       'Place order (we confirm by email)': "Weka oda (tutathibitisha kwa barua pepe)",
       'Send order on WhatsApp': "Tuma oda kwa WhatsApp",
       'Send order on Telegram': "Tuma oda kwa Telegram",
+      "How the parcel reaches you": "Jinsi kifurushi kitakavyokufikia", "Where you send us the order (this is not the delivery)": "Unapotutumia oda (hii si njia ya kufikisha)", "No fixed delivery option for this country. Choose “Other delivery” and tell us how.": "Hakuna njia ya kufikisha iliyowekwa kwa nchi hii. Chagua “Njia nyingine ya kufikisha” na utueleze jinsi.", "e.g. UPS, my own courier, sea freight to Mombasa": "mf. UPS, msafirishaji wangu, mzigo wa meli hadi Mombasa", "Your carrier or delivery method": "Msafirishaji au njia yako ya kufikisha", "We confirm the delivery and its price before you pay.": "Tunathibitisha njia ya kufikisha na bei yake kabla hujalipa.", "Other delivery": "Njia nyingine ya kufikisha", "Price on request": "Bei kwa ombi", "To be confirmed": "Itathibitishwa", "shipping": "usafirishaji",
       'Pay with PayPal': "Lipa kwa PayPal",
       'Send order by email': "Tuma oda kwa barua pepe",
       'Sending…': "Inatuma…",
@@ -504,6 +507,7 @@
       'Place order (we confirm by email)': "تقديم الطلب (نؤكده بالبريد الإلكتروني)",
       'Send order on WhatsApp': "إرسال الطلب عبر واتساب",
       'Send order on Telegram': "إرسال الطلب عبر تيليجرام",
+      "How the parcel reaches you": "كيف يصلك الطرد", "Where you send us the order (this is not the delivery)": "أين ترسل لنا الطلب (هذا ليس التوصيل)", "No fixed delivery option for this country. Choose “Other delivery” and tell us how.": "لا يوجد خيار توصيل ثابت لهذه الدولة. اختر «توصيل آخر» وأخبرنا كيف.", "e.g. UPS, my own courier, sea freight to Mombasa": "مثلاً UPS، مندوب خاص بي، شحن بحري إلى مومباسا", "Your carrier or delivery method": "شركة الشحن أو طريقة التوصيل التي تريدها", "We confirm the delivery and its price before you pay.": "نؤكد لك التوصيل وسعره قبل أن تدفع.", "Other delivery": "توصيل آخر", "Price on request": "السعر عند الطلب", "To be confirmed": "سيتم التأكيد", "shipping": "الشحن",
       'Pay with PayPal': "الدفع عبر PayPal",
       'Send order by email': "إرسال الطلب بالبريد الإلكتروني",
       'Sending…': "جارٍ الإرسال…",
@@ -715,6 +719,7 @@
       'Place order (we confirm by email)': "ትዕዛዝ ያስገቡ (በኢሜይል እናረጋግጣለን)",
       'Send order on WhatsApp': "ትዕዛዙን በWhatsApp ላክ",
       'Send order on Telegram': "ትዕዛዙን በTelegram ላክ",
+      "How the parcel reaches you": "እቃው እንዴት እንደሚደርስዎ", "Where you send us the order (this is not the delivery)": "ትዕዛዙን የሚልኩልን በየት በኩል ነው (ይህ ማድረሻ አይደለም)", "No fixed delivery option for this country. Choose “Other delivery” and tell us how.": "ለዚህ አገር የተወሰነ የማድረሻ አማራጭ የለም። «ሌላ ማድረሻ» ይምረጡና እንዴት እንደሆነ ይንገሩን።", "e.g. UPS, my own courier, sea freight to Mombasa": "ለምሳሌ UPS፣ የራሴ መልእክተኛ፣ በባሕር ጭነት ወደ ሞምባሳ", "Your carrier or delivery method": "የእርስዎ አጓጓዥ ወይም የማድረሻ መንገድ", "We confirm the delivery and its price before you pay.": "ከመክፈልዎ በፊት ማድረሻውንና ዋጋውን እናረጋግጣለን።", "Other delivery": "ሌላ ማድረሻ", "Price on request": "ዋጋ በጥያቄ", "To be confirmed": "ይረጋገጣል", "shipping": "መላኪያ",
       'Pay with PayPal': "በPayPal ይክፈሉ",
       'Send order by email': "ትዕዛዙን በኢሜይል ላክ",
       'Sending…': "በመላክ ላይ…",
@@ -926,6 +931,7 @@
       'Place order (we confirm by email)': "ትእዛዝ ኣእትዉ (ብኢመይል ነረጋግጽ)",
       'Send order on WhatsApp': "ትእዛዝ ብWhatsApp ስደድ",
       'Send order on Telegram': "ትእዛዝ ብTelegram ስደድ",
+      "How the parcel reaches you": "እቲ ጥቕሊ ብኸመይ ከም ዝበጽሓኩም", "Where you send us the order (this is not the delivery)": "ትእዛዝ ናበይ ትሰዱልና (እዚ ምብጻሕ ኣይኮነን)", "No fixed delivery option for this country. Choose “Other delivery” and tell us how.": "ነዛ ሃገር ዝተወሰነ መማረጺ ምብጻሕ የለን። «ካልእ ምብጻሕ» ምረጹ እሞ ብኸመይ ንገሩና።", "e.g. UPS, my own courier, sea freight to Mombasa": "ንኣብነት UPS፣ ናተይ መልእኽተኛ፣ ብባሕሪ ናብ ሞምባሳ", "Your carrier or delivery method": "ናትኩም ኣጓዓዚ ወይ መንገዲ ምብጻሕ", "We confirm the delivery and its price before you pay.": "ቅድሚ ምኽፋልኩም ነቲ ምብጻሕን ዋግኡን ነረጋግጽ።", "Other delivery": "ካልእ ምብጻሕ", "Price on request": "ዋጋ ብሕቶ", "To be confirmed": "ክረጋገጽ እዩ", "shipping": "ምልኣኽ",
       'Pay with PayPal': "ብPayPal ክፈሉ",
       'Send order by email': "ትእዛዝ ብኢመይል ስደድ",
       'Sending…': "ይስደድ ኣሎ…",
@@ -1139,6 +1145,7 @@
       "Place order (we confirm by email)": "Hacer pedido (lo confirmamos por correo)",
       "Send order on WhatsApp": "Enviar pedido por WhatsApp",
       "Send order on Telegram": "Enviar pedido por Telegram",
+      "How the parcel reaches you": "Cómo te llega el paquete", "Where you send us the order (this is not the delivery)": "Dónde nos envías el pedido (esto no es la entrega)", "No fixed delivery option for this country. Choose “Other delivery” and tell us how.": "No hay un envío fijo para este país. Elige «Otra entrega» y dinos cómo.", "e.g. UPS, my own courier, sea freight to Mombasa": "p. ej. UPS, mi propio mensajero, flete marítimo a Mombasa", "Your carrier or delivery method": "Tu transportista o forma de entrega", "We confirm the delivery and its price before you pay.": "Confirmamos la entrega y su precio antes de que pagues.", "Other delivery": "Otra entrega", "Price on request": "Precio a consultar", "To be confirmed": "Por confirmar", "shipping": "envío",
       "Pay with PayPal": "Pagar con PayPal",
       "Send order by email": "Enviar pedido por correo",
       "Sending…": "Enviando…",
@@ -1352,6 +1359,7 @@
       "Place order (we confirm by email)": "下单（我们会通过邮件确认）",
       "Send order on WhatsApp": "通过 WhatsApp 发送订单",
       "Send order on Telegram": "通过 Telegram 发送订单",
+      "How the parcel reaches you": "包裹如何送到您手中", "Where you send us the order (this is not the delivery)": "您通过哪里把订单发给我们（这不是配送方式）", "No fixed delivery option for this country. Choose “Other delivery” and tell us how.": "该国家暂无固定配送方式。请选择“其他配送”并告诉我们您的方式。", "e.g. UPS, my own courier, sea freight to Mombasa": "例如 UPS、我自己的快递员、海运到蒙巴萨", "Your carrier or delivery method": "您的承运商或配送方式", "We confirm the delivery and its price before you pay.": "在您付款前，我们会确认配送方式和价格。", "Other delivery": "其他配送", "Price on request": "价格面议", "To be confirmed": "待确认", "shipping": "运费",
       "Pay with PayPal": "使用 PayPal 付款",
       "Send order by email": "通过邮件发送订单",
       "Sending…": "发送中…",
@@ -1547,6 +1555,8 @@
     email: S.email || '',
     endpoint: /^https:\/\//.test(S.order_endpoint || '') ? S.order_endpoint : '',
     placeOrder: S.place_order === undefined ? true : on(S.place_order),
+    // "Other delivery": the buyer types their own carrier or delivery wish; the shop confirms the price. On unless "no".
+    deliveryOther: !/^(no|off|false|0|nein|non)$/i.test(String(S.delivery_other || '').trim()),
     // "paypal: yourname" (or a paypal.me link) = PayPal.Me with the amount filled in; an email = classic PayPal cart.
     paypalMe: /@/.test(S.paypal || '') ? '' : (S.paypal || '').replace(/^https?:\/\/(www\.)?(paypal\.me|paypal\.com\/paypalme)\//i, '').split(/[/?#\s]/)[0],
     paypalEmail: /@/.test(S.paypal || '') ? S.paypal.trim() : '',
@@ -1581,6 +1591,7 @@
   //   Pickup in Berlin | 0 | By appointment
   // = name | fee (flat, or weight steps) | delivery time | info page (optional) | countries (optional, else all).
   // When this gadget has options, they decide the shipping fee (ship_to fees are not used).
+  var OTHER = '*other*'; // value of the "Other delivery" choice (never a real option name)
   var DELIVERY = gadgetLines('.shop-delivery').map(function (line) {
     var parts = line.split('|').map(function (x) { return x.trim(); });
     if (parts.length < 2 || !parts[0]) return null;
@@ -1828,7 +1839,12 @@
     var weight = cart.reduce(function (s, l) { return s + (l.digital ? 0 : (l.weight || 0) * l.qty); }, 0);
     var physical = cart.some(function (l) { return !l.digital; });
     var fee = 0, hasFee = false, option = null;
-    if (physical && DELIVERY.length) {
+    var tbc = false;
+    if (physical && DELIVERY.length && delivery === OTHER && CFG.deliveryOther) {
+      // The buyer's own carrier or wish: no price yet, the shop confirms it before payment.
+      option = { name: OTHER, time: '', other: true };
+      hasFee = true; tbc = true;
+    } else if (physical && DELIVERY.length) {
       var opts = deliveriesFor(country, weight);
       option = opts.filter(function (o) { return o.name === delivery; })[0] || opts[0] || null;
       if (option) { fee = feeFor(option, weight); hasFee = true; }
@@ -1837,7 +1853,7 @@
       hasFee = !!fee;
     }
     var ship = cart.length && fee && !(CFG.freeOver && sub >= CFG.freeOver) ? fee : 0;
-    return { sub: sub, ship: ship, hasFee: hasFee, total: sub + ship, weight: weight, physical: physical, option: option,
+    return { sub: sub, ship: ship, hasFee: hasFee, tbc: tbc, total: sub + ship, weight: weight, physical: physical, option: option,
              count: cart.reduce(function (s, l) { return s + l.qty; }, 0) };
   }
 
@@ -2230,8 +2246,8 @@
 
   function sumRows(tt) {
     var rows = [[t('Subtotal'), money(tt.sub)]];
-    if (tt.hasFee) rows.push([t('Shipping'), tt.ship ? money(tt.ship) : t('Free')]);
-    rows.push([t('Total'), money(tt.total)]);
+    if (tt.hasFee) rows.push([t('Shipping'), tt.tbc ? t('To be confirmed') : tt.ship ? money(tt.ship) : t('Free')]);
+    rows.push([t('Total'), money(tt.total) + (tt.tbc ? ' + ' + t('shipping') : '')]);
     return el('dl', { 'class': 'shop-sum' }, rows.reduce(function (a, r) {
       return a.concat([el('dt', { text: r[0] }), el('dd', { text: r[1] })]);
     }, []));
@@ -2371,6 +2387,8 @@
     }
     var physical = cart.some(function (l) { return !l.digital; });
     var anyDigital = cart.some(function (l) { return l.digital; });
+    // A PayPal-only shop takes the money at once, so a delivery without a price can't be offered there.
+    var allowOther = CFG.deliveryOther && ways[0][0] !== 'paypal';
     var form = el('form', { 'class': 'shop-form', novalidate: 'novalidate' }, [
       field('name', 'Full name', 'text', true, { autocomplete: 'name' }),
       field('phone', 'Phone', 'tel', true, { autocomplete: 'tel' }),
@@ -2379,7 +2397,14 @@
     ]);
     var sumBox = el('div', { 'class': 'shop-sum-box' });
     var delBox = el('div', { 'class': 'shop-delivery-box' });
-    var chosen = { country: '', delivery: '' };
+    // Choices are remembered on this device, so going back to the cart and returning keeps them (still editable).
+    var saved = {};
+    try { saved = JSON.parse(store('shop-checkout-v1') || '{}') || {}; } catch (e) { saved = {}; }
+    var chosen = { country: '', delivery: saved.delivery || '', other: saved.other || '' };
+    var remember = function () {
+      store('shop-checkout-v1', JSON.stringify({ delivery: chosen.delivery, other: chosen.other,
+        method: form.elements.method ? form.elements.method.value : saved.method || '' }));
+    };
     var showSum = function () {
       sumBox.textContent = '';
       sumBox.appendChild(sumRows(totals(chosen.country, chosen.delivery)));
@@ -2389,18 +2414,21 @@
       if (!physical || !DELIVERY.length) return;
       var base = totals(chosen.country, '');
       var opts = deliveriesFor(chosen.country, base.weight);
-      if (!opts.length) {
+      if (!opts.length && !allowOther) {
         chosen.delivery = '';
         delBox.appendChild(el('p', { 'class': 'shop-msg', text: t('No delivery option for this country. Please contact us.') }));
         return;
       }
-      if (!opts.some(function (o) { return o.name === chosen.delivery; })) chosen.delivery = opts[0].name;
-      var fsd = el('fieldset', { 'class': 'shop-methods shop-deliveries' }, [el('legend', { text: t('Delivery') })]);
+      var otherOn = allowOther && chosen.delivery === OTHER;
+      if (!otherOn && !opts.some(function (o) { return o.name === chosen.delivery; })) chosen.delivery = opts.length ? opts[0].name : OTHER;
+      var fsd = el('fieldset', { 'class': 'shop-methods shop-deliveries' }, [el('legend', { text: t('Delivery') }),
+        el('p', { 'class': 'shop-legend-hint', text: t('How the parcel reaches you') })]);
+      if (!opts.length) fsd.appendChild(el('p', { 'class': 'shop-msg', text: t('No fixed delivery option for this country. Choose “Other delivery” and tell us how.') }));
       opts.forEach(function (o) {
         var fee = feeFor(o, base.weight);
         var free = !fee || (CFG.freeOver && base.sub >= CFG.freeOver);
         var input = el('input', { type: 'radio', name: 'delivery', value: o.name, checked: o.name === chosen.delivery ? 'checked' : false,
-          onchange: function () { chosen.delivery = o.name; showSum(); } });
+          onchange: function () { chosen.delivery = o.name; showOther(); showSum(); remember(); } });
         fsd.appendChild(el('label', { 'class': 'shop-method shop-delivery-opt' }, [input,
           el('span', { 'class': 'shop-delivery-text' }, [
             el('span', { 'class': 'shop-delivery-head' }, [el('strong', { text: t(o.name) }), el('span', { 'class': 'shop-delivery-fee', text: free ? t('Free') : money(fee) })]),
@@ -2408,6 +2436,29 @@
             o.link ? el('a', { href: o.link, target: '_blank', rel: 'noopener', 'class': 'shop-delivery-info', text: t('About') + ' ' + t(o.name) }) : null
           ])]));
       });
+      var otherBox = null;
+      if (allowOther) {
+        var otherText = el('input', { id: 'shop-f-delivery-other', name: 'delivery_other', type: 'text', maxlength: '120', value: chosen.other,
+          placeholder: t('e.g. UPS, my own courier, sea freight to Mombasa'),
+          oninput: function () { chosen.other = otherText.value; remember(); } });
+        otherBox = el('label', { 'class': 'shop-field shop-delivery-other', 'for': 'shop-f-delivery-other' }, [
+          el('span', { text: t('Your carrier or delivery method') + ' *' }), otherText,
+          el('span', { 'class': 'shop-note', text: t('We confirm the delivery and its price before you pay.') })]);
+        fsd.appendChild(el('label', { 'class': 'shop-method shop-delivery-opt' }, [
+          el('input', { type: 'radio', name: 'delivery', value: OTHER, checked: chosen.delivery === OTHER ? 'checked' : false,
+            onchange: function () { chosen.delivery = OTHER; showOther(); showSum(); remember(); otherText.focus(); } }),
+          el('span', { 'class': 'shop-delivery-text' }, [
+            el('span', { 'class': 'shop-delivery-head' }, [el('strong', { text: t('Other delivery') }), el('span', { 'class': 'shop-delivery-fee', text: t('Price on request') })])
+          ])]));
+        fsd.appendChild(otherBox);
+      }
+      function showOther() {
+        if (!otherBox) return;
+        var on = chosen.delivery === OTHER;
+        otherBox.hidden = !on;
+        otherBox.querySelector('input').required = on;
+      }
+      showOther();
       delBox.appendChild(fsd);
       if (base.weight) delBox.appendChild(el('p', { 'class': 'shop-note', text: t('Parcel weight') + ': ' + fmtKg(base.weight) }));
     }
@@ -2423,10 +2474,12 @@
     form.appendChild(field('note', 'Note', 'textarea', false));
     form.appendChild(el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'class': 'shop-hp', 'aria-hidden': 'true' }));
     form.appendChild(delBox);
-    var fs = el('fieldset', { 'class': 'shop-methods' }, [el('legend', { text: t('How do you want to order?') })]);
-    ways.forEach(function (m, n) {
+    var fs = el('fieldset', { 'class': 'shop-methods shop-order-ways' }, [el('legend', { text: t('How do you want to order?') }),
+      el('p', { 'class': 'shop-legend-hint', text: t('Where you send us the order (this is not the delivery)') })]);
+    var wayPick = ways.some(function (m) { return m[0] === saved.method; }) ? saved.method : ways[0][0];
+    ways.forEach(function (m) {
       fs.appendChild(el('label', { 'class': 'shop-method shop-method-' + m[0] }, [
-        el('input', { type: 'radio', name: 'method', value: m[0], checked: n === 0 ? 'checked' : false }), ' ' + m[1]]));
+        el('input', { type: 'radio', name: 'method', value: m[0], checked: m[0] === wayPick ? 'checked' : false }), ' ' + m[1]]));
     });
     form.appendChild(fs);
     var pays = CFG.payments.filter(function () { return ways[0][0] !== 'paypal'; });
@@ -2446,7 +2499,7 @@
     form.appendChild(el('button', { type: 'button', 'class': 'shop-link', text: '← ' + t('Back to cart'), onclick: renderCart }));
     form.addEventListener('change', function (e) {
       // Email is required only when the shop itself sends the confirmation.
-      if (e.target.name === 'method') form.elements.email.required = anyDigital || e.target.value === 'order';
+      if (e.target.name === 'method') { form.elements.email.required = anyDigital || e.target.value === 'order'; remember(); }
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -2467,6 +2520,7 @@
       var tt = totals(chosen.country, chosen.delivery);
       data.delivery = tt.option ? tt.option.name : '';
       data.deliveryTime = tt.option ? tt.option.time : '';
+      data.deliveryOther = tt.option && tt.option.other ? chosen.other.trim() : '';
       data.weight = Math.round(tt.weight * 1000) / 1000;
       data.digitalOnly = !physical;
       data.payment = form.elements.payment ? form.elements.payment.value : (form.elements.method.value === 'paypal' ? 'PayPal' : '');
@@ -2497,6 +2551,11 @@
     return id;
   }
 
+  // "DHL Parcel", or for the buyer's own choice "Other delivery: UPS to my office".
+  function deliveryName(c) {
+    return c.delivery === OTHER ? t('Other delivery') + ': ' + (c.deliveryOther || '–') : t(c.delivery);
+  }
+
   // The order as a message for WhatsApp, Telegram and email (plain: no *bold* markers, for email).
   function orderText(id, c, plain) {
     var tt = totals(c.country, c.delivery);
@@ -2510,11 +2569,12 @@
       if (l.url) lines.push('   ' + l.url);
     });
     lines.push(rule, t('Subtotal') + ': ' + money(tt.sub));
-    if (tt.hasFee) lines.push(t('Shipping') + (c.delivery ? ' – ' + t(c.delivery) : (c.country ? ' (' + c.country + ')' : '')) + ': ' + (tt.ship ? money(tt.ship) : t('Free')));
+    var dname = deliveryName(c);
+    if (tt.hasFee) lines.push(t('Shipping') + (c.delivery ? ' – ' + dname : (c.country ? ' (' + c.country + ')' : '')) + ': ' + (tt.tbc ? t('To be confirmed') : tt.ship ? money(tt.ship) : t('Free')));
     var star = plain ? '' : '*';
-    lines.push(star + t('Total') + ': ' + money(tt.total) + star);
+    lines.push(star + t('Total') + ': ' + money(tt.total) + (tt.tbc ? ' + ' + t('shipping') : '') + star);
     if (c.payment) lines.push('💳 ' + t('Payment') + ': ' + t(c.payment));
-    if (c.delivery) lines.push('🚚 ' + t('Delivery') + ': ' + t(c.delivery) + (c.deliveryTime ? ' · ' + t(c.deliveryTime) : ''));
+    if (c.delivery) lines.push('🚚 ' + t('Delivery') + ': ' + dname + (c.deliveryTime ? ' · ' + t(c.deliveryTime) : ''));
     if (tt.physical && tt.weight) lines.push('⚖️ ' + t('Parcel weight') + ': ' + fmtKg(tt.weight));
     lines.push(rule, '👤 ' + c.name, '📞 ' + c.phone);
     if (c.email) lines.push('✉️ ' + c.email);
@@ -2544,7 +2604,7 @@
     var id = orderId();
     var text = orderText(id, customer);
     var tt = totals(customer.country, customer.delivery);
-    var after = { payment: customer.payment, total: tt.total, lines: cart.slice(), ship: tt.ship, digital: cart.some(function (l) { return l.digital; }) };
+    var after = { payment: customer.payment, total: tt.total, lines: cart.slice(), ship: tt.ship, tbc: tt.tbc, digital: cart.some(function (l) { return l.digital; }) };
     if (method !== 'order') logOrder(id, method, customer);
     if (method === 'whatsapp') {
       window.open('https://wa.me/' + CFG.whatsapp + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
@@ -2576,7 +2636,7 @@
         }
         if (!res.ok) throw new Error(res.error || '');
         if (typeof res.total === 'number' && !isNaN(res.total)) after.total = res.total;
-        done(res.orderId || id, t('Thank you! Your order was received. Total') + ': ' + money(after.total), true, '', after);
+        done(res.orderId || id, t('Thank you! Your order was received. Total') + ': ' + money(after.total) + (after.tbc ? ' + ' + t('shipping') : ''), true, '', after);
       })
       .catch(function (err) {
         button.disabled = false;
@@ -2621,7 +2681,9 @@
         el('a', { 'class': 'shop-btn shop-btn-tg', href: 'https://t.me/' + CFG.telegram, target: '_blank', rel: 'noopener' }, [svg(ICONS.telegram), ' ' + t('Open Telegram')])]));
     }
     if (after.digital) panel.appendChild(el('p', { 'class': 'shop-digital-note' }, [svg(ICONS.download, 'stroke'), ' ' + t('The download link is sent to your email after payment.')]));
-    if (isPayPal(after.payment) && (CFG.paypalMe || CFG.paypalEmail)) panel.appendChild(payPalButton(id, after));
+    // Shipping not priced yet ("Other delivery"): the shop confirms the full amount first, so no pay-now button.
+    if (after.tbc) panel.appendChild(el('p', { 'class': 'shop-note', text: t('We confirm the delivery and its price before you pay.') }));
+    else if (isPayPal(after.payment) && (CFG.paypalMe || CFG.paypalEmail)) panel.appendChild(payPalButton(id, after));
     if (CFG.bank && (isBank(after.payment) || !CFG.payments.length)) {
       panel.appendChild(el('p', { 'class': 'shop-note', text: t('Bank transfer') + ': ' + CFG.bank + ' — ' + t('Reference') + ': #' + id }));
     }
