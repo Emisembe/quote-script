@@ -85,12 +85,19 @@ const setCell = (sheet, r, col, v) => S(sheet).set(r, col, v);
 const Vc = c.vlcLayout_();
 const TN = c.top_('needs');
 let needsStats = { eq: 0, sup: 0, help: 0, mach: 0, none: 0 };
+// Economy data straight from the Economy tab, for independent checks.
+const EV = c.econLayout_(), ECONK = K('ECON'), econ = {};
+{ const sh = S('Economy'); const last = sh.getLastRow();
+  for (let r = L.ecFirst; r <= last; r++) { const iso = sh.get(r, 1), grp = sh.get(r, 3), key = sh.get(r, 4), v = sh.get(r, 5);
+    if (typeof v !== 'number') continue; (econ[key] = econ[key] || []).push({ iso, grp, v, y: sh.get(r, 6) }); } }
+const median = a => { const x = a.slice().sort((p, q) => p - q), n = x.length; return !n ? '' : n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2; };
+const econStats = { withData: 0 };
 for (const name of names) {
   const PM = c.top_('market') + 3;
   setCell('Value_Lost_Charts', Vc.country + 1, 2, name); setCell('Country_Needs', TN, 2, name); setCell('Country_View', TC, 2, name);
-  setCell('Market_Opportunity', PM + 1, 2, name);
-  sim.run(8, ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity']);
-  const errs = sim.errors().filter(e => ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity'].includes(e.sheet));
+  setCell('Market_Opportunity', PM + 1, 2, name); setCell('Economy_View', EV.T, 2, name);
+  sim.run(8, ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View']);
+  const errs = sim.errors().filter(e => ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View'].includes(e.sheet));
   ok(!errs.length, `${name}: ${errs.length} errors ${errs[0] ? errs[0].sheet + ' r' + errs[0].r + ' ' + errs[0].msg : ''}`);
   const iso = K('COUNTRIES').find(x => x[2] === name)[0];
   const nChains = [...va.cells.entries()].filter(([k, v]) => k.endsWith(',1') && v === iso).length;
@@ -164,6 +171,32 @@ for (const name of names) {
       V('Market_Opportunity', PM + 7 + i, 15)); }
     const long = names.filter(x => typeof x === 'string' && x.length > 26);
     ok(!long.length, `${name} chart labels short: ${long[0] || ''}`); }
+  // Economy_View: every indicator row against the Economy data.
+  { let have = 0;
+    ECONK.forEach(x => {
+      const key = x[0], row = EV.rows[key], rowsK = econ[key] || [];
+      const mine = rowsK.find(e => e.iso === iso), v = V('Economy_View', row, 2), read = String(V('Economy_View', row, 8));
+      if (mine) { have++; ok(Math.abs(v - mine.v) < 1e-9 && V('Economy_View', row, 3) === mine.y, `${name} ${key} value`); }
+      else ok((v === '' || v == null) && /^No data: /.test(read), `${name} ${key} missing explained: ${read.slice(0, 40)}`);
+      const af = median(rowsK.filter(e => e.grp === 'AFR').map(e => e.v)), eu = median(rowsK.filter(e => e.grp === 'EU').map(e => e.v));
+      ok(af === '' ? !V('Economy_View', row, 4) && V('Economy_View', row, 4) !== 0 : Math.abs(V('Economy_View', row, 4) - af) < 1e-6, `${name} ${key} African median`);
+      ok(eu === '' ? !V('Economy_View', row, 5) && V('Economy_View', row, 5) !== 0 : Math.abs(V('Economy_View', row, 5) - eu) < 1e-6, `${name} ${key} EU median`);
+      if (mine) {
+        const rank = rowsK.filter(e => e.grp === 'AFR' && e.v > mine.v).length + 1;
+        ok(V('Economy_View', row, 6) === rank, `${name} ${key} rank ${V('Economy_View', row, 6)} vs ${rank}`);
+        const above = mine.v > af, eq = mine.v === af;
+        const want = eq ? 'At the African median' : x[7] === 'higher' ? (above ? 'Better' : 'Weaker') : x[7] === 'lower' ? (above ? 'Weaker' : 'Better') : (above ? 'Above' : 'Below');
+        ok(read.startsWith(want), `${name} ${key} reading "${read}" expected ${want}`);
+      }
+    });
+    ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.') + ' \\(' + iso + '\\) — ' + have + ' of ' + ECONK.length).test(V('Economy_View', EV.T + 2, 1)),
+      `${name} Economy_View NOW SHOWING: ${V('Economy_View', EV.T + 2, 1)}`);
+    c.econChartSpecs_().forEach(sp => sp.keys.forEach(([key], i) => {
+      const t = V('Economy_View', EV.rows[key], 2), d = V('Economy_View', sp.dataRow + 1 + i, 12);
+      ok(typeof t === 'number' ? d === t : (d === '' || d == null), `${name} chart data ${key}`);
+    }));
+    ok(V('Economy_View', c.econChartSpecs_()[0].dataRow, 12) === name, `${name} Economy chart legend`);
+    if (have) econStats.withData++; }
   // Country_View
   ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.')).test(V('Country_View', TC + 2, 1)), `${name} Country_View NOW SHOWING`);
   { // Country_View chart data: export split equals the totals; one short opportunity label per opportunity row.
@@ -189,6 +222,7 @@ for (const name of names) {
   ok(!nChains || /^Market waiting for its processed goods/.test(V('Country_Needs', Sx + 4, 1)), `${name} Country_Needs market line`);
 }
 ok(S('Country_Needs').charts ? S('Country_Needs').charts.length === 4 : true, 'Country_Needs has 4 charts');
+console.log('countries with economic data', econStats.withData, 'of', names.length);
 console.log('countries with needs charts filled', needsStats.charts, '| with equipment rows', needsStats.eq, '| with suppliers', needsStats.sup, '| with machinery imports', needsStats.mach, '| with no value chains', needsStats.none, 'of', names.length);
 
 // 10. Explain_Score for 25 random opportunities + one that does not exist

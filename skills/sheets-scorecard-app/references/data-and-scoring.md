@@ -41,6 +41,22 @@
 - A benchmark group (the 27 EU countries) is fetched in the same calls and stored to the right of the main
   table, so its median never mixes into the main group's median.
 
+## 2b. IMF World Economic Outlook (DataMapper API)
+
+- `https://www.imf.org/external/datamapper/api/v1/{CODE}/{ISO3}/{ISO3}/…` (free, no key). Answer:
+  `{"values": {"CODE": {"ISO3": {"2023": 38.8, "2027": 40.1, …}}}}` with history and forecasts.
+- Best source for African government finances: GGXWDG_NGDP (debt % GDP), GGXCNL_NGDP (budget balance),
+  GGR_NGDP (revenue), GGX_NGDP (spending), and forecasts NGDP_RPCH (real growth), PCPIPCH (inflation).
+- Use the latest year up to the analysis year for actual figures, and next calendar year for forecasts.
+- Download many indicators at once with `UrlFetchApp.fetchAll` (parallel requests): about 40 World Bank and
+  IMF calls finish in seconds instead of minutes. See `fetchEconomy_` in the example.
+- Store long-format rows (ISO3, country, group AFR/EU, indicator key, value, year, source) and look values up
+  with FILTER, medians with MEDIAN(FILTER(...)), ranks with COUNTIFS(...,">"&value)+1. Explain each row with a
+  "Reading" column (better / weaker / above / below the median by the indicator's direction, the reason when
+  missing, an "old figure" flag) and a "What it means" column.
+- Not available free and comparably for Africa: core inflation, PPI, HICP (EU only), PCE (US only), PMI and
+  confidence surveys, wages, job vacancies, mortgage and central-bank rates; HDI comes from UNDP as a yearly file.
+
 ## 3. Sample data
 
 Seeded random generators (`mulberry32_`) with a realistic shape: bigger economies trade more, neighbours

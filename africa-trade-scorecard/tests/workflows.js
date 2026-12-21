@@ -43,6 +43,11 @@ const step = (name, fn) => { const t = Date.now(); fn(); console.log('OK', name,
 
 // Fake UN Comtrade + World Bank: chunked background fetch, a failing country, stop, and a World Bank error.
 const fakeApi = (c, opts) => { c.UrlFetchApp = { fetch: url => {
+  if (url.includes('imf.org')) {
+    const parts = url.split('/api/v1/')[1].split('/'), code = parts[0], isos = parts.slice(1);
+    const v = {}; isos.forEach((iso, i) => { v[iso] = { '2022': i, '2023': 40 + i, '2027': 3 + i / 10 }; });
+    return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ values: { [code]: v } }) };
+  }
   if (url.includes('worldbank')) {
     if (opts.wbError) return { getResponseCode: () => 200, getContentText: () => JSON.stringify([{ message: [{ id: '120', value: 'Invalid value' }] }]) };
     const isos = decodeURIComponent(url.split('/country/')[1].split('/')[0]).split(';');
@@ -70,6 +75,7 @@ const drain = (m, c) => { let runs = 1, guard = 0;
   assert(/^UN Comtrade \(fetched/.test(st) && /AGO \(error/.test(st), 'finished with Angola recorded as error: ' + st);
   assert(c.PropertiesService.getDocumentProperties().getProperty(c.APP.fetchProp) === null, 'cursor cleared');
   assert(c.euBenchmarkCount_() === 27 && /World Bank/.test(c.getParam_('P_WB_STATUS')), 'World Bank incl. EU loaded');
+  assert(c.econCount_() > 2000 && /World Bank WDI \+ IMF WEO/.test(c.getParam_('P_ECON_STATUS')), 'economic indicators loaded with the Comtrade refresh: ' + c.getParam_('P_ECON_STATUS'));
   console.log('   chunks:', runs); }
 { const m = fresh(), c = m.ctx; c.quickStart(); fakeApi(c, { fail: () => true });
   step('Comtrade fetch stops after 3 failures in a row', () => c.fetchComtradeData());
@@ -83,6 +89,8 @@ const drain = (m, c) => { let runs = 1, guard = 0;
   step('autoRefresh with UN Comtrade source', () => { c.autoRefresh(); drain(m, c); });
   assert(/^UN Comtrade \(fetched/.test(c.getParam_('P_STATUS')), 'auto-refresh completed'); }
 { const m = fresh(), c = m.ctx; c.quickStart(); fakeApi(c, {});
+  step('fetchEconomyData (2e)', () => c.fetchEconomyData());
+  assert(c.econCount_() > 2000 && !/Not available/.test(c.getParam_('P_ECON_STATUS')), '2e loads World Bank + IMF: ' + c.getParam_('P_ECON_STATUS'));
   step('fetchWorldBankData (2d)', () => c.fetchWorldBankData());
   assert(c.euBenchmarkCount_() === 27 && /World Bank WDI/.test(c.getParam_('P_WB_STATUS')), '2d loads Africa and EU');
   const before = c.getParam_('P_WB_STATUS'); fakeApi(c, { wbError: true });
@@ -140,7 +148,7 @@ const checkCharts = (m, c, credit) => {
 { const m = fresh(), c = m.ctx; c.quickStart();
   const { charts, problems } = checkCharts(m, c, 'Murdock Emisembe');
   console.log('   charts checked against the standards:', charts.length, 'problems:', problems.length);
-  assert(charts.length === 31 && !problems.length, problems.join('\n'));
+  assert(charts.length === 37 && !problems.length, problems.join('\n'));
   // Picking a country redraws the live charts with its name; changing the credit updates every subtitle.
   const ss = c.SpreadsheetApp.getActive(), needs = m.sheets.find(x => x.name === 'Country_Needs'), T = c.top_('needs');
   needs.set(T, 2, 'Kenya'); needs.set(T + 1, 2, 'KEN');
@@ -150,6 +158,10 @@ const checkCharts = (m, c, credit) => {
   cv.set(TC, 2, 'Senegal');
   step('onEdit: country picked on Country_View', () => c.onEdit({ range: cv.getRange(TC, 2), source: ss }));
   assert(cv.getCharts().length === 6 && cv.getCharts().every(ch => /Senegal/.test(ch.opts.title)), 'Country_View titles name Senegal');
+  const ev = m.sheets.find(x => x.name === 'Economy_View'), TE = c.top_('econView');
+  ev.set(TE, 2, 'Kenya');
+  step('onEdit: country picked on Economy_View', () => c.onEdit({ range: ev.getRange(TE, 2), source: ss }));
+  assert(ev.getCharts().length === 6 && ev.getCharts().every(ch => /Kenya/.test(ch.opts.title)), 'Economy_View titles name Kenya');
   const vlc = m.sheets.find(x => x.name === 'Value_Lost_Charts'), VC = c.vlcLayout_().country;
   vlc.set(VC + 1, 2, 'Ghana');
   step('onEdit: country picked on Value_Lost_Charts', () => c.onEdit({ range: vlc.getRange(VC + 1, 2), source: ss }));
@@ -166,7 +178,7 @@ const checkCharts = (m, c, credit) => {
   step('menu: change the chart credit name', () => c.changeChartCredit());
   assert(c.getParam_('P_CREDIT') === 'EFIC Consultancy', 'credit set from the menu');
   const after = checkCharts(m, c, 'EFIC Consultancy');
-  assert(after.charts.length === 31 && !after.problems.length, after.problems.join('\n')); }
+  assert(after.charts.length === 37 && !after.problems.length, after.problems.join('\n')); }
 
 // Staged Update: data stays in place and identical, edits and settings are kept, layout shifts are handled.
 const vmK = (c, n) => require('vm').runInContext(n, c);

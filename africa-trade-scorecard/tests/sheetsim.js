@@ -273,6 +273,7 @@ class Sim {
       case 'IFERROR': { const v = E(0), alt = A.length > 1 ? E(1) : null; if (isErr(v)) return alt; if (isArr(v)) return v.map(r => r.map(x => (isErr(x) ? unwrap(alt) : x))); return v; }
       case 'ISNUMBER': return mapArr(E(0), v => typeof v === 'number');
       case 'AND': { const v = A.map((_, i) => E(i)); const e = v.map(firstErr).find(Boolean); if (e) return e; return v.every(x => flat(x).every(y => truthy(y) || (typeof y === 'number' && y !== 0))); }
+      case 'NOT': { const v = E(0); if (isErr(v)) return v; return isArr(v) ? v.map(r => r.map(x => (isErr(x) ? x : !truthy(x)))) : !truthy(v); }
       case 'OR': { const v = A.map((_, i) => E(i)); const e = v.map(firstErr).find(Boolean); if (e) return e; return v.some(x => flat(x).some(truthy)); }
       case 'SUM': { const x = nums(A.map((_, i) => E(i))); return isErr(x) ? x : x.reduce((a, b) => a + b, 0); }
       case 'MAX': { const x = nums(A.map((_, i) => E(i))); return isErr(x) ? x : x.length ? Math.max(...x) : 0; }

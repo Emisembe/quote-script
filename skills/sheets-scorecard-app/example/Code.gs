@@ -23,7 +23,7 @@
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '3.10.0',
+  version: '3.11.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -53,6 +53,8 @@ const APP = {
     suppliers: 'Suppliers',
     enablers: 'Enablers',
     rawHs4: 'Raw_HS4',
+    econView: 'Economy_View',
+    economy: 'Economy',
   },
   color: {
     header: '#1f4e3d',
@@ -100,6 +102,7 @@ const PARAMS = [
   ['P_CREDIT', 'Chart credit (name after "Chart by")', 'Murdock Emisembe', 'Shown at the end of every chart subtitle: "Source: … | Chart by <this name>". Change it and all charts update. Keep it under about 30 characters so subtitles stay on one line; leave empty for no credit.', true],
   ['P_API_KEY', 'UN Comtrade API key', '', 'Free key: comtradedeveloper.un.org → subscribe to "comtrade - v1". API = Application Programming Interface.', true],
   ['P_STATUS', 'Data status', 'No data loaded', 'Set automatically. Shown on the Dashboard.', false],
+  ['P_ECON_STATUS', 'Economic indicator data status', 'No economic data loaded', 'Set automatically: World Bank + IMF, or SAMPLE. Menu 2e loads real data.', false],
   ['P_WB_STATUS', 'Enabler data status', 'No enabler data loaded', 'Set automatically: World Bank indicators or SAMPLE.', false],
   ['P_SOURCE', 'Data source', 'NONE', 'Set automatically: SAMPLE, COMTRADE or OWN. Refresh uses it.', false],
   ['P_LAST_REFRESH', 'Last computed', '—', 'Set automatically when step 3 (Compute) finishes.', false],
@@ -175,7 +178,7 @@ const FMT = {
  * Builds a chart that follows the chart standards above. spec:
  *   kind 'bar' | 'column' | 'pie' | 'scatter'; ranges; series (number of data series);
  *   title (exact entity, metric, unit, period); src (short source for the subtitle); colors;
- *   max (largest value shown: the value axis gets 25% headroom above it so labels never clip); axisMax (fixed axis end);
+ *   min (most negative value shown, if any); max (largest value shown: the value axis gets 25% headroom above it so labels never clip); axisMax (fixed axis end);
  *   liveLegend (keep the legend for one series); hAxis/vAxis (scatter); width; height; row; col.
  */
 function chart_(sh, spec) {
@@ -199,6 +202,8 @@ function chart_(sh, spec) {
       minorGridlines: { count: 0 }, baselineColor: '#9AA5B1', textStyle: { color: '#8A97A6', fontSize: 9 } };
     if (spec.axisMax) value.viewWindow.max = spec.axisMax;
     else if (max > 0 && isFinite(max)) value.viewWindow.max = niceMax_(max * 1.25);
+    // Negative values (a deficit, a recession): the axis goes below zero with the same headroom.
+    if (Number(spec.min) < 0 && isFinite(spec.min)) value.viewWindow.min = -niceMax_(-spec.min * 1.25);
     const cat = { textStyle: text, gridlines: { count: 0 } };
     opts[spec.kind === 'bar' ? 'hAxis' : 'vAxis'] = value;
     opts[spec.kind === 'bar' ? 'vAxis' : 'hAxis'] = cat;
@@ -757,6 +762,25 @@ const TAB_HELP = {
     say: ['"These are well-known suppliers to start a conversation with. A buyer should always compare several quotes and check references."'],
     watch: ['NOT an endorsement and not complete. Companies merge and rename: verify before contacting. Add your own suppliers in new rows.'],
   },
+  econView: {
+    title: 'Economy_View — the economy of one country, compared with Africa and Europe',
+    what: ['About 40 economic indicators for ONE country (pick it in the yellow cell), in 8 groups: growth, jobs, prices, money and interest,',
+      'government finances, trade and investment, business and consumer activity, living standards. Six charts on top, the full table below.'],
+    read: ['Each row: the latest value up to the analysis year (Year column), the African and EU medians, the rank in Africa (1 = highest value),',
+      'how many African countries have data, a plain "Reading" (better / weaker / above / below the African median) and what the indicator means.',
+      'Blank value = no data; the Reading column says why. "Old figure" = more than 5 years older than the analysis year.'],
+    say: ['"Before investing or trading, look at the whole economy: is it growing, are prices stable, can the government pay its debts,',
+      'and are people\'s lives improving? Here is this country compared with the rest of Africa and with Europe."'],
+    watch: ['Medians and ranks only use the countries with data. Unemployment looks low where many people work informally.',
+      'Forecasts are the IMF\'s and change twice a year. With SAMPLE data every number is synthetic.'],
+  },
+  economy: {
+    title: 'Economy — economic indicators from the World Bank and the IMF',
+    what: ['One row per country and indicator: the latest value up to the analysis year, its year and source, for the 54 African and 27 EU countries.'],
+    read: ['Group AFR = Africa, EU = European Union (benchmark). Indicator = the short key used on Economy_View; Source = World Bank, IMF, Calculated or UNDP.'],
+    say: ['"These are the official figures behind the Economy_View tab, straight from the World Bank and the IMF."'],
+    watch: ['Menu 2e replaces the World Bank and IMF rows. Rows you add with Source = UNDP (Human Development Index) are kept.'],
+  },
   enablers: {
     title: 'Enablers — World Bank indicators of readiness for value addition',
     what: ['Seven indicators per country from the World Bank WDI (World Development Indicators): power, industry, logistics, skills, finance, internet.'],
@@ -809,6 +833,16 @@ const ABBREVIATIONS = [
   ['FAQ', 'Frequently Asked Questions'],
   ['FTA', 'Free Trade Area'],
   ['GDP', 'Gross Domestic Product — the value of everything a country produces in a year'],
+  ['GNI', 'Gross National Income — income earned by a country\'s residents and businesses, at home and abroad'],
+  ['CPI', 'Consumer Price Index — the prices households pay; its yearly change is inflation'],
+  ['FDI', 'Foreign Direct Investment — investment by foreign companies in local businesses and assets'],
+  ['IMF', 'International Monetary Fund — publishes the World Economic Outlook (WEO) figures and forecasts'],
+  ['WEO', 'World Economic Outlook — the IMF\'s twice-yearly report and database with forecasts'],
+  ['PPP', 'Purchasing Power Parity — adjusts for price differences between countries'],
+  ['HDI', 'Human Development Index — UNDP score combining life expectancy, education and income (0 to 1)'],
+  ['UNDP', 'United Nations Development Programme'],
+  ['ILO', 'International Labour Organization'],
+  ['PMI', 'Purchasing Managers\' Index — a business survey; not available free for most African countries'],
   ['HACCP', 'Hazard Analysis and Critical Control Points — a food-safety management standard'],
   ['HS', 'Harmonized Commodity Description and Coding System — the world standard product classification'],
   ['HS2', 'Harmonized System at 2-digit (chapter) level — 96 product groups'],
@@ -846,7 +880,7 @@ const ABBREVIATIONS = [
 ];
 
 // Tabs whose first content row is a table header (frozen under the blue box).
-const DATA_TABS = ['score', 'raw', 'countries', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4', 'equipment', 'suppliers'];
+const DATA_TABS = ['score', 'raw', 'countries', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4', 'equipment', 'suppliers', 'economy'];
 
 function bannerLines_(key) {
   const h = TAB_HELP[key];
@@ -880,6 +914,7 @@ const L = (() => {
     vaHead: top_('vaScore'), vaFirst: top_('vaScore') + 1,
     chainsHead: top_('chains'), chainsFirst: top_('chains') + 1,
     enHead: top_('enablers'), enFirst: top_('enablers') + 1,
+    ecHead: top_('economy'), ecFirst: top_('economy') + 1,
     hs4Head: top_('rawHs4'), hs4First: top_('rawHs4') + 1,
     eqHead: top_('equipment'), eqFirst: top_('equipment') + 1,
     supHead: top_('suppliers'), supFirst: top_('suppliers') + 1,
@@ -1038,6 +1073,7 @@ function onOpen() {
     .addItem('2b. Fetch REAL data from UN Comtrade', 'fetchComtradeData')
     .addItem('2c. Clear Raw_Trade to paste your own data', 'clearRawTrade')
     .addItem('2d. Fetch World Bank enabler indicators (free)', 'fetchWorldBankData')
+    .addItem('2e. Fetch economic indicators (World Bank + IMF, free)', 'fetchEconomyData')
     .addItem('3. Compute scorecard, dashboard & charts', 'computeScorecard')
     .addSeparator()
     .addItem('Monthly auto-refresh ON / OFF', 'toggleAutoRefresh')
@@ -1064,6 +1100,7 @@ function onEdit(e) {
     const sh = e.range.getSheet(), name = sh.getName(), r = e.range.getRow(), c = e.range.getColumn();
     if (name === APP.sheets.needs && r === top_('needs') && c === 2) insertNeedsCharts_(sh);
     else if (name === APP.sheets.country && r === top_('country') && c === 2) insertCountryViewCharts_(sh);
+    else if (name === APP.sheets.econView && r === top_('econView') && c === 2) insertEconCharts_(sh);
     else if (name === APP.sheets.vaCharts && r === vlcLayout_().country + 1 && c === 2) insertVlcLiveCharts_(sh);
     else if (name === APP.sheets.market && r === top_('market') + 4 && c === 2) insertMarketLiveChart_(sh);
     else if (name === APP.sheets.settings) {
@@ -1080,6 +1117,7 @@ function redrawCharts() {
   requireBuilt_();
   insertNeedsCharts_();
   insertCountryViewCharts_();
+  insertEconCharts_();
   if (hs4Count_() > 0) { insertVlcLiveCharts_(); insertMarketLiveChart_(); }
   refreshChartCredits_();
   notify_('Charts redrawn. For the Africa-wide charts with new data, run 3. Compute.');
@@ -1244,6 +1282,7 @@ function buildSteps_(mode) {
   steps.push(['Value_Addition and Value_Lost_Charts', ss => { buildValueAddition_(ss); buildValueLostCharts_(ss); }]);
   steps.push(['Market_Opportunity and Country_Needs', ss => { buildMarketOpportunity_(ss); buildCountryNeeds_(ss); }]);
   steps.push(['Top_Gaps, Country_View and Dashboard', ss => { buildTopGaps_(ss); buildCountryView_(ss); buildDashboard_(ss); }]);
+  steps.push(['Economy and Economy_View', ss => { buildEconomy_(ss, keep); buildEconView_(ss); }]);
   steps.push(['Charts and Explain_Score', ss => { buildCharts_(ss); buildExplainScore_(ss); }]);
   steps.push(['Explanation tabs', ss => { buildGuide_(ss); buildAbout_(ss); buildMethodology_(ss); buildGlossary_(ss); }]);
   steps.push(['Data_Sources, Refresh_&_Updates, FAQ and Health_Check', ss => {
@@ -1378,9 +1417,9 @@ const BACKUP_SHEET = '_Update_Backup';
 /** Creates the tabs that are missing and puts all tabs in order. */
 function arrangeTabs_(ss) {
   const s = APP.sheets;
-  const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.explain, s.score, s.settings,
+  const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.econView, s.explain, s.score, s.settings,
     s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore, s.method, s.glossary, s.sources, s.updates, s.faq,
-    s.countries, s.products, s.chains, s.equipment, s.suppliers, s.enablers, s.raw, s.rawHs4];
+    s.countries, s.products, s.chains, s.equipment, s.suppliers, s.enablers, s.economy, s.raw, s.rawHs4];
   order.forEach((name, i) => {
     let sh = ss.getSheetByName(name);
     if (!sh) sh = ss.insertSheet(name, i);
@@ -2100,9 +2139,9 @@ function colourTabs_(ss) {
   const s = APP.sheets;
   const groups = [
     ['#4a86e8', [s.guide, s.about, s.method, s.glossary, s.sources, s.updates, s.faq]],
-    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.explain, s.score, s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore]],
+    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.econView, s.explain, s.score, s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore]],
     ['#e8a33d', [s.settings, s.countries, s.products, s.chains, s.equipment, s.suppliers]],
-    ['#999999', [s.raw, s.enablers, s.rawHs4]],
+    ['#999999', [s.raw, s.enablers, s.economy, s.rawHs4]],
   ];
   groups.forEach(([colour, names]) => names.forEach(n => {
     const sh = ss.getSheetByName(n);
@@ -2202,6 +2241,7 @@ function buildGuide_(ss) {
       [s.charts, 'Results', 'Diagrams of how the index works, live weights, the gap illustrated, and six charts.'],
       [s.top, 'Results', 'Ranked list of the best trade opportunities. Filter by exporter, importer and sector.'],
       [s.country, 'Results', 'Pick one country: top exports and imports, African buyers and suppliers, best opportunities.'],
+      [s.econView, 'Results', 'Pick one country: about 40 economic indicators (growth, jobs, prices, money, government, trade, activity, living standards) vs the African and EU medians, with 6 charts.'],
       [s.explain, 'Results', 'Pick one opportunity and see exactly how its score was built, criterion by criterion.'],
       [s.score, 'Results', 'The full composite index: raw inputs, 7 sub-scores (0–1) and the composite score (0–100).'],
       [s.vaSummary, 'Results', 'Value addition per country: raw vs processed exports, processing share, value lost, charts.'],
@@ -2221,6 +2261,7 @@ function buildGuide_(ss) {
       [s.equipment, 'Your inputs', 'What to buy to add value: equipment per processing step, machinery code, scale and power need.'],
       [s.suppliers, 'Your inputs', 'Where to source it: machine makers, plant builders, licensors, finance, certification, trade fairs.'],
       [s.enablers, 'Data', 'World Bank indicators of readiness: electricity, industry, logistics, skills, finance, internet.'],
+      [s.economy, 'Data', 'Economic indicators from the World Bank and the IMF for 54 African and 27 EU countries (menu 2e).'],
       [s.raw, 'Data', 'The 2-digit trade figures the trade-gap analysis is calculated from.'],
       [s.rawHs4, 'Data', 'The 4-digit trade figures the value-addition analysis is calculated from.'],
     ]],
@@ -2428,6 +2469,14 @@ function buildGlossary_(ss) {
       ['Enabler', 'A condition that makes processing possible: electricity, industrial base, logistics, skills, finance, digital connectivity, standards.'],
       ['Readiness', 'Average of the enabler indicators a value chain needs, scaled 0–1 across African countries.'],
       ['African median', 'The middle value of all African countries for an indicator: half are above, half below. Below it = a GAP flag.'],
+      ['Real vs nominal GDP', 'Nominal GDP is measured at today\'s prices; real GDP removes inflation, so real growth shows whether the economy actually produced more.'],
+      ['Inflation', 'How fast prices rise over a year. 5% inflation means prices are on average about 5% higher than a year earlier, not that every product rose by 5%.'],
+      ['Budget deficit / surplus', 'Deficit: the government spends more than it collects (budget balance below 0) and borrows the difference. Surplus: it collects more than it spends.'],
+      ['Debt-to-GDP ratio', 'Government debt divided by one year of the economy\'s output. Above about 60–70% raises the risk of debt problems for developing countries.'],
+      ['Current account', 'Trade in goods and services plus income and money transfers with the rest of the world. A deficit has to be paid for by borrowing or foreign investment.'],
+      ['Foreign exchange reserves', 'Foreign currency and gold held by the central bank. Measured in months of imports: below about 3 months is a warning sign.'],
+      ['Gini index', 'Inequality from 0 (everyone has the same income) to 100 (one person has everything). Above about 40 is considered high.'],
+      ['Forecast (IMF)', 'The IMF\'s estimate for next year from its World Economic Outlook. It is revised in April and October; treat it as a guide, not a fact.'],
       ['European median', 'The middle value of the 27 European Union countries for the same indicator. A benchmark on Country_Needs showing the distance to an advanced economy; it does not change any score or GAP flag.'],
       ['Market value (what buyers pay)', 'The value of imports of a product: what buyers already pay each year. It shows market size, not profit.'],
       ['Import substitution', 'Producing at home (or in Africa) what is now imported from outside — the clearest market for a new processor.'],
@@ -2471,7 +2520,15 @@ function buildDataSources_(ss) {
     ['p', '(Example rows only — illustrative values.) Needed: world rows (WLD) for both X (exports) and M (imports), for the analysis year AND the year before;'],
     ['p', 'plus bilateral rows between African countries for the analysis year. Values in US dollars (USD).'],
     ['p', 'Raw_HS4 uses the same six columns with 4-digit codes, world partner (WLD) only, for the analysis year — codes listed on the Value_Chains tab.'],
-    ['p', 'UN Comtrade (2b) fills both Raw_Trade and Raw_HS4 automatically and then downloads the World Bank enablers.'],
+    ['p', 'UN Comtrade (2b) fills both Raw_Trade and Raw_HS4 automatically and then downloads the World Bank enablers and the economic indicators.'],
+    ['gap'],
+    ['h', 'Economic indicators (Economy and Economy_View tabs)'],
+    ['p', '• World Bank WDI (World Development Indicators): growth, jobs, prices, interest rates, money, tax, trade, investment, poverty, inequality, life expectancy.'],
+    ['p', '• IMF WEO (International Monetary Fund World Economic Outlook): government debt, budget balance, revenue and spending, and next year\'s growth and inflation forecasts.'],
+    ['p', '• Both are free and need no key. Menu 2e downloads about 40 indicators for the 54 African and 27 EU countries in one go.'],
+    ['p', '• Each value is the latest one up to the analysis year on Settings; the Year column on Economy_View says which year it is.'],
+    ['p', '• Human Development Index (HDI): not downloaded automatically. Each year, take the figures from hdr.undp.org and add rows to the Economy tab:'],
+    ['p', '      ISO3 · Country · AFR (or EU) · hdi · value (0–1) · year · UNDP. Rows with Source UNDP are kept when you download again.'],
     ['gap'],
     ['h', 'Other good sources'],
     ['table', ['Source', 'What it offers'], [
@@ -2557,6 +2614,9 @@ function buildFaq_(ss) {
       ['Why does a country have no value-addition rows?', 'It exports little of the raw materials in the 25 chains, or its HS4 data is missing for that year.'],
       ['Can I add a value chain?', 'Yes: add a row on the Value_Chains tab (codes, multiplier, needs), download data again with Refresh, then run step 3.'],
       ['What does "GAP" mean on Country_Needs?', 'The country is below the African median on that enabler. It is a flag to investigate, not a verdict.'],
+      ['Where do the economic indicators come from?', 'From the World Bank (World Development Indicators) and the IMF (World Economic Outlook), both free with no key. Menu 2e downloads them; Refresh with UN Comtrade also does it at the end.'],
+      ['Why is an economic indicator blank for a country?', 'The country did not report it for the 10 years up to the analysis year, or the IMF has no estimate. The Reading column on Economy_View says which. Poverty and inequality come from household surveys that many countries run only every 5–10 years.'],
+      ['Why are confidence surveys, PMI, core inflation or wages missing?', 'There is no free source that covers African countries in a comparable way. Economy_View uses the closest available measures instead (for example business investment for confidence, household consumption growth for retail sales).'],
       ['Why compare with the European median as well?', 'The African median shows whether a country is behind its neighbours; the European Union median shows how far it is from an advanced economy. GAP flags and scores use only the African median, because almost every African country is below Europe on most indicators.'],
       ['How do I know the page changed after I picked a country?', 'Look at the green NOW SHOWING line under the yellow cell: it names what you picked and counts what was found. On Value_Lost_Charts the chart legends show the country name too.'],
       ['A country shows nothing — is it broken?', 'No: the green line says why — no data for that year, no raw exports in the 25 value chains, or the data is not loaded yet. Health_Check shows which.'],
@@ -2790,6 +2850,11 @@ function runComtradeFetch_() {
     fetchWorldBank_();
   } catch (e) {
     setParam_('P_WB_STATUS', 'World Bank download failed: ' + e.message);
+  }
+  try {
+    fetchEconomy_();
+  } catch (e) {
+    setParam_('P_ECON_STATUS', 'Economic indicator download failed: ' + e.message);
   }
   computeScorecard();
 }
@@ -3793,6 +3858,7 @@ function loadSampleValueAddition_() {
   writeHs4_(base.concat(generateSampleMarketRows_(countries, chains, readMarkets_(), year, base)), true);
   const e = generateSampleEnablers_(countries);
   writeEnablers_(e.byIso, e.years, 'SAMPLE — synthetic enabler values, NOT real World Bank data');
+  loadSampleEconomy_();
 }
 
 /** Menu: real enabler indicators from the World Bank (free, no key). */
@@ -4040,6 +4106,7 @@ function computeValueAddition_() {
   writeValueAddition_(res.summary);
   writeValueLostCharts_(res.summary);
   insertNeedsCharts_();
+  insertEconCharts_();
 }
 
 function writeVaScorecard_(rows) {
@@ -4361,6 +4428,10 @@ function insertVlcLiveCharts_(sh) {
  * Returns a message for the user, or '' when nothing was needed.
  */
 function fillMissingValueAddition_() {
+  if (econCount_() === 0 && SpreadsheetApp.getActive().getSheetByName(APP.sheets.economy)) {
+    if (/SAMPLE/.test(String(getParam_('P_WB_STATUS')))) loadSampleEconomy_();
+    else { try { fetchEconomy_(); } catch (e) { /* optional: menu 2e loads it later */ } }
+  }
   if (Object.keys(readEnablers_()).length && euBenchmarkCount_() === 0) {
     if (/SAMPLE/.test(String(getParam_('P_WB_STATUS')))) { const y = {}; writeEuBenchmark_(sampleEuEnablers_(y), y); }
     else { try { fetchWorldBank_(); } catch (e) { /* optional: menu 2d loads it later */ } }
@@ -4452,6 +4523,10 @@ function healthChecks_() {
       'The Value_Chains tab should list the value chains.', 'Value_Chains'],
     ['Trade data source', '=P_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B}))),"CHECK","OK")',
       'SAMPLE = synthetic numbers. Use 2b (UN Comtrade) for real data before sharing results.', 'Settings'],
+    ['Economic indicator rows (Economy)', `=COUNTA(${ec_('A')})`, '=IF({B}>=500,"OK","CHECK")',
+      'Run menu 2e (World Bank + IMF, free) to load the economic indicators for Economy_View.', 'Economy'],
+    ['Economic data source', '=P_ECON_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B})),ISNUMBER(SEARCH("No economic",{B}))),"CHECK","OK")',
+      'SAMPLE = synthetic numbers. Run menu 2e for real World Bank and IMF figures before sharing results.', 'Settings'],
     ['Enabler data source', '=P_WB_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B})),ISNUMBER(SEARCH("No enabler",{B}))),"CHECK","OK")',
       'Run menu 2d to load real World Bank indicators.', 'Enablers'],
     ['European benchmark (EU countries with data)', `=COUNT(${euRange_(0)})`, '=IF({B}>=20,"OK","CHECK")',
@@ -4535,7 +4610,7 @@ function runFullAudit() {
     if (found > 20) problems.push([s[k], '…', `${found - 20} more error cells`, 'See above.']);
   });
   if (rawCount_() > 0) {
-    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 4], [s.country, 6]].forEach(([name, n]) => {
+    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 4], [s.country, 6], [s.econView, 6]].forEach(([name, n]) => {
       const sh = ss.getSheetByName(name);
       if (sh && hs4Count_() === 0 && (name === s.vaSummary || name === s.vaCharts)) return;
       if (sh && sh.getCharts().length < n) {
@@ -5059,4 +5134,427 @@ function writeMarketOpportunity_(mk) {
     max: Math.max.apply(null, [0].concat(mrows.map(r => r[1]))),
     title: `Imports of the finished products by outside market, USD, ${Y}`,
     width: 720, height: 420, row: chartM, col: 12 }));
+}
+
+// ------------------------------------------------------------------
+// Economic indicators (World Bank WDI + IMF World Economic Outlook) — the Economy data tab and Economy_View
+// ------------------------------------------------------------------
+
+const ECON_CATEGORIES = [
+  ['growth', '1. Economic growth', 'How much the economy produces and whether it is expanding.'],
+  ['labour', '2. Employment and labour market', 'How many people work, look for work or cannot find it.'],
+  ['prices', '3. Inflation and prices', 'How fast prices rise. 5% inflation = prices on average about 5% higher than a year earlier (not every product).'],
+  ['money', '4. Interest rates and money', 'The cost and amount of money and credit, and the value of the currency.'],
+  ['government', '5. Government and public finance', 'What the government collects, spends and owes.'],
+  ['trade', '6. International trade and investment', 'How the country trades with and invests across the rest of the world.'],
+  ['activity', '7. Business and consumer activity', 'Spending by businesses and households: a sign of confidence in the future.'],
+  ['living', '8. Social and living standards', 'Whether economic development is improving people\'s lives.'],
+];
+
+// [key, label, full name, category, source WB|IMF|CALC|UNDP, code, format, direction, what it means, why it may be missing]
+// direction: 'higher' = higher is usually better, 'lower' = lower is usually better, 'neutral' = depends on the situation.
+const ECON = [
+  ['gdp', 'GDP (USD)', 'Gross Domestic Product, current US dollars', 'growth', 'WB', 'NY.GDP.MKTP.CD', 'usd', 'neutral',
+    'Total value of all goods and services produced in the country in a year (nominal GDP, at current prices). Shows the size of the economy, not how well off people are.', ''],
+  ['gdppc', 'GDP per person (USD)', 'GDP per capita, current US dollars', 'growth', 'WB', 'NY.GDP.PCAP.CD', 'usd', 'higher',
+    'Average economic output per person: GDP divided by the population. A rough guide to average income.', ''],
+  ['growth', 'Real GDP growth (%)', 'GDP growth, annual %, at constant prices (inflation removed)', 'growth', 'WB', 'NY.GDP.MKTP.KD.ZG', 'pct', 'higher',
+    'How much the economy grew in real terms, after removing inflation. Above about 5% a year is fast for Africa; below 0% is a recession.', ''],
+  ['growth_fc', 'Real GDP growth forecast (%)', 'Real GDP growth, IMF World Economic Outlook projection', 'growth', 'IMF', 'NGDP_RPCH', 'pct', 'higher',
+    'The IMF (International Monetary Fund) forecast of real growth for next year. A forecast, not a result: it is revised twice a year.', 'The IMF publishes no forecast for this country.'],
+  ['gni', 'GNI (USD)', 'Gross National Income, Atlas method, current US dollars', 'growth', 'WB', 'NY.GNP.ATLS.CD', 'usd', 'neutral',
+    'Income earned by the country\'s residents and businesses, at home and abroad. Lower than GDP when much profit goes to foreign owners.', ''],
+  ['gnipc', 'GNI per person (USD)', 'GNI per capita, Atlas method, current US dollars', 'growth', 'WB', 'NY.GNP.PCAP.CD', 'usd', 'higher',
+    'Average income per person. The World Bank uses it to class countries as low, lower-middle, upper-middle or high income.', ''],
+  ['industry', 'Industry (% of GDP)', 'Industry (including construction), value added, % of GDP', 'growth', 'WB', 'NV.IND.TOTL.ZS', 'pct', 'neutral',
+    'Share of the economy from manufacturing, mining, utilities and construction. Used here instead of an industrial production index, which most African countries do not publish.', ''],
+  ['industry_g', 'Industry growth (%)', 'Industry value added, annual growth %, constant prices', 'growth', 'WB', 'NV.IND.TOTL.KD.ZG', 'pct', 'higher',
+    'How fast industrial output grew in real terms. The closest comparable measure to industrial production growth.', ''],
+  ['productivity', 'Output per worker (USD, PPP)', 'GDP per person employed, constant 2021 PPP US dollars', 'growth', 'WB', 'SL.GDP.PCAP.EM.KD', 'usd', 'higher',
+    'Labour productivity: how much each worker produces in a year. PPP (purchasing power parity) adjusts for price differences between countries.', 'Modelled by the ILO (International Labour Organization); some countries are not covered.'],
+
+  ['unemp', 'Unemployment (%)', 'Unemployment, % of the labour force (ILO modelled estimate)', 'labour', 'WB', 'SL.UEM.TOTL.ZS', 'pct', 'lower',
+    'Share of people who want work and are looking but have none. In many African countries it looks low because people cannot afford to be without any work, so many work informally.', ''],
+  ['youth_unemp', 'Youth unemployment (%)', 'Unemployment, youth (ages 15–24), % of the youth labour force', 'labour', 'WB', 'SL.UEM.1524.ZS', 'pct', 'lower',
+    'Unemployment among young people. High values mean many young people are ready to be trained, for example for processing plants.', ''],
+  ['emp', 'Employment rate (%)', 'Employment to population ratio, ages 15+', 'labour', 'WB', 'SL.EMP.TOTL.SP.ZS', 'pct', 'higher',
+    'Share of the working-age population that has a job, formal or informal.', ''],
+  ['lfp', 'Labour force participation (%)', 'Labour force participation rate, % of population ages 15+', 'labour', 'WB', 'SL.TLF.CACT.ZS', 'pct', 'neutral',
+    'Share of working-age people who work or are looking for work.', ''],
+  ['labour_force', 'Labour force (people)', 'Labour force, total number of people', 'labour', 'WB', 'SL.TLF.TOTL.IN', 'num', 'neutral',
+    'How many people are available to work: the size of the workforce a new factory can draw on.', ''],
+
+  ['cpi', 'Inflation, consumer prices (%)', 'Inflation, consumer price index (CPI), annual %', 'prices', 'WB', 'FP.CPI.TOTL.ZG', 'pct', 'lower',
+    'How fast the prices households pay rose over the year. About 2–5% is stable; above 10% hurts buyers and businesses.', ''],
+  ['deflator', 'Inflation, GDP deflator (%)', 'Inflation, GDP deflator, annual %', 'prices', 'WB', 'NY.GDP.DEFL.KD.ZG', 'pct', 'lower',
+    'Price rises across everything the economy produces, not only what households buy.', ''],
+  ['cpi_fc', 'Inflation forecast (%)', 'Inflation, average consumer prices, IMF World Economic Outlook projection', 'prices', 'IMF', 'PCPIPCH', 'pct', 'lower',
+    'The IMF forecast of consumer-price inflation for next year.', 'The IMF publishes no forecast for this country.'],
+
+  ['lending', 'Bank lending rate (%)', 'Lending interest rate, %', 'money', 'WB', 'FR.INR.LEND', 'pct', 'lower',
+    'Interest banks charge on loans to businesses. A high rate makes new plants and machines expensive to finance.', 'Many central banks do not report a lending rate to the World Bank.'],
+  ['real_rate', 'Real interest rate (%)', 'Real interest rate: lending rate adjusted for inflation, %', 'money', 'WB', 'FR.INR.RINR', 'pct', 'neutral',
+    'The lending rate minus inflation: the real cost of borrowing. Negative = borrowing is cheap in real terms but savers lose.', 'Needs a reported lending rate.'],
+  ['money', 'Broad money (% of GDP)', 'Broad money (M2/M3), % of GDP', 'money', 'WB', 'FM.LBL.BMNY.GD.ZS', 'pct', 'neutral',
+    'Money held by the public in cash and bank deposits, relative to the economy. Higher usually means a deeper financial system.', ''],
+  ['money_g', 'Broad money growth (%)', 'Broad money growth, annual %', 'money', 'WB', 'FM.LBL.BMNY.ZG', 'pct', 'neutral',
+    'How fast the money supply grew. Much faster than real growth can push up inflation.', ''],
+  ['fx', 'Exchange rate (local currency per USD)', 'Official exchange rate, local currency units per US dollar, period average', 'money', 'WB', 'PA.NUS.FCRF', 'fx', 'neutral',
+    'How many units of the local currency one US dollar buys. Compare it over time for the same country, not between countries.', 'Countries in a monetary union (CFA franc, euro) report the shared currency.'],
+
+  ['debt', 'Government debt (% of GDP)', 'General government gross debt, % of GDP (IMF)', 'government', 'IMF', 'GGXWDG_NGDP', 'pct', 'lower',
+    'Everything the government owes, relative to one year of output. Above about 60–70% of GDP raises the risk of debt problems for developing countries.', 'No IMF estimate for this country.'],
+  ['balance', 'Budget balance (% of GDP)', 'General government net lending (+) / borrowing (−), % of GDP (IMF)', 'government', 'IMF', 'GGXCNL_NGDP', 'pct', 'higher',
+    'Revenue minus spending. Negative = budget deficit (the government borrows); positive = budget surplus.', 'No IMF estimate for this country.'],
+  ['revenue', 'Government revenue (% of GDP)', 'General government revenue, % of GDP (IMF)', 'government', 'IMF', 'GGR_NGDP', 'pct', 'neutral',
+    'Taxes, grants and other income of the government, relative to the economy.', 'No IMF estimate for this country.'],
+  ['spending', 'Government spending (% of GDP)', 'General government total expenditure, % of GDP (IMF)', 'government', 'IMF', 'GGX_NGDP', 'pct', 'neutral',
+    'Everything the government spends, relative to the economy.', 'No IMF estimate for this country.'],
+  ['tax', 'Tax revenue (% of GDP)', 'Tax revenue, % of GDP', 'government', 'WB', 'GC.TAX.TOTL.GD.ZS', 'pct', 'neutral',
+    'Taxes collected by the central government. Below about 15% of GDP makes it hard to fund roads, power and schools.', 'Not reported to the World Bank for recent years; see Government revenue (IMF).'],
+
+  ['exports', 'Exports (% of GDP)', 'Exports of goods and services, % of GDP', 'trade', 'WB', 'NE.EXP.GNFS.ZS', 'pct', 'neutral',
+    'Goods and services sold abroad, relative to the economy. Includes services such as tourism.', ''],
+  ['imports', 'Imports (% of GDP)', 'Imports of goods and services, % of GDP', 'trade', 'WB', 'NE.IMP.GNFS.ZS', 'pct', 'neutral',
+    'Goods and services bought from abroad, relative to the economy.', ''],
+  ['trade_bal', 'Trade balance (% of GDP)', 'Exports minus imports of goods and services, % of GDP (calculated)', 'trade', 'CALC', '', 'pct', 'neutral',
+    'Exports minus imports. Negative = trade deficit (it buys more than it sells abroad). Calculated here from the two lines above.', 'Needs both exports and imports for the same year.'],
+  ['current', 'Current account (% of GDP)', 'Current account balance, % of GDP', 'trade', 'WB', 'BN.CAB.XOKA.GD.ZS', 'pct', 'higher',
+    'Trade plus income and transfers with the rest of the world (for example money sent home by migrants). A large deficit must be financed by borrowing or investment.', ''],
+  ['fdi', 'Foreign direct investment (% of GDP)', 'Foreign direct investment, net inflows, % of GDP', 'trade', 'WB', 'BX.KLT.DINV.WD.GD.ZS', 'pct', 'higher',
+    'Investment by foreign companies in local businesses, plants and land. A sign of investor interest.', ''],
+  ['reserves', 'Foreign exchange reserves (USD)', 'Total reserves including gold, current US dollars', 'trade', 'WB', 'FI.RES.TOTL.CD', 'usd', 'higher',
+    'Foreign currency and gold held by the central bank to pay for imports and defend the currency.', 'Countries in a monetary union often report reserves only for the union.'],
+  ['reserves_m', 'Reserves (months of imports)', 'Total reserves in months of imports', 'trade', 'WB', 'FI.RES.TOTL.MO', 'num1', 'higher',
+    'How many months of imports the reserves could pay for. Below about 3 months is a warning sign.', 'Countries in a monetary union often report reserves only for the union.'],
+
+  ['investment', 'Business investment (% of GDP)', 'Gross fixed capital formation, % of GDP', 'activity', 'WB', 'NE.GDI.FTOT.ZS', 'pct', 'higher',
+    'Spending on machines, buildings and infrastructure, by businesses and government. Used here because confidence surveys are not available for most African countries.', ''],
+  ['consumption', 'Household consumption (% of GDP)', 'Households and NPISHs final consumption expenditure, % of GDP', 'activity', 'WB', 'NE.CON.PRVT.ZS', 'pct', 'neutral',
+    'Spending by households on goods and services: the home market for consumer products.', ''],
+  ['consumption_g', 'Household consumption growth (%)', 'Household final consumption expenditure, annual growth %, constant prices', 'activity', 'WB', 'NE.CON.PRVT.KD.ZG', 'pct', 'higher',
+    'How fast household spending grew in real terms. Used instead of retail sales, which most African countries do not publish.', ''],
+
+  ['poverty', 'Poverty rate (%)', 'Poverty headcount ratio at the international poverty line, % of population', 'living', 'WB', 'SI.POV.DDAY', 'pct', 'lower',
+    'Share of people living below the World Bank\'s international extreme poverty line.', 'Based on household surveys, which many countries run only every 5–10 years; none in the last 10 years.'],
+  ['gini', 'Gini index (inequality, 0–100)', 'Gini index of income or consumption inequality', 'living', 'WB', 'SI.POV.GINI', 'index', 'lower',
+    'Inequality from 0 (everyone has the same) to 100 (one person has everything). Above about 40 is high.', 'Based on household surveys; none in the last 10 years.'],
+  ['top10', 'Income share of the richest 10% (%)', 'Income share held by the highest 10%', 'living', 'WB', 'SI.DST.10TH.10', 'pct', 'lower',
+    'Share of all income received by the richest tenth of people. Used instead of wealth distribution, for which there is no comparable data.', 'Based on household surveys; none in the last 10 years.'],
+  ['life', 'Life expectancy (years)', 'Life expectancy at birth, total, years', 'living', 'WB', 'SP.DYN.LE00.IN', 'num1', 'higher',
+    'How many years a newborn can expect to live at today\'s death rates.', ''],
+  ['hdi', 'Human Development Index (0–1)', 'Human Development Index, UNDP (United Nations Development Programme)', 'living', 'UNDP', '', 'hdi', 'higher',
+    'Combines life expectancy, education and income into one score from 0 to 1. Above 0.8 is very high, below 0.55 low.', 'Not downloaded automatically: paste the yearly UNDP figures into the Economy tab (see Data_Sources).'],
+];
+
+const ECON_FMT = { usd: FMT.usd, pct: '0.0', num: '#,##0', num1: '0.0', fx: '#,##0.00', index: '0.0', hdi: '0.000' };
+const ECON_CHART_ROWS = 72;
+
+function ec_(col) { return `Economy!$${col}$${L.ecFirst}:$${col}`; }
+
+/** Rows of the Economy_View table: { key → row } plus the first and last table rows. */
+function econLayout_() {
+  const T = top_('econView'), E = T + 3 + ECON_CHART_ROWS, H = E + 2;
+  const rows = {};
+  let r = H + 1;
+  ECON_CATEGORIES.forEach(([cat]) => {
+    r++; // category heading row
+    ECON.filter(x => x[3] === cat).forEach(x => { rows[x[0]] = r++; });
+  });
+  return { T, E, H, rows, last: r - 1, K: T + 3 };
+}
+
+function buildEconomy_(ss, keep) {
+  const sh = keep ? dataSheet_(ss, APP.sheets.economy, 'ISO3', L.ecHead) : resetSheet_(ss, APP.sheets.economy);
+  trimColumns_(sh, 12);
+  writeBanner_(sh, 'economy');
+  header_(sh.getRange(L.ecHead, 1, 1, 7), ['ISO3', 'Country', 'Group (AFR = Africa, EU = European Union)', 'Indicator', 'Value', 'Year', 'Source']);
+  sh.getRange(L.ecHead, 1, 1, 7).setWrap(true);
+  sh.setRowHeight(L.ecHead, 36);
+  sh.setFrozenRows(L.ecHead);
+  sh.setColumnWidth(2, 190); sh.setColumnWidth(3, 170); sh.setColumnWidth(4, 140); sh.setColumnWidth(5, 140);
+}
+
+function econCount_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.economy);
+  return sh ? Math.max(sh.getLastRow() - L.ecFirst + 1, 0) : 0;
+}
+
+/** Writes the Economy data rows [ISO3, country, group, key, value, year, source]; keeps rows pasted from UNDP. */
+function writeEconomy_(rows, status) {
+  const sh = sheet_(APP.sheets.economy);
+  let kept = [];
+  if (econCount_() > 0) {
+    kept = sh.getRange(L.ecFirst, 1, econCount_(), 7).getValues().filter(r => String(r[6]).trim().toUpperCase() === 'UNDP');
+  }
+  const all = rows.filter(r => !(String(r[3]) === 'hdi' && kept.some(k => k[0] === r[0]))).concat(kept);
+  clearSheetBody_(sh, L.ecFirst);
+  if (all.length) {
+    ensureRows_(sh, L.ecFirst + all.length);
+    sh.getRange(L.ecFirst, 1, all.length, 7).setValues(all);
+  }
+  setParam_('P_ECON_STATUS', status);
+}
+
+/** Adds the calculated trade balance (exports − imports, same year) for every country that has both. */
+function addTradeBalance_(rows) {
+  const by = {};
+  rows.forEach(r => { if (r[3] === 'exports' || r[3] === 'imports') (by[r[0]] = by[r[0]] || {})[r[3]] = r; });
+  Object.keys(by).forEach(iso => {
+    const x = by[iso].exports, m = by[iso].imports;
+    if (x && m && x[5] === m[5]) rows.push([iso, x[1], x[2], 'trade_bal', Math.round((x[4] - m[4]) * 10) / 10, x[5], 'Calculated']);
+  });
+  return rows;
+}
+
+/** Synthetic economic indicators with a realistic shape (NOT real statistics). */
+function generateSampleEconomy_(countries) {
+  const rng = mulberry32_(20261005), year = Number(getParam_('P_YEAR')), fcYear = new Date().getFullYear() + 1;
+  const ranges = {
+    gdp: [[2e9, 4e11], [1.5e10, 4e12]], gdppc: [[300, 9000], [10000, 110000]], growth: [[-2, 8], [-1, 4]], growth_fc: [[1, 7], [0.5, 3]],
+    gni: [[2e9, 3.8e11], [1.5e10, 4e12]], gnipc: [[250, 8500], [9000, 90000]], industry: [[10, 50], [18, 35]], industry_g: [[-3, 9], [-2, 4]],
+    productivity: [[2000, 45000], [50000, 160000]], unemp: [[2, 30], [3, 12]], youth_unemp: [[5, 55], [8, 30]], emp: [[35, 80], [45, 62]],
+    lfp: [[45, 85], [52, 66]], labour_force: [[3e5, 7e7], [2e5, 4.5e7]], cpi: [[1, 30], [2, 12]], deflator: [[1, 28], [2, 10]],
+    cpi_fc: [[2, 20], [1.5, 4]], lending: [[6, 30], [2, 8]], real_rate: [[-5, 15], [-6, 4]], money: [[15, 80], [60, 200]],
+    money_g: [[3, 35], [0, 10]], fx: [[1, 2000], [0.9, 25]], debt: [[25, 120], [20, 160]], balance: [[-9, 2], [-6, 3]],
+    revenue: [[9, 35], [33, 55]], spending: [[12, 40], [35, 58]], tax: [[6, 25], [15, 30]], exports: [[8, 60], [30, 150]],
+    imports: [[15, 65], [30, 140]], current: [[-12, 8], [-4, 9]], fdi: [[-1, 8], [-2, 6]], reserves: [[2e8, 6e10], [5e9, 3e11]],
+    reserves_m: [[1, 10], [1, 8]], investment: [[12, 38], [17, 27]], consumption: [[50, 90], [45, 60]], consumption_g: [[-2, 7], [-1, 4]],
+    poverty: [[2, 70], [0, 1.5]], gini: [[30, 60], [24, 38]], top10: [[25, 50], [20, 30]], life: [[53, 77], [74, 84]], hdi: [[0.39, 0.8], [0.76, 0.96]],
+  };
+  const rows = [];
+  const push = (iso, name, group, tilt) => ECON.forEach(x => {
+    const rg = ranges[x[0]];
+    if (!rg || x[4] === 'CALC') return;
+    const [lo, hi] = rg[group === 'AFR' ? 0 : 1];
+    if (rng() < 0.06) return; // a few gaps, like real data
+    const v = lo + (hi - lo) * (0.6 * rng() + 0.4 * tilt);
+    const y = /growth_fc|cpi_fc/.test(x[0]) ? fcYear : /poverty|gini|top10/.test(x[0]) ? year - Math.floor(rng() * 8) : year;
+    rows.push([iso, name, group, x[0], Math.abs(v) >= 1000 ? Math.round(v) : Math.round(v * 1000) / 1000, y, 'SAMPLE']);
+  });
+  countries.forEach(c => push(c.iso, c.name, 'AFR', Math.min(Math.log10(1 + (SAMPLE_SIZE[c.iso] || 1)) / 2, 1)));
+  EU27.forEach(([iso, name]) => push(iso, name, 'EU', rng()));
+  return addTradeBalance_(rows);
+}
+
+function loadSampleEconomy_() {
+  writeEconomy_(generateSampleEconomy_(readCountries_()), 'SAMPLE — synthetic economic indicators, NOT real World Bank or IMF data');
+}
+
+/** Several GET requests at once (UrlFetchApp.fetchAll), each returned as { code, json }. */
+function fetchAllJson_(urls) {
+  const reqs = urls.map(url => ({ url, muteHttpExceptions: true }));
+  const res = UrlFetchApp.fetchAll ? UrlFetchApp.fetchAll(reqs) : reqs.map(r => UrlFetchApp.fetch(r.url, { muteHttpExceptions: true }));
+  return res.map(r => {
+    let json = null;
+    try { json = JSON.parse(r.getContentText()); } catch (e) { /* not JSON */ }
+    return { code: r.getResponseCode(), json };
+  });
+}
+
+/** Menu 2e: economic indicators from the World Bank and the IMF (both free, no key). */
+function fetchEconomyData() {
+  requireBuilt_();
+  try {
+    fetchEconomy_();
+  } catch (e) {
+    alert_('Could not load the economic indicators: ' + e.message);
+    return;
+  }
+  insertEconCharts_();
+  notify_('Economic indicators loaded. See the Economy_View tab.');
+}
+
+function fetchEconomy_() {
+  const countries = readCountries_(), year = Number(getParam_('P_YEAR')), fcYear = new Date().getFullYear() + 1;
+  const all = countries.map(c => [c.iso, c.name, 'AFR']).concat(EU27.map(([iso, name]) => [iso, name, 'EU']));
+  const info = {};
+  all.forEach(x => { info[x[0]] = x; });
+  const isos = all.map(x => x[0]);
+  const wb = ECON.filter(x => x[4] === 'WB'), imf = ECON.filter(x => x[4] === 'IMF');
+  const urls = wb.map(x => `https://api.worldbank.org/v2/country/${isos.join(';')}/indicator/${x[5]}?format=json&date=${year - 9}:${year}&per_page=5000`)
+    .concat(imf.map(x => `https://www.imf.org/external/datamapper/api/v1/${x[5]}/${isos.join('/')}`));
+  const res = fetchAllJson_(urls);
+  const rows = [], missing = [];
+  wb.forEach((x, i) => {
+    const r = res[i], data = r.code === 200 && Array.isArray(r.json) && Array.isArray(r.json[1]) ? r.json[1] : null;
+    if (!data) { missing.push(x[1]); return; }
+    const best = {};
+    data.forEach(d => {
+      const iso = d.countryiso3code, y = Number(d.date);
+      if (!info[iso] || d.value === null || d.value === undefined || !(y <= year)) return;
+      if (!best[iso] || y > best[iso][1]) best[iso] = [Number(d.value), y];
+    });
+    Object.keys(best).forEach(iso => rows.push([iso, info[iso][1], info[iso][2], x[0], Math.round(best[iso][0] * 1000) / 1000, best[iso][1], 'World Bank']));
+  });
+  imf.forEach((x, j) => {
+    const r = res[wb.length + j];
+    const vals = r.code === 200 && r.json && r.json.values && r.json.values[x[5]];
+    if (!vals) { missing.push(x[1]); return; }
+    const forecast = /_fc$/.test(x[0]);
+    Object.keys(vals).forEach(iso => {
+      if (!info[iso]) return;
+      const series = vals[iso];
+      let y = forecast ? fcYear : Math.max.apply(null, [0].concat(Object.keys(series).map(Number).filter(k => k <= year && series[k] !== null)));
+      if (!y || series[y] === undefined || series[y] === null) return;
+      rows.push([iso, info[iso][1], info[iso][2], x[0], Math.round(Number(series[y]) * 1000) / 1000, y, 'IMF']);
+    });
+  });
+  if (!rows.length) throw new Error('neither the World Bank nor the IMF returned data');
+  addTradeBalance_(rows);
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  writeEconomy_(rows, `World Bank WDI + IMF WEO (fetched ${stamp}; latest year up to ${year}; IMF forecasts for ${fcYear})` +
+    (missing.length ? `. Not available: ${missing.join(', ')}` : ''));
+}
+
+function buildEconView_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.econView);
+  writeBanner_(sh, 'econView');
+  const { T, E, H, rows, last, K } = econLayout_();
+  const iso = `$B$${T + 1}`, names = COUNTRIES.map(c => c[2]).sort();
+  sh.getRange(T, 1, 1, 2).setValues([['Country', 'Nigeria']]);
+  sh.getRange(T, 2).setBackground(APP.color.input).setFontWeight('bold');
+  dropdown_(sh.getRange(T, 2), names);
+  sh.getRange(T + 1, 1, 1, 2).setValues([['ISO3 code',
+    `=IFERROR(INDEX(Countries!$A$${L.ctryFirst}:$A,MATCH($B$${T},Countries!$C$${L.ctryFirst}:$C,0)),"")`]]);
+  sh.getRange(T, 1, 2, 1).setFontWeight('bold');
+  sh.getRange(T, 4).setFormula('="Economic data: "&P_ECON_STATUS').setFontStyle('italic');
+  steps_(sh, T + 1, 4, ['Step 1: choose a country (yellow). Step 2: the green NOW SHOWING line confirms it. Step 3: the 6 charts and the table below update.']);
+  sh.getRange(T, 2).setNote('Pick a country. The charts redraw with its name and every row of the table updates — the green NOW SHOWING line confirms it.');
+  const valRange = `B${H + 1}:B${last}`;
+  nowShowing_(sh.getRange(T + 2, 1), `=IF(${iso}="","Choose a country in the yellow cell.",IF(COUNTA(${ec_('A')})=0,` +
+    `"No economic data yet: run Africa Trade → 2e (World Bank + IMF, free) or 2a (sample).",` +
+    `"NOW SHOWING: "&$B$${T}&" ("&${iso}&") — "&COUNT(${valRange})&" of ${ECON.length} indicators have data. Charts and table below are for this country."))`);
+
+  // Chart area: heading and how to read the charts.
+  sh.getRange(K, 1).setValue('Charts for this country — they redraw when you pick a country (the titles name it)')
+    .setFontWeight('bold').setFontSize(12).setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  sh.getRange(K + 1, 1).setValue('Blue = this country, light grey = African median (middle of the 54 countries), dark grey = European Union median. ' +
+    'An empty bar = no data for that indicator: the table below says why. The tables from column K are the data behind the charts.')
+    .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+
+  // Table.
+  sh.getRange(E, 1).setValue('All economic indicators for this country').setFontWeight('bold').setFontSize(12).setFontColor(APP.color.title);
+  sh.getRange(E + 1, 1).setValue('Value = latest figure up to the analysis year (Year shows which). Rank 1 = the highest value in Africa. ' +
+    '"Reading" compares with the African median: better or weaker where higher or lower is clearly better, above or below where it depends.')
+    .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  header_(sh.getRange(H, 1, 1, 9), ['Indicator', 'Value', 'Year', 'African median', 'EU median', 'Rank in Africa (1 = highest)',
+    'African countries with data', 'Reading', 'What it means']);
+  sh.getRange(H, 1, 1, 9).setWrap(true);
+  sh.setRowHeight(H, 36);
+  const q = k => `"${k}"`;
+  let r = H + 1;
+  const formats = [];
+  ECON_CATEGORIES.forEach(([cat, title, note]) => {
+    sh.getRange(r, 1, 1, 9).setBackground(APP.color.band);
+    sh.getRange(r, 1).setValue(title).setFontWeight('bold').setFontColor(APP.color.title);
+    sh.getRange(r, 9).setValue(note).setFontStyle('italic').setFontColor('#555555');
+    r++;
+    ECON.filter(x => x[3] === cat).forEach(x => {
+      const row = rows[x[0]], k = q(x[0]);
+      const pick = col => `=IFERROR(INDEX(FILTER(${ec_(col)},${ec_('A')}=${iso},${ec_('D')}=${k}),1),"")`;
+      const med = g => `=IFERROR(MEDIAN(FILTER(${ec_('E')},${ec_('C')}="${g}",${ec_('D')}=${k})),"")`;
+      const why = x[9] || (x[4] === 'IMF' ? 'No IMF estimate for this country.' : 'Not reported to the World Bank for the 10 years up to the analysis year.');
+      const cmp = x[7] === 'higher' ? [`"Better than the African median"`, `"Weaker than the African median"`]
+        : x[7] === 'lower' ? [`"Weaker than the African median"`, `"Better than the African median"`]
+          : [`"Above the African median"`, `"Below the African median"`];
+      const old = /_fc$/.test(x[0]) ? `" (IMF forecast)"` : `IF(C${row}<P_YEAR-5," (old figure: "&C${row}&")","")`;
+      const reading = `=IF(NOT(ISNUMBER(B${row})),"No data: ${why.replace(/"/g, '""')}",IF(NOT(ISNUMBER(D${row})),"No African median yet",` +
+        `IF(B${row}=D${row},"At the African median",IF(B${row}>D${row},${cmp[0]},${cmp[1]})))&${old})`;
+      sh.getRange(row, 1, 1, 9).setValues([[x[1], pick('E'), pick('F'), med('AFR'), med('EU'),
+        `=IF(ISNUMBER(B${row}),COUNTIFS(${ec_('C')},"AFR",${ec_('D')},${k},${ec_('E')},">"&B${row})+1,"")`,
+        `=COUNTIFS(${ec_('C')},"AFR",${ec_('D')},${k})`, reading, x[8]]]);
+      sh.getRange(row, 1).setNote(`${x[2]}. Source: ${x[4] === 'WB' ? 'World Bank WDI, code ' + x[5] : x[4] === 'IMF' ? 'IMF World Economic Outlook, code ' + x[5] : x[4] === 'UNDP' ? 'UNDP Human Development Report' : 'calculated'}.`);
+      formats.push([row, ECON_FMT[x[6]]]);
+      r++;
+    });
+  });
+  formats.forEach(([row, f]) => { sh.getRange(row, 2).setNumberFormat(f); sh.getRange(row, 4, 1, 2).setNumberFormat(f); });
+  sh.getRange(H + 1, 3, last - H, 1).setNumberFormat('0');
+  sh.getRange(H + 1, 8, last - H, 2).setWrap(true);
+  const notes = last + 2;
+  [['Notes', true],
+    ['• Sources: World Bank WDI (World Development Indicators) and IMF WEO (International Monetary Fund World Economic Outlook), both free. Menu 2e downloads them.', false],
+    ['• Each value is the latest one up to the analysis year on Settings; poverty and inequality come from household surveys and can be several years old.', false],
+    ['• Forecasts (marked IMF forecast) are for next year and change when the IMF revises them.', false],
+    ['• Not available as comparable free data for African countries: core inflation, producer prices, PMI and confidence surveys, wages, job vacancies,', false],
+    ['  mortgage and central-bank rates. The closest available measures are used instead (see "What it means").', false],
+    ['• Medians use the countries that have data (column G). Few countries with data = treat the median with care.', false]]
+    .forEach(([text, bold], i) => sh.getRange(notes + i, 1).setValue(text).setFontWeight(bold ? 'bold' : 'normal')
+      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW));
+
+  // Chart data blocks (columns K–N): one block per chart, rows link to the table.
+  econChartSpecs_().forEach(spec => {
+    const b = spec.dataRow;
+    header_(sh.getRange(b, 11, 1, 4), ['Indicator', '', 'African median', 'EU median']);
+    sh.getRange(b, 12).setFormula(`=$B$${T}`);
+    spec.keys.forEach(([key, label], i) => {
+      const row = rows[key];
+      sh.getRange(b + 1 + i, 11, 1, 4).setValues([[label, `=IF(ISNUMBER(B${row}),B${row},"")`, `=IF(ISNUMBER(D${row}),D${row},"")`,
+        `=IF(ISNUMBER(E${row}),E${row},"")`]]);
+    });
+    sh.getRange(b + 1, 12, spec.keys.length, 3).setNumberFormat(spec.fmt);
+    sh.getRange(b - 1, 11).setValue('Data for: ' + spec.short).setFontWeight('bold').setFontColor(APP.color.title).setFontSize(9);
+  });
+  [300, 120, 60, 120, 120, 100, 90, 260, 460, 20, 200, 120, 120, 120].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  insertEconCharts_(sh);
+}
+
+/** The 6 Economy_View charts: position, data block row, indicators, unit. */
+function econChartSpecs_() {
+  const K = econLayout_().K;
+  const at = (i, side) => ({ row: K + 2 + i * 23, col: side ? 5 : 1, dataRow: K + 3 + i * 23 + (side ? 11 : 0) });
+  return [
+    Object.assign(at(0, 0), { short: 'growth and prices', fmt: '0.0',
+      keys: [['growth', 'Real GDP growth'], ['growth_fc', 'Growth forecast (IMF)'], ['industry_g', 'Industry growth'], ['cpi', 'Inflation'], ['cpi_fc', 'Inflation forecast (IMF)']],
+      title: c => `Growth and inflation, ${c} vs medians, %`,
+      caption: 'Growth: higher is better (below 0 = recession). Inflation: lower is better (about 2–5% is stable).' }),
+    Object.assign(at(0, 1), { short: 'income per person', fmt: FMT.usd,
+      keys: [['gdppc', 'GDP per person'], ['gnipc', 'GNI per person']],
+      title: c => `Income per person, ${c} vs medians, USD`,
+      caption: 'Average output and income per person. The gap to the dark grey bar = the distance to European income levels.' }),
+    Object.assign(at(1, 0), { short: 'labour market', fmt: '0.0',
+      keys: [['unemp', 'Unemployment'], ['youth_unemp', 'Youth unemployment'], ['emp', 'Employment rate'], ['lfp', 'Labour participation']],
+      title: c => `Jobs and labour market, ${c} vs medians, %`,
+      caption: 'Unemployment: lower is better, but low values can hide informal work. Employment and participation: share of people 15+.' }),
+    Object.assign(at(1, 1), { short: 'government finances', fmt: '0.0',
+      keys: [['debt', 'Government debt'], ['balance', 'Budget balance'], ['revenue', 'Revenue'], ['spending', 'Spending'], ['tax', 'Tax revenue']],
+      title: c => `Government finances, ${c} vs medians, % of GDP`,
+      caption: 'Debt above about 60–70% of GDP is a risk. Budget balance below 0 = deficit. IMF figures except tax revenue (World Bank).' }),
+    Object.assign(at(2, 0), { short: 'trade and investment', fmt: '0.0',
+      keys: [['exports', 'Exports'], ['imports', 'Imports'], ['trade_bal', 'Trade balance'], ['current', 'Current account'], ['fdi', 'Foreign investment (FDI)'], ['investment', 'Business investment']],
+      title: c => `Trade and investment, ${c} vs medians, % of GDP`,
+      caption: 'Balances below 0 = deficit. FDI = foreign direct investment; business investment = gross fixed capital formation.' }),
+    Object.assign(at(2, 1), { short: 'living standards', fmt: '0.0',
+      keys: [['poverty', 'Poverty rate (%)'], ['gini', 'Gini (0–100)'], ['top10', 'Richest 10% share (%)'], ['life', 'Life expectancy (years)']],
+      title: c => `Living standards, ${c} vs medians (%, index 0–100, years)`,
+      caption: 'Poverty, Gini and the richest 10% share: lower is better. Life expectancy: higher is better. Survey figures can be several years old.' }),
+  ];
+}
+
+/** Draws the 6 live charts of Economy_View (at build, after Compute or 2e, and when the country is changed). */
+function insertEconCharts_(sh) {
+  sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.econView);
+  if (!sh) return;
+  const { T } = econLayout_();
+  sh.getCharts().forEach(ch => sh.removeChart(ch));
+  const country = String(sh.getRange(T, 2).getValue() || 'no country chosen');
+  const Y = chartYear_();
+  const src = /SAMPLE/.test(String(getParam_('P_ECON_STATUS'))) ? 'SAMPLE data, not real' : 'World Bank, IMF';
+  econChartSpecs_().forEach(spec => {
+    const n = spec.keys.length, values = sh.getRange(spec.dataRow + 1, 12, n, 3);
+    sh.getRange(spec.row, spec.col).setValue(spec.caption).setFontStyle('italic').setFontSize(9).setFontColor('#555555')
+      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+    sh.insertChart(chart_(sh, { kind: 'bar', series: 3, colors: [PALETTE.blue, PALETTE.lightSlate, PALETTE.darkSlate],
+      ranges: [sh.getRange(spec.dataRow, 11, n + 1, 4)], max: rangeMax_([values]), min: rangeMin_([values]),
+      title: `${spec.title(country)}, latest data up to ${Y}`, src,
+      width: spec.col === 1 ? 560 : 640, height: 420, row: spec.row + 1, col: spec.col }));
+  });
+}
+
+/** Smallest number in some ranges (0 when none is negative). */
+function rangeMin_(ranges) {
+  let min = 0;
+  ranges.forEach(r => r.getValues().forEach(row => row.forEach(v => { if (typeof v === 'number' && v < min) min = v; })));
+  return min;
 }

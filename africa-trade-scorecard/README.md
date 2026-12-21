@@ -45,18 +45,20 @@ Colour code of the tabs: blue = explanation · green = results · orange = your 
 | Value_Addition | Results | Per country: raw vs processed exports, processing share, value lost by exporting raw, enabler gaps; 3 charts |
 | Value_Lost_Charts | Results | Value lost made visual: a 4-step diagram of how value is lost, a value ladder for every chain, a worked example, a live "pick a country" section with 2 charts, and 5 Africa-wide charts (raw vs processed, by sector, by region, round trip, readiness vs value lost) |
 | Market_Opportunity | Results | What buyers already pay for the finished products: at home, across Africa (bought from African suppliers vs from outside Africa) and in 10 outside markets (EU, USA, China, Japan, UK, India, UAE, Saudi Arabia, Türkiye, Brazil). Pick a country to see its **value proposition** and **estimated revenue per year** at the target shares set on Settings. 3 charts |
+| Economy_View | Results | Pick a country: about 40 economic indicators in 8 groups (growth, jobs, prices, money and interest, government finances, trade and investment, business and consumer activity, living standards), each with its year, the African and EU medians, the rank in Africa, a plain reading (better / weaker / above / below, or why it is missing) and what it means; 6 charts |
 | Country_Needs | Results | Pick a country: **4 live charts** at the top (A where it is weak compared with the African median and the European Union median, B where to start, C value lost vs revenue it could earn, D how big the equipment job is), then (1) enablers vs the African median, (2) value-addition opportunities, (3) what processing requires, (4) a summary in words, (5) **equipment to buy**, (6) **suppliers to source it from**, (7) **sources of help** (finance, technical support, certification, trade fairs), (8) **machinery it already imports** |
 | VA_Scorecard | Results | Every country × value chain with 5 sub-scores and a value-addition score (0–100) |
 | Value_Chains | Input | The 25 value chains: raw, semi-processed and processed HS4 codes, value multipliers (assumptions) and needs |
 | Equipment | Input | What to buy to add value: 77 processing steps across the 25 chains, with the equipment, machinery code (HS4), scale and power need |
 | Suppliers | Input | About 95 organisations: machine makers, plant builders, technology licensors, lower-cost makers, local fabricators, finance, certification, associations and trade fairs. A starting list, **not an endorsement**; verify before contacting |
 | Enablers | Data | 7 World Bank indicators per country (electricity, manufacturing, manufactured exports, logistics, schooling, credit, internet), plus the same indicators for the 27 European Union countries as a benchmark |
+| Economy | Data | The economic indicators behind Economy_View: World Bank WDI and IMF WEO, 54 African and 27 EU countries (menu 2e, free). HDI can be added from UNDP |
 | Raw_Trade | Data | The 2-digit trade data the trade-gap analysis uses |
 | Raw_HS4 | Data | The 4-digit trade data the value-addition analysis uses |
 
 ## Charts
 
-All 31 charts follow the same rules:
+All 37 charts follow the same rules:
 - **Titles** name the exact country or region, the metric, the unit and the year. Charts that follow a picker are redrawn the moment you pick a country, so their title names it.
 - **Subtitles** are one line: `Source: UN Comtrade | Chart by <name>`. The name is **Chart credit** on Settings: change it and every chart updates. While you use sample data, the source reads "SAMPLE data, not real". Method notes sit in the grey line above each chart.
 - **Values** are written outside the end of every bar, in dark text. The axis goes at least 20% past the largest value, so no label is cut off.
