@@ -92,6 +92,16 @@ const EV = c.econLayout_(), ECONK = K('ECON'), econ = {};
     if (typeof v !== 'number') continue; (econ[key] = econ[key] || []).push({ iso, grp, v, y: sh.get(r, 6) }); } }
 const median = a => { const x = a.slice().sort((p, q) => p - q), n = x.length; return !n ? '' : n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2; };
 const econStats = { withData: 0 };
+// Buyers data straight from the Buyers tab, and access routes computed independently.
+const NL = c.needsLayout_(), buyersRows = [], marketRowsT = [];
+{ const sh = S('Buyers'), last = sh.getLastRow();
+  for (let r = L.byFirst; r <= last; r++) {
+    if (sh.get(r, 1)) buyersRows.push({ chain: sh.get(r, 1), short: sh.get(r, 2), iso: sh.get(r, 3), name: sh.get(r, 4), imp: sh.get(r, 5), out: sh.get(r, 7) });
+    if (sh.get(r, 9)) marketRowsT.push({ chain: sh.get(r, 9), market: sh.get(r, 11), imp: sh.get(r, 12), fromAf: sh.get(r, 13) });
+  } }
+const ctryObj = {}; c.readCountries_().forEach(x => { ctryObj[x.iso] = x; });
+const shareAf = c.getParam_('P_SH_AF');
+const s9 = { withBuyers: 0 };
 for (const name of names) {
   const PM = c.top_('market') + 3;
   setCell('Value_Lost_Charts', Vc.country + 1, 2, name); setCell('Country_Needs', TN, 2, name); setCell('Country_View', TC, 2, name);
@@ -197,6 +207,39 @@ for (const name of names) {
     }));
     ok(V('Economy_View', c.econChartSpecs_()[0].dataRow, 12) === name, `${name} Economy chart legend`);
     if (have) econStats.withData++; }
+  // Country_Needs section 9: buyers, Africa as one market, outside markets.
+  { const Z = NL.Z, A9 = Z + 3, F9 = A9 + 16, B9 = A9 + 25;
+    const top3 = [0, 1, 2].map(i => V('Country_Needs', Q, 9 + i)).filter(Boolean);
+    const exp = buyersRows.filter(b => top3.includes(b.chain) && b.iso !== iso).sort((a, b) => b.out - a.out).slice(0, 10);
+    let n9 = 0; const outs = [];
+    while (typeof V('Country_Needs', A9 + 1 + n9, 4) === 'number' && n9 < 12) { outs.push(V('Country_Needs', A9 + 1 + n9, 4)); n9++; }
+    ok(n9 === exp.length, `${name} 9a rows ${n9} vs ${exp.length}`);
+    ok(outs.every((x, i) => !i || outs[i - 1] >= x) && (!exp.length || Math.abs(outs[0] - exp[0].out) < 1), `${name} 9a sorted by outside`);
+    for (let i = 0; i < n9; i++) {
+      const bIso = V('Country_Needs', A9 + 1 + i, 5);
+      ok(bIso !== iso && top3.map(x => x.split(' → ')[0]).includes(V('Country_Needs', A9 + 1 + i, 2)), `${name} 9a row ${i} buyer/chain`);
+      const want = c.accessTier_(ctryObj[iso], ctryObj[bIso], { cu: 1, rec: 0.8, afcfta: 0.6, other: 0.3 }).label;
+      ok(V('Country_Needs', A9 + 1 + i, 6) === want, `${name} 9a route ${bIso}: ${V('Country_Needs', A9 + 1 + i, 6)} vs ${want}`);
+      ok(V('Country_Needs', A9 + 1 + i, 14) === bIso + ': ' + V('Country_Needs', A9 + 1 + i, 2), `${name} 9a chart label ${i}`);
+    }
+    let totOut = 0;
+    top3.forEach((ch, i) => {
+      const rows = buyersRows.filter(b => b.chain === ch && b.iso !== iso);
+      const imp = rows.reduce((t, b) => t + b.imp, 0), out = rows.reduce((t, b) => t + b.out, 0);
+      totOut += out;
+      ok(Math.abs(V('Country_Needs', F9 + 1 + i, 2) - imp) < 1 && Math.abs(V('Country_Needs', F9 + 1 + i, 3) - out) < 1, `${name} Africa market ${ch}`);
+      ok(Math.abs(V('Country_Needs', F9 + 1 + i, 5) - Math.round(out * shareAf)) <= 1, `${name} Africa revenue ${ch}`);
+    });
+    if (top3.length) ok(Math.abs(V('Country_Needs', F9 + 4, 3) - totOut) < 1 && /^Africa already pays about/.test(V('Country_Needs', F9 + 5, 1)), `${name} Africa total`);
+    let nm = 0; const imps = [];
+    while (typeof V('Country_Needs', B9 + 1 + nm, 2) === 'number' && nm < 12) { imps.push(V('Country_Needs', B9 + 1 + nm, 2)); nm++; }
+    ok(imps.every((x, i) => !i || imps[i - 1] >= x), `${name} 9b sorted`);
+    for (let i = 0; i < nm; i++) {
+      const mkt = V('Country_Needs', B9 + 1 + i, 1);
+      const want = marketRowsT.filter(x => x.market === mkt && top3.includes(x.chain)).reduce((t, x) => t + x.imp, 0);
+      ok(Math.abs(imps[i] - want) < 1 && String(V('Country_Needs', B9 + 1 + i, 5)).length > 20, `${name} 9b ${mkt}`);
+    }
+    if (n9) s9.withBuyers++; }
   // Country_View
   ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.')).test(V('Country_View', TC + 2, 1)), `${name} Country_View NOW SHOWING`);
   { // Country_View chart data: export split equals the totals; one short opportunity label per opportunity row.
@@ -221,8 +264,8 @@ for (const name of names) {
   ok(String(V('Market_Opportunity', PM + 6, 6)).endsWith(name), `${name} market chart legend header`);
   ok(!nChains || /^Market waiting for its processed goods/.test(V('Country_Needs', Sx + 4, 1)), `${name} Country_Needs market line`);
 }
-ok(S('Country_Needs').charts ? S('Country_Needs').charts.length === 4 : true, 'Country_Needs has 4 charts');
-console.log('countries with economic data', econStats.withData, 'of', names.length);
+ok(S('Country_Needs').charts ? S('Country_Needs').charts.length === 5 : true, 'Country_Needs has 5 charts');
+console.log('countries with economic data', econStats.withData, 'of', names.length, '| with African buyers in section 9', s9.withBuyers);
 console.log('countries with needs charts filled', needsStats.charts, '| with equipment rows', needsStats.eq, '| with suppliers', needsStats.sup, '| with machinery imports', needsStats.mach, '| with no value chains', needsStats.none, 'of', names.length);
 
 // 10. Explain_Score for 25 random opportunities + one that does not exist

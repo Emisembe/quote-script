@@ -23,7 +23,7 @@
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '3.11.0',
+  version: '3.12.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -55,6 +55,8 @@ const APP = {
     rawHs4: 'Raw_HS4',
     econView: 'Economy_View',
     economy: 'Economy',
+    access: 'Market_Access',
+    buyers: 'Buyers',
   },
   color: {
     header: '#1f4e3d',
@@ -731,7 +733,8 @@ const TAB_HELP = {
     title: 'Country_Needs — what a country needs to add value',
     what: ['Pick a country: 4 charts at the top, then enablers vs the African median (1), value-addition opportunities (2), what processing requires (3),',
       'a summary (4), equipment to buy (5), suppliers to source it from (6), sources of help (7) and the machinery it already imports (8).'],
-    read: ['The charts redraw when you pick a country; their legends name it. Chart A: 100 = European Union median; grey bar = African median.',
+    read: ['The charts redraw when you pick a country; their titles name it. Chart A: 100 = European Union median; grey bar = African median.',
+      'Section 9 (at the bottom): where to sell the processed goods — African buyers with the access route, outside markets with their trade schemes, and the steps to get in.',
       'European median = the middle value of the 27 EU countries: a benchmark showing the distance to an advanced economy. It changes no score or flag.',
       'GAP = below the African median on that enabler. Opportunities are sorted by value lost (largest first).',
       'Sections 5–6 follow the top 3 value chains in section 2, so they change with the country.'],
@@ -773,6 +776,22 @@ const TAB_HELP = {
       'and are people\'s lives improving? Here is this country compared with the rest of Africa and with Europe."'],
     watch: ['Medians and ranks only use the countries with data. Unemployment looks low where many people work informally.',
       'Forecasts are the IMF\'s and change twice a year. With SAMPLE data every number is synthetic.'],
+  },
+  access: {
+    title: 'Market_Access — how to enter outside markets, and what buyers ask for (editable)',
+    what: ['Top table: for each outside market, the trade scheme for African exporters, the tariffs in short, the main entry requirements and where to check.',
+      'Lower table: for each value chain, the standards and certificates buyers usually ask for. Both feed Country_Needs section 9.'],
+    read: ['Yellow cells are yours to update. Write the date in "Last checked by you" when you verify a row.'],
+    say: ['"Selling processed goods abroad is not only about price: each market has its own trade scheme and its own rules for what it lets in."'],
+    watch: ['CHECK BEFORE USE: trade schemes, tariffs and rules change (for example AGOA expired in September 2025). This is a starting point, not legal advice.'],
+  },
+  buyers: {
+    title: 'Buyers — who imports each finished product (filled by step 3)',
+    what: ['Left: each African country\'s imports of the finished products of each value chain, split into African and outside suppliers.',
+      'Middle: the same for the outside markets. Right: the access route (customs union, REC, AfCFTA or other) and distance for every pair of African countries.'],
+    read: ['Values in USD for the analysis year, from Raw_HS4. Country_Needs section 9 reads this tab.'],
+    say: ['"This is where the finished products are already bought today: the first places to sell once we process at home."'],
+    watch: ['Do not type here: step 3 (Compute) rewrites it. Imports from African suppliers are as reported by the importer.'],
   },
   economy: {
     title: 'Economy — economic indicators from the World Bank and the IMF',
@@ -880,7 +899,7 @@ const ABBREVIATIONS = [
 ];
 
 // Tabs whose first content row is a table header (frozen under the blue box).
-const DATA_TABS = ['score', 'raw', 'countries', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4', 'equipment', 'suppliers', 'economy'];
+const DATA_TABS = ['score', 'raw', 'countries', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4', 'equipment', 'suppliers', 'economy', 'access', 'buyers'];
 
 function bannerLines_(key) {
   const h = TAB_HELP[key];
@@ -915,6 +934,8 @@ const L = (() => {
     chainsHead: top_('chains'), chainsFirst: top_('chains') + 1,
     enHead: top_('enablers'), enFirst: top_('enablers') + 1,
     ecHead: top_('economy'), ecFirst: top_('economy') + 1,
+    acHead: top_('access'), acFirst: top_('access') + 1, acChainHead: top_('access') + 19,
+    byHead: top_('buyers'), byFirst: top_('buyers') + 1,
     hs4Head: top_('rawHs4'), hs4First: top_('rawHs4') + 1,
     eqHead: top_('equipment'), eqFirst: top_('equipment') + 1,
     supHead: top_('suppliers'), supFirst: top_('suppliers') + 1,
@@ -1276,8 +1297,8 @@ function buildSteps_(mode) {
   steps.push(['Arranging tabs', ss => arrangeTabs_(ss)]);
   steps.push(['Settings', ss => buildSettings_(ss, ss.getRangeByName('P_API_KEY') ? ss.getRangeByName('P_API_KEY').getValue() : '')]);
   steps.push(['Countries, Products and Raw_Trade', ss => { buildCountries_(ss); buildProducts_(ss); buildRawTrade_(ss, keep); }]);
-  steps.push(['Value_Chains, Equipment and Suppliers', ss => { buildValueChains_(ss); buildEquipment_(ss); buildSuppliers_(ss); }]);
-  steps.push(['Enablers and Raw_HS4', ss => { buildEnablers_(ss, keep); buildRawHs4_(ss, keep); }]);
+  steps.push(['Value_Chains, Equipment, Suppliers and Market_Access', ss => { buildValueChains_(ss); buildEquipment_(ss); buildSuppliers_(ss); buildMarketAccess_(ss); }]);
+  steps.push(['Enablers, Raw_HS4 and Buyers', ss => { buildEnablers_(ss, keep); buildRawHs4_(ss, keep); buildBuyers_(ss); }]);
   steps.push(['Scorecard and VA_Scorecard', ss => { buildScorecard_(ss); buildVaScorecard_(ss); }]);
   steps.push(['Value_Addition and Value_Lost_Charts', ss => { buildValueAddition_(ss); buildValueLostCharts_(ss); }]);
   steps.push(['Market_Opportunity and Country_Needs', ss => { buildMarketOpportunity_(ss); buildCountryNeeds_(ss); }]);
@@ -1419,7 +1440,7 @@ function arrangeTabs_(ss) {
   const s = APP.sheets;
   const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.econView, s.explain, s.score, s.settings,
     s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore, s.method, s.glossary, s.sources, s.updates, s.faq,
-    s.countries, s.products, s.chains, s.equipment, s.suppliers, s.enablers, s.economy, s.raw, s.rawHs4];
+    s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access, s.enablers, s.economy, s.buyers, s.raw, s.rawHs4];
   order.forEach((name, i) => {
     let sh = ss.getSheetByName(name);
     if (!sh) sh = ss.insertSheet(name, i);
@@ -1497,6 +1518,10 @@ function snapshot_(ss, skipData) {
     const mh = findHeader(st, 'Outside market (for finished products)');
     if (mh) snap.markets = st.getRange(mh + 1, 1, MARKETS.length + 5, 3).getValues().filter(r => String(r[0]).trim());
   }
+  const ma = ss.getSheetByName(APP.sheets.access);
+  const mah = findHeader(ma, 'Outside market'), mch = findHeader(ma, 'Value chain');
+  if (mah) snap.accessMarkets = ma.getRange(mah + 1, 1, 15, 6).getValues().filter(r => String(r[0]).trim());
+  if (mch) snap.accessChains = ma.getRange(mch + 1, 1, 40, 3).getValues().filter(r => String(r[0]).trim());
   [['equipment', APP.sheets.equipment, 'Value chain'], ['suppliers', APP.sheets.suppliers, 'Organisation']].forEach(([k, name, head]) => {
     const sh = ss.getSheetByName(name);
     const h = findHeader(sh, head);
@@ -1553,6 +1578,18 @@ function restore_(snap) {
     st.getRange(L.settingsMkt, 1, MARKETS.length + 5, 3).clearContent();
     st.getRange(L.settingsMkt, 1, snap.markets.length, 3).setValues(snap.markets.slice(0, MARKETS.length + 5));
   }
+  // Market_Access: put back the user's text row by row (matched on the market or chain name).
+  [['accessMarkets', L.acFirst, 6, 15], ['accessChains', L.acChainHead + 1, 3, 40]].forEach(([k, first, cols, n]) => {
+    if (!snap[k] || !snap[k].length) return;
+    const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.access);
+    if (!sh) return;
+    const cur = sh.getRange(first, 1, n, cols).getValues();
+    snap[k].forEach(row => {
+      const i = cur.findIndex(r => String(r[0]).trim() === String(row[0]).trim());
+      if (i >= 0) cur[i] = row.map(v => (v === null || v === undefined ? '' : v));
+    });
+    sh.getRange(first, 1, n, cols).setValues(cur);
+  });
   [['equipment', APP.sheets.equipment, L.eqFirst], ['suppliers', APP.sheets.suppliers, L.supFirst]].forEach(([k, name, first]) => {
     if (!snap[k] || !snap[k].length) return;
     const sh = sheet_(name);
@@ -2140,8 +2177,8 @@ function colourTabs_(ss) {
   const groups = [
     ['#4a86e8', [s.guide, s.about, s.method, s.glossary, s.sources, s.updates, s.faq]],
     ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.econView, s.explain, s.score, s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore]],
-    ['#e8a33d', [s.settings, s.countries, s.products, s.chains, s.equipment, s.suppliers]],
-    ['#999999', [s.raw, s.enablers, s.economy, s.rawHs4]],
+    ['#e8a33d', [s.settings, s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access]],
+    ['#999999', [s.raw, s.enablers, s.economy, s.buyers, s.rawHs4]],
   ];
   groups.forEach(([colour, names]) => names.forEach(n => {
     const sh = ss.getSheetByName(n);
@@ -2247,7 +2284,7 @@ function buildGuide_(ss) {
       [s.vaSummary, 'Results', 'Value addition per country: raw vs processed exports, processing share, value lost, charts.'],
       [s.vaCharts, 'Results', 'Value lost made visual: how it happens (diagram), value ladder per chain, worked example, a live country view, 5 charts.'],
       [s.market, 'Results', 'What buyers pay for the finished products: at home, across Africa (inside vs outside Africa), in 10 outside markets; estimated revenue per country.'],
-      [s.needs, 'Results', 'Pick a country: enablers vs the African median, its value-addition opportunities, what processing requires.'],
+      [s.needs, 'Results', 'Pick a country: enablers vs the African and EU medians, value-addition opportunities, what processing requires, equipment, suppliers, help, and where to sell the processed goods (section 9).'],
       [s.vaScore, 'Results', 'Every country × value chain with 5 sub-scores and a value-addition score (0–100).'],
       [s.settings, 'Your inputs', 'Weights of the 7 criteria and other parameters (yellow cells).'],
       [s.method, 'Explanation', 'Every formula, step by step, with a worked example and the known limits.'],
@@ -2262,6 +2299,8 @@ function buildGuide_(ss) {
       [s.suppliers, 'Your inputs', 'Where to source it: machine makers, plant builders, licensors, finance, certification, trade fairs.'],
       [s.enablers, 'Data', 'World Bank indicators of readiness: electricity, industry, logistics, skills, finance, internet.'],
       [s.economy, 'Data', 'Economic indicators from the World Bank and the IMF for 54 African and 27 EU countries (menu 2e).'],
+      [s.access, 'Your inputs', 'How to enter each outside market (trade scheme, tariffs, requirements) and the standards buyers ask for per value chain. Check before use.'],
+      [s.buyers, 'Data', 'Who imports each finished product (African countries and outside markets) and the access route between every pair of African countries. Filled by step 3.'],
       [s.raw, 'Data', 'The 2-digit trade figures the trade-gap analysis is calculated from.'],
       [s.rawHs4, 'Data', 'The 4-digit trade figures the value-addition analysis is calculated from.'],
     ]],
@@ -2469,6 +2508,9 @@ function buildGlossary_(ss) {
       ['Enabler', 'A condition that makes processing possible: electricity, industrial base, logistics, skills, finance, digital connectivity, standards.'],
       ['Readiness', 'Average of the enabler indicators a value chain needs, scaled 0–1 across African countries.'],
       ['African median', 'The middle value of all African countries for an indicator: half are above, half below. Below it = a GAP flag.'],
+      ['Access route', 'How the goods can enter another African country: same customs union (no tariffs, shared outside tariff), same REC (regional free trade area), AfCFTA only (tariffs being cut step by step) or other (normal tariff). Shown on Country_Needs section 9.'],
+      ['Rules of origin', 'The conditions a product must meet to count as made in a country, for example enough processing at home. Only "originating" goods get the lower tariff of a trade agreement.'],
+      ['Africa as one market', 'What all other African countries together pay each year for a finished product (their imports), and how much of it goes to suppliers outside Africa: the part African processors could win.'],
       ['Real vs nominal GDP', 'Nominal GDP is measured at today\'s prices; real GDP removes inflation, so real growth shows whether the economy actually produced more.'],
       ['Inflation', 'How fast prices rise over a year. 5% inflation means prices are on average about 5% higher than a year earlier, not that every product rose by 5%.'],
       ['Budget deficit / surplus', 'Deficit: the government spends more than it collects (budget balance below 0) and borrows the difference. Surplus: it collects more than it spends.'],
@@ -2614,6 +2656,8 @@ function buildFaq_(ss) {
       ['Why does a country have no value-addition rows?', 'It exports little of the raw materials in the 25 chains, or its HS4 data is missing for that year.'],
       ['Can I add a value chain?', 'Yes: add a row on the Value_Chains tab (codes, multiplier, needs), download data again with Refresh, then run step 3.'],
       ['What does "GAP" mean on Country_Needs?', 'The country is below the African median on that enabler. It is a flag to investigate, not a verdict.'],
+      ['Is the market-access information (trade schemes, tariffs) up to date?', 'It is a starting point written in 2026 and it changes: for example the US AGOA scheme expired in September 2025. Check each row before use (links on the Market_Access tab), update it there and write the date you checked it.'],
+      ['How is "Africa as one market" valued?', 'From the imports of the finished products by the other African countries in Raw_HS4 (analysis year). The estimated revenue = what they buy from outside Africa × the Africa target share on Settings.'],
       ['Where do the economic indicators come from?', 'From the World Bank (World Development Indicators) and the IMF (World Economic Outlook), both free with no key. Menu 2e downloads them; Refresh with UN Comtrade also does it at the end.'],
       ['Why is an economic indicator blank for a country?', 'The country did not report it for the 10 years up to the analysis year, or the IMF has no estimate. The Reading column on Economy_View says which. Poverty and inequality come from household surveys that many countries run only every 5–10 years.'],
       ['Why are confidence surveys, PMI, core inflation or wages missing?', 'There is no free source that covers African countries in a comparable way. Economy_View uses the closest available measures instead (for example business investment for confidence, household consumption growth for retail sales).'],
@@ -3699,6 +3743,7 @@ function buildCountryNeeds_(ss) {
     `TEXT(SUMIF(${va_('A')},${iso},${va_('W')}),"$#,##0")&" a year of estimated revenue across its value chains, at the target shares on Settings (details: Market_Opportunity).")`);
   sh.getRange(S + 1, 1, 4, 1).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
   buildNeedsEquipment_(sh, S, O, iso);
+  buildNeedsMarkets_(sh, iso);
   buildNeedsCharts_(sh, T, E, O, S + 5);
 
   sh.setConditionalFormatRules([
@@ -4103,6 +4148,7 @@ function computeValueAddition_() {
   const res = valueAddition_(countries, chains, rows4, readEnablers_(), year, mk);
   writeVaScorecard_(res.rows);
   writeMarketOpportunity_(mk);
+  writeBuyers_(mk, countries);
   writeValueAddition_(res.summary);
   writeValueLostCharts_(res.summary);
   insertNeedsCharts_();
@@ -4523,6 +4569,10 @@ function healthChecks_() {
       'The Value_Chains tab should list the value chains.', 'Value_Chains'],
     ['Trade data source', '=P_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B}))),"CHECK","OK")',
       'SAMPLE = synthetic numbers. Use 2b (UN Comtrade) for real data before sharing results.', 'Settings'],
+    ['Buyer rows (Buyers)', `=COUNTA(${by_('A')})`, `=IF(OR({B}>0,COUNTA(Raw_HS4!$A$${L.hs4First}:$A)=0),"OK","CHECK")`,
+      'Run menu 3 (Compute) to fill the Buyers tab used by Country_Needs section 9.', 'Buyers'],
+    ['Market_Access rows filled', `=COUNTA(Market_Access!$B$${L.acFirst}:$B$${L.acFirst + 14})`, '=IF({B}>0,"OK","CHECK")',
+      'The Market_Access tab should describe each outside market. Run Update workbook to restore the default rows.', 'Market_Access'],
     ['Economic indicator rows (Economy)', `=COUNTA(${ec_('A')})`, '=IF({B}>=500,"OK","CHECK")',
       'Run menu 2e (World Bank + IMF, free) to load the economic indicators for Economy_View.', 'Economy'],
     ['Economic data source', '=P_ECON_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B})),ISNUMBER(SEARCH("No economic",{B}))),"CHECK","OK")',
@@ -4610,7 +4660,7 @@ function runFullAudit() {
     if (found > 20) problems.push([s[k], '…', `${found - 20} more error cells`, 'See above.']);
   });
   if (rawCount_() > 0) {
-    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 4], [s.country, 6], [s.econView, 6]].forEach(([name, n]) => {
+    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 5], [s.country, 6], [s.econView, 6]].forEach(([name, n]) => {
       const sh = ss.getSheetByName(name);
       if (sh && hs4Count_() === 0 && (name === s.vaSummary || name === s.vaCharts)) return;
       if (sh && sh.getCharts().length < n) {
@@ -4756,7 +4806,8 @@ function needsLayout_() {
   const T = top_('needs'), nI = INDICATORS.length;
   const E = T + 3 + NEEDS_CHART_ROWS, O = E + 2 + nI + 1, R = O + 13, S = R + 13, Q = S + 5;
   const K = T + 3, A = K + 2, B = A + nI + 3, D = B + 13;
-  return { T, E, O, R, S, Q, K, A, B, D, DC: 9 };
+  const M = Q + 22 + 44 + 38, Z = M + 2 + MACHINERY.length + 3; // section 8 starts at M; section 9 at Z
+  return { T, E, O, R, S, Q, K, A, B, D, DC: 9, Z };
 }
 
 /**
@@ -4798,6 +4849,14 @@ function insertNeedsCharts_(sh) {
       ranges: [range(D + 1, DC, 4), range(D + 1, DC + 1, 4), range(D + 1, DC + 2, 4), range(D + 1, DC + 3, 4), range(D + 1, DC + 4, 4)],
       max: rangeMax_(steps),
       title: `Equipment steps to buy for the top 3 value chains, ${country}, by power need` });
+  // Section 9 chart: African buyers of its processed goods.
+  const { Z } = needsLayout_(), out = range(Z + 3, 15, 11);
+  sh.getRange(Z + 1, 9).setValue('');
+  sh.getRange(Z + 2, 9).setValue('Buyer (ISO3 code): value chain. Longest bar = the biggest market now supplied from outside Africa.')
+    .setFontStyle('italic').setFontSize(9).setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.amber], ranges: [range(Z + 3, 14, 11), out], max: rangeMax_([out]),
+    title: `African buyers of ${country}'s processed goods, bought from outside Africa, USD, ${Y}`,
+    width: 620, height: 400, row: Z + 3, col: 9 }));
 }
 
 function buildNeedsEquipment_(sh, S, O, iso) {
@@ -4943,7 +5002,9 @@ function marketData_(countries, chains, markets, hs4Rows, year) {
   markets.forEach((m, j) => { mk[m.iso] = j; });
   const chainOf = {};
   chains.forEach((k, i) => k.fin.forEach(c => { (chainOf[c] = chainOf[c] || []).push(i); }));
-  const C = chains.map(() => ({ afImp: 0, afPrev: 0, afFromAf: 0, mImp: markets.map(() => 0), mPrev: markets.map(() => 0), mFromAf: markets.map(() => 0) }));
+  const C = chains.map(() => ({ afImp: 0, afPrev: 0, afFromAf: 0, mImp: markets.map(() => 0), mPrev: markets.map(() => 0), mFromAf: markets.map(() => 0),
+    by: {} }));
+  const buyer = (x, rep) => x.by[rep] || (x.by[rep] = { imp: 0, fromAf: 0 });
   hs4Rows.forEach(r => {
     const yr = Number(r[0]);
     if ((yr !== year && yr !== year - 1) || String(r[3]).trim().toUpperCase() !== 'M') return;
@@ -4954,8 +5015,8 @@ function marketData_(countries, chains, markets, hs4Rows, year) {
     idx.forEach(i => {
       const x = C[i];
       if (af[rep]) {
-        if (par === 'WLD') { if (yr === year) x.afImp += v; else x.afPrev += v; }
-        else if (af[par] && par !== rep && yr === year) x.afFromAf += v;
+        if (par === 'WLD') { if (yr === year) { x.afImp += v; buyer(x, rep).imp += v; } else x.afPrev += v; }
+        else if (af[par] && par !== rep && yr === year) { x.afFromAf += v; buyer(x, rep).fromAf += v; }
       } else if (mk[rep] !== undefined) {
         const j = mk[rep];
         if (par === 'WLD') { if (yr === year) x.mImp[j] += v; else x.mPrev[j] += v; }
@@ -4983,7 +5044,22 @@ function marketData_(countries, chains, markets, hs4Rows, year) {
     C.forEach(x => { imp += x.mImp[j]; prev += x.mPrev[j]; fromAf += x.mFromAf[j]; });
     return { name: m.name, iso: m.iso, imp, fromAf, afShare: imp ? Math.min(fromAf / imp, 1) : 0, growth: growth(imp, prev) };
   });
-  return { chains: outChains, markets: outMarkets, hasMarkets: outMarkets.some(m => m.imp > 0) };
+  const nameOf = {};
+  countries.forEach(c => { nameOf[c.iso] = c.name; });
+  const buyers = [], marketRows = [];
+  chains.forEach((k, i) => {
+    const x = C[i];
+    Object.keys(x.by).forEach(iso => {
+      const b = x.by[iso];
+      if (!(b.imp > 0)) return;
+      const fromAf = Math.min(b.fromAf, b.imp);
+      buyers.push([k.name, shortChain_(k.name), iso, nameOf[iso] || iso, Math.round(b.imp), Math.round(fromAf), Math.round(b.imp - fromAf)]);
+    });
+    markets.forEach((m, j) => {
+      if (x.mImp[j] > 0) marketRows.push([k.name, m.iso, m.name, Math.round(x.mImp[j]), Math.round(Math.min(x.mFromAf[j], x.mImp[j]))]);
+    });
+  });
+  return { chains: outChains, markets: outMarkets, hasMarkets: outMarkets.some(m => m.imp > 0), buyers, marketRows };
 }
 
 function buildMarketOpportunity_(ss) {
@@ -5557,4 +5633,271 @@ function rangeMin_(ranges) {
   let min = 0;
   ranges.forEach(r => r.getValues().forEach(row => row.forEach(v => { if (typeof v === 'number' && v < min) min = v; })));
   return min;
+}
+
+// ------------------------------------------------------------------
+// Potential markets after processing: Buyers data tab, Market_Access reference tab, Country_Needs section 9
+// ------------------------------------------------------------------
+
+// Outside markets: [market name as on Settings, trade scheme for African exporters, tariffs, main entry requirements, where to check].
+// Trade schemes change: every row is marked "check before use" and can be edited on the Market_Access tab.
+const MARKET_ACCESS = [
+  ['European Union', 'Economic Partnership Agreements (EPAs) with many African countries; Everything But Arms (EBA): duty-free, quota-free for least developed countries; GSP (Generalised Scheme of Preferences) for others; association agreements with North Africa.',
+    'Often 0% under an EPA or EBA, if the rules of origin are met; otherwise the standard EU tariff.',
+    'EU food safety and hygiene rules (HACCP), pesticide residue limits, plant and animal health certificates; CE marking for machines and electrical goods; EU Deforestation Regulation (EUDR) for cocoa, coffee, rubber, wood, palm oil, soy and cattle (check its start date).',
+    'trade.ec.europa.eu/access-to-markets (Access2Markets)'],
+  ['United States', 'AGOA (African Growth and Opportunity Act) gave eligible countries duty-free access; it expired on 30 September 2025: check whether it has been renewed. The US GSP lapsed in 2020.',
+    'Without AGOA, the normal US tariff and any extra tariffs in force apply.',
+    'FDA (Food and Drug Administration) registration for food plants and prior notice for food shipments; USDA rules for meat and plants; product safety rules for consumer goods.',
+    'trade.gov and agoa.info'],
+  ['China', 'Zero tariffs on most products for least developed African countries; in 2025 China announced zero tariffs for 53 African countries: check what is in force for this country.',
+    'Often 0% for eligible countries and products; otherwise China\'s normal tariff.',
+    'Registration of overseas food producers with China Customs (GACC); CCC certification for some industrial products; Chinese labelling.',
+    'english.customs.gov.cn and macmap.org'],
+  ['Japan', 'GSP for developing countries; duty-free, quota-free access for least developed countries.',
+    'Often 0% for least developed countries; reduced tariffs under GSP for others.',
+    'Food Sanitation Act import notification; plant and animal quarantine; JAS (Japanese Agricultural Standards) for organic claims.',
+    'jetro.go.jp (Japan External Trade Organization)'],
+  ['United Kingdom', 'Developing Countries Trading Scheme (DCTS, since 2023); Economic Partnership Agreements with several African countries and groups (for example Ghana, Côte d\'Ivoire, Kenya, Cameroon, Southern African and Eastern and Southern African states).',
+    'Often 0% under DCTS or an EPA; otherwise the UK Global Tariff.',
+    'UK food safety and animal and plant health rules; UKCA or CE marking for some goods.',
+    'gov.uk (Developing Countries Trading Scheme; Check how to export goods)'],
+  ['India', 'Duty Free Tariff Preference (DFTP) scheme for least developed countries.',
+    'Many products duty-free for least developed countries; otherwise India\'s normal tariff, which can be high for processed food.',
+    'FSSAI (Food Safety and Standards Authority of India) rules for food; BIS (Bureau of Indian Standards) certification for some goods.',
+    'commerce.gov.in and macmap.org'],
+  ['United Arab Emirates', 'Gulf common external tariff; Comprehensive Economic Partnership Agreements (CEPAs) with some African countries: check whether this country has one.',
+    'Mostly 5% (Gulf common tariff); 0% on many goods under a CEPA.',
+    'Halal certification for meat and many foods; product registration and conformity rules (Ministry of Industry); Arabic labelling.',
+    'moec.gov.ae (Ministry of Economy)'],
+  ['Saudi Arabia', 'Gulf common external tariff; no general preference scheme for African countries.',
+    'Mostly 5% (Gulf common tariff).',
+    'SFDA (Saudi Food and Drug Authority) registration for food; SABER conformity platform for products; Halal certification; Arabic labelling.',
+    'sfda.gov.sa and saber.sa'],
+  ['Türkiye', 'GSP for developing countries and duty-free access for least developed countries (aligned with the EU); free trade agreements with Morocco, Tunisia, Egypt and Mauritius.',
+    'Often reduced or 0% under GSP or a free trade agreement.',
+    'Turkish food safety and conformity rules; TSE (Turkish Standards Institution) standards for some goods.',
+    'trade.gov.tr (Ministry of Trade)'],
+  ['Brazil', 'Mercosur common external tariff; Mercosur agreements with SACU (Southern African Customs Union) and Egypt give preferences on some goods.',
+    'Normal Mercosur tariff unless the product is covered by an agreement.',
+    'MAPA (Ministry of Agriculture) and ANVISA (health agency) registration for food; INMETRO certification for some products.',
+    'gov.br/mdic and macmap.org'],
+];
+
+// Standards and certificates buyers usually ask for, by value chain: [chain, requirements, notes].
+const CHAIN_REQUIREMENTS = [
+  ['Cocoa → chocolate', 'HACCP / ISO 22000 or FSSC 22000 food safety; traceability to the farm (EU Deforestation Regulation); cadmium limits for the EU', 'Sustainability labels (Rainforest Alliance, Fairtrade, organic) often get better prices.'],
+  ['Coffee & tea → roasted, instant & packaged', 'HACCP / ISO 22000; pesticide residue limits; traceability for coffee (EU Deforestation Regulation)', 'Fairtrade, Rainforest Alliance or organic for specialty buyers.'],
+  ['Cashew & nuts → kernels & snacks', 'HACCP / FSSC 22000; aflatoxin limits; kernel grading standards (AFI specifications)', 'Many buyers audit the processing plant before ordering.'],
+  ['Cotton → yarn, fabric & clothing', 'Buyer quality specifications; chemical limits (EU REACH, OEKO-TEX); social compliance audits (for example amfori BSCI or SMETA)', 'Organic or Better Cotton labels for fashion brands.'],
+  ['Crude oil → refined fuels', 'Fuel quality specifications of the importing country (for example AFRI-4 or higher in Africa, EN 590 / EN 228 in Europe)', 'Most refined fuel is sold to traders and national oil companies by tender.'],
+  ['Natural gas → ammonia & fertiliser', 'Fertiliser registration in the importing country; EU fertiliser regulation (EU 2019/1009) for the EU; REACH for chemicals', 'Sold mainly through tenders and large distributors.'],
+  ['Phosphate rock → phosphate fertiliser', 'Fertiliser registration; cadmium limits (EU fertiliser regulation); REACH for the EU', 'Cadmium content can block EU access.'],
+  ['Copper ore → cathodes, wire & cable', 'LME (London Metal Exchange) brand registration for Grade A cathode; IEC standards for cable; responsible sourcing (OECD due diligence)', 'Cable buyers ask for type tests from an accredited laboratory.'],
+  ['Cobalt → chemicals & battery materials', 'Responsible sourcing (OECD due diligence, Responsible Minerals Initiative); EU Battery Regulation due diligence; chemical purity specifications', 'Battery makers audit the supply chain.'],
+  ['Iron ore → iron & steel', 'Steel grade standards (ISO, EN, ASTM); mill test certificates; EU carbon border rules (CBAM) reporting for the EU', 'CBAM adds a carbon cost on steel exported to the EU.'],
+  ['Bauxite → alumina & aluminium', 'LME brand registration for primary aluminium; alloy standards; EU carbon border rules (CBAM) for the EU', 'Low-carbon aluminium can earn a premium.'],
+  ['Manganese & chrome ore → ferro-alloys', 'Chemical composition specifications (ISO standards for ferro-alloys); EU carbon border rules (CBAM) for the EU', 'Sold mainly to steel mills on long-term contracts.'],
+  ['Gold & diamonds → refining, cutting & jewellery', 'LBMA Good Delivery and Responsible Gold Guidance for gold; Kimberley Process certificate for rough diamonds; hallmarking for jewellery', 'Anti-money-laundering checks apply to every buyer.'],
+  ['Hides & skins → leather & footwear', 'Chemical limits (chrome VI, REACH); Leather Working Group certification; footwear safety standards', 'Brands increasingly require LWG-certified tanneries.'],
+  ['Logs → sawn wood, panels & furniture', 'Legality and traceability (EU Deforestation Regulation, CITES for protected species); FSC or PEFC certification; phytosanitary treatment (ISPM 15) for wooden packaging', 'Without legality proof, EU and UK buyers cannot buy.'],
+  ['Oilseeds → vegetable oils', 'HACCP / ISO 22000; contaminant limits; EU Deforestation Regulation for palm oil and soy', 'Refined oil needs food-grade storage and transport.'],
+  ['Raw sugar → confectionery & drinks', 'HACCP / FSSC 22000; food labelling rules of each market', 'Sugar quotas and tariffs differ a lot between markets.'],
+  ['Cereals → flour, pasta & bakery', 'HACCP / ISO 22000; mycotoxin limits; flour fortification rules in many African countries', 'Regional buyers often prefer locally milled, fortified flour.'],
+  ['Fish → fillets & canned fish', 'Listing as an approved establishment by the importing country (for the EU, a competent authority approved by the EU); catch certificate (illegal fishing rules); HACCP', 'The EU only accepts fish from approved countries and plants.'],
+  ['Fruit → juices & preserves', 'HACCP / FSSC 22000; pesticide residue limits; GLOBALG.A.P. at farm level', 'Organic and Fairtrade open premium markets.'],
+  ['Tobacco leaf → cigarettes', 'Health warnings and packaging rules of each market; excise and tax stamps; WHO tobacco treaty rules on trade', 'Many countries restrict tobacco imports and advertising.'],
+  ['Natural rubber → tyres & gloves', 'EU Deforestation Regulation for rubber; tyre standards (UNECE regulations, DOT for the US); medical glove standards (EN 455, ASTM)', 'Tyre makers test and approve each supplier.'],
+  ['Lithium & graphite → battery materials', 'Battery-grade purity specifications; responsible sourcing (OECD due diligence); EU Battery Regulation', 'Long qualification by battery makers (often 1–2 years).'],
+  ['Live animals → meat', 'Veterinary health certificates; listing as an approved establishment; Halal certification for many markets; cold-chain rules', 'Animal disease status of the country can close markets.'],
+  ['Cassava → starch & flour products', 'HACCP / ISO 22000; cyanide and moisture limits; food-grade starch specifications', 'Industrial starch buyers (paper, textiles) use their own specifications.'],
+];
+
+function by_(col) { return `Buyers!$${col}$${L.byFirst}:$${col}`; }
+function ac_(col, first) { return `Market_Access!$${col}$${first}:$${col}`; }
+
+function buildMarketAccess_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.access);
+  writeBanner_(sh, 'access');
+  header_(sh.getRange(L.acHead, 1, 1, 6), ['Outside market', 'Trade scheme for African exporters', 'Tariffs (summary)',
+    'Main entry requirements', 'Where to check', 'Last checked by you (date)']);
+  sh.getRange(L.acHead, 1, 1, 6).setWrap(true);
+  const rows = readMarkets_().map(m => {
+    const a = MARKET_ACCESS.find(x => x[0] === m.name);
+    return a ? a.concat(['']) : [m.name, 'Not filled in yet: add the trade scheme for this market.', '', '', 'macmap.org', ''];
+  });
+  sh.getRange(L.acFirst, 1, rows.length, 6).setValues(rows);
+  sh.getRange(L.acFirst, 1, rows.length, 6).setWrap(true).setVerticalAlignment('top');
+  sh.getRange(L.acFirst + rows.length, 1).setValue('Check before use: trade schemes, tariffs and rules change. Update a row and its date when you check it. ' +
+    'Africa itself (AfCFTA, customs unions, regional blocs) is covered by the access routes on Country_Needs section 9.')
+    .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const CH = L.acChainHead;
+  sh.getRange(CH - 1, 1).setValue('Standards and certificates buyers ask for, by value chain').setFontWeight('bold').setFontColor(APP.color.title);
+  header_(sh.getRange(CH, 1, 1, 3), ['Value chain', 'Standards and certificates buyers usually ask for', 'Notes']);
+  const chains = readChains_().map(k => {
+    const a = CHAIN_REQUIREMENTS.find(x => x[0] === k.name);
+    return a ? a.slice() : [k.name, 'Not filled in yet: add what buyers ask for.', ''];
+  });
+  sh.getRange(CH + 1, 1, chains.length, 3).setValues(chains).setWrap(true).setVerticalAlignment('top');
+  sh.getRange(L.acFirst, 1, rows.length, 6).setBackground(APP.color.input);
+  sh.getRange(CH + 1, 1, chains.length, 3).setBackground(APP.color.input);
+  [200, 380, 240, 420, 240, 130].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+}
+
+function buildBuyers_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.buyers);
+  trimColumns_(sh, 20);
+  writeBanner_(sh, 'buyers');
+  header_(sh.getRange(L.byHead, 1, 1, 7), ['Value chain', 'Chain (short)', 'Buyer ISO3', 'Buyer', 'Imports of the finished products (USD)',
+    'From African suppliers (USD)', 'From outside Africa (USD)']);
+  header_(sh.getRange(L.byHead, 9, 1, 5), ['Value chain', 'Market ISO3', 'Outside market', 'Imports of the finished products (USD)', 'From Africa (USD)']);
+  header_(sh.getRange(L.byHead, 15, 1, 4), ['Seller ISO3', 'Buyer ISO3', 'Access route', 'Distance (km)']);
+  sh.getRange(L.byHead, 1, 1, 18).setWrap(true);
+  sh.setRowHeight(L.byHead, 48);
+  sh.setFrozenRows(L.byHead);
+}
+
+/** Step 3 (Compute): who imports each finished product, and the access route for every pair of African countries. */
+function writeBuyers_(mk, countries) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.buyers);
+  if (!sh) return;
+  clearSheetBody_(sh, L.byFirst);
+  const acc = { cu: 1, rec: 0.8, afcfta: 0.6, other: 0.3 };
+  const routes = [];
+  countries.forEach(a => countries.forEach(b => {
+    if (a.iso === b.iso) return;
+    const t = accessTier_(a, b, acc), d = distanceKm_(a, b);
+    routes.push([a.iso, b.iso, t.label, isFinite(d) ? Math.round(d) : '']);
+  }));
+  const blocks = [[1, mk.buyers || []], [9, mk.marketRows || []], [15, routes]];
+  const n = Math.max.apply(null, blocks.map(b => b[1].length));
+  ensureRows_(sh, L.byFirst + n + 1);
+  blocks.forEach(([col, rows]) => { if (rows.length) sh.getRange(L.byFirst, col, rows.length, rows[0].length).setValues(rows); });
+  sh.getRange(L.byFirst, 5, Math.max(n, 1), 3).setNumberFormat(FMT.usd);
+  sh.getRange(L.byFirst, 12, Math.max(n, 1), 2).setNumberFormat(FMT.usd);
+}
+
+/** Country_Needs section 9 (below section 8): where to sell the processed goods of the top 3 chains, and how to get in. */
+function buildNeedsMarkets_(sh, iso) {
+  const { Q, Z } = needsLayout_();
+  const heading = (row, text) => sh.getRange(row, 1).setValue(text).setFontWeight('bold').setFontSize(12)
+    .setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const note = (row, text) => sh.getRange(row, 1).setValue(text).setFontStyle('italic').setFontColor('#555555')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const chain = i => `$${colLetter_(9 + i)}$${Q}`, key = i => `$${colLetter_(9 + i)}$${Q + 1}`;
+  heading(Z, '9. Where to sell the processed goods, and how to get in (top 3 value chains from section 2)');
+  note(Z + 1, 'After processing, these are the buyers to target. Start with African buyers that now buy from outside Africa: ' +
+    'the product is already in demand there, and African suppliers are closer and can pay lower tariffs under the AfCFTA.');
+
+  // 9a. African buyers.
+  const A = Z + 3;
+  sh.getRange(A - 1, 1).setValue('9a. African buyers of these finished products (largest amount bought from outside Africa first)')
+    .setFontWeight('bold').setFontColor(APP.color.title);
+  header_(sh.getRange(A, 1, 1, 7), ['Buyer', 'Value chain', 'Imports of the finished products (USD)', 'Bought from outside Africa (USD)',
+    'Buyer ISO3', 'Access route from this country', 'Distance (km)']);
+  const match = `((${by_('A')}=${chain(0)})+(${by_('A')}=${chain(1)})+(${by_('A')}=${chain(2)}))*(${by_('A')}<>"")*(${by_('C')}<>${iso})`;
+  sh.getRange(A + 1, 1).setFormula(`=IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({${by_('D')},${by_('B')},${by_('E')},${by_('G')},${by_('C')}},${match}),4,FALSE),10,5),` +
+    `IF(COUNTA(${by_('A')})=0,"No buyer data yet: run Africa Trade → 3. Compute (it needs Raw_HS4 data).","No African country imports these finished products in this data."))`);
+  for (let i = 0; i < 10; i++) {
+    const r = A + 1 + i;
+    sh.getRange(r, 6, 1, 2).setValues([[`=IF(E${r}="","",IFERROR(INDEX(FILTER(${by_('Q')},${by_('O')}=${iso},${by_('P')}=E${r}),1),""))`,
+      `=IF(E${r}="","",IFERROR(INDEX(FILTER(${by_('R')},${by_('O')}=${iso},${by_('P')}=E${r}),1),""))`]]);
+  }
+  sh.getRange(A + 1, 3, 10, 2).setNumberFormat(FMT.usd);
+  sh.getRange(A + 1, 7, 10, 1).setNumberFormat('#,##0');
+  [['Access route: Customs union = no tariffs between the two countries and a shared tariff for the rest of the world (the easiest route).'],
+    ['REC = both are in the same Regional Economic Community, with a free trade area (low or zero tariffs if the rules of origin are met).'],
+    ['AfCFTA = both are in the African Continental Free Trade Area: tariffs are being cut step by step; check the AfCFTA tariff schedule for the product.'],
+    ['Other = no shared agreement in this data: the buyer\'s normal tariff applies. Distance is between the capitals.']]
+    .forEach(([t], i) => note(A + 11 + i, t));
+
+  // 9a+. Africa as one market: what all other African countries pay for these finished products.
+  const F = A + 16;
+  sh.getRange(F - 1, 1).setValue('Africa as one market: what the other African countries pay each year for these finished products')
+    .setFontWeight('bold').setFontColor(APP.color.title);
+  header_(sh.getRange(F, 1, 1, 5), ['Value chain', 'African imports of the finished products (USD)', 'Bought from outside Africa (USD)',
+    'Share bought from outside Africa', 'Estimated revenue at the Africa target share (USD per year)']);
+  const others = `${by_('C')},"<>"&${iso}`;
+  [0, 1, 2].forEach(i => {
+    const r = F + 1 + i;
+    sh.getRange(r, 1, 1, 5).setValues([[`=IF(${chain(i)}="","",${key(i)})`,
+      `=IF(${chain(i)}="","",SUMIFS(${by_('E')},${by_('A')},${chain(i)},${others}))`,
+      `=IF(${chain(i)}="","",SUMIFS(${by_('G')},${by_('A')},${chain(i)},${others}))`,
+      `=IF(AND(ISNUMBER(B${r}),B${r}>0),C${r}/B${r},"")`,
+      `=IF(ISNUMBER(C${r}),ROUND(C${r}*P_SH_AF,0),"")`]]);
+  });
+  const tot = F + 4;
+  sh.getRange(tot, 1, 1, 5).setValues([['All 3 chains together', `=SUM(B${F + 1}:B${F + 3})`, `=SUM(C${F + 1}:C${F + 3})`,
+    `=IF(B${tot}>0,C${tot}/B${tot},"")`, `=SUM(E${F + 1}:E${F + 3})`]]).setFontWeight('bold');
+  sh.getRange(F + 1, 2, 4, 2).setNumberFormat(FMT.usd);
+  sh.getRange(F + 1, 4, 4, 1).setNumberFormat('0%');
+  sh.getRange(F + 1, 5, 4, 1).setNumberFormat(FMT.usd);
+  sh.getRange(tot + 1, 1).setFormula(`=IF(NOT(ISNUMBER(C${tot})),"",IF(C${tot}=0,"No African imports of these finished products in this data.",` +
+    `"Africa already pays about "&TEXT(B${tot},"$#,##0")&" a year for these products; "&TEXT(C${tot},"$#,##0")&" of it goes to suppliers outside Africa. ` +
+    `Winning "&TEXT(P_SH_AF,"0%")&" of that (Africa target share on Settings) is about "&TEXT(E${tot},"$#,##0")&" a year."))`)
+    .setFontWeight('bold').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  sh.getRange(tot + 2, 1).setValue('Estimate: imports show what buyers already pay, not profit. Change the Africa target share on Settings to test other scenarios.')
+    .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+
+  // 9b. Outside markets.
+  const B = A + 25;
+  sh.getRange(B - 1, 1).setValue('9b. Outside markets for these finished products, and how to enter them (largest market first)')
+    .setFontWeight('bold').setFontColor(APP.color.title);
+  header_(sh.getRange(B, 1, 1, 7), ['Outside market', 'Imports of these products (USD)', 'Bought from Africa (USD)', 'Africa\'s share',
+    'Trade scheme for African exporters', 'Main entry requirements', 'Where to check']);
+  const markets = readMarkets_();
+  const HC = 20; // helper columns T–V: per market, totals for the 3 chains
+  markets.slice(0, 12).forEach((m, i) => {
+    const r = B + 1 + i;
+    const sum = col => [0, 1, 2].map(j => `SUMIFS(${by_(col)},${by_('K')},$${colLetter_(HC)}${r},${by_('I')},${chain(j)})`).join('+');
+    sh.getRange(r, HC, 1, 3).setValues([[m.name, `=${sum('L')}`, `=${sum('M')}`]]);
+  });
+  const hEnd = B + markets.slice(0, 12).length;
+  sh.getRange(B + 1, HC, Math.max(hEnd - B, 1), 3).setFontColor('#999999').setFontSize(8);
+  sh.getRange(B, HC).setValue('Helper →').setFontColor('#999999').setFontSize(8);
+  sh.getRange(B + 1, 1).setFormula(`=IFERROR(SORT(FILTER(${colLetter_(HC)}${B + 1}:${colLetter_(HC + 2)}${hEnd},${colLetter_(HC + 1)}${B + 1}:${colLetter_(HC + 1)}${hEnd}>0),2,FALSE),` +
+    `"No outside-market data for these products yet: run Refresh data (UN Comtrade) or 2a (sample), then 3. Compute.")`);
+  const acRange = `Market_Access!$A$${L.acFirst}:$E$${L.acFirst + 20}`;
+  for (let i = 0; i < 12; i++) {
+    const r = B + 1 + i;
+    sh.getRange(r, 4, 1, 4).setValues([[`=IF(ISNUMBER(B${r}),IF(B${r}>0,C${r}/B${r},""),"")`,
+      `=IF(A${r}="","",IFERROR(VLOOKUP(A${r},${acRange},2,FALSE),"Add this market on the Market_Access tab."))`,
+      `=IF(A${r}="","",IFERROR(VLOOKUP(A${r},${acRange},4,FALSE),""))`,
+      `=IF(A${r}="","",IFERROR(VLOOKUP(A${r},${acRange},5,FALSE),""))`]]);
+  }
+  sh.getRange(B + 1, 2, 12, 2).setNumberFormat(FMT.usd);
+  sh.getRange(B + 1, 4, 12, 1).setNumberFormat('0.0%');
+  sh.getRange(B + 1, 5, 12, 3).setWrap(true);
+  note(B + 13, 'Africa\'s share = imports from African countries ÷ all imports of these products. Trade schemes change: check before use (Market_Access tab, editable).');
+
+  // 9c. Steps to get in.
+  const C = B + 15;
+  sh.getRange(C - 1, 1).setValue('9c. Steps to get into these markets').setFontWeight('bold').setFontColor(APP.color.title);
+  header_(sh.getRange(C, 1, 1, 3), ['Step', 'What to do', 'Notes']);
+  const chainReq = `Market_Access!$A$${L.acChainHead + 1}:$C$${L.acChainHead + 40}`;
+  const steps = [0, 1, 2].map(i => [`=IF(${chain(i)}="","","Meet the standards: "&${key(i)})`,
+    `=IF(${chain(i)}="","",IFERROR(VLOOKUP(${chain(i)},${chainReq},2,FALSE),"Add the requirements on the Market_Access tab."))`,
+    `=IF(${chain(i)}="","",IFERROR(VLOOKUP(${chain(i)},${chainReq},3,FALSE),""))`]);
+  const fairs = [0, 1, 2].map(i => `IF(${key(i)}="",0,ISNUMBER(SEARCH(${key(i)},${sup_('E')})))`).join('+');
+  steps.push(['Prove where the goods come from', 'AfCFTA certificate of origin for African buyers (from customs or the chamber of commerce); EUR.1 or a statement on origin for the EU and UK; the origin certificate of each market\'s scheme.',
+    'Rules of origin decide whether the lower tariff applies: processing at home is what makes the goods "originating".']);
+  steps.push(['Check the tariff and the rules', 'ITC Market Access Map (macmap.org) shows the tariff each market charges on the product from this country, and its rules of origin.',
+    'For the EU: Access2Markets. For Africa: the AfCFTA tariff schedules.']);
+  steps.push(['Meet buyers', `=IFERROR("Trade fairs for these chains: "&TEXTJOIN(", ",TRUE,FILTER(${sup_('A')},${sup_('C')}="Trade fair",(${fairs})>0)),"See the trade fairs on the Suppliers tab.")`,
+    'Also: the Intra-African Trade Fair (IATF), and your embassy\'s trade section in the target market.']);
+  steps.push(['Get finance and help', 'Afreximbank (trade finance and guarantees), your national export promotion agency, ITC (International Trade Centre) and the AfCFTA Secretariat: see section 7.',
+    'Export credit insurance protects against a buyer who does not pay.']);
+  steps.push(['Start small', 'Send samples, ship a trial order with an independent inspection, and use a letter of credit for the first deals.',
+    'A first order that goes well is the best reference for the next buyer.']);
+  steps.forEach((row, i) => sh.getRange(C + 1 + i, 1, 1, 3).setValues([row]));
+  sh.getRange(C + 1, 2, steps.length, 2).setWrap(true);
+
+  // Chart data (columns N–O): short labels "ISO3: chain" and the amount bought from outside Africa.
+  header_(sh.getRange(A, 14, 1, 2), ['Buyer (chart)', 'From outside Africa']);
+  for (let i = 0; i < 10; i++) {
+    const r = A + 1 + i;
+    sh.getRange(r, 14, 1, 2).setValues([[`=IF(E${r}="","",E${r}&": "&B${r})`, `=IF(E${r}="","",D${r})`]]);
+  }
+  sh.getRange(A + 1, 15, 10, 1).setNumberFormat(FMT.usd);
+  sh.getRange(A, 14, 11, 2).setFontSize(9);
 }

@@ -148,12 +148,12 @@ const checkCharts = (m, c, credit) => {
 { const m = fresh(), c = m.ctx; c.quickStart();
   const { charts, problems } = checkCharts(m, c, 'Murdock Emisembe');
   console.log('   charts checked against the standards:', charts.length, 'problems:', problems.length);
-  assert(charts.length === 37 && !problems.length, problems.join('\n'));
+  assert(charts.length === 38 && !problems.length, problems.join('\n'));
   // Picking a country redraws the live charts with its name; changing the credit updates every subtitle.
   const ss = c.SpreadsheetApp.getActive(), needs = m.sheets.find(x => x.name === 'Country_Needs'), T = c.top_('needs');
   needs.set(T, 2, 'Kenya'); needs.set(T + 1, 2, 'KEN');
   step('onEdit: country picked on Country_Needs', () => c.onEdit({ range: needs.getRange(T, 2), source: ss }));
-  assert(needs.getCharts().length === 4 && needs.getCharts().slice(0, 3).every(ch => /Kenya/.test(ch.opts.title)), 'Country_Needs titles name Kenya');
+  assert(needs.getCharts().length === 5 && needs.getCharts().slice(0, 3).every(ch => /Kenya/.test(ch.opts.title)), 'Country_Needs titles name Kenya');
   const cv = m.sheets.find(x => x.name === 'Country_View'), TC = c.top_('country');
   cv.set(TC, 2, 'Senegal');
   step('onEdit: country picked on Country_View', () => c.onEdit({ range: cv.getRange(TC, 2), source: ss }));
@@ -178,7 +178,7 @@ const checkCharts = (m, c, credit) => {
   step('menu: change the chart credit name', () => c.changeChartCredit());
   assert(c.getParam_('P_CREDIT') === 'EFIC Consultancy', 'credit set from the menu');
   const after = checkCharts(m, c, 'EFIC Consultancy');
-  assert(after.charts.length === 37 && !after.problems.length, after.problems.join('\n')); }
+  assert(after.charts.length === 38 && !after.problems.length, after.problems.join('\n')); }
 
 // Staged Update: data stays in place and identical, edits and settings are kept, layout shifts are handled.
 const vmK = (c, n) => require('vm').runInContext(n, c);
