@@ -22,6 +22,7 @@ lose their data.
 | Design what the user sees (explanation boxes, pickers, NOW SHOWING, charts, Guide, Health_Check) | `references/ux-patterns.md` |
 | Download data (UN Comtrade, World Bank) or write scoring formulas | `references/data-and-scoring.md` |
 | Test, audit, or debug "it doesn't work in my sheet" | `references/testing-and-limits.md` |
+| Export charts as high-resolution images (sharper than Download → PNG) | `references/high-res-chart-export.md` |
 | See a working implementation of anything | `example/Code.gs` (search for the function names the references give) |
 
 ## Workflow
