@@ -24,20 +24,23 @@ The full guide with screenshots is built by `afrokauf-brand/guide/build_market_d
 | Communities | African citizens in Germany by home country (10 years), by district and state | Eurostat `migr_pop1ctz`, Census 2022 `cens_21ctzha_r3` |
 | Imports, Import_Prices | EU and German imports from Africa of 18 shop products (value, kg, price per kg, supplier countries) | Eurostat Comext `DS-045409` |
 | Food_Prices | Price changes in German shops (food groups, electricity) | Eurostat HICP `prc_hicp_minr` |
-| Home_Countries | Euro exchange rate, inflation, remittances, cost of sending money | World Bank, IMF WEO |
+| Home_Countries | Euro exchange rate, inflation, remittances; part 3: what sending money costs in euros, all 54 countries | World Bank, IMF WEO |
+| Money_Survey | How customers send money home (own 4-question Google Form); shown only from 30 answers | AfroKauf survey |
+| Survey_Poster | QR poster for the survey (EN/DE/FR), PDF to Drive | – |
 | Network | Median margins, categories, sales per shelf metre of member shops | AfroKauf Hub (shown only from 5 shops) |
 | Monthly_Report | One page with three things to do this month; PDF to Drive | all above |
 | Health_Check | Live checks and a full audit | – |
 
 ## Privacy
 
-The sheet sends no data out. Network figures come from the AfroKauf Hub and show only when at least 5 shops
+The sheet sends no shop or customer data out (the poster QR picture is drawn by quickchart.io from the survey link only). Network figures come from the AfroKauf Hub and show only when at least 5 shops
 share data (`MAX(5, P_MIN_SHOPS)`; the floor cannot be lowered). Shop references never appear in the report.
+The money survey asks no name, email or phone number; results show only from 30 answers, and a country only from 5.
 
 ## Tests
 
 ```
-node tests/workflows.js            # 355 checks: build, real data from fixtures, pickers, charts, report, network, failures
+node tests/workflows.js            # 557 checks: build, real data from fixtures, pickers, charts, report, money home, survey, network, failures
 COVERAGE=1 node tests/workflows.js # also lists functions that are never called
 node tests/fetch_fixtures.js       # refresh tests/fixtures with real API answers (needs network)
 node tests/make_screens.js <out> <path to node_modules with chart.js and chartjs-plugin-datalabels>

@@ -185,6 +185,33 @@ ok(/No problems found/.test(tab(m, 'Health_Check').get(c.auditRow_(), 1)), 'full
 });
 m.named.P_LANG.setValue('English');
 
+// ------------------------------------------------------------- 3b. Sending money home: fees in euros for every country
+{
+  const H = c.results_().home, ML = c.homeLayout_(), hs = tab(m, 'Home_Countries');
+  const costIn = JSON.parse(fx('COST_IN'))[1].filter(r => r.countryiso3code === 'KEN' && r.value !== null && Number(r.date) <= Y).sort((a, b) => b.date - a.date)[0];
+  const ke = H.money.filter(r => r[0] === 'Kenya')[0];
+  ok(H.money.length === 54, 'money table has all 54 countries');
+  ok(H.money.every((r, i) => i === 0 || c.num_(H.money[i - 1][1]) >= c.num_(r[1])), 'money table sorted by citizens');
+  ok(ke && Math.abs(ke[4] - costIn.value / 100) < 1e-9 && Math.abs(ke[5] - costIn.value * 2) < 1e-9 && Math.abs(ke[6] - costIn.value * 24) < 1e-9,
+    `Kenya cost ${costIn.value}% → fee on €200 ${ke && ke[5].toFixed(2)}`);
+  ok(ke[1] > 10000, 'Kenyans in Germany: ' + ke[1]);
+  const row = [...Array(60).keys()].map(i => ML.mFirst + i).filter(r => hs.get(r, 1) === 'Kenya')[0];
+  ok(row && Math.abs(hs.get(row, 6) - ke[5]) < 1e-9, 'Kenya row on the sheet: row ' + row);
+  ok(Math.abs(hs.get(ML.mFacts + 3, 2) - H.costDE * 200) < 1e-9 && hs.get(ML.mFacts + 6, 2) === 0.03, 'fee on €200 from Germany and the UN goal');
+  const mc = hs.getCharts().filter(ch => ch.pos.r > ML.mHead);
+  ok(mc.length === 2 && /12 largest communities/.test(mc[0].opts.title) && /Most expensive/.test(mc[1].opts.title), 'two money charts');
+  ok(H.byCostBig.every(r => r[1] >= 10000) && H.byCostBig.every((r, i) => i === 0 || H.byCostBig[i - 1][4] >= r[4]), 'dearest large communities sorted');
+  const T = { English: /costs on average [\d.]+% of the amount – about €\d+ on €200\./, Deutsch: /etwa \d+\u00A0€ bei 200 €\./, Français: /environ \d+\u00A0€ pour 200 €\./ };
+  ['English', 'Deutsch', 'Français'].forEach(l => {
+    m.named.P_LANG.setValue(l);
+    const text = c.reportLines_(c.results_(), new Date(2026, 11, 22)).map(x => x[1]).join('\n');
+    ok(T[l].test(text), `${l} report: fee in euros`);
+    ok(/(Most expensive among the large communities|Am teuersten unter den großen Gemeinschaften|Le plus cher parmi les grandes communautés)/.test(text), `${l} report: dearest countries`);
+    if (H.byCostBig[0][4] >= 0.07) ok(/(agent of a licensed money-transfer|Agentur eines zugelassenen|agent d’une société de transfert agréée)/.test(text), `${l} report: money-transfer tip`);
+  });
+  m.named.P_LANG.setValue('English');
+}
+
 // ------------------------------------------------------------- 4. Network from the Hub: privacy threshold
 const hubShop = (ref, st) => ({ 'Shop reference': ref, 'Status': st || 'Active' });
 const today = new Date().toISOString().slice(0, 10), old = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
@@ -316,7 +343,7 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   c3.quickStart();
   c3._props.AKMD_VERSION = '0.9';
   c3.onOpen();
-  ok(m3.toasts.some(t => /version 1\.0/.test(t) && /0\.9/.test(t)), 'new code reminder');
+  ok(m3.toasts.some(t => new RegExp('version ' + c3.APP.version.replace('.', '\\.')).test(t) && /0\.9/.test(t)), 'new code reminder');
   m3.named.PICK_NAT.setValue('Ghana');
   c3.onEdit({ range: m3.named.PICK_NAT, source: ss });
   ok(tab(m3, 'Communities').getCharts().some(ch => /^Citizens of Ghana living in Germany/.test(ch.opts.title)), 'picker redraws the chart with the country name');
@@ -348,6 +375,70 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   c3.buildGuide_ = orig;
   c3.upgradeWorkbook();
   ok(/^Done \(update/.test(P(m3, 'P_BUILD')), 'the next run recovers');
+}
+
+// ------------------------------------------------------------- 12. The money survey: form, poster, privacy floor
+{
+  const m4 = fresh(), c4 = m4.ctx;
+  c4.quickStart(); m4.named.P_YEAR.setValue(Y); fakeFetch(c4); c4.getRealData();
+  const f4 = fakeDrive(c4), moved = [];
+  c4.DriveApp.getFileById = id => ({ moveTo: () => moved.push(id) });
+  const sv = tab(m4, 'Money_Survey'), po = tab(m4, 'Survey_Poster'), PT = c4.top_('poster'), SL = c4.surveyLayout_();
+  ok(/No survey yet/.test(sv.get(SL.link, 1)) && /No survey yet/.test(po.get(PT + 5, 1)), 'before the survey: tabs say so');
+  ok(/no survey yet/i.test(c4.makeSurveyPosterPdf_()), 'no poster PDF without a survey');
+  c4.makeSurvey();
+  const fm = m4.forms[0];
+  ok(m4.forms.length === 1 && fm.items.map(i => i.kind).join() === 'list,choice,choice,checkbox', 'form has the 4 questions');
+  ok(fm.items[0].choices.length === 55 && /I do not send money home/.test(fm.items[0].choices[54]) && fm.items[0].required, 'country list: 54 countries + "I do not send"');
+  ok(fm.items[0].choices.includes('Kenya · Kenia') && fm.items[0].choices.includes("Côte d'Ivoire · Elfenbeinküste · Côte d’Ivoire"), 'country names in 3 languages');
+  ok(fm.items[3].choices.every(x => x.indexOf(', ') < 0), 'no comma in tick-box answers');
+  ok(fm.items.every(i => / · /.test(i.title)) && fm.settings.email === false, 'questions in 3 languages, no email collected');
+  ok(/^https:\/\/forms\.gle\//.test(P(m4, 'P_SURVEY_LINK')) && /\/edit$/.test(P(m4, 'P_SURVEY_EDIT')), 'survey links on Settings');
+  const rs = tab(m4, 'Survey_Responses');
+  ok(rs && m4.sheets[m4.sheets.length - 1] === rs && moved.length === 1, 'answers tab renamed, last; form moved to the reports folder');
+  ok(String(po.get(PT + 5, 1)).indexOf('=IMAGE("https://quickchart.io/qr?') === 0 && po.get(PT + 5, 1).indexOf(encodeURIComponent(P(m4, 'P_SURVEY_LINK'))) > 0, 'poster QR formula');
+  ok(f4.includes('AfroKauf money survey – QR poster.pdf'), 'poster PDF saved');
+  c4.makeSurveyPosterPdf();
+  ok(f4.filter(x => /QR poster/.test(x)).length === 2 && m4.alerts.some(x => /Poster PDF saved/.test(x)), 'poster PDF again from the menu');
+  const head = [1, 2, 3, 4, 5].map(j => rs.get(1, j)), L3 = a => c4.label3_(a), S = vm.runInContext('SURVEY', c4);
+  const answer = (r, country, often, amount, how) => [new Date(2026, 11, 1), country, often === null ? '' : L3(S.often[often].slice(2)),
+    amount === null ? '' : L3(S.amount[amount].slice(2)), how.map(h => L3(S.how[h].slice(1))).join(', ')].forEach((v, j) => rs.set(r, j + 1, v));
+  ok(/^Where do you send money to\?/.test(head[1]) && /^How do you send it\?/.test(head[4]), 'answer columns found by question');
+  const plan = [];
+  for (let i = 0; i < 12; i++) plan.push(['Nigeria', 0, 2, i % 3 ? [0] : [0, 1]]);
+  for (let i = 0; i < 8; i++) plan.push(['Ghana', 1, 1, [1]]);
+  for (let i = 0; i < 6; i++) plan.push(['Kenya · Kenia', 0, 1, [0, 3]]);
+  for (let i = 0; i < 3; i++) plan.push(['Cameroon · Kamerun · Cameroun', 2, 3, [2]]);
+  plan.slice(0, 29).forEach((p, i) => answer(i + 2, p[0], p[1], p[2], p[3]));
+  c4.computeAll();
+  ok(/^29 answers so far/.test(P(m4, 'P_SURVEY_STATUS')) && sv.getCharts().length === 0 && findText(sv, /How they send money/).length === 0, 'below 30 answers: nothing shown');
+  ok(!/money survey/.test(c4.reportLines_(c4.results_(), new Date()).map(x => x[1]).join(' ')), 'below 30 answers: not in the report');
+  for (let i = 0; i < 2; i++) plan.push(['Togo', 3, 0, [4]]);
+  for (let i = 0; i < 4; i++) plan.push([L3(S.none), null, null, []]);
+  plan.forEach((p, i) => answer(i + 2, p[0], p[1], p[2], p[3]));
+  c4.computeAll();
+  const SR = c4.results_().survey;
+  ok(SR.ok && SR.n === 35 && SR.senders === 31 && /^35 answers, 31 of them send/.test(P(m4, 'P_SURVEY_STATUS')), 'status: ' + P(m4, 'P_SURVEY_STATUS'));
+  ok(SR.ways[0][0] === 'Phone app or website' && SR.ways[0][1] === 18 && Math.abs(SR.ways[0][2] - 18 / 31) < 1e-9, 'ways: app first, 18 of 31');
+  ok(SR.countries.map(x => x[0]).join('|') === 'Nigeria|Ghana|Kenya|Other countries (fewer than 5 answers each)' && SR.countries[3][1] === 5, 'countries with fewer than 5 answers are grouped');
+  ok(SR.often[0][1] === 18 && SR.amount.reduce((s, x) => s + x[1], 0) === 31, 'how often and how much add up');
+  ok(SR.typical === 12 * 150 && Math.abs(SR.fees - 1800 * c4.results_().home.costDE) < 1e-9, 'typical yearly amount and its fees: ' + SR.typical);
+  ok(sv.getCharts().length === 2 && findText(sv, /^2\. How they send money/).length === 1, 'survey tables and 2 charts');
+  ok(/Our money survey \(35 answers\) – how people send: phone app or website 58%/.test(c4.reportLines_(c4.results_(), new Date()).map(x => x[1]).join(' ')), 'survey line in the report');
+  m4.named.P_LANG.setValue('Deutsch');
+  ok(/Unsere Geldtransfer-Umfrage \(35 Antworten\) – so wird geschickt: handy-app oder website 58\u00A0%/.test(c4.reportLines_(c4.results_(), new Date()).map(x => x[1]).join(' ')), 'survey line in German');
+  m4.named.P_LANG.setValue('English');
+  let sim4 = fromMock(m4); sim4.run();
+  ok(sim4.errors().length === 0, 'no formula errors with the survey: ' + JSON.stringify(sim4.errors().slice(0, 3)));
+  ok(checkCharts(m4, 'survey') >= 22, 'chart rules with the survey');
+  c4.runFullAudit();
+  ok(/No problems found/.test(tab(m4, 'Health_Check').get(c4.auditRow_(), 1)), 'audit clean with the survey: ' + JSON.stringify(c4.auditProblems_().slice(0, 3)));
+  const link = P(m4, 'P_SURVEY_LINK'), edit = P(m4, 'P_SURVEY_EDIT');
+  c4.upgradeWorkbook();
+  ok(P(m4, 'P_SURVEY_LINK') === link && P(m4, 'P_SURVEY_EDIT') === edit && c4.results_().survey.n === 35, 'update keeps the survey link and answers');
+  c4.makeSurvey();
+  ok(m4.forms.length === 2 && m4.sheets.some(x => /^Survey_Responses \(old /.test(x.name)) && c4.results_().survey.n === 0, 'a new survey starts empty; old answers kept in their own tab');
+  ok(P(m4, 'P_SURVEY_LINK') !== link, 'new survey link');
 }
 
 console.log(`RESULT: ${pass} checks passed, ${fail} failed`);

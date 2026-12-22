@@ -18,7 +18,7 @@ m.named.P_CONTACT.setValue('[WhatsApp] · [E-Mail]');
 const keyOf = url => /migr_pop1ctz/.test(url) ? 'pop' : /cens_21/.test(url) ? 'census' : /prc_hicp/.test(url) ? 'food'
   : /comext/.test(url) ? (/reporter=DE&/.test(url) ? 'impDE' : /EXT_EU27_2020/.test(url) ? 'impEXT' : 'impEU')
     : /PA\.NUS\.FCRF/.test(url) ? 'FX' : /BX\.TRF/.test(url) ? 'REMIT' : /COST\.IB/.test(url) ? 'COST_IN' : /COST\.OB/.test(url) ? 'COST_DE' : 'INFL';
-const resp = u => ({ getResponseCode: () => 200, getContentText: () => fs.readFileSync(path.join(FIX, keyOf(u) + '.json'), 'utf8') });
+const resp = u => ({ getResponseCode: () => 200, getContentText: () => fs.readFileSync(path.join(FIX, keyOf(u) + '.json'), 'utf8'), getBlob: () => ({ setName: n => ({ name: n }) }) });
 c.UrlFetchApp = { fetchAll: q => q.map(x => resp(x.url)), fetch: u => resp(u) };
 c.getRealData();
 // Example network: 7 shops (made up, as the Hub would send them)
@@ -46,7 +46,22 @@ m.named.P_NET_STATUS.setValue(String(m.named.P_NET_STATUS.getValue()).replace(/^
 m.named.PICK_SHOP.setValue('AK-DMA');
 m.named.PICK_NAT.setValue('Nigeria'); m.named.PICK_PRODUCT.setValue('Gari and cassava flour'); m.named.PICK_HOME.setValue('Ghana');
 const ss = c.SpreadsheetApp.getActive();
+// Example money survey: the real form code, 40 made-up answers
+c.ScriptApp.getOAuthToken = () => 'token';
+c.DriveApp = { getFoldersByName: () => ({ hasNext: () => false }), createFolder: () => ({ createFile: b => b }), getFileById: () => ({ moveTo: () => {} }) };
+c.makeSurvey_();
+{
+  const S = require('vm').runInContext('SURVEY', c), L3 = a => c.label3_(a), rs = ss.getSheetByName('Survey_Responses');
+  const plan = [['Nigeria', 0, 2, [0]], ['Nigeria', 0, 1, [0, 1]], ['Ghana · Ghana', 1, 2, [1]], ['Kenya · Kenia', 0, 1, [0, 3]], ['Cameroon · Kamerun · Cameroun', 2, 3, [2]],
+    ['Nigeria', 1, 2, [1]], ['Eritrea · Eritrea · Érythrée', 0, 1, [4]], ['Ghana', 0, 1, [0]]];
+  for (let i = 0; i < 40; i++) {
+    const p = i % 13 === 12 ? [L3(S.none), null, null, []] : plan[i % plan.length];
+    [new Date(2026, 11, 1 + i % 20), p[0], p[1] === null ? '' : L3(S.often[p[1]].slice(2)), p[2] === null ? '' : L3(S.amount[p[2]].slice(2)), p[3].map(h => L3(S.how[h].slice(1))).join(', ')]
+      .forEach((v, j) => rs.set(i + 2, j + 1, v));
+  }
+}
 c.compute_();
+{ const st = ss.getSheetByName('Money_Survey'), r = c.surveyLayout_().status; st.getRange(r, 1).setValue('EXAMPLE answers on the screenshot (made up) · ' + st.get(r, 1)); }
 c.runFullAudit();
 const sim = fromMock(m); sim.run();
 if (sim.errors().length) console.log('formula errors:', sim.errors().slice(0, 3));
@@ -62,13 +77,13 @@ function show(v, f) {
   f = f || '';
   const sec = f.split(';'), a = Math.abs(v);
   // Sheets sections like [>=1000000]€#,##0.0,,"M";[>=1000]€#,##0,"k";€#,##0
-  let use = sec[sec.length - 1], scale = 1;
+  let use = sec.length > 1 && !/^\[>=/.test(sec[0]) ? (v > 0 ? sec[0] : v < 0 ? sec[1] : sec[2] || sec[0]) : sec[sec.length - 1], scale = 1;
   for (const s of sec) { const m = /^\[>=(\d+)\]/.exec(s); if (m && a >= Number(m[1])) { use = s; break; } }
   use = use.replace(/^\[[^\]]*\]/, '');
   const commas = (/0(,+)(?:"|$)/.exec(use) || [, ''])[1].length; scale = Math.pow(1000, commas);
   const dec = (/\.(0+)/.exec(use) || [, ''])[1].length, suffix = (/"([^"]*)"/.exec(use) || [, ''])[1];
-  const n = x => x.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-  if (/%/.test(use)) return (/\+/.test(use) && v > 0 ? '+' : '') + n(v * 100) + '%';
+  const n = x => x.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: /#,|0,0/.test(use) });
+  if (/%/.test(use)) return (/^\+/.test(use) ? '+' : /^-/.test(use) ? '−' : v < 0 ? '−' : '') + n(Math.abs(v) * 100) + '%';
   const pre = (/^([€$])/.exec(use) || [, ''])[1];
   if (/[#0]/.test(use)) return (v < 0 ? '−' : '') + pre + n(a / scale) + suffix;
   return Number.isInteger(v) ? String(v) : String(+v.toFixed(4));
@@ -78,7 +93,7 @@ function tabHtml(name, o) {
   const sh = sheet(name), st = sh.styles || new Map(), nc = o.cols, widths = Array.from({ length: nc }, (_, i) => (o.widths && o.widths[i]) || (sh.widths && sh.widths[i + 1]) || 100), r1 = o.from || 1, r2 = o.to;
   const H = [], cells = [], bgs = [];
   for (let r = r1; r <= r2; r++) {
-    let h = 21;
+    let h = Math.max(21, (sh.heights && sh.heights[r]) || 0);
     for (let col = 1; col <= nc; col++) {
       const s = st.get(r + ',' + col) || {}, t = show(val(name, r, col), s.fmt);
       if (t && s.wrap) h = Math.max(h, Math.ceil(t.length * ((s.size || 10) * (s.weight === 'bold' ? 0.74 : 0.68)) / (widths[col - 1] - 10)) * ((s.size || 10) * 1.85) + 6);
@@ -87,18 +102,19 @@ function tabHtml(name, o) {
     }
     H.push(Math.round(h));
   }
-  const top = i => H.slice(0, i).reduce((a, x) => a + x, 0);
+  const top = i => H.slice(0, i).reduce((a, x) => a + x, 0), total = W(widths, 1, nc);
   for (let r = r1; r <= r2; r++) for (let col = 1; col <= nc; col++) {
     const s = st.get(r + ',' + col) || {}, v = val(name, r, col), t = show(v, s.fmt), y = top(r - r1), x = W(widths, 1, col - 1);
     if (s.bg && s.bg !== null) bgs.push(`<div class="bg" style="left:${x}px;top:${y}px;width:${widths[col - 1]}px;height:${H[r - r1]}px;background:${s.bg}"></div>`);
     if (!t) continue;
-    let w = widths[col - 1];
+    let w = o.merged && col === 1 ? total : widths[col - 1];
+    if (/^\[image /.test(t)) { cells.push(`<div class="c" style="left:${x}px;top:${y}px;width:${w}px;height:${H[r - r1]}px;justify-content:center"><img src="${QR}" style="height:${H[r - r1] - 20}px"></div>`); continue; }
     if (!s.wrap && typeof v !== 'number') for (let k = col + 1; k <= nc && show(val(name, r, k)) === ''; k++) w += widths[k - 1];
     const num = typeof v === 'number', status = /^(OK|CHECK|INFO)$/.test(t) ? t : '';
     const html = /^[A-Z][A-Z ]+:\s/.test(t) ? t.replace(/^([A-Z][A-Z ]+:)(.*)$/, (_, a, b) => `<b style="font-size:9px;color:#0E4D3A">${esc(a)}</b>${esc(b)}`) : esc(t);
     const css = [`left:${x}px`, `top:${y}px`, `width:${w}px`, `height:${H[r - r1]}px`, `font-size:${s.size || 10}pt`, s.weight === 'bold' ? 'font-weight:bold' : '',
       s.italic === 'italic' ? 'font-style:italic' : '', s.color ? `color:${s.color}` : '', s.wrap ? 'white-space:normal;line-height:1.35' : '',
-      `justify-content:${num || s.align === 'right' ? 'flex-end' : s.align === 'center' || status ? 'center' : 'flex-start'}`,
+      `justify-content:${num || s.align === 'right' ? 'flex-end' : s.align === 'center' || status ? 'center' : 'flex-start'}`, s.align === 'center' ? 'text-align:center' : '',
       status ? `background:${{ OK: '#e6f4ea', CHECK: '#fce8e6', INFO: '#f1f3f4' }[status]};color:${{ OK: '#0d652d', CHECK: '#a50e0e', INFO: '#555' }[status]};font-weight:bold;width:${widths[col - 1]}px` : ''].filter(Boolean).join(';');
     cells.push(`<div class="c" style="${css}">${html}</div>`);
   }
@@ -107,7 +123,7 @@ function tabHtml(name, o) {
     return `<div class="ch" style="left:${W(widths, 1, ch.pos.c - 1) + 6}px;top:${top(ch.pos.r - r1) + 6}px;width:${ch.opts.width}px;height:${ch.opts.height}px"><canvas id="c${i}"></canvas></div>
       <script>draw('c${i}', ${JSON.stringify(sp)});</script>`;
   }).join('');
-  const total = W(widths, 1, nc), height = top(r2 - r1 + 1);
+  const height = top(r2 - r1 + 1);
   const grid = Array.from({ length: r2 - r1 + 1 }, (_, i) => `<tr style="height:${H[i]}px"><th>${r1 + i}</th>${widths.map(() => '<td></td>').join('')}</tr>`).join('');
   const L = i => String.fromCharCode(65 + i);
   const tabs = m.sheets.map(s => s.name).filter(t => !/^(Raw_|Net_)/.test(t))
@@ -186,10 +202,16 @@ const SHOTS = [
   ['md-network', 'Network', { cols: 18, to: T('network') + 44 }, 1900, 1150],
   ['md-report', 'Monthly_Report', { cols: 2, to: T('report') + 40 }, 900, 1300],
   ['md-report-de', null],
+  ['md-home-money', 'Home_Countries', { cols: 16, from: c.homeLayout_().mT - 1, to: c.homeLayout_().mHead + 57 }, 1900, 1450],
+  ['md-survey', 'Money_Survey', { cols: 11, to: T('survey') + 46 }, 1700, 1150],
+  ['md-poster', 'Survey_Poster', { cols: 3, from: T('poster'), to: T('poster') + 10, bare: true, merged: true }, 780, 1100, true],
   ['md-health', 'Health_Check', { cols: 4, to: c.auditRow_() + 1 }, 1440, 900],
   ['md-sources', 'Data_Sources', { cols: 6, to: 24 }, 1440, 780],
 ];
+const arguments_full = f => f === 'md-poster';
+let QR = '';
 (async () => {
+  QR = await require(path.join(NM, 'qrcode')).toDataURL(String(m.named.P_SURVEY_LINK.getValue()), { margin: 2, width: 600, color: { dark: '#0E4D3A' } });
   const b = await chromium.launch();
   for (const [file, tab, o, w, h] of SHOTS) {
     if (file === 'md-report-de') {
@@ -203,7 +225,7 @@ const SHOTS = [
       }
       m.named.P_LANG.setValue('English'); c.compute_(); continue;
     }
-    await shot(b, file, tabHtml(tab, o), w || 1440, h || 780);
+    await shot(b, file, tabHtml(tab, o), w || 1440, h || 780, arguments_full(file));
   }
   await b.close();
 })();

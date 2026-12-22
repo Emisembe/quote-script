@@ -53,8 +53,9 @@ table(['Part', 'For whom', 'Time'], [
     ['3  The tabs, one by one', 'AfroKauf', '15 minutes reading'],
     ['4  Network figures from the Hub', 'AfroKauf', '5 minutes'],
     ['5  The monthly report', 'AfroKauf', '10 minutes a month'],
-    ['6  The advisory offer: how to run it', 'AfroKauf', 'reading + every member question'],
-    ['7–9  Updates, limits, problems', 'Whoever looks after the sheet', 'when needed'],
+    ['6  Sending money home and the money survey', 'AfroKauf + member shops', '15 minutes once, then 2 minutes a month'],
+    ['7  The advisory offer: how to run it', 'AfroKauf', 'reading + every member question'],
+    ['8–10  Updates, limits, problems', 'Whoever looks after the sheet', 'when needed'],
 ], widths=[8.5, 5, 3])
 
 # ====================================================================== 1
@@ -67,7 +68,9 @@ table(['Tab', 'What it shows', 'Source'], [
     ['Imports', 'What the EU buys from Africa of our products: value, quantity, price per kg, main supplier countries.', 'Eurostat Comext'],
     ['Import_Prices', 'The price per kg at the EU border, product by product, this year and before.', 'Eurostat Comext'],
     ['Food_Prices', 'How prices in German shops change: food, tubers and plantains, fish, oils, rice, electricity …', 'Eurostat (consumer prices)'],
-    ['Home_Countries', 'How much local money one euro buys, inflation, money sent home and what sending costs.', 'World Bank, IMF'],
+    ['Home_Countries', 'How much local money one euro buys, inflation, money sent home, and what the fees mean in euros for all 54 countries.', 'World Bank, IMF'],
+    ['Money_Survey', 'Our own survey: how customers send money home – shown only from 30 answers.', 'AfroKauf survey'],
+    ['Survey_Poster', 'The QR poster for the survey, to print for each shop.', '–'],
     ['Network', 'Margins, best categories and sales per shelf metre of our member shops – only from 5 shops.', 'AfroKauf Hub'],
     ['Monthly_Report', 'One page for the members in English, German or French, with three things to do this month.', 'all above'],
     ['Health_Check', 'Is everything working? Every row says OK, CHECK or INFO and what to do.', '–'],
@@ -156,7 +159,43 @@ shot('md-report-de', 13, 'The same report in German. The French version looks th
 warn('a report that says SAMPLE at the top must not be sent. Get the real data first.')
 
 # ====================================================================== 6
-h1('6. The advisory offer: how to run it')
+h1('6. Sending money home and the money survey')
+para('Many customers come into an African shop partly to send money home. Two things help the shops: knowing what sending costs, '
+     'and knowing how people really send. The first comes from the World Bank, the second only from our own survey – '
+     'no official statistic shows how Africans in Germany send money.')
+h2('What sending money costs, for every country')
+para('Home_Countries, part 3, shows the average cost of sending money from Germany in euros (fee on €100, €200, €500 and in a year), '
+     'and a table for all 54 countries: citizens in Germany, money received from abroad, the cost of sending 200 US dollars there, '
+     'the fee on €200 and the fees in a year. Two charts show the 12 largest communities and the most expensive countries.')
+shot('md-home-money', 16.5, 'Home_Countries, part 3 (real data). Example Kenya: 13,808 Kenyans live in Germany; sending 200 dollars to Kenya '
+     'costs 11.6% on average – about €23 on €200, or €277 a year for someone who sends €200 every month.')
+bullets([('Cost ', '= fees and the exchange-rate margin together (World Bank “Remittance Prices Worldwide”, for 200 US dollars).'),
+         ('“Cost of sending to a country” ', 'is the average over all countries people send from, not only Germany.'),
+         ('The monthly report ', 'now says what sending costs from Germany in euros, names the most expensive countries among communities '
+          'of 10,000 people or more, and can give the tip “become the agent of a licensed money-transfer company”.')])
+warn('a shop may only send money for customers as the agent of a licensed money-transfer company (licensed by BaFin or in the EU). '
+     'Sending money for others without a licence (for example informal “hawala”) is a crime in Germany. AfroKauf only points to licensed providers.')
+h2('The money survey (Google Form with a QR poster)')
+steps([('Q1  ', 'Click %s. Allow access the first time (Google Forms and Drive).' % menu('Money survey: make the form and QR poster')),
+       ('Q2  ', 'The sheet makes a Google Form with 4 questions in English, German and French: where people send money, how often, '
+                'how much each time, and how (app, agent, bank, mobile money, someone travelling, other). It asks no name, no email and no phone number.'),
+       ('Q3  ', 'The answers arrive in the grey tab Survey_Responses. The links are on Settings; keep the edit link to yourself.'),
+       ('Q4  ', 'The poster PDF is saved in Google Drive › AfroKauf Market Reports. Scan the QR code with your phone to test it, then print one per shop.'),
+       ('Q5  ', 'Ask shop owners to put the poster at the till and to tell customers: “one minute, no name”.'),
+       ('Q6  ', 'Each month, Compute (or the monthly auto-refresh) updates Money_Survey. From 30 answers the results show, and the report gets one line about them.')])
+shot('md-poster', 9, 'The poster (the QR code here is an example; yours opens your own form).')
+shot('md-survey', 16.5, 'Money_Survey with 40 EXAMPLE answers (made up): ways of sending, countries, how often, how much, and the typical yearly amount with its fees.')
+table(['Privacy rule', 'Why'], [
+    ['No name, email or phone number in the form', 'Nobody can be traced from an answer.'],
+    ['Results only from 30 answers', 'With few answers, people in a small shop could guess who answered.'],
+    ['A country only from 5 answers; fewer are shown as “Other countries”', 'A small community in one shop is easy to recognise.'],
+    ['Never share the Survey_Responses tab', 'Show only the totals on Money_Survey or in the report.'],
+], widths=[8.5, 8])
+para('Making a new survey starts an empty form; the old answers stay in a tab called “Survey_Responses (old …)”. '
+     'To stop the survey, open the edit link on Settings and switch off “Accepting responses”.')
+
+# ====================================================================== 7
+h1('7. The advisory offer: how to run it')
 para('This is what we promise members (also on the advisory slide in the vision deck and the pitch deck):')
 table(['Part', 'What the member gets', 'Who does it'], [
     ['One question a month', 'An answer in plain words, in their language, about prices, products, stock, the shop floor, marketing or funding.', 'AfroKauf'],
@@ -187,16 +226,16 @@ para('The federal programme for consulting grants to small firms (BAFA, “Förd
      'applications until 31 December 2026, as most official sources say. Whether it continues after that is not confirmed. '
      'It is therefore not on the slides. Before you mention it to a member, check bafa.de. The application must be made before the consulting starts.')
 
-# ====================================================================== 7
-h1('7. Updates')
+# ====================================================================== 8
+h1('8. Updates')
 steps(['Open Extensions › Apps Script, select all in Code.gs, paste the new code, Save.',
        'Reload the sheet.',
        'Click %s. Your settings, product ticks, country names and all downloaded data are kept.' % menu('Update workbook after pasting new code (keeps your data)')])
 para('When the code is newer than the sheet, a small message in the corner reminds you to update. %s starts from zero and deletes the data.'
      % menu('Reset workbook (deletes all data)'))
 
-# ====================================================================== 8
-h1('8. The data and its limits')
+# ====================================================================== 9
+h1('9. The data and its limits')
 table(['Data', 'Source', 'How fresh'], [
     ['African citizens by home country, 1 January', 'Eurostat migr_pop1ctz (from the German foreigners register)', 'once a year, about 15 months late'],
     ['Cities, districts and states', 'Eurostat Census 2022 (cens_21ctzha_r3)', 'Census day 15 May 2022'],
@@ -204,14 +243,16 @@ table(['Data', 'Source', 'How fresh'], [
     ['Prices in German shops', 'Eurostat HICP (prc_hicp_minr, ECOICOP 2)', 'monthly, about two weeks after the month'],
     ['Currencies, money sent home, cost of sending', 'World Bank', 'yearly'],
     ['Inflation, with next year’s estimate', 'IMF World Economic Outlook', 'twice a year'],
+    ['How customers send money home', 'AfroKauf money survey (Google Form)', 'whenever someone answers'],
 ], widths=[5.5, 6.5, 4.5])
 bullets(['Products: the Products tab lists 18 products by their customs code. Cashew nuts and sesame start unticked: most of it goes to factories '
          'and would hide the shop products. Tick or untick as you like, then get the real data again.',
          'A customs code can include goods for other uses. Read big jumps with care and check the year before.',
-         'The sheet never sends any data out. It only downloads public figures and reads the Hub (if you give the link).'])
+         'The sheet sends no shop or customer data out. It downloads public figures, reads the Hub (if you give the link), and the poster QR picture '
+         'is drawn by quickchart.io from the survey link (only the link is sent).'])
 
-# ====================================================================== 9
-h1('9. When something goes wrong')
+# ====================================================================== 10
+h1('10. When something goes wrong')
 table(['You see', 'Do this'], [
     ['No “AfroKauf Data” menu', 'Reload the sheet. Still nothing: check that the code is saved in Apps Script.'],
     ['Settings says “Failed” for a source', 'Run Get the real data again later. The old figures stay until a download works.'],
@@ -220,6 +261,8 @@ table(['You see', 'Do this'], [
     ['A chart is empty or old', menu('Charts: redraw charts')],
     ['The report says SAMPLE', 'Get the real data first. A SAMPLE report must not be sent.'],
     ['Network says “from 5 shops”', 'Fewer than 5 shops share data. That is the privacy rule.'],
+    ['Money_Survey shows only a count', 'Fewer than 30 answers so far. That is the privacy rule.'],
+    ['The poster shows no QR code', 'Make the survey first. If it still shows none, check that quickchart.io is not blocked, or put the link in any QR maker.'],
 ], widths=[6, 10.5])
 
 fix_numbering()

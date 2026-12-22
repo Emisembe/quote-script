@@ -16,7 +16,7 @@
 const APP = {
   name: 'AfroKauf Market Data',
   menu: 'AfroKauf Data',
-  version: '1.0',
+  version: '1.1',
   versionProp: 'AKMD_VERSION',
   buildProp: 'AKMD_BUILD',
   backupProp: 'AKMD_BACKUP',
@@ -26,6 +26,7 @@ const APP = {
   sheets: {
     guide: 'Guide', health: 'Health_Check', dashboard: 'Dashboard', report: 'Monthly_Report',
     communities: 'Communities', imports: 'Imports', prices: 'Import_Prices', food: 'Food_Prices', home: 'Home_Countries',
+    survey: 'Money_Survey', poster: 'Survey_Poster', rawSurvey: 'Survey_Responses',
     network: 'Network', settings: 'Settings', products: 'Products', countries: 'Countries',
     sources: 'Data_Sources', faq: 'FAQ_Glossary',
     rawPop: 'Raw_Population', rawCensus: 'Raw_Census', rawImports: 'Raw_Imports', rawFood: 'Raw_Food', rawHome: 'Raw_Home',
@@ -39,7 +40,7 @@ const APP = {
 // The order of the tabs, and their colour: blue = explanation, green = results, orange = your inputs, grey = data.
 const TAB_ORDER = [
   ['guide', 'blue'], ['dashboard', 'green'], ['report', 'green'], ['communities', 'green'], ['imports', 'green'],
-  ['prices', 'green'], ['food', 'green'], ['home', 'green'], ['network', 'green'], ['health', 'green'],
+  ['prices', 'green'], ['food', 'green'], ['home', 'green'], ['survey', 'green'], ['poster', 'green'], ['network', 'green'], ['health', 'green'],
   ['settings', 'orange'], ['products', 'orange'], ['countries', 'orange'], ['sources', 'blue'], ['faq', 'blue'],
   ['rawPop', 'grey'], ['rawCensus', 'grey'], ['rawImports', 'grey'], ['rawFood', 'grey'], ['rawHome', 'grey'],
   ['netShops', 'grey'], ['netCats', 'grey'], ['netZones', 'grey'],
@@ -70,6 +71,9 @@ const PARAMS = [
   ['P_LAST', 'Last computed', '—', 'When the tables, charts and report were last made.', false],
   ['P_AUTO', 'Monthly auto-refresh', 'OFF', 'Switch with the menu: Monthly auto-refresh ON / OFF.', false],
   ['P_REPORT_LINK', 'Last report PDF', '—', 'Link to the last PDF made with the menu "Make the monthly report PDF".', false],
+  ['P_SURVEY_LINK', 'Money survey link (for shoppers)', '—', 'Made by the menu "Money survey: make the form and QR poster". The QR poster on Survey_Poster opens it.', false, true],
+  ['P_SURVEY_EDIT', 'Money survey – edit link (only for you)', '—', 'Opens the Google Form to change or close it. Do not share it.', false, true],
+  ['P_SURVEY_STATUS', 'Money survey answers', 'No survey yet', `Results show on Money_Survey from 30 answers, so no one can be recognised.`, false],
 ];
 
 // The 54 African countries: [ISO2 (Eurostat code), ISO3 (World Bank, IMF), name, UN region, currency code, currency]
@@ -235,10 +239,24 @@ const TAB_HELP = {
     say: ['"Food in Germany costs more than a year ago. Tubers and plantains, dried fish and oils matter most for us."'],
     watch: ['These are average consumer prices in all German shops, not wholesale prices. The newest month is the latest Eurostat publishes.'] },
   home: { title: 'Home_Countries – currencies, prices and money sent home',
-    what: ['For each African country: how much local currency one euro buys, inflation, money sent home, and the cost of sending it.'],
-    read: ['Pick a country in the yellow cell. "Euro buys more" = goods from there got cheaper for us in euros, and money sent home goes further.'],
-    say: ['"Since five years one euro buys much more naira, so buying directly in Nigeria can pay off."'],
-    watch: ['Currency figures are yearly averages (World Bank). Inflation for this year and next is an IMF estimate. Some countries do not report every year.'] },
+    what: ['For each African country: how much local currency one euro buys, inflation, money sent home, and the cost of sending it.',
+      'Part 3 "Sending money home": what the fees mean in euros, for every country.'],
+    read: ['Pick a country in the yellow cell. "Euro buys more" = goods from there got cheaper for us in euros, and money sent home goes further.',
+      'Cost = the World Bank average for sending 200 US dollars, fees and exchange-rate margin together. 11 % means about €22 on €200.'],
+    say: ['"Since five years one euro buys much more naira, so buying directly in Nigeria can pay off."',
+      '"Sending €200 to Kenya costs about €23. A licensed money-transfer partner in your shop brings these customers to you."'],
+    watch: ['Currency figures are yearly averages (World Bank). Inflation for this year and next is an IMF estimate. Some countries do not report every year.',
+      'The cost of sending to a country is an average over all sending countries, not only Germany. Apps are usually cheaper, banks dearer. Money carried by hand is not counted.'] },
+  survey: { title: 'Money_Survey – how our customers send money home',
+    what: ['The answers to our 4-question survey (Google Form, QR poster in the shops): where people send money, how often, how much, and how.'],
+    read: ['Shares are % of the people who send money. Results show only from 30 answers, and a country only from 5 answers.'],
+    say: ['"No official statistic shows how Africans in Germany send money. Our own survey does."'],
+    watch: ['A small survey in a few shops is not the whole community. Say how many answers and which shops. Never show single answers.'] },
+  poster: { title: 'Survey_Poster – print it and put it up in the shop',
+    what: ['A one-page poster in English, German and French with the QR code of the survey.'],
+    read: [`Menu: Money survey: poster PDF again – the PDF is saved in Google Drive › AfroKauf Market Reports.`],
+    say: ['"One minute, four questions, no name. It helps us find cheaper ways to send money home."'],
+    watch: ['The QR picture is drawn by quickchart.io from the survey link (only the link is sent). Test it with your phone before you print.'] },
   network: { title: 'Network – what member shops share (only with enough shops)',
     what: ['Averages from the shops that share their daily summary with the AfroKauf Hub: margins, best categories, sales per shelf metre.'],
     read: ['A figure shows only when at least 5 shops are in the group. Pick a shop reference to compare one shop with the network.'],
@@ -325,6 +343,7 @@ const RAW_COLS = { rawPop: 5, rawCensus: 6, rawImports: 8, rawFood: 5, rawHome: 
 const YEARS_BACK = 10;
 const GROW_MIN = 20000; // a community counts as large from this many people
 const RISE_MIN_KG = 50000; // a price move is reported only with at least 50 tonnes in both years
+const MONEY_BIG = 10000; // the report names the dearest countries to send money to among communities of at least this size
 const RISE_MAX = 1; // and below +100 % (bigger jumps usually come from how goods were declared) // population and trade: the analysis year and the 10 years before
 const CHART_ROWS = 21; // rows a chart needs below its anchor
 function commLayout_() {
@@ -352,7 +371,8 @@ function homeLayout_() {
   const T = top_('home');
   const pick = T + 1, head = T + 4, first = head + 1, n = 8;
   const allHead = first + n + CHART_ROWS - 4, allFirst = allHead + 1;
-  return { T, pick, show: pick + 1, head, first, n, allHead, allFirst };
+  const mT = Math.max(allFirst + COUNTRIES.length + 2, allHead + 15 + 2 * CHART_ROWS + 2), mFacts = mT + 1, mHead = mT + 10, mFirst = mHead + 1;
+  return { T, pick, show: pick + 1, head, first, n, allHead, allFirst, mT, mFacts, mHead, mFirst };
 }
 function networkLayout_() {
   const T = top_('network');
@@ -373,6 +393,9 @@ function onOpen() {
     .addItem('Load network figures from the Hub', 'loadNetwork')
     .addItem('Compute tables, charts and the report', 'computeAll')
     .addItem('Make the monthly report PDF', 'makeReportPdf')
+    .addSeparator()
+    .addItem('Money survey: make the form and QR poster', 'makeSurvey')
+    .addItem('Money survey: poster PDF again', 'makeSurveyPosterPdf')
     .addSeparator()
     .addItem('Load SAMPLE data (made up, for learning)', 'loadSampleData')
     .addItem('Monthly auto-refresh ON / OFF', 'toggleAutoRefresh')
@@ -526,7 +549,7 @@ function dataSheet_(ss, key, clear) {
 // ------------------------------------------------------------------ keep your inputs on update
 function backupInputs_(ss) {
   const snap = { params: {}, products: null, countries: null };
-  PARAMS.filter(p => p[4]).forEach(p => { try { snap.params[p[0]] = String(getParam_(p[0])); } catch (e) { /* new parameter */ } });
+  PARAMS.filter(p => p[4] || p[5]).forEach(p => { try { snap.params[p[0]] = String(getParam_(p[0])); } catch (e) { /* new parameter */ } });
   try { snap.products = readProducts_(true).map(p => [p.code, p.name, p.desc, p.group, p.include]); } catch (e) { /* tab missing */ }
   try { snap.countries = readCountries_().map(c => [c.iso2, c.iso3, c.name, c.region, c.cur, c.curName]); } catch (e) { /* tab missing */ }
   setBig_(APP.backupProp, JSON.stringify(snap));
@@ -739,7 +762,9 @@ const TAB_MAP = [
   ['Imports', 'Results', 'Imports from Africa into the EU and Germany per product: value, quantity, price per kg, suppliers.'],
   ['Import_Prices', 'Results', 'Price per kg at the EU border: this year, last year, five years ago.'],
   ['Food_Prices', 'Results', 'How consumer prices in Germany change, by food group, and electricity.'],
-  ['Home_Countries', 'Results', 'Currencies against the euro, inflation, money sent home and its cost.'],
+  ['Home_Countries', 'Results', 'Currencies against the euro, inflation, money sent home and what the fees mean in euros.'],
+  ['Money_Survey', 'Results', 'Our own survey: how customers send money home (shown from 30 answers).'],
+  ['Survey_Poster', 'Results', 'The QR poster for the survey, to print.'],
   ['Network', 'Results', 'Averages from member shops, shown only with at least 5 shops. Private.'],
   ['Health_Check', 'Results', 'OK or CHECK for every part, and a full audit.'],
   ['Settings', 'Your inputs', 'Analysis year, chart credit, report language, Hub link, and the data status.'],
@@ -760,7 +785,7 @@ const TALK = [
   '2. (Communities) "Here is where our customers live and which communities grow. That tells us where to open and what to stock."',
   '3. (Imports) "This is what Europe buys from Africa of our products. Most of it comes through Dutch, Belgian and French ports."',
   '4. (Import_Prices and Food_Prices) "Here we see when prices rise at the border and in German shops, before our wholesaler tells us."',
-  '5. (Home_Countries) "The euro now buys much more in many of our home countries: buying direct can pay off."',
+  '5. (Home_Countries) "The euro now buys much more in many of our home countries: buying direct can pay off. And sending money home is expensive – a chance for our shops."',
   '6. (Network) "And this part nobody else has: what sells and what margin is normal in shops like ours. It grows with every shop that joins."',
   '7. (Monthly_Report) "Every member gets this page each month, and can ask us one question a month. That is your own advisory team."',
 ];
@@ -797,6 +822,7 @@ const SOURCES = [
   ['Exchange rates', 'World Bank (World Development Indicators)', 'Local currency per US dollar, yearly average; per euro worked out with the euro area rate', 'Yearly', 'A yearly average hides big moves within the year.', 'data.worldbank.org (PA.NUS.FCRF)'],
   ['Money sent home and its cost', 'World Bank (remittances data, Remittance Prices Worldwide)', 'Money received from people abroad; average cost of sending 200 US dollars', 'Yearly', 'All senders worldwide, not only from Germany (except the Germany sending cost).', 'data.worldbank.org (BX.TRF.PWKR.CD.DT, SI.RMT.COST.IB.ZS, SI.RMT.COST.OB.ZS)'],
   ['Inflation in home countries', 'IMF World Economic Outlook', 'Change in consumer prices; this year and next year are IMF estimates', 'Twice a year (April, October)', 'Estimates change when the IMF updates them.', 'imf.org/external/datamapper (PCPIPCH)'],
+  ['How customers send money home', 'AfroKauf money survey (Google Form, QR poster in member shops)', 'Where people send money, how often, how much, and how (app, agent, bank, mobile money, by hand)', 'Whenever someone answers', 'Not a sample of the whole community: only people who answer in our shops. Shown from 30 answers.', 'The Survey_Responses tab'],
   ['Network figures', 'AfroKauf Hub (member shops that agree to share)', 'Each shop\'s daily summary: sales, margin, stock, categories, zones', 'Daily', 'Shown only when at least 5 shops are in a group. Private: never share shop references.', 'Your AfroKauf Hub sheet'],
 ];
 function buildSources_(ss) {
@@ -818,6 +844,8 @@ const FAQ = [
   ['"Exceeded maximum execution time" – what now?', 'Google stops scripts after 6 minutes. The build continues by itself a minute later; wait and watch "Workbook update status" on Settings.'],
   ['A chart looks empty or old.', `Menu ${APP.menu} › Charts: redraw charts. If it stays empty, run Compute.`],
   ['How often should I refresh?', 'Once a month is enough. Switch on Monthly auto-refresh, or run "Get the real data" before you make the report.'],
+  ['Is the money survey private?', 'Yes. It asks no name, no email and no phone number. Results show only from 30 answers and only as totals. Keep the Survey_Responses tab to yourself.'],
+  ['Can a shop send money for customers?', 'Only as the agent of a licensed money-transfer company (licensed by BaFin or in the EU). Sending money for others without a licence is a crime in Germany.'],
   ['Is this tax or legal advice?', 'No. These are market figures. For tax and legal questions, AfroKauf connects members with licensed tax advisers (Steuerberater) and lawyers.'],
 ];
 const GLOSSARY = [
@@ -1320,11 +1348,19 @@ function homeResults_(home, C, comm, Y) {
     return [c.name, c.cur, fx === undefined ? '' : fx, fx5 === undefined ? '' : fx5, fx > 0 && fx5 > 0 ? fx / fx5 - 1 : '',
       i0 === undefined ? '' : i0, i1 === undefined ? '' : i1, remit ? remit.v : '', cost ? cost.v / 100 : '', cit[c.name] || ''];
   }).sort((a, b) => num_(b[9]) - num_(a[9]) || String(a[0]).localeCompare(String(b[0])));
-  const de = latest['DEU|COST_DE'];
+  const de = latest['DEU|COST_DE'], costDE = de ? de.v / 100 : '';
+  // Sending money home: [country, citizens, money received (USD), its year, cost %, fee on €200, fees a year at €200 a month, minus the Germany average]
+  const money = C.map(c => {
+    const remit = latest[c.iso3 + '|REMIT'], cost = latest[c.iso3 + '|COST_IN'], k = cost ? cost.v / 100 : '';
+    return [c.name, cit[c.name] || '', remit ? remit.v : '', remit ? remit.y : '', k, k === '' ? '' : k * 200, k === '' ? '' : k * 2400,
+      k === '' || costDE === '' ? '' : k - costDE];
+  }).sort((a, b) => num_(b[1]) - num_(a[1]) || String(a[0]).localeCompare(String(b[0])));
+  const byCostBig = money.filter(r => r[4] !== '' && num_(r[1]) >= MONEY_BIG).sort((a, b) => b[4] - a[4]);
+  const byCost = money.filter(r => r[4] !== '' && num_(r[1]) >= 1000).sort((a, b) => b[4] - a[4]);
   const byFx = rows.filter(r => r[4] !== '').sort((a, b) => b[4] - a[4]);
   const byInfl = rows.filter(r => r[6] !== '').sort((a, b) => b[6] - a[6]);
   const years = []; for (let y = Y - 6; y <= Y + 1; y++) years.push(y);
-  return { Y, rows, byFx, byInfl, costDE: de ? de.v / 100 : '', costDEYear: de ? de.y : '', years };
+  return { Y, rows, byFx, byInfl, costDE, costDEYear: de ? de.y : '', years, money, byCost, byCostBig };
 }
 
 /** Network: medians and quarters, categories and zones, each only with at least `min` shops. */
@@ -1435,7 +1471,7 @@ function rr_(key, col) { return `${APP.sheets[key]}!$${col}$${DATA_FIRST}:$${col
 // ------------------------------------------------------------------ result tabs: built once (boxes, pickers, live formulas)
 function buildResultTabs_(ss) {
   ['dashboard', 'report', 'prices', 'food'].forEach(k => { const sh = resetSheet_(ss, APP.sheets[k]); writeBanner_(sh, k); });
-  buildCommunities_(ss); buildImports_(ss); buildHome_(ss); buildNetwork_(ss);
+  buildCommunities_(ss); buildImports_(ss); buildHome_(ss); buildSurvey_(ss); buildPoster_(ss); buildNetwork_(ss);
   const widths = { dashboard: [300, 150, 520, 260], report: [780, 40], prices: [220, 130, 130, 130, 130, 130], food: [220, 150, 150, 150, 40, 120] };
   Object.keys(widths).forEach(k => widths[k].forEach((w, i) => ss.getSheetByName(APP.sheets[k]).setColumnWidth(i + 1, w)));
 }
@@ -1502,7 +1538,7 @@ function buildImports_(ss) {
 function buildHome_(ss) {
   const sh = resetSheet_(ss, APP.sheets.home), L = homeLayout_();
   writeBanner_(sh, 'home');
-  ensureRows_(sh, L.allFirst + 80);
+  ensureRows_(sh, L.mFirst + 80);
   heading_(sh, L.T, '1. One country over the years');
   picker_(sh, L.pick, 'Country:', COUNTRIES.map(c => c[2]), 'PICK_HOME', 'Pick a country. The table and the charts change.').setValue('Nigeria');
   const P = `$B$${L.pick}`, code = `$C$${L.pick}`, yRow = L.first + 6;
@@ -1677,6 +1713,36 @@ function writeHome_(ss, R) {
     max: maxOf_(inf.map(r => [r[1]])), min: minOf_(inf.map(r => [r[1]])), format: 'percent', colors: [PALETTE.clay],
     title: `Highest inflation in ${h.Y + 1} (IMF estimate), top 12 countries`, src: 'IMF World Economic Outlook', row: L.allHead + 15 + CHART_ROWS, col: 12, height: 420 });
   if (!h.rows.some(r => r[2] !== '')) noData_(sh, L.allFirst + h.rows.length + 1);
+  writeMoneyHome_(sh, h, L);
+}
+/** Part 3: what sending money home costs, in euros, for every country. */
+function writeMoneyHome_(sh, h, L) {
+  const S = src_('P_HOME_STATUS', 'World Bank Remittance Prices Worldwide'), d = h.costDE;
+  heading_(sh, L.mT, '3. Sending money home – what the fees mean in euros');
+  table_(sh, L.mFacts, 1, ['Sending from Germany', 'Amount'], [
+    [`Average cost of sending money from Germany (${h.costDEYear || '–'})`, d],
+    ['Fee on €100', d === '' ? '' : d * 100], ['Fee on €200', d === '' ? '' : d * 200], ['Fee on €500', d === '' ? '' : d * 500],
+    ['Fees in one year, sending €200 every month', d === '' ? '' : d * 2400],
+    ['United Nations goal for 2030', 0.03],
+  ], [null, null]);
+  sh.getRange(L.mFacts + 1, 2).setNumberFormat(FMT.pct); sh.getRange(L.mFacts + 6, 2).setNumberFormat(FMT.pct0);
+  sh.getRange(L.mFacts + 2, 2, 4, 1).setNumberFormat(FMT.eurKg);
+  sh.getRange(L.mFacts + 1, 1, 6, 1).setWrap(true);
+  note_(sh, L.mFacts + 7, 1, 'Cost = fees and the exchange-rate margin together, in % of the amount (World Bank, for 200 US dollars). Small amounts often cost more.');
+  table_(sh, L.mHead, 1, ['Country', 'Citizens in Germany', 'Money received from abroad, USD (all countries)', 'Year',
+    'Cost of sending 200 USD to this country', 'Fee on €200, about', 'Fees a year, sending €200 a month', 'Compared with the Germany average'], h.money,
+  [null, FMT.count, FMT.usd, '0', FMT.pct, FMT.eurKg, FMT.eurKg, '+0.0%;-0.0%;0.0%']);
+  const big = h.money.filter(r => r[4] !== '').slice(0, 12).map(r => [r[0], r[4]]), dear = h.byCost.slice(0, 12).map(r => [r[0], r[4]]);
+  note_(sh, L.mHead - 1, 12, 'Chart data (sorted):');
+  table_(sh, L.mHead, 12, ['Country', 'Cost of sending 200 USD'], big, [null, FMT.pct]);
+  table_(sh, L.mHead, 15, ['Country', 'Cost of sending 200 USD'], dear, [null, FMT.pct]);
+  if (big.length) chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.mHead, 12, big.length + 1, 1), sh.getRange(L.mHead, 13, big.length + 1, 1)],
+    max: maxOf_(big.map(r => [r[1]])), format: 'percent', colors: [PALETTE.main],
+    title: 'Cost of sending money home, % of 200 USD: the 12 largest communities in Germany', src: S, row: L.mHead + 15, col: 12, height: 420 });
+  if (dear.length) chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.mHead, 15, dear.length + 1, 1), sh.getRange(L.mHead, 16, dear.length + 1, 1)],
+    max: maxOf_(dear.map(r => [r[1]])), format: 'percent', colors: [PALETTE.clay],
+    title: 'Most expensive countries to send money to, % of 200 USD (1,000+ citizens in Germany)', src: S, row: L.mHead + 15 + CHART_ROWS, col: 12, height: 420 });
+  if (!h.money.some(r => r[4] !== '')) noData_(sh, L.mFirst + h.money.length + 1);
 }
 function homeLiveCharts_(sh) {
   const L = homeLayout_(), Y = year_();
@@ -1734,12 +1800,16 @@ function results_() {
   R.food = foodResults_(readRaw_('rawFood'));
   R.home = homeResults_(readRaw_('rawHome'), C, R.comm, Y);
   R.net = networkResults_(readRaw_('netShops'), readRaw_('netCats'), readRaw_('netZones'), min);
+  R.survey = surveyResults_(readSurvey_(), R.home.costDE);
   R.sample = /SAMPLE|MIXED|none/.test(String(getParam_('P_SOURCE')));
   return R;
 }
 function compute_() {
   const ss = SpreadsheetApp.getActive(), R = results_();
   writeCommunities_(ss, R); writeImports_(ss, R, R.P); writePrices_(ss, R); writeFood_(ss, R); writeHome_(ss, R); writeNetwork_(ss, R);
+  // Tabs added in version 1.1: skipped until the workbook is updated (Update workbook builds them).
+  if (ss.getSheetByName(APP.sheets.survey)) writeSurvey_(ss, R);
+  if (ss.getSheetByName(APP.sheets.poster)) writePoster_(ss);
   writeDashboard_(ss, R); writeReport_(ss, R);
   setParam_('P_LAST', stamp_());
   return R;
@@ -1840,7 +1910,10 @@ const REPORT_TEXT = {
     impGrow: (p, ch) => `Fastest-growing: ${p} (${ch} in five years).`,
     rise: (p, ch) => `Border price rising most: ${p}, ${ch} per kg in one year. Expect your wholesaler to follow.`,
     fx: list => `One euro buys more than five years ago in: ${list}. Buying directly there can pay off, and money sent home goes further.`,
-    cost: c => `Sending money home from Germany costs on average ${c} of the amount. A money-transfer partner in your shop can bring new visitors.`,
+    cost: (c, fee) => `Sending money home from Germany costs on average ${c} of the amount – about ${fee} on €200.`,
+    dear: list => `Most expensive among the large communities: ${list}. A licensed money-transfer partner in your shop can win these customers.`,
+    survey: (n, list) => `Our money survey (${n} answers) – how people send: ${list}.`,
+    tipRemit: (c, p, fee) => `Sending money to ${c} costs ${p} (about ${fee} on €200): ask AfroKauf about becoming the agent of a licensed money-transfer company.`,
     netOk: (n, m, c) => `${n} shops share their figures. Median margin: ${m}. Biggest category: ${c}.`,
     netNo: (n, min) => `Network figures start when at least ${min} shops share data (now: ${n}). Ask us how to share through the Shop Manager.`,
     tipFood: 'Food prices are rising faster than other prices: check your shelf prices this month, not once a year.',
@@ -1870,7 +1943,10 @@ const REPORT_TEXT = {
     impGrow: (p, ch) => `Am stärksten gewachsen: ${p} (${ch} in fünf Jahren).`,
     rise: (p, ch) => `Grenzpreis am stärksten gestiegen: ${p}, ${ch} je kg in einem Jahr. Ihr Großhändler wird wohl nachziehen.`,
     fx: list => `Ein Euro ist mehr wert als vor fünf Jahren in diesen Ländern: ${list}. Direkt dort einzukaufen kann sich lohnen, und Geld nach Hause reicht weiter.`,
-    cost: c => `Geld aus Deutschland nach Hause zu schicken kostet im Schnitt ${c} des Betrags. Ein Geldtransfer-Partner im Laden bringt neue Kundschaft.`,
+    cost: (c, fee) => `Geld aus Deutschland nach Hause zu schicken kostet im Schnitt ${c} des Betrags – etwa ${fee} bei 200 €.`,
+    dear: list => `Am teuersten unter den großen Gemeinschaften: ${list}. Ein zugelassener Geldtransfer-Partner im Laden gewinnt diese Kundschaft.`,
+    survey: (n, list) => `Unsere Geldtransfer-Umfrage (${n} Antworten) – so wird geschickt: ${list}.`,
+    tipRemit: (c, p, fee) => `Geld schicken ins Herkunftsland ${c} kostet ${p} (etwa ${fee} bei 200 €): Fragen Sie AfroKauf, wie Sie Agentur eines zugelassenen Geldtransfer-Anbieters werden.`,
     netOk: (n, m, c) => `${n} Läden teilen ihre Zahlen. Mittlere Marge (Median): ${m}. Größte Warengruppe: ${c}.`,
     netNo: (n, min) => `Netzwerkzahlen gibt es ab ${min} Läden, die Daten teilen (jetzt: ${n}). Fragen Sie uns, wie das mit dem Shop Manager geht.`,
     tipFood: 'Lebensmittel werden schneller teurer als andere Waren: Prüfen Sie Ihre Regalpreise diesen Monat, nicht nur einmal im Jahr.',
@@ -1900,7 +1976,10 @@ const REPORT_TEXT = {
     impGrow: (p, ch) => `Plus forte croissance : ${p} (${ch} en cinq ans).`,
     rise: (p, ch) => `Prix à la frontière en plus forte hausse : ${p}, ${ch} par kg en un an. Votre grossiste suivra sans doute.`,
     fx: list => `Un euro vaut plus qu’il y a cinq ans dans ces pays : ${list}. Acheter directement là-bas peut être rentable, et l’argent envoyé va plus loin.`,
-    cost: c => `Envoyer de l’argent depuis l’Allemagne coûte en moyenne ${c} du montant. Un partenaire de transfert d’argent attire de nouveaux clients.`,
+    cost: (c, fee) => `Envoyer de l’argent depuis l’Allemagne coûte en moyenne ${c} du montant – environ ${fee} pour 200 €.`,
+    dear: list => `Le plus cher parmi les grandes communautés : ${list}. Un partenaire agréé de transfert d’argent dans votre boutique attire ces clients.`,
+    survey: (n, list) => `Notre enquête sur les transferts (${n} réponses) – comment on envoie : ${list}.`,
+    tipRemit: (c, p, fee) => `Envoyer de l’argent vers ce pays (${c}) coûte ${p} (environ ${fee} pour 200 €) : demandez à AfroKauf comment devenir agent d’une société de transfert agréée.`,
     netOk: (n, m, c) => `${n} boutiques partagent leurs chiffres. Marge médiane : ${m}. Plus grande catégorie : ${c}.`,
     netNo: (n, min) => `Les chiffres du réseau commencent à partir de ${min} boutiques qui partagent (aujourd’hui : ${n}). Demandez-nous comment partager avec le Shop Manager.`,
     tipFood: 'L’alimentation augmente plus vite que les autres prix : vérifiez vos prix en rayon ce mois-ci, pas une fois par an.',
@@ -1950,7 +2029,12 @@ function reportLines_(R, now) {
   out.push(['head', T.s4]);
   const fx = h.rows.filter(r => num_(r[9]) >= 5000 && r[4] !== '' && r[4] > 0.2).sort((a, b) => b[4] - a[4]).slice(0, 3);
   if (fx.length) out.push(['line', T.fx(fx.map(r => `${tr_(r[0], L)} (${P(r[4], true)})`).join(', '))]);
-  if (h.costDE !== '') out.push(['line', T.cost(P(h.costDE))]);
+  const eur = v => (L === 'en' ? '€' : '') + fmtN_(Math.round(v), L) + (L === 'en' ? '' : '\u00A0€');
+  if (h.costDE !== '') out.push(['line', T.cost(P(h.costDE), eur(h.costDE * 200))]);
+  const dear = (h.byCostBig || []).slice(0, 3);
+  if (dear.length) out.push(['line', T.dear(dear.map(r => `${tr_(r[0], L)} ${P(r[4])}`).join(', '))]);
+  const sv = R.survey, li = { en: 1, de: 2, fr: 3 }[L];
+  if (sv && sv.ok && sv.ways[0]) out.push(['line', T.survey(sv.n, sv.ways.filter(w => w[1] > 0).slice(0, 3).map(w => `${SURVEY.how.filter(x => x[1] === w[0])[0][li].toLowerCase()} ${P(w[2])}`).join(', '))]);
   out.push(['head', T.s5]);
   out.push(['line', n.ok ? T.netOk(n.n, P(n.margin), n.bestCat || '–') : T.netNo(n.n, n.min)]);
   // Three things to do: the strongest signals first, then steady advice.
@@ -1958,6 +2042,7 @@ function reportLines_(R, now) {
   if (f.food !== '' && f.all !== '' && f.food > f.all + 0.005) tips.push(T.tipFood);
   const up = groups.filter(r => r[1] >= 0.05)[0];
   if (up) tips.push(T.tipGroup(tr_(up[0], L)));
+  if (dear[0] && dear[0][4] >= 0.07) tips.push(T.tipRemit(tr_(dear[0][0], L), P(dear[0][4]), eur(dear[0][5])));
   const cheap = groups.filter(r => r[1] <= -0.05).slice(-1)[0];
   if (cheap && tips.length < 3) tips.push(T.tipCheap(tr_(cheap[0], L)));
   if (f.elec !== '' && f.elec >= 0.03) tips.push(T.tipElecUp); else if (f.elec !== '' && f.elec <= -0.03) tips.push(T.tipElecDown);
@@ -1986,23 +2071,226 @@ function writeReport_(ss, R) {
   });
 }
 
+// ------------------------------------------------------------------ the money survey (Google Form, QR poster, results)
+// Four questions, no name, no email, no phone number. Results show only from SURVEY.min answers, a country only from SURVEY.minGroup.
+const SURVEY = {
+  min: 30, minGroup: 5,
+  title: 'AfroKauf – sending money home (1 minute)',
+  intro: '4 short questions. No name, no email, no phone number. Results are shown only as totals.\n' +
+    '4 kurze Fragen. Ohne Namen, ohne E-Mail, ohne Telefonnummer. Ergebnisse nur als Summen.\n' +
+    '4 questions courtes. Sans nom, sans e-mail, sans numéro de téléphone. Résultats seulement en totaux.',
+  thanks: 'Thank you! · Danke! · Merci !',
+  q: {
+    country: ['Where do you send money to?', 'Wohin schicken Sie Geld?', 'Où envoyez-vous de l’argent ?'],
+    often: ['How often?', 'Wie oft?', 'À quelle fréquence ?'],
+    amount: ['How much each time, in euros?', 'Wie viel jedes Mal, in Euro?', 'Combien à chaque fois, en euros ?'],
+    how: ['How do you send it? (tick all you use)', 'Wie schicken Sie es? (alles ankreuzen, was Sie nutzen)', 'Comment l’envoyez-vous ? (cochez tout ce que vous utilisez)'],
+  },
+  none: ['I do not send money home', 'Ich schicke kein Geld nach Hause', 'Je n’envoie pas d’argent au pays'],
+  // [key, times a year, en, de, fr]
+  often: [['month', 12, 'Every month', 'Jeden Monat', 'Chaque mois'], ['quarter', 5, 'Every 2–3 months', 'Alle 2–3 Monate', 'Tous les 2–3 mois'],
+    ['few', 3, 'A few times a year', 'Ein paar Mal im Jahr', 'Quelques fois par an'], ['year', 1, 'Once a year or less', 'Einmal im Jahr oder seltener', 'Une fois par an ou moins']],
+  // [key, euros (middle of the range), en, de, fr]
+  amount: [['a', 60, 'Under 100 €', 'Unter 100 €', 'Moins de 100 €'], ['b', 150, '100–199 €', '100–199 €', '100–199 €'],
+    ['c', 330, '200–499 €', '200–499 €', '200–499 €'], ['d', 700, '500–999 €', '500–999 €', '500–999 €'], ['e', 1200, '1000 € or more', '1000 € oder mehr', '1000 € ou plus']],
+  // [key, en, de, fr] – no commas: Google joins ticked boxes with ", "
+  how: [['app', 'Phone app or website', 'Handy-App oder Website', 'Application ou site web'],
+    ['agent', 'Money-transfer agent (cash)', 'Geldtransfer-Agentur (bar)', 'Agence de transfert (espèces)'],
+    ['bank', 'Bank transfer', 'Banküberweisung', 'Virement bancaire'],
+    ['mobile', 'To a mobile money account (for example M-Pesa)', 'Auf ein Mobile-Money-Konto (zum Beispiel M-Pesa)', 'Vers un compte mobile money (par exemple M-Pesa)'],
+    ['hand', 'Someone travelling takes it', 'Jemand nimmt es auf einer Reise mit', 'Quelqu’un qui voyage l’emporte'],
+    ['other', 'Another way', 'Anders', 'Autre moyen']],
+  qr: 'https://quickchart.io/qr?size=600&margin=2&text=',
+};
+/** "English · Deutsch · Français", without repeating a word that is the same. */
+function label3_(a) { return a.filter((x, i) => a.indexOf(x) === i).join(' · '); }
+function countryLabel_(name) { return label3_([name, COUNTRY_DE[name] || name, COUNTRY_FR[name] || name]); }
+function first_(s) { return String(s).split(' · ')[0].trim(); }
+
+function makeSurvey() {
+  requireBuilt_();
+  if (/^http/.test(String(getParam_('P_SURVEY_LINK'))) && !confirm_('A money survey already exists (link on Settings). Make a new, empty one? The old answers stay in their own tab.')) return;
+  notify_(makeSurvey_(), true);
+}
+function makeSurvey_() {
+  const ss = SpreadsheetApp.getActive(), C = readCountries_();
+  const form = FormApp.create(SURVEY.title);
+  form.setDescription(SURVEY.intro).setConfirmationMessage(SURVEY.thanks).setCollectEmail(false).setAllowResponseEdits(false)
+    .setShowLinkToRespondAgain(true).setProgressBar(false);
+  try { form.setRequireLogin(false); } catch (e) { /* only Google Workspace accounts have this setting */ }
+  form.addListItem().setTitle(label3_(SURVEY.q.country)).setRequired(true)
+    .setChoiceValues(C.map(c => countryLabel_(c.name)).concat([label3_(SURVEY.none)]));
+  form.addMultipleChoiceItem().setTitle(label3_(SURVEY.q.often)).setChoiceValues(SURVEY.often.map(o => label3_(o.slice(2))));
+  form.addMultipleChoiceItem().setTitle(label3_(SURVEY.q.amount)).setChoiceValues(SURVEY.amount.map(o => label3_(o.slice(2))));
+  form.addCheckboxItem().setTitle(label3_(SURVEY.q.how)).setChoiceValues(SURVEY.how.map(o => label3_(o.slice(1))));
+  const before = ss.getSheets().map(x => x.getSheetId());
+  form.setDestination(FormApp.DestinationType.SPREADSHEET, ss.getId());
+  SpreadsheetApp.flush();
+  const answers = ss.getSheets().filter(x => before.indexOf(x.getSheetId()) < 0)[0], old = ss.getSheetByName(APP.sheets.rawSurvey);
+  if (answers) {
+    if (old) old.setName(`${APP.sheets.rawSurvey} (old ${stamp_().replace(/[: ]/g, '-')})`);
+    answers.setName(APP.sheets.rawSurvey).setTabColor(APP.color.grey);
+    ss.setActiveSheet(answers); ss.moveActiveSheet(ss.getSheets().length);
+  }
+  try { DriveApp.getFileById(form.getId()).moveTo(reportFolder_()); } catch (e) { /* the form stays in My Drive */ }
+  let link = form.getPublishedUrl();
+  try { link = form.shortenFormUrl(link); } catch (e) { /* the long link works too */ }
+  setParam_('P_SURVEY_LINK', link);
+  setParam_('P_SURVEY_EDIT', form.getEditUrl());
+  compute_();
+  const pdf = makeSurveyPosterPdf_();
+  ss.setActiveSheet(ss.getSheetByName(APP.sheets.poster));
+  return `The survey is ready: ${link}\n\n${pdf}\n\nTest the QR code with your phone, then print the poster for each member shop. Answers arrive in the tab ${APP.sheets.rawSurvey}; results show on ${APP.sheets.survey} from ${SURVEY.min} answers.`;
+}
+function makeSurveyPosterPdf() { requireBuilt_(); notify_(makeSurveyPosterPdf_(), true); }
+function makeSurveyPosterPdf_() {
+  if (!/^http/.test(String(getParam_('P_SURVEY_LINK')))) return `There is no survey yet. Use the menu: Money survey: make the form and QR poster.`;
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.poster), T = top_('poster');
+  SpreadsheetApp.flush();
+  const res = exportPdf_(sh, T - 1, T + POSTER_ROWS.length, 2);
+  if (res.getResponseCode() !== 200) return `Google did not make the poster PDF (answer ${res.getResponseCode()}). Try again in a minute.`;
+  const name = 'AfroKauf money survey – QR poster.pdf';
+  reportFolder_().createFile(res.getBlob().setName(name));
+  return `Poster PDF saved in Google Drive › AfroKauf Market Reports: ${name}`;
+}
+
+/** The answers, one object per person. Columns are found by the English start of each question. */
+function readSurvey_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.sheets.rawSurvey);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const v = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues(), head = v[0].map(String);
+  const col = k => head.findIndex(h => h.indexOf(SURVEY.q[k][0]) === 0), ix = {};
+  Object.keys(SURVEY.q).forEach(k => { ix[k] = col(k); });
+  if (ix.country < 0) return [];
+  return v.slice(1).filter(r => String(r[ix.country]).trim() !== '').map(r => {
+    const o = {}; Object.keys(ix).forEach(k => { o[k] = ix[k] < 0 ? '' : String(r[ix[k]]); }); return o;
+  });
+}
+/** Pure: shares among the people who send money; nothing is shown below SURVEY.min answers. */
+function surveyResults_(rows, costDE) {
+  const n = rows.length, senders = rows.filter(r => first_(r.country) !== SURVEY.none[0]), k = senders.length, sh = c => (k ? c / k : '');
+  const ways = SURVEY.how.map(h => {
+    const c = senders.filter(r => String(r.how).split(', ').map(first_).indexOf(h[1]) >= 0).length;
+    return [h[1], c, sh(c)];
+  }).sort((a, b) => b[1] - a[1]);
+  const cnt = {}; senders.forEach(r => { const c = first_(r.country); cnt[c] = (cnt[c] || 0) + 1; });
+  const countries = []; let other = 0;
+  Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b)).forEach(c => {
+    if (cnt[c] >= SURVEY.minGroup) countries.push([c, cnt[c], sh(cnt[c])]); else other += cnt[c];
+  });
+  if (other) countries.push([`Other countries (fewer than ${SURVEY.minGroup} answers each)`, other, sh(other)]);
+  const dist = (key, list) => list.map(o => { const c = senders.filter(r => first_(r[key]) === o[2]).length; return [o[2], c, sh(c)]; });
+  const year = senders.map(r => {
+    const o = SURVEY.often.filter(x => x[2] === first_(r.often))[0], a = SURVEY.amount.filter(x => x[2] === first_(r.amount))[0];
+    return o && a ? o[1] * a[1] : null;
+  }).filter(x => x !== null);
+  const typical = year.length ? quantile_(year, 0.5) : '';
+  return { n, senders: k, ok: n >= SURVEY.min, ways, countries, often: dist('often', SURVEY.often), amount: dist('amount', SURVEY.amount),
+    typical, typicalN: year.length, fees: typical !== '' && costDE !== '' ? typical * costDE : '', costDE };
+}
+function surveyLayout_() { const T = top_('survey'); return { T, link: T + 1, status: T + 2, first: T + 4 }; }
+function buildSurvey_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.survey);
+  writeBanner_(sh, 'survey');
+  ensureRows_(sh, surveyLayout_().first + 120);
+  [360, 110, 110, 40].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+}
+function writeSurvey_(ss, R) {
+  const sh = ss.getSheetByName(APP.sheets.survey), L = surveyLayout_(), sv = R.survey, link = String(getParam_('P_SURVEY_LINK'));
+  sh.getCharts().forEach(x => sh.removeChart(x));
+  clearBelow_(sh, L.T, 4);
+  heading_(sh, L.T, '1. The survey');
+  note_(sh, L.link, 1, /^http/.test(link) ? `Survey link: ${link}  ·  the QR poster is on ${APP.sheets.poster}` :
+    `No survey yet. Menu ${APP.menu} › Money survey: make the form and QR poster.`);
+  const status = sv.ok ? `${sv.n} answers, ${sv.senders} of them send money home.` :
+    `${sv.n} answer${sv.n === 1 ? '' : 's'} so far. Results show from ${SURVEY.min} answers, so no one can be recognised.`;
+  setParam_('P_SURVEY_STATUS', status);
+  sh.getRange(L.status, 1).setValue(status).setFontWeight('bold').setFontColor(sv.ok ? '#0d652d' : APP.color.title)
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  if (!sv.ok || !sv.senders) return;
+  let r = L.first;
+  const block = (title, head, rows) => {
+    heading_(sh, r, title);
+    table_(sh, r + 1, 1, head, rows, [null, FMT.count, FMT.pct0]);
+    const at = r + 1; r += rows.length + 3; return at;
+  };
+  const w = block('2. How they send money', ['Way (more than one answer possible)', 'People', 'Share of senders'], sv.ways);
+  const c = block('3. Where they send it', ['Country', 'People', 'Share of senders'], sv.countries);
+  block('4. How often', ['How often', 'People', 'Share of senders'], sv.often);
+  block('5. How much each time', ['Amount', 'People', 'Share of senders'], sv.amount);
+  heading_(sh, r, '6. What this means');
+  sh.getRange(r + 1, 1, 2, 2).setValues([
+    [`Typical amount sent in a year (median of ${sv.typicalN} people, from the middle of each range)`, sv.typical],
+    ['Fees on that at the Germany average cost', sv.fees]]).setWrap(true);
+  sh.getRange(r + 1, 2, 2, 1).setNumberFormat('€#,##0').setFontWeight('bold');
+  const S = `AfroKauf money survey, ${sv.n} answers`;
+  chart_(sh, { kind: 'bar', ranges: [sh.getRange(w, 1, sv.ways.length + 1, 1), sh.getRange(w, 3, sv.ways.length + 1, 1)], max: maxOf_(sv.ways.map(x => [x[2]])),
+    format: 'percent', colors: [PALETTE.main], title: 'How people send money home, % of those who send', src: S, row: L.first, col: 5, height: 380, width: 600 });
+  chart_(sh, { kind: 'bar', ranges: [sh.getRange(c, 1, sv.countries.length + 1, 1), sh.getRange(c, 3, sv.countries.length + 1, 1)], max: maxOf_(sv.countries.map(x => [x[2]])),
+    format: 'percent', colors: [PALETTE.accent], title: 'Where they send money, % of those who send', src: S, row: L.first + CHART_ROWS, col: 5, height: 380, width: 600 });
+}
+
+// The poster: [text, size, bold, colour]; the QR picture sits in the row marked 'QR'.
+const POSTER_ROWS = [
+  ['Sending money home?', 30, true, '#0E4D3A'],
+  ['Geld nach Hause schicken?  ·  Envoyer de l’argent au pays ?', 18, true, '#0E4D3A'],
+  ['Tell us in one minute – help us find cheaper and safer ways.', 13, false, '#202124'],
+  ['Sagen Sie es uns in einer Minute – für günstigere und sichere Wege.', 13, false, '#202124'],
+  ['Dites-le-nous en une minute – pour des moyens moins chers et plus sûrs.', 13, false, '#202124'],
+  ['QR', 0, false, ''],
+  ['LINK', 11, false, '#5f6b7a'],
+  ['4 questions · no name · no phone number', 13, true, '#C4552D'],
+  ['4 Fragen · ohne Namen · ohne Telefonnummer  ·  4 questions · sans nom · sans téléphone', 11, false, '#C4552D'],
+  ['Results are shown only as totals. · Ergebnisse nur als Summen. · Résultats seulement en totaux.', 10, false, '#5f6b7a'],
+  ['AfroKauf Verbund – the network of African shops in Germany', 11, true, '#0E4D3A'],
+];
+function buildPoster_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.poster);
+  writeBanner_(sh, 'poster');
+  [240, 300, 240].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+}
+function writePoster_(ss) {
+  const sh = ss.getSheetByName(APP.sheets.poster), T = top_('poster'), link = String(getParam_('P_SURVEY_LINK')), has = /^http/.test(link);
+  clearBelow_(sh, T, 3);
+  POSTER_ROWS.forEach(([text, size, bold, colour], i) => {
+    const r = T + i, cell = sh.getRange(r, 1, 1, 3);
+    cell.breakApart(); cell.merge();
+    const a = sh.getRange(r, 1).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+    if (text === 'QR') {
+      sh.setRowHeight(r, 330);
+      if (has) a.setFormula(`=IMAGE("${SURVEY.qr}${encodeURIComponent(link)}")`);
+      else a.setValue(`No survey yet: menu ${APP.menu} › Money survey: make the form and QR poster.`).setFontColor(APP.color.title);
+      return;
+    }
+    a.setValue(text === 'LINK' ? (has ? link : '') : text).setFontSize(size).setFontWeight(bold ? 'bold' : 'normal').setFontColor(colour);
+    sh.setRowHeight(r, Math.max(24, Math.round(size * 1.9)));
+  });
+}
+
 // ------------------------------------------------------------------ PDF and monthly auto-refresh
 function makeReportPdf() { requireBuilt_(); const r = makeReportPdf_(); notify_(r, true); }
 function makeReportPdf_() {
   const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(APP.sheets.report), T = top_('report'), last = sh.getLastRow();
   if (last < T) return 'The report is empty. Run Compute first.';
   const sample = /SAMPLE|BEISPIEL|EXEMPLE/.test(String(sh.getRange(T, 1).getValue()));
-  const url = `https://docs.google.com/spreadsheets/d/${ss.getId()}/export?format=pdf&gid=${sh.getSheetId()}&size=A4&portrait=true&fitw=true` +
-    `&gridlines=false&printtitle=false&sheetnames=false&pagenum=UNDEFINED&top_margin=0.6&bottom_margin=0.6&left_margin=0.7&right_margin=0.7` +
-    `&r1=${T - 1}&c1=0&r2=${last}&c2=1`;
-  const res = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  const res = exportPdf_(sh, T - 1, last, 1);
   if (res.getResponseCode() !== 200) return `Google did not make the PDF (answer ${res.getResponseCode()}). Try again in a minute.`;
   const now = new Date(), month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const name = `AfroKauf Market Report ${month} (${{ en: 'English', de: 'Deutsch', fr: 'Français' }[lang_()]})${sample ? ' – SAMPLE' : ''}.pdf`;
-  const it = DriveApp.getFoldersByName('AfroKauf Market Reports'), folder = it.hasNext() ? it.next() : DriveApp.createFolder('AfroKauf Market Reports');
-  const file = folder.createFile(res.getBlob().setName(name));
+  const file = reportFolder_().createFile(res.getBlob().setName(name));
   setParam_('P_REPORT_LINK', file.getUrl());
   return `PDF saved in Google Drive › AfroKauf Market Reports: ${name}` + (sample ? '\n\nIt says SAMPLE: do not send it. Get the real data first.' : '');
+}
+/** One sheet area as an A4 PDF (rows r1+1 … r2, columns 1 … c2+1, zero-based start as the export link wants it). */
+function exportPdf_(sh, r1, r2, c2) {
+  const url = `https://docs.google.com/spreadsheets/d/${SpreadsheetApp.getActive().getId()}/export?format=pdf&gid=${sh.getSheetId()}&size=A4&portrait=true&fitw=true` +
+    `&gridlines=false&printtitle=false&sheetnames=false&pagenum=UNDEFINED&top_margin=0.6&bottom_margin=0.6&left_margin=0.7&right_margin=0.7` +
+    `&r1=${r1}&c1=0&r2=${r2}&c2=${c2}`;
+  return UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+}
+function reportFolder_() {
+  const it = DriveApp.getFoldersByName('AfroKauf Market Reports');
+  return it.hasNext() ? it.next() : DriveApp.createFolder('AfroKauf Market Reports');
 }
 function toggleAutoRefresh() {
   requireBuilt_();
@@ -2043,6 +2331,7 @@ function healthChecks_() {
     ['Workbook update status', '=P_BUILD', '=IF(LEFT({B},4)="Done","OK","CHECK")', '"In progress" = wait a few minutes. "Stopped" = run the menu item again.'],
     ['Last computed', '=P_LAST', '=IF(OR({B}="",{B}="—",ISNUMBER(SEARCH("stopped",{B}))),"CHECK","OK")', 'Run Compute tables, charts and the report.'],
     ['Monthly auto-refresh', '=P_AUTO', '="INFO"', 'Switch with the menu: Monthly auto-refresh ON / OFF.'],
+    ['Money survey answers', '=P_SURVEY_STATUS', '="INFO"', 'Make the survey with the menu and put the QR poster up in member shops. Results show from 30 answers.'],
   ];
 }
 function buildHealth_(ss) {
@@ -2071,11 +2360,11 @@ function auditRow_() { return top_('health') + 2 + healthChecks_().length + 3; }
 /** Pure-ish: lists every problem found as [tab, cell, problem, what to do]. */
 function auditProblems_() {
   const ss = SpreadsheetApp.getActive(), out = [];
-  Object.keys(APP.sheets).forEach(k => { if (!ss.getSheetByName(APP.sheets[k])) out.push([APP.sheets[k], '–', 'Tab is missing', 'Run Update workbook.']); });
+  Object.keys(APP.sheets).filter(k => k !== 'rawSurvey').forEach(k => { if (!ss.getSheetByName(APP.sheets[k])) out.push([APP.sheets[k], '–', 'Tab is missing', 'Run Update workbook.']); });
   PARAMS.map(p => p[0]).concat(['PICK_NAT', 'PICK_PRODUCT', 'PICK_HOME', 'PICK_SHOP']).forEach(n => {
     if (!ss.getRangeByName(n)) out.push(['Settings', n, 'Named range is missing', 'Run Update workbook.']);
   });
-  ['dashboard', 'report', 'communities', 'imports', 'prices', 'food', 'home', 'network', 'health'].forEach(k => {
+  ['dashboard', 'report', 'communities', 'imports', 'prices', 'food', 'home', 'survey', 'poster', 'network', 'health'].forEach(k => {
     const sh = ss.getSheetByName(APP.sheets[k]);
     if (!sh || sh.getLastRow() === 0) return;
     const v = sh.getRange(1, 1, sh.getLastRow(), Math.min(sh.getMaxColumns(), 20)).getDisplayValues();

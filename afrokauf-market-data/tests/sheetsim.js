@@ -262,6 +262,7 @@ class Sim {
     const nums = vals => { const out = []; for (const v of vals) { for (const x of flat(v)) { if (isErr(x)) return x; if (typeof x === 'number') out.push(x); } } return out; };
     switch (F) {
       case 'ARRAYFORMULA': return E(0);
+      case 'IMAGE': { const u = E(0); return isErr(u) ? u : '[image ' + str(u) + ']'; }
       case 'IF': {
         const c = E(0); if (isErr(c)) return c;
         const a = A.length > 1 ? E(1) : true, b = A.length > 2 ? E(2) : false;
