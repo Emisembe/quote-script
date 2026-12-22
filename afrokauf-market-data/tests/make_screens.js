@@ -206,6 +206,7 @@ const SHOTS = [
   ['md-market', 'Market_Size', { cols: 17, to: c.marketLayout_().city + 26 }, 2050, 1500],
   ['md-market-nat', 'Market_Size', { cols: 17, from: c.marketLayout_().natT - 1, to: c.marketLayout_().nat + 22 }, 2050, 760],
   ['md-reach', 'Household_Reach', { cols: 14, to: c.reachLayout_().cFirst + 6 }, 2000, 1250],
+  ['md-city', 'City_Potential', { cols: 15, to: c.cityLayout_().chartT + 22 }, 2400, 1700],
   ['md-costs', 'Business_Costs', { cols: 13, to: c.costsLayout_().net + 3 }, 1900, 1500],
   ['md-newcomers', 'Communities', { cols: 14, from: c.commLayout_().newHead - 2, to: c.commLayout_().newHead + 2 * 21 }, 1900, 1100],
   ['md-health', 'Health_Check', { cols: 4, to: c.auditRow_() + 1 }, 1440, 900],

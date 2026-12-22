@@ -283,6 +283,8 @@ class Sim {
       case 'COUNT': return flat(E(0)).filter(v => typeof v === 'number').length;
       case 'COUNTA': return flat(E(0)).filter(v => v !== null && v !== undefined).length;
       case 'COUNTUNIQUE': { const s = new Set(flat(E(0)).filter(v => v !== null && v !== '').map(v => (typeof v === 'string' ? v.toLowerCase() : v))); return s.size; }
+      case 'ROUNDDOWN': { const v = E(0), d = A.length > 1 ? num(E(1)) : 0; return mapArr(v, x => { const X = num(x); if (isErr(X)) return X; const f = Math.pow(10, d); return Math.trunc(X * f) / f; }); }
+      case 'INT': { const v = E(0); return mapArr(v, x => { const X = num(x); return isErr(X) ? X : Math.floor(X); }); }
       case 'ROUND': { const v = E(0), d = A.length > 1 ? num(E(1)) : 0; return mapArr(v, x => { const X = num(x); if (isErr(X)) return X; const f = Math.pow(10, d); return Math.round(X * f) / f; }); }
       case 'LOWER': return mapArr(E(0), v => (isErr(v) ? v : str(v).toLowerCase()));
       case 'LEFT': { const t = E(0), k = A.length > 1 ? E(1) : 1; return broadcast(t, k, (x, y) => { if (isErr(x)) return x; if (isErr(y)) return y; return str(x).slice(0, Math.max(0, num(y))); }); }

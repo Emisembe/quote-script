@@ -517,5 +517,40 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   ok(/^Failed/.test(P(m5, 'P_ECON_STATUS')) && c5.results_().market.ok, 'all economy downloads fail: old data kept');
 }
 
+// ------------------------------------------------------------- 14. City_Potential: shops, supermarkets, restaurants per place
+{
+  const m6 = fresh(), c6 = m6.ctx;
+  c6.quickStart(); m6.named.P_YEAR.setValue(Y); fakeFetch(c6); c6.getRealData();
+  const L = c6.cityLayout_(), M = c6.results_().market, sh = tab(m6, 'City_Potential'), IN = m6.named.CITY_INPUTS;
+  let sim6 = fromMock(m6); sim6.run();
+  const v = (r, cc) => sim6.value('City_Potential', r, cc), row = name => { for (let r = L.first; r < L.first + L.n; r++) if (sh.get(r, 1) === name) return r; return 0; };
+  const B = row('Berlin'), be = M.cities.filter(r => r[0] === 'Berlin')[0];
+  ok(sim6.errors().length === 0, 'City_Potential: no formula errors');
+  ok(M.s.rest0 > 500 && M.s.rest0 < 2000 && M.rest > 0, 'eating out per person from Eurostat: €' + Math.round(M.s.rest0));
+  ok(sh.get(L.first, 1) === 'Germany (all African citizens)' && Math.abs(sh.get(L.first, 4) - M.total) < 1 && B === L.first + 1, 'Germany first, then Berlin');
+  ok(Math.abs(v(B, 6) - be[4] * 0.2) < 1e-6 && Math.abs(v(B, 7) - be[4] * 0.2 / 250000) < 1e-9 && Math.abs(v(B, 8) - be[4] * 0.2 / 3e6) < 1e-9, 'Berlin: shops and supermarkets it can carry: ' + v(B, 7).toFixed(0) + ' / ' + v(B, 8).toFixed(1));
+  ok(Math.abs(v(B, 9) - be[3] * M.rest * 0.1 / 300000) < 1e-9, 'Berlin: restaurants it can carry: ' + v(B, 9).toFixed(1));
+  ok(v(B, 13) === 'Count the African shops here' && /^Money for about \d+ supermarket/.test(v(B, 14)), 'readings without counts');
+  sh.getRange(B, 10).setValue(200); sh.getRange(B, 11).setValue(12); sh.getRange(row('Hamburg'), 10).setValue(20);
+  sim6 = fromMock(m6); sim6.run();
+  ok(/buy together, then merge/.test(sim6.value('City_Potential', B, 13)) && sim6.value('City_Potential', row('Hamburg'), 13) === 'Room for more shops', 'readings with counts');
+  IN.getCell(1, 1).setValue(0.4); IN.getCell(6, 1).setValue('Yes');
+  sim6 = fromMock(m6); sim6.run();
+  const fac = sim6.value('City_Potential', L.inFirst + vm.runInContext('CITY_INPUTS.length', c6), 2), RL = c6.reachLayout_();
+  ok(fac > 1.3 && Math.abs(fac - sim6.value('Household_Reach', RL.mFirst + 1, 3) / sim6.value('Household_Reach', RL.mFirst, 3)) < 1e-12, 'wider circle switch: factor ' + fac.toFixed(2));
+  ok(Math.abs(sim6.value('City_Potential', B, 6) - be[4] * 0.4 * fac) < 1e-3, 'yellow cells change the result at once');
+  c6.computeAll();
+  ok(sh.get(B, 10) === 200 && sh.get(B, 11) === 12 && sh.get(row('Hamburg'), 10) === 20, 'Compute keeps your counts');
+  c6.upgradeWorkbook();
+  const B2 = row('Berlin');
+  ok(tab(m6, 'City_Potential').get(B2, 10) === 200 && tab(m6, 'City_Potential').get(row('Hamburg'), 10) === 20 && IN.getCell(1, 1).getValue() === 0.4 && m6.named.CITY_INPUTS.getCell(6, 1).getValue() === 'Yes', 'update keeps counts and assumptions');
+  ok(tab(m6, 'City_Potential').getCharts().length === 2, 'two charts');
+  ok(checkCharts(m6, 'city') >= 30, 'chart rules');
+  sim6 = fromMock(m6); sim6.run();
+  ok(sim6.errors().length === 0, 'no formula errors after update');
+  c6.runFullAudit();
+  ok(/No problems found/.test(tab(m6, 'Health_Check').get(c6.auditRow_(), 1)), 'audit clean with City_Potential');
+}
+
 console.log(`RESULT: ${pass} checks passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

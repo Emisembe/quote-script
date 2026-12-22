@@ -45,7 +45,7 @@ doc.add_heading('AfroKauf Market Data – setup guide and advisory handbook', le
 para('A Google Sheet that builds itself, downloads free official data about our customers and our products, and turns it into '
      'charts, plain explanations and a one-page report for the member shops every month. It is also the base of the '
      'AfroKauf advisory offer: “Big chains have consultants. Our members have AfroKauf.”')
-para('Version 1.2, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
+para('Version 1.3, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
      'Only the network shops and the survey answers on the screenshots are examples (made up).')
 table(['Part', 'For whom', 'Time'], [
     ['1  What it is and what it shows', 'Everyone', '5 minutes reading'],
@@ -54,7 +54,7 @@ table(['Part', 'For whom', 'Time'], [
     ['4  Network figures from the Hub', 'AfroKauf', '5 minutes'],
     ['5  The monthly report', 'AfroKauf', '10 minutes a month'],
     ['6  Sending money home and the money survey', 'AfroKauf + member shops', '15 minutes once, then 2 minutes a month'],
-    ['7  Market size, the wider circle and business costs', 'AfroKauf + talks with banks and partners', '15 minutes reading'],
+    ['7  Market size, city potential, the wider circle and business costs', 'AfroKauf + talks with banks and partners', '15 minutes reading'],
     ['8  The advisory offer: how to run it', 'AfroKauf', 'reading + every member question'],
     ['9–11  Updates, limits, problems', 'Whoever looks after the sheet', 'when needed'],
 ], widths=[8.5, 5, 3])
@@ -196,7 +196,7 @@ para('Making a new survey starts an empty form; the old answers stay in a tab ca
      'To stop the survey, open the edit link on Settings and switch off “Accepting responses”.')
 
 # ====================================================================== 7
-h1('7. Market size, the wider circle and business costs')
+h1('7. Market size, city potential, the wider circle and business costs')
 para('Version 1.2 adds three tabs and a new part on Communities. They answer the questions a bank, a partner or a new member asks first: '
      'how big is the market, how much of it do we have, where are the gaps, and what does it cost to run a shop like ours?')
 h2('Market_Size – the figure we can prove')
@@ -214,6 +214,20 @@ bullets([('Part 1 ', 'the market: food and drinks about €1.9 billion, personal
 warn('the figure uses the German average. Africans in Germany may spend more on food and hair care, or less because incomes are lower – '
      'no official figure says which. Shop sales also include customers who are not African. Say “about”, and give the source.')
 shot('md-market-nat', 16.5, 'Market_Size, part 4: the market of each home community.')
+h2('City_Potential – how many shops, supermarkets and restaurants a place can carry')
+para('The question behind it: when do many small shops in one city make sense as one bigger shop or supermarket? '
+     'The tab takes the verified market of each place and asks how many shops that money can carry.')
+shot('md-city', 16.5, 'City_Potential with real data and the starting assumptions (yellow). Berlin: €148 million a year verified; '
+     '20% of it in African shops = €30 million, enough for about 119 small shops or about 10 supermarkets, and 17 African restaurants.')
+steps([('C1  ', 'Check the yellow cells at the top: the share spent in African shops (20%), the sales a small shop needs (€250,000), '
+                'a supermarket (€3 million), the share of eating out in African restaurants (10%) and the sales a restaurant needs (€300,000).'),
+       ('C2  ', 'Type the African shops and restaurants you know in each place into the yellow columns J and K (Google Maps, member lists, walking the area).'),
+       ('C3  ', 'Read column M: “More shops than the market carries” = the shops share too little money – start buying together, later merge. '
+                '“Room for more shops” = a place for a new member. Column N says if the money is enough for a supermarket.'),
+       ('C4  ', 'To see the market with families and friends, set “Add the wider circle” to Yes. Set it back to No for anything official.')])
+warn('a supermarket also needs its customers close by (about 15–20 minutes). A big city like Berlin can carry several, '
+     'but only where African customers live – check the boroughs before choosing a place.')
+para('The order we recommend: buy together first (lower prices, one brand), then share a warehouse or delivery, and only then merge shops into one bigger shop or supermarket.')
 h2('Household_Reach – the wider circle (an estimate)')
 para('Not every customer has an African passport. Africans who became German, their partners, their children with a German passport, '
      'and friends and colleagues buy African food too. Only the first group is counted officially. The others are our estimates – '
@@ -281,7 +295,9 @@ para('The federal programme for consulting grants to small firms (BAFA, “Förd
 h1('9. Updates')
 steps(['Open Extensions › Apps Script, select all in Code.gs, paste the new code, Save.',
        'Reload the sheet.',
-       'Click %s. Your settings, product ticks, country names and all downloaded data are kept.' % menu('Update workbook after pasting new code (keeps your data)')])
+       'Click %s. Your settings, product ticks, country names, all downloaded data and every yellow cell (Household_Reach, City_Potential and your shop counts) are kept.' % menu('Update workbook after pasting new code (keeps your data)'),
+       'When a new version downloads new figures (version 1.3: eating out), click %s once.' % menu('Get the real data (free, about 1 minute)'),
+       'Open Health_Check: every line should say OK. Then run %s: it should say “No problems found”.' % menu('Run full audit (Health_Check)')])
 para('When the code is newer than the sheet, a small message in the corner reminds you to update. %s starts from zero and deletes the data.'
      % menu('Reset workbook (deletes all data)'))
 
@@ -295,7 +311,7 @@ table(['Data', 'Source', 'How fresh'], [
     ['Currencies, money sent home, cost of sending', 'World Bank', 'yearly'],
     ['Inflation, with next year’s estimate', 'IMF World Economic Outlook', 'twice a year'],
     ['How customers send money home', 'AfroKauf money survey (Google Form)', 'whenever someone answers'],
-    ['What one person spends on food and personal care', 'Eurostat national accounts (nama_10_co3_p3), population (demo_gind), yearly prices (prc_hicp_aind)', 'yearly, about 3 years late; raised to today with prices'],
+    ['What one person spends on food, personal care and eating out', 'Eurostat national accounts (nama_10_co3_p3), population (demo_gind), yearly prices (prc_hicp_aind)', 'yearly, about 3 years late; raised to today with prices'],
     ['Costs and margins of food shops and supermarkets', 'Eurostat business statistics (sbs_ovw_act)', 'yearly, about 2 years late'],
     ['Students, new arrivals, new German citizens', 'Eurostat educ_uoe_mobs02, migr_asyappctza, migr_acq', 'yearly'],
     ['Minimum wage', 'German law (written into the code)', 'every two years'],

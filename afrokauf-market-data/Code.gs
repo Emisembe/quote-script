@@ -16,7 +16,7 @@
 const APP = {
   name: 'AfroKauf Market Data',
   menu: 'AfroKauf Data',
-  version: '1.2',
+  version: '1.3',
   versionProp: 'AKMD_VERSION',
   buildProp: 'AKMD_BUILD',
   backupProp: 'AKMD_BACKUP',
@@ -25,7 +25,7 @@ const APP = {
   autoHandler: 'autoRefresh',
   sheets: {
     guide: 'Guide', health: 'Health_Check', dashboard: 'Dashboard', report: 'Monthly_Report',
-    market: 'Market_Size', reach: 'Household_Reach', costs: 'Business_Costs',
+    market: 'Market_Size', reach: 'Household_Reach', city: 'City_Potential', costs: 'Business_Costs',
     communities: 'Communities', imports: 'Imports', prices: 'Import_Prices', food: 'Food_Prices', home: 'Home_Countries',
     survey: 'Money_Survey', poster: 'Survey_Poster', rawSurvey: 'Survey_Responses',
     network: 'Network', settings: 'Settings', products: 'Products', countries: 'Countries',
@@ -40,7 +40,7 @@ const APP = {
 };
 // The order of the tabs, and their colour: blue = explanation, green = results, orange = your inputs, grey = data.
 const TAB_ORDER = [
-  ['guide', 'blue'], ['dashboard', 'green'], ['report', 'green'], ['market', 'green'], ['reach', 'green'], ['communities', 'green'], ['imports', 'green'],
+  ['guide', 'blue'], ['dashboard', 'green'], ['report', 'green'], ['market', 'green'], ['reach', 'green'], ['city', 'green'], ['communities', 'green'], ['imports', 'green'],
   ['prices', 'green'], ['food', 'green'], ['costs', 'green'], ['home', 'green'], ['survey', 'green'], ['poster', 'green'], ['network', 'green'], ['health', 'green'],
   ['settings', 'orange'], ['products', 'orange'], ['countries', 'orange'], ['sources', 'blue'], ['faq', 'blue'],
   ['rawPop', 'grey'], ['rawCensus', 'grey'], ['rawImports', 'grey'], ['rawFood', 'grey'], ['rawHome', 'grey'], ['rawEcon', 'grey'],
@@ -232,6 +232,13 @@ const TAB_HELP = {
     read: ['Part 1 is official. Parts 2–4 are estimates: change the yellow cells (low, middle, high) and everything below updates at once.'],
     say: ['"Our verified market is this big. With the families and friends around our customers it is probably this much bigger – here are our assumptions."'],
     watch: ['Never add the estimate to the verified figure without saying so. Always show the verified number first, and the assumptions next to the estimate.'] },
+  city: { title: 'City_Potential – how many shops, supermarkets and restaurants a place can carry',
+    what: ['For Germany and each big city or district: the verified market, the part spent in African shops and restaurants, and how many small shops, supermarkets and restaurants that money can carry.'],
+    read: ['Carry = money spent in African shops ÷ the sales one shop needs a year. Change the yellow cells at the top, and type in the African shops and restaurants you know in each place.',
+      'More shops than the market carries = small shops share too little money: buy together first, then think about one bigger shop or supermarket.'],
+    say: ['"Berlin\'s African community spends enough in African shops for about this many shops – or for this many supermarkets. Today there are this many shops."'],
+    watch: ['The market comes from official figures. The share spent in African shops and the sales a shop needs are our assumptions (yellow).',
+      'Nobody counts African shops officially: count them yourself (Google Maps, member lists). A supermarket also needs its customers within about 15–20 minutes.'] },
   costs: { title: 'Business_Costs – what it costs to run a shop like ours',
     what: ['Official figures for all "other food shops" in Germany (the group African shops belong to) next to supermarkets: sales, margin, staff, rent and energy, what is left over.',
       'The minimum wage from 2024 to 2027, and the member shops compared with the benchmark.'],
@@ -419,6 +426,10 @@ function reachLayout_() {
   return { T, facts: T + 1, inT: T + 7, inHead: T + 8, inFirst: T + 9, outT: T + 15, outHead: T + 16, outFirst: T + 17, total: T + 21,
     mT: T + 23, mHead: T + 24, mFirst: T + 25, cT: T + 29, cHead: T + 30, cFirst: T + 31 };
 }
+function cityLayout_() {
+  const T = top_('city'), inHead = T + 1, inFirst = T + 2, tabT = inFirst + CITY_INPUTS.length + 3, head = tabT + 1, first = head + 1, n = 40;
+  return { T, inHead, inFirst, tabT, head, first, n, chartT: first + n + 2 };
+}
 function costsLayout_() {
   const T = top_('costs'), bench = T + 1, benchN = 13, yearsT = bench + benchN + 3, years = yearsT + 1, yearsN = 8;
   const wageT = Math.max(years + yearsN + 3, bench + 2 * CHART_ROWS + 1), wage = wageT + 1, netT = wage + 10, net = netT + 1;
@@ -594,6 +605,12 @@ function backupInputs_(ss) {
   try { snap.products = readProducts_(true).map(p => [p.code, p.name, p.desc, p.group, p.include]); } catch (e) { /* tab missing */ }
   try { snap.countries = readCountries_().map(c => [c.iso2, c.iso3, c.name, c.region, c.cur, c.curName]); } catch (e) { /* tab missing */ }
   try { snap.reach = getRange_('REACH_INPUTS').getValues(); } catch (e) { /* tab missing (before version 1.2) */ }
+  try {
+    snap.city = getRange_('CITY_INPUTS').getValues().map(r => r[0]);
+    const sh = ss.getSheetByName(APP.sheets.city), L = cityLayout_(), counts = {};
+    sh.getRange(L.first, 1, L.n, 11).getValues().forEach(r => { if (r[0] !== '' && (r[9] !== '' || r[10] !== '')) counts[r[0]] = [r[9], r[10]]; });
+    snap.cityCounts = counts;
+  } catch (e) { /* tab missing (before version 1.3) */ }
   setBig_(APP.backupProp, JSON.stringify(snap));
 }
 function restoreInputs_(ss) {
@@ -607,6 +624,9 @@ function restoreInputs_(ss) {
   if (rg && snap.reach && snap.reach.length === REACH_ROWS.length) snap.reach.forEach((row, i) => row.forEach((v, j) => {
     if ((i > 0 || j === 3) && v !== '' && v !== null) rg.getCell(i + 1, j + 1).setValue(v); // row 1 low/middle/high are the official count
   }));
+  const cg = getRange_('CITY_INPUTS');
+  if (cg && snap.city && snap.city.length === CITY_INPUTS.length) snap.city.forEach((v, i) => { if (v !== '' && v !== null) cg.getCell(i + 1, 1).setValue(v); });
+  if (snap.cityCounts && Object.keys(snap.cityCounts).length) setBig_('cityCounts', JSON.stringify(snap.cityCounts));
   delBig_(APP.backupProp);
 }
 function coerce_(v) { return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v; }
@@ -806,6 +826,7 @@ const TAB_MAP = [
   ['Dashboard', 'Results', 'The key numbers and four charts on one page.'],
   ['Monthly_Report', 'Results', 'The one-page report for member shops (English, Deutsch or Français), and its PDF.'],
   ['Market_Size', 'Results', 'What African citizens spend on food and personal care a year (verified), by city and community; our share and the white spots.'],
+  ['City_Potential', 'Results', 'How many small shops, supermarkets and restaurants each place can carry, next to the shops there today.'],
   ['Household_Reach', 'Results', 'An estimate of the wider circle: Africans who became German, partners, children, friends – and the market with them.'],
   ['Communities', 'Results', 'African citizens in Germany: by home country and year, by city or district, by state; students, new arrivals, new Germans.'],
   ['Imports', 'Results', 'Imports from Africa into the EU and Germany per product: value, quantity, price per kg, suppliers.'],
@@ -833,6 +854,7 @@ const PICKERS = [
 const TALK = [
   '1. (Dashboard) "This sheet collects free official data about our market and turns it into simple charts."',
   '2. (Market_Size and Household_Reach) "African citizens spend this much a year on food and care – that is the figure we can prove. With families and friends it is more, and here are our assumptions."',
+  '2a. (City_Potential) "This city spends enough in African shops for about this many shops, or this many supermarkets. Today there are more small shops than that – together we can buy better, and later run one bigger shop."',
   '2b. (Communities) "Here is where our customers live and which communities grow. That tells us where to open and what to stock."',
   '3. (Imports) "This is what Europe buys from Africa of our products. Most of it comes through Dutch, Belgian and French ports."',
   '4. (Import_Prices and Food_Prices) "Here we see when prices rise at the border and in German shops, before our wholesaler tells us."',
@@ -873,7 +895,7 @@ const SOURCES = [
   ['Exchange rates', 'World Bank (World Development Indicators)', 'Local currency per US dollar, yearly average; per euro worked out with the euro area rate', 'Yearly', 'A yearly average hides big moves within the year.', 'data.worldbank.org (PA.NUS.FCRF)'],
   ['Money sent home and its cost', 'World Bank (remittances data, Remittance Prices Worldwide)', 'Money received from people abroad; average cost of sending 200 US dollars', 'Yearly', 'All senders worldwide, not only from Germany (except the Germany sending cost).', 'data.worldbank.org (BX.TRF.PWKR.CD.DT, SI.RMT.COST.IB.ZS, SI.RMT.COST.OB.ZS)'],
   ['Inflation in home countries', 'IMF World Economic Outlook', 'Change in consumer prices; this year and next year are IMF estimates', 'Twice a year (April, October)', 'Estimates change when the IMF updates them.', 'imf.org/external/datamapper (PCPIPCH)'],
-  ['What households spend', 'Eurostat (national accounts, household final consumption by purpose)', 'Spending on food and drinks (CP011) and personal care (CP121) in Germany; divided by the population (demo_gind) = per person', 'Yearly, about 2 years late', 'An average for all residents. Raised to today with the yearly food and care price index (prc_hicp_aind).', 'ec.europa.eu/eurostat (nama_10_co3_p3, demo_gind, prc_hicp_aind)'],
+  ['What households spend', 'Eurostat (national accounts, household final consumption by purpose)', 'Spending on food and drinks (CP011), personal care (CP121) and eating out (CP111, restaurants and cafés) in Germany; divided by the population (demo_gind) = per person', 'Yearly, about 2 years late', 'An average for all residents. Raised to today with the yearly food and care price index (prc_hicp_aind).', 'ec.europa.eu/eurostat (nama_10_co3_p3, demo_gind, prc_hicp_aind)'],
   ['Shop costs and margins', 'Eurostat structural business statistics', 'Number of businesses, sales, purchases, staff costs, what is left over – for other food shops (NACE 47.29) and supermarkets (47.11)', 'Yearly, about 2 years late', 'NACE 47.29 also includes organic shops and delicatessens. Owner-run shops: the owner\'s own pay is in "left over".', 'ec.europa.eu/eurostat (sbs_ovw_act)'],
   ['Minimum wage', 'German law (Mindestlohngesetz, Mindestlohnkommission)', 'The legal minimum wage per hour: €12.41 (2024), €12.82 (2025), €13.90 (2026), €14.60 (2027)', 'Every two years', 'Written into the code: update it when a new rise is decided.', 'bundesregierung.de, mindestlohn-kommission.de'],
   ['African students in Germany', 'Eurostat (UNESCO-OECD-Eurostat education data)', 'Students from each African country at German universities (bachelor to doctorate)', 'Yearly, about 2 years late', 'Only students who came to Germany to study.', 'ec.europa.eu/eurostat (educ_uoe_mobs02)'],
@@ -904,6 +926,7 @@ const FAQ = [
   ['Is the money survey private?', 'Yes. It asks no name, no email and no phone number. Results show only from 30 answers and only as totals. Keep the Survey_Responses tab to yourself.'],
   ['Can a shop send money for customers?', 'Only as the agent of a licensed money-transfer company (licensed by BaFin or in the EU). Sending money for others without a licence is a crime in Germany.'],
   ['How big is our market?', 'Market_Size: African citizens × what one person in Germany spends on food and personal care. Both are official figures, so this is our verified number. Household_Reach adds an estimate for families and friends – always say which one you show.'],
+  ['How many shops can a city carry?', 'City_Potential: the money a place spends in African shops (market × the yellow share) ÷ the sales one shop needs. Compare with the shops you count there: many more shops than it carries = they share too little money, so buy together and later merge.'],
   ['Why is Household_Reach only an estimate?', 'No official figure counts partners, children or friends of Africans by country. Only the new German citizens are counted (the sheet adds up the last 20 years). The yellow cells are our assumptions: change them when you know better.'],
   ['Is this tax or legal advice?', 'No. These are market figures. For tax and legal questions, AfroKauf connects members with licensed tax advisers (Steuerberater) and lawyers.'],
 ];
@@ -1072,9 +1095,9 @@ function loadSample_() {
     [SBS_SUPER]: [25000, 270000, 227000, 192000, 68000, 31700, 26000, 5600, 4.9, 41, 718000, 44, 258] };
   for (let y = Y - 6; y <= Y; y++) {
     const k = Math.pow(1.04, y - Y);
-    if (y <= Y - 2) econ.push(['SPEND', 'CP011', 'Food and non-alcoholic beverages', y, Math.round(200000 * k), S], ['SPEND', 'CP121', 'Personal care', y, Math.round(42000 * k), S],
+    if (y <= Y - 2) econ.push(['SPEND', 'CP011', 'Food and non-alcoholic beverages', y, Math.round(200000 * k), S], ['SPEND', 'CP121', 'Personal care', y, Math.round(42000 * k), S], ['SPEND', 'CP111', 'Catering services', y, Math.round(120000 * k), S],
       ['POPDE', 'DE', 'Germany, average population', y, 83200000, S]);
-    econ.push(['PRICE', 'CP011', 'Food and non-alcoholic beverages', y, Math.round(1500 * k) / 10, S], ['PRICE', 'CP121', 'Personal care', y, Math.round(1300 * k) / 10, S]);
+    econ.push(['PRICE', 'CP011', 'Food and non-alcoholic beverages', y, Math.round(1500 * k) / 10, S], ['PRICE', 'CP121', 'Personal care', y, Math.round(1300 * k) / 10, S], ['PRICE', 'CP111', 'Catering services', y, Math.round(1450 * k) / 10, S]);
     if (y <= Y - 1) Object.keys(sbs).forEach(nace => SBS_INDIC.forEach((ind, j) => {
       const v = sbs[nace][j] * (j === 0 ? Math.pow(1.03, Y - 1 - y) : [8, 9, 11, 12].indexOf(j) >= 0 ? 1 : Math.pow(1.03, y - Y + 1)) * (0.97 + rnd() * 0.06);
       econ.push(['SBS', `${nace}|${ind}`, ind, y, Math.round(v * 100) / 100, S]);
@@ -1111,9 +1134,9 @@ const ECON_TOPICS = { eSPEND: 'SPEND', ePOP: 'POPDE', ePRICE: 'PRICE', eSBS: 'SB
 function econUrls_(Y, C) {
   const E = URLS.eurostat, cit = C.map(c => `&citizen=${c.iso2}`).join('');
   return [
-    ['eSPEND', `${E}nama_10_co3_p3?geo=DE&unit=CP_MEUR&coicop=CP011&coicop=CP121&sinceTimePeriod=${Y - 8}`],
+    ['eSPEND', `${E}nama_10_co3_p3?geo=DE&unit=CP_MEUR&coicop=CP011&coicop=CP121&coicop=CP111&sinceTimePeriod=${Y - 8}`],
     ['ePOP', `${E}demo_gind?geo=DE&indic_de=AVG&sinceTimePeriod=${Y - 8}`],
-    ['ePRICE', `${E}prc_hicp_aind?geo=DE&unit=INX_A_AVG&coicop=CP011&coicop=CP121&sinceTimePeriod=${Y - 8}`],
+    ['ePRICE', `${E}prc_hicp_aind?geo=DE&unit=INX_A_AVG&coicop=CP011&coicop=CP121&coicop=CP111&sinceTimePeriod=${Y - 8}`],
     ['eSBS', `${E}sbs_ovw_act?geo=DE&nace_r2=${SBS_SHOPS}&nace_r2=${SBS_SUPER}` + SBS_INDIC.map(i => `&indic_sbs=${i}`).join('') + `&sinceTimePeriod=${Y - 7}`],
     ['eSTUD', `${E}educ_uoe_mobs02?geo=DE&isced11=ED5-8&sex=T&unit=NR&sinceTimePeriod=${Y - 4}` + C.map(c => `&partner=${c.iso2}`).join('')],
     ['eASYL', `${E}migr_asyappctza?geo=DE&applicant=FRST&age=TOTAL&sex=T&unit=PER&sinceTimePeriod=${Y - 4}` + cit],
@@ -1525,7 +1548,8 @@ function spendResults_(at, Y) {
   const pf = at['PRICE|CP011'] || {}, pc = at['PRICE|CP121'] || {}, py = newestYear_(pf, Y) || sy;
   const up = o => o[py] > 0 && o[sy] > 0 ? o[py] / o[sy] : 1;
   const food0 = sp[sy] * 1e6 / pop[sy], care0 = cp[sy] > 0 ? cp[sy] * 1e6 / pop[sy] : 0, fu = up(pf), cu = pc[py] > 0 && pc[sy] > 0 ? up(pc) : fu;
-  return { ok: true, sy, py: fu === 1 ? sy : py, food0, care0, fu, cu, food: food0 * fu, care: care0 * cu, pp: food0 * fu + care0 * cu };
+  const rp = at['SPEND|CP111'] || {}, pr = at['PRICE|CP111'] || {}, rest0 = rp[sy] > 0 ? rp[sy] * 1e6 / pop[sy] : 0, ru = pr[py] > 0 && pr[sy] > 0 ? up(pr) : fu;
+  return { ok: true, sy, py: fu === 1 ? sy : py, food0, care0, fu, cu, food: food0 * fu, care: care0 * cu, pp: food0 * fu + care0 * cu, rest0, ru, rest: rest0 * ru };
 }
 function normPlace_(s) {
   return String(s || '').toLowerCase().replace(/ \(district\)$/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
@@ -1544,7 +1568,7 @@ function marketResults_(econ, comm, shops, Y, min) {
   const s = spendResults_(econIndex_(econ), Y);
   const out = { ok: !!(s.ok && comm.total > 0), s, citizens: comm.total, popY: comm.Y, min, n: shops.length, netOk: shops.length >= min, cities: [], nat: [], white: [] };
   if (!out.ok) return out;
-  out.pp = s.pp; out.food = comm.total * s.food; out.care = comm.total * s.care; out.total = out.food + out.care;
+  out.pp = s.pp; out.food = comm.total * s.food; out.care = comm.total * s.care; out.total = out.food + out.care; out.rest = comm.total * s.rest;
   out.g = comm.total5 > 0 ? Math.pow(comm.total / comm.total5, 1 / 5) - 1 : '';
   out.ahead = out.g === '' ? '' : out.total * Math.pow(1 + out.g, 5);
   const yearSales = r => num_(r[5]) * 365 / 30, byD = {}, ct = comm.censusTotal;
@@ -1711,7 +1735,7 @@ function rr_(key, col) { return `${APP.sheets[key]}!$${col}$${DATA_FIRST}:$${col
 function buildResultTabs_(ss) {
   ['dashboard', 'report', 'prices', 'food'].forEach(k => { const sh = resetSheet_(ss, APP.sheets[k]); writeBanner_(sh, k); });
   buildCommunities_(ss); buildImports_(ss); buildHome_(ss); buildSurvey_(ss); buildPoster_(ss); buildNetwork_(ss);
-  buildMarket_(ss); buildReach_(ss); buildCosts_(ss);
+  buildMarket_(ss); buildReach_(ss); buildCity_(ss); buildCosts_(ss);
   const widths = { dashboard: [300, 150, 520, 260], report: [780, 40], prices: [220, 130, 130, 130, 130, 130], food: [220, 150, 150, 150, 40, 120] };
   Object.keys(widths).forEach(k => widths[k].forEach((w, i) => ss.getSheetByName(APP.sheets[k]).setColumnWidth(i + 1, w)));
 }
@@ -1881,6 +1905,34 @@ function buildReach_(ss) {
     ['+ Children with a German passport', `=F${O + 2}`], ['+ Friends, colleagues, neighbours', `=F${O + 3}`], ['Total with the wider circle', `=C${L.mFirst + 1}`]];
   steps.forEach(([t, f], i) => { sh.getRange(L.cFirst + i, 1).setValue(t); sh.getRange(L.cFirst + i, 2).setFormula(f).setNumberFormat(FMT.eurB); });
   [420, 110, 110, 110, 150, 330, 150, 30].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+}
+// City_Potential assumptions: [label, default, format, why]. The last row is worked out (grey).
+const CITY_INPUTS = [
+  ['Share of food and personal-care spending that goes to African shops', 0.2, '0%', 'Guess. Most customers also buy at Aldi, Lidl or Rewe. Ask shop owners and customers, then change it.'],
+  ['Sales a small African shop needs a year to live well', 250000, '€#,##0', 'Guess for a shop of about 60–100 m² with the owner and one helper. The business statistics average (Business_Costs) is higher because it includes bigger shops.'],
+  ['Sales an African supermarket needs a year', 3000000, '€#,##0', 'Guess for about 600–1,000 m² with 10–15 staff. Supermarkets keep a smaller margin, so they need much more sales.'],
+  ['Share of eating-out spending that goes to African restaurants', 0.1, '0%', 'Guess. Restaurants also have many customers who are not African – this counts only what African customers spend.'],
+  ['Sales an African restaurant needs a year', 300000, '€#,##0', 'Guess for a restaurant with about 40 seats.'],
+  ['Add the wider circle (Household_Reach, middle estimate)?', 'No', null, 'No = only the verified market (our main figure). Yes = with the estimate for families and friends.'],
+];
+function buildCity_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.city), L = cityLayout_(), I = L.inFirst, RL = reachLayout_();
+  writeBanner_(sh, 'city');
+  ensureRows_(sh, L.chartT + 2 * CHART_ROWS + 5);
+  heading_(sh, L.T, '1. Your assumptions (change the yellow cells)');
+  header_(sh.getRange(L.inHead, 1, 1, 3), ['Assumption', 'Value', 'Why this number']);
+  CITY_INPUTS.forEach((x, i) => {
+    sh.getRange(I + i, 1).setValue(x[0]).setWrap(true);
+    const c = sh.getRange(I + i, 2).setValue(x[1]).setBackground(APP.color.input).setFontWeight('bold');
+    if (x[2]) c.setNumberFormat(x[2]); else dropdown_(c, ['No', 'Yes']);
+    sh.getRange(I + i, 3).setValue(x[3]).setFontStyle('italic').setFontColor('#5f6b7a').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  });
+  const f = I + CITY_INPUTS.length;
+  sh.getRange(f, 1).setValue('Market used below: verified × this factor');
+  sh.getRange(f, 2).setFormula(`=IF($B$${I + 5}="Yes",IFERROR(${APP.sheets.reach}!C${RL.mFirst + 1}/${APP.sheets.reach}!C${RL.mFirst},1),1)`).setNumberFormat('0.00"×"').setFontColor('#5f6b7a');
+  sh.getRange(f, 3).setValue('1.00× = verified market only. Worked out, do not type here.').setFontStyle('italic').setFontColor('#5f6b7a');
+  ss.setNamedRange('CITY_INPUTS', sh.getRange(I, 2, CITY_INPUTS.length, 1));
+  [330, 130, 130, 130, 130, 130, 110, 110, 110, 120, 120, 100, 300, 230, 30].forEach((w, i) => sh.setColumnWidth(i + 1, w));
 }
 function buildCosts_(ss) {
   const sh = resetSheet_(ss, APP.sheets.costs), L = costsLayout_();
@@ -2190,6 +2242,51 @@ function writeReach_(ss, R) {
   chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.cHead, 1, 7, 1), sh.getRange(L.cHead, 2, 7, 1)], colors: [PALETTE.main],
     title: 'The market step by step, € a year (middle estimate)', src: src_('P_ECON_STATUS', 'Eurostat; AfroKauf estimate'), row: L.T, col: 9, height: 400, width: 600 });
 }
+/** City_Potential: values from the market, live formulas for what each place can carry, and the counts you typed (kept by place name). */
+function writeCity_(ss, R) {
+  const sh = ss.getSheetByName(APP.sheets.city), L = cityLayout_(), M = R.market, I = L.inFirst, F = I + CITY_INPUTS.length;
+  sh.getCharts().forEach(x => sh.removeChart(x));
+  const kept = {}, old = sh.getRange(L.first, 1, L.n, 11).getValues();
+  old.forEach(r => { if (r[0] !== '' && (r[9] !== '' || r[10] !== '')) kept[r[0]] = [r[9], r[10]]; });
+  const saved = getBig_('cityCounts');
+  if (saved) { const o = JSON.parse(saved); Object.keys(o).forEach(k => { if (!kept[k]) kept[k] = o[k]; }); delBig_('cityCounts'); }
+  clearBelow_(sh, L.tabT, 15);
+  sh.getRange(L.first, 10, L.n, 2).setBackground(null);
+  heading_(sh, L.tabT, '2. What each place can carry');
+  if (!M.ok) { noData_(sh, L.first); return; }
+  const rows = [['Germany (all African citizens)', '', M.citizens, M.total, M.rest, M.n]].concat(
+    M.cities.slice(0, L.n - 1).map(r => [r[0], r[1], r[2], r[4], r[3] === '' ? '' : r[3] * M.rest, r[5]]));
+  header_(sh.getRange(L.head, 1, 1, 14), ['Place', 'State', 'African citizens (Germany: newest; places: Census 2022)', 'Food and care market a year (verified)',
+    'Eating out a year (verified)', 'Spent in African shops a year', 'Small shops it can carry', 'Supermarkets it can carry', 'Restaurants it can carry',
+    'African shops today (you count)', 'African restaurants today (you count)', 'Member shops (Hub)', 'Shops: what it means', 'Supermarket: what it means']);
+  rows.forEach((x, i) => {
+    const r = L.first + i, k = kept[x[0]] || ['', ''];
+    sh.getRange(r, 1, 1, 5).setValues([[x[0], x[1], x[2], x[3], x[4]]]);
+    sh.getRange(r, 12).setValue(x[5]);
+    sh.getRange(r, 6, 1, 4).setFormulas([[`=IFERROR(D${r}*$B$${F}*$B$${I},"")`, `=IFERROR(F${r}/$B$${I + 1},"")`, `=IFERROR(F${r}/$B$${I + 2},"")`,
+      `=IFERROR(E${r}*$B$${F}*$B$${I + 3}/$B$${I + 4},"")`]]);
+    sh.getRange(r, 10, 1, 2).setValues([k]).setBackground(APP.color.input);
+    sh.getRange(r, 13, 1, 2).setFormulas([[`=IF(G${r}="","",IF(J${r}="","Count the African shops here",IF(J${r}>G${r}*1.2,"More shops than the market carries: buy together, then merge",IF(J${r}<G${r}*0.8,"Room for more shops","About right"))))`,
+      `=IF(H${r}="","",IF(H${r}>=0.95,"Money for about "&ROUND(H${r},0)&" supermarket(s)","Too small for a supermarket on its own"))`]]);
+  });
+  const n = rows.length;
+  [null, null, FMT.count, FMT.eurB, FMT.eurB, FMT.eurB, '#,##0', '#,##0.0', '#,##0', FMT.count, FMT.count, FMT.count].forEach((f, j) => { if (f) sh.getRange(L.first, 1 + j, n, 1).setNumberFormat(f); });
+  sh.getRange(L.first, 1, 1, 14).setFontWeight('bold');
+  sh.getRange(L.first, 13, n, 2).setWrap(true);
+  note_(sh, L.first + n, 1, `Market per place = its share of African citizens in the Census 2022 × today's total. Eating out: Eurostat national accounts (restaurants and cafés), €${fmtN_(Math.round(M.s.rest), 'en')} a person a year.`);
+  note_(sh, L.first + n + 1, 1, 'Your counts in the yellow columns stay when you press Compute or update the sheet. A place that drops out of the list keeps its count until it comes back.');
+  // Charts: top 15 places (row 1 is Germany, left out)
+  const v = getRange_('CITY_INPUTS').getValues().map(r => r[0]), fac = v[5] === 'Yes' && M.reach ? M.reach : 1, k = Math.min(15, n - 1);
+  const shopMax = rows[1] ? rows[1][3] * fac * num_(v[0]) / (num_(v[1]) || 1) : 0, superMax = shopMax * (num_(v[1]) || 1) / (num_(v[2]) || 1);
+  const S = src_('P_ECON_STATUS', 'Eurostat, Census 2022') + '; AfroKauf assumptions';
+  heading_(sh, L.chartT, '3. Charts: the 15 biggest places (with the assumptions above)');
+  if (k > 0) {
+    chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.first + 1, 1, k, 1), sh.getRange(L.first + 1, 7, k, 1)], max: shopMax,
+      title: 'Small African shops each place can carry (number)', src: S, row: L.chartT + 1, col: 1, height: 420, width: 620 });
+    chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.first + 1, 1, k, 1), sh.getRange(L.first + 1, 8, k, 1)], max: superMax, colors: [PALETTE.accent], format: '#,##0.0',
+      title: 'African supermarkets each place can carry (number)', src: S, row: L.chartT + 1, col: 6, height: 420, width: 620 });
+  }
+}
 function writeCosts_(ss, R) {
   const sh = ss.getSheetByName(APP.sheets.costs), L = costsLayout_(), K = R.costs, S = src_('P_ECON_STATUS', 'Eurostat structural business statistics');
   sh.getCharts().forEach(x => sh.removeChart(x));
@@ -2252,6 +2349,10 @@ function compute_() {
   // Tabs added in version 1.2
   if (ss.getSheetByName(APP.sheets.market)) writeMarket_(ss, R);
   if (ss.getSheetByName(APP.sheets.reach) && getRange_('REACH_INPUTS')) writeReach_(ss, R);
+  if (ss.getSheetByName(APP.sheets.city) && getRange_('CITY_INPUTS')) {
+    try { const RL = reachLayout_(), rs = ss.getSheetByName(APP.sheets.reach); R.market.reach = rs ? num_(rs.getRange(RL.mFirst + 1, 3).getValue()) / num_(rs.getRange(RL.mFirst, 3).getValue()) : 0; } catch (e) { R.market.reach = 0; }
+    writeCity_(ss, R);
+  }
   if (ss.getSheetByName(APP.sheets.costs)) writeCosts_(ss, R);
   writeDashboard_(ss, R); writeReport_(ss, R);
   setParam_('P_LAST', stamp_());
@@ -2817,10 +2918,10 @@ function auditRow_() { return top_('health') + 2 + healthChecks_().length + 3; }
 function auditProblems_() {
   const ss = SpreadsheetApp.getActive(), out = [];
   Object.keys(APP.sheets).filter(k => k !== 'rawSurvey').forEach(k => { if (!ss.getSheetByName(APP.sheets[k])) out.push([APP.sheets[k], '–', 'Tab is missing', 'Run Update workbook.']); });
-  PARAMS.map(p => p[0]).concat(['PICK_NAT', 'PICK_PRODUCT', 'PICK_HOME', 'PICK_SHOP', 'REACH_INPUTS']).forEach(n => {
+  PARAMS.map(p => p[0]).concat(['PICK_NAT', 'PICK_PRODUCT', 'PICK_HOME', 'PICK_SHOP', 'REACH_INPUTS', 'CITY_INPUTS']).forEach(n => {
     if (!ss.getRangeByName(n)) out.push(['Settings', n, 'Named range is missing', 'Run Update workbook.']);
   });
-  ['dashboard', 'report', 'market', 'reach', 'communities', 'imports', 'prices', 'food', 'costs', 'home', 'survey', 'poster', 'network', 'health'].forEach(k => {
+  ['dashboard', 'report', 'market', 'reach', 'city', 'communities', 'imports', 'prices', 'food', 'costs', 'home', 'survey', 'poster', 'network', 'health'].forEach(k => {
     const sh = ss.getSheetByName(APP.sheets[k]);
     if (!sh || sh.getLastRow() === 0) return;
     const v = sh.getRange(1, 1, sh.getLastRow(), Math.min(sh.getMaxColumns(), 20)).getDisplayValues();
@@ -2829,7 +2930,7 @@ function auditProblems_() {
     }));
   });
   [['communities', 'rawPop'], ['imports', 'rawImports'], ['prices', 'rawImports'], ['food', 'rawFood'], ['home', 'rawHome'], ['dashboard', 'rawPop'],
-    ['market', 'rawEcon'], ['reach', 'rawEcon'], ['costs', 'rawEcon']].forEach(([k, raw]) => {
+    ['market', 'rawEcon'], ['reach', 'rawEcon'], ['city', 'rawEcon'], ['costs', 'rawEcon']].forEach(([k, raw]) => {
     const sh = ss.getSheetByName(APP.sheets[k]);
     if (sh && readRaw_(raw).length && sh.getCharts().length === 0) out.push([APP.sheets[k], '–', 'No charts although there is data', 'Menu: Charts: redraw charts.']);
   });
