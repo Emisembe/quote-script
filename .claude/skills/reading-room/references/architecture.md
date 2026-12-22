@@ -15,6 +15,7 @@ ki-show/
     cards.js          KICards: 24 connection cards and their SVG faces
     readings.js       KIReadings: four-layer readings, host LINES, chat-line parsing, chartOf, lookAhead
     answers.js        KIAnswers: offline question engine and safety answers
+    ai.js             KIAI: optional in-browser AI answers (web-llm in src/vendor, embedded as dormant text by build.py)
     report.js         KIReport: printable A4 report window
     show.js           the show: settings, queue, reading flow, interruptions, host talk, stage window
 birth-chart/src/      Natal Chart Studio modules shared by the show (engine and content)
@@ -28,6 +29,7 @@ Script order in `src/index.html` matters: astronomy, ephem-data, engine, content
 - Content globals: `ChartSignText` (`ST.sun[i]`, `ST.venus[i]`, … per sign), `ChartConnect` (`SIGNS[i]` energy, attracted, connect, avoid, needs, say, dates, lead; `CHOOSE`, `BOUNDARIES`, `TIMING`, `MBTI`), `ChartTopics` (career, work style, love language, money, wellbeing, `routeQuestion`), `ChartConflict` (`FIGHT`, `CALM`, `TALK` by element, `bridge`, `fixFor`, `STEPS`, `TIMING`), `ChartCareer` (`SIGN_CAREER[i]` roles, env, avoid, start; `OFFER_CHECK`), `ChartRhythms` (Moon phases, weekday `DAYS`), `ChartContent` (`ELEMENTS`, `POINTS`), `ChartTransitText` (`TR[planet|natal][tone]`), `ChartCompat` (pair scores).
 - `KIReadings`: `reading(entry)` for `{ type: 'person'|'pair'|'question'|'card', … }` returns `{ kind, title, subtitle, intro, sections: [{ key, label, lines }], visual, facts?, safety? }`; `parseLine(chatLine)`; `parseDate`; `chartOf(person)` (handles a missing birth time: Moon options); `lookAhead(chart, now)` returns `{ year: [{ date, mover, natal, aspect, good, text }], cycles }`; `line(key, vars)` picks a host line from `LINES`; `elementPair(a, b)`; `PAIR_MODES`.
 - `KIAnswers`: `answer(question, { c, name, now, r })` returns `{ id, topic, kind, safety?, lines: { open, core, advice, reflect } }`; `classify(q)`; `kindOf(q)`; `isCrisis(q)`.
+- `KIAI`: `supported()`, `status()` / `onStatus(fn)` (`off`, `loading`, `ready`, `error`, `unsupported`), `isDownloaded(key)`, `load(key)`, `unload()`, `remove(key)`, `answerFor(entry)` resolves `{ text, model }` or `null` (use the engine), `vet(text, facts, question)`, `MODELS`, `_test.setEngine(fake)`.
 - `KIVoice`: `speak(text, { voiceURI, rate, pitch, volume, onStart, onChunk, onWord, onEnd, onVoiceError, shouldYield })` resolves `'done'`, `'cancelled'` or `'yield'` (then `opts.rest` holds the unspoken sentences); `cancel()`, `pause(ms)`, `setPaused`, `setSilent`, `voices()`, `pickDefault(charId)`, `quality(v)`, `gender(v)`, `sanitize(text)`, `setSilentPace(n)`.
 - `KIHosts`: `create(container, charId, { style: 'illustrated'|'lifelike' })` returns a host with `setSpeaking`, `setRate`, `word(w)`, `react`; `start()`; `setClock(win)` (animation follows the stage window); `CAST`.
 - `KIShow` (for tests): `addEntry(entry, front)`, `readNext()`, `stop()`, `skip()`, `togglePause()`, `busy`, `queue`, `settings`.

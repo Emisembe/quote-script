@@ -36,6 +36,7 @@
   // ---------- hosts ----------
   const castOf = id => H.CAST.find(c => c.id === id) || H.CAST[0];
   if (!S.look) S.look = 'illustrated';
+  if (!S.ai) S.ai = { use: false, model: 'balanced' };
   const drawHost = seat => H.create($('#host-' + seat), S.hosts[seat].character, { style: S.look });
   const hosts = { lady: drawHost('lady'), guy: drawHost('guy') };
   H.start();
@@ -243,10 +244,15 @@
   }
   async function performReading(item) {
     busy = true; stopAll = false;
+    if (aiOn() && needsAI(item.entry)) {
+      prefetchAI(); const job = aiJobs.get(item.id);
+      if (job) { status('The offline AI is writing the answer…'); await Promise.race([job, V.pause(25000)]); }
+    }
     let rd;
     try { rd = R.reading({ ...item.entry, depth: item.entry.depth || S.depth }); } catch (err) { console.error(err); toast('That entry could not be read. Check the date.'); busy = false; return; }
     item.status = 'reading'; saveQueue(); renderQueue();
     scriptHTML = [`<h4>${esc(rd.title)}</h4><p>${esc(rd.subtitle || '')}</p>`];
+    if (item.entry.ai && !rd.safety) scriptHTML.push(`<p class="hint">The answer to the question was written by the offline AI (${esc(AI.MODELS[item.entry.ai.model] ? AI.MODELS[item.entry.ai.model].name : 'AI')} model) and checked before reading.</p>`);
     const cast = castFor(rd.sections.length);
     leadToggle++;
     renderVisual(rd); renderLayers(rd, -1);
@@ -290,6 +296,7 @@
     const wasStopped = stopAll; stopAll = false;
     if (!wasStopped) { lastTitle = named && !rd.safety ? name : ''; lastEnd = Date.now(); }
     status(wasStopped ? 'Stopped' : `Finished: ${rd.title}`);
+    prefetchAI();
     if (!wasStopped && S.auto && queue.some(q => q.status === 'waiting')) { await V.pause(1500); if (!busy) readNext(); }
   }
   function readNext() {
@@ -332,17 +339,31 @@
     if (e.type === 'question') return `${e.name || (e.person && e.person.name) || 'Question'} · ${e.question}`;
     const p = e.person; return `${p.name} · ${fmtDate(p.date)}${p.time ? ' ' + p.time : ''}`;
   }
+  // ---------- offline AI answers ----------
+  // Answers for questions in the queue are written in the background while earlier readings are
+  // on air, so the AI never keeps the show waiting long.
+  const AI = window.KIAI, aiJobs = new Map();
+  const aiOn = () => !!(AI && S.ai.use && AI.status().state === 'ready');
+  const needsAI = e => !!(e.question || (e.person && e.person.question)) && e.type !== 'pair' && e.type !== 'card' && !e.ai && !e.aiTried;
+  function prefetchAI() {
+    if (!aiOn()) return;
+    queue.filter(q => q.status === 'waiting' && needsAI(q.entry) && !aiJobs.has(q.id)).slice(0, 3).forEach(item => {
+      aiJobs.set(item.id, AI.answerFor(item.entry, { host: S.hosts.lady.name }).then(res => {
+        item.entry.aiTried = true; if (res) item.entry.ai = res; saveQueue(); renderQueue(); return res;
+      }).catch(() => { item.entry.aiTried = true; return null; }));
+    });
+  }
   function addEntry(entry, front) {
     const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), entry, label: labelFor(entry), status: 'waiting' };
     if (front) { const i = queue.findIndex(q => q.status === 'waiting'); queue.splice(i < 0 ? queue.length : i, 0, item); } else queue.push(item);
-    saveQueue(); renderQueue();
+    saveQueue(); renderQueue(); prefetchAI();
     return item;
   }
   function renderQueue() {
     const waiting = queue.filter(q => q.status === 'waiting').length;
     $('#queue-count').textContent = waiting ? `(${waiting} waiting)` : '';
     $('#queue').innerHTML = queue.length ? queue.map((q, i) => `<li class="${q.status}" data-id="${q.id}">
-      <div class="q-main"><b>${esc(q.label.split(' · ')[0])}</b><span>${esc(q.label.split(' · ').slice(1).join(' · '))}${q.status === 'reading' ? ' · reading now' : q.status === 'done' ? ' · done' : ''}</span></div>
+      <div class="q-main"><b>${esc(q.label.split(' · ')[0])}</b><span>${esc(q.label.split(' · ').slice(1).join(' · '))}${q.entry.ai ? ' · AI answer ready' : ''}${q.status === 'reading' ? ' · reading now' : q.status === 'done' ? ' · done' : ''}</span></div>
       <div class="q-tools">
         <button type="button" data-q="report" class="${q.entry.report ? 'wants' : ''}" title="Open the written report" aria-label="Open the report for ${esc(q.label)}">Report</button>
         <button type="button" data-q="read" title="Read this now" aria-label="Read ${esc(q.label)} now">&#9654;</button>
@@ -625,6 +646,58 @@
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Script copied'), () => toast('Select the text to copy it'));
   });
   window.addEventListener('beforeunload', () => { V.cancel(); if (stageWin && !stageWin.closed) stageWin.close(); });
+
+  // ---------- AI controls (Show tab) ----------
+  if (AI) {
+    const sel = $('#ai-model');
+    sel.innerHTML = Object.entries(AI.MODELS).map(([k, m]) => `<option value="${k}">${m.name}: ${m.size}, ${m.note}</option>`).join('');
+    sel.value = S.ai.model;
+    $('#ai-use').checked = !!S.ai.use;
+    let downloaded = false;
+    const refreshDownloaded = async () => { downloaded = await AI.isDownloaded(S.ai.model); paintAI(AI.status()); };
+    function paintAI(st) {
+      const m = AI.MODELS[S.ai.model], el = $('#ai-status');
+      const msg = !st.supported ? '<span class="warn">This browser cannot run the AI.</span> It needs WebGPU: a recent Microsoft Edge or Chrome on a computer with a graphics card. Questions are answered by the built-in engine, which works everywhere.'
+        : st.state === 'loading' ? `Loading the ${m.name} model: ${st.progress}%. ${downloaded ? 'Reading it from this computer.' : `The first time this downloads ${m.size}; keep this page open and online until it finishes.`}`
+        : st.state === 'ready' ? `<b>Ready</b>: the ${AI.MODELS[st.model].name} model is running offline on this computer.${S.ai.use ? ' It is writing the answers to questions.' : ' Tick the box below to let it write answers.'}`
+        : st.state === 'error' ? (/fetch|network|store https/i.test(st.error)
+          ? '<span class="warn">The model could not be downloaded.</span> Check the internet connection (it is only needed for the first download) and press the button again. The built-in engine answers questions meanwhile.'
+          : /memory|device|adapter|gpu|webgpu/i.test(st.error)
+          ? '<span class="warn">This computer\'s graphics card could not run that model.</span> Try the Small model, or close other heavy programs. The built-in engine answers questions meanwhile.'
+          : `<span class="warn">The AI could not start</span> (${esc(st.error).slice(0, 120)}). The built-in engine answers questions meanwhile. Try the Small model.`)
+        : downloaded ? `The ${m.name} model is downloaded. Press Switch on: it starts offline.` : `Not downloaded yet. Choose a model and press Download (${m.size}, internet needed once).`;
+      el.innerHTML = msg;
+      $('#ai-load').textContent = st.state === 'ready' && st.model === S.ai.model ? 'Running' : downloaded ? 'Switch on' : 'Download and switch on';
+      $('#ai-load').disabled = !st.supported || st.state === 'loading' || (st.state === 'ready' && st.model === S.ai.model);
+      $('#ai-off').disabled = st.state !== 'ready';
+      $('#ai-try').disabled = st.state !== 'ready';
+      $('#ai-delete').disabled = !st.supported || !downloaded || st.state === 'loading';
+    }
+    AI.onStatus(st => { paintAI(st); if (st.state === 'ready') { downloaded = true; prefetchAI(); } });
+    sel.addEventListener('change', () => { S.ai.model = sel.value; saveSettings(); refreshDownloaded(); });
+    $('#ai-use').addEventListener('change', e => { S.ai.use = e.target.checked; saveSettings(); paintAI(AI.status()); prefetchAI(); });
+    $('#ai-load').addEventListener('click', async () => {
+      try { await AI.load(S.ai.model); if (!S.ai.use) { S.ai.use = true; $('#ai-use').checked = true; saveSettings(); } toast('The offline AI is ready'); }
+      catch (err) { toast('The AI could not start. The built-in engine keeps answering questions.'); }
+    });
+    $('#ai-off').addEventListener('click', async () => { await AI.unload(); toast('AI switched off. The built-in engine answers questions.'); });
+    $('#ai-delete').addEventListener('click', async () => {
+      if (!confirm('Delete the downloaded AI model from this computer? You can download it again later.')) return;
+      try { await AI.remove(S.ai.model); toast('Model deleted'); } catch (e) { toast('Could not delete the model'); }
+      refreshDownloaded();
+    });
+    $('#ai-try').addEventListener('click', async () => {
+      const line = $('#ai-q').value.trim(); if (!line) { $('#ai-q').focus(); return; }
+      const parsed = R.parseLine(line.includes(',') || line.startsWith('?') ? line : '? ' + line);
+      const entry = parsed && (parsed.type === 'question' || (parsed.person && parsed.person.question)) ? parsed : { type: 'question', question: line.replace(/^\?\s*/, '') };
+      const out = $('#ai-out'); out.hidden = false; out.textContent = 'Writing…';
+      const t0 = performance.now(), res = await AI.answerFor(entry, { host: S.hosts.lady.name });
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      out.innerHTML = res ? `<b>AI answer</b> <small>(${secs} s)</small><p>${esc(res.text)}</p>` : `<b>The built-in engine would answer this one</b> <small>(${secs} s)</small><p>Either it is a safety, health, legal or money question, or the AI's answer did not pass the checks.</p>`;
+    });
+    // Switched on last time and already downloaded: start it again quietly (offline).
+    refreshDownloaded().then(() => { if (S.ai.use && downloaded && AI.supported()) AI.load(S.ai.model).catch(() => {}); });
+  }
 
   // ---------- stage window ----------
   // The stage moves into its own window with nothing else in it, for capture in OBS or another

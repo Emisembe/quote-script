@@ -306,7 +306,7 @@
     ].filter(Boolean);
     // Their question, answered from their own chart by the question engine (or the simple topic answer).
     const qa = p.question && root.KIAnswers ? root.KIAnswers.answer(p.question, { c, r }) : null;
-    if (qa) insight.push(`${name}, you asked: ${p.question.replace(/[?.!]*$/, '')}?`, ...qa.lines.open.map(upper1), ...qa.lines.core, ...qa.lines.advice);
+    if (qa) insight.push(`${name}, you asked: ${p.question.replace(/[?.!]*$/, '')}?`, ...qa.lines.open.map(upper1), ...answerBody(qa, p.ai));
     else if (p.question) insight.push(...questionAnswer(p.question, c, r, name));
 
     const REFLECT = {
@@ -356,6 +356,16 @@
       intro: pick(r, STORY.intro), sections: build([surface, deeper, insight, reflect], deep ? ['Surface and vibe', 'Deeper pattern', 'Love, work and money', 'Growth, timing and reflection'] : null), visual: { type: 'person', sun: sun.name, element: dom } };
   }
 
+  // The body of a question answer: the offline AI's words when it wrote one (checked in ai.js),
+  // otherwise the question engine's; timing from real planetary contacts is always kept.
+  function splitAI(text) {
+    const s = String(text).match(/[^.!?]+[.!?]+/g) || [text], half = Math.ceil(s.length / 2);
+    return [[s.slice(0, half).join(' ').trim()], [s.slice(half).join(' ').trim()].filter(Boolean)];
+  }
+  function answerBody(qa, ai) {
+    if (ai && ai.text) return [ai.text, ...(qa.lines.timing || [])];
+    return [...qa.lines.core, ...(qa.lines.timing || []), ...qa.lines.advice];
+  }
   // Topic answer for a question attached to a person's reading.
   function questionAnswer(q, c, r, name) {
     const topic = T.routeQuestion(q);
@@ -606,7 +616,7 @@
   }
 
   function questionReading(entry) {
-    if (entry.person && entry.person.date) return personReading({ ...entry.person, question: entry.question }, entry.depth);
+    if (entry.person && entry.person.date) return personReading({ ...entry.person, question: entry.question, ai: entry.ai }, entry.depth);
     const r = rng(entry.question + Date.now());
     const card = drawCard(r);
     const topic = T.routeQuestion(entry.question);
@@ -617,11 +627,11 @@
     if (qa) {
       const parts = [
         [`The question is: ${entry.question.replace(/[?.!]*$/, '')}?`, ...qa.lines.open.map(upper1), `To help answer it, we drew ${card.name}. ${card.surface}`],
-        [pick(r, ['That is the first layer. But a question like this one usually has a story behind it, so let us look underneath.', 'Now let us go a little deeper, because the real question is often hiding under the one we ask.']), ...qa.lines.core, card.deeper],
-        [pick(r, ['So what can you actually do with this? Here is the practical part.', 'And here is where it becomes useful in real life.']), ...qa.lines.advice, card.insight],
+        [pick(r, ['That is the first layer. But a question like this one usually has a story behind it, so let us look underneath.', 'Now let us go a little deeper, because the real question is often hiding under the one we ask.']), ...(entry.ai ? splitAI(entry.ai.text)[0] : qa.lines.core), card.deeper],
+        [pick(r, ['So what can you actually do with this? Here is the practical part.', 'And here is where it becomes useful in real life.']), ...(entry.ai ? splitAI(entry.ai.text)[1] : []), ...(qa.lines.timing || []), ...(entry.ai ? [] : qa.lines.advice), card.insight],
         ['Every question leads to another one, and here is the one to carry with you.', ...qa.lines.reflect, entry.name ? `${entry.name}, if you share your birthdate, we can read this again with your own chart.` : 'Share your birthdate with the question next time, and we can read it with your own chart.', line('next', {}, r)]
       ];
-      return { kind: 'question', title: entry.name || 'Question from chat', subtitle: entry.question, intro: line('questionIntro', { from }, r), sections: build(parts, ['The question', 'What lies underneath', 'What you can do', 'Reflection and next prompt']), visual: { type: 'card', card }, topic: qa.topic };
+      return { kind: 'question', title: entry.name || 'Question from chat', subtitle: entry.question, intro: line('questionIntro', { from }, r), sections: build(parts, ['The question', 'What lies underneath', 'What you can do', 'Reflection and next prompt']), visual: { type: 'card', card }, topic: qa.topic, aiUsed: !!entry.ai };
     }
     const sections = [
       [`The question is: ${entry.question.replace(/[?.!]*$/, '')}?`, topic ? `This is a question about ${topic.name.toLowerCase()}.` : 'This is a personal question, so we will read it with a card.', `To answer it, we drew ${card.name}. ${card.surface}`],
@@ -653,7 +663,7 @@
     if (entry.type === 'pair') return pairReading(entry.a, entry.b, entry.mode);
     if (entry.type === 'card') return cardReading(entry);
     if (entry.type === 'question') return questionReading(entry);
-    return personReading(entry.person || entry, entry.depth);
+    return personReading(entry.ai ? { ...(entry.person || entry), ai: entry.ai } : (entry.person || entry), entry.depth);
   }
 
   // ---------- input parsing ----------

@@ -142,6 +142,17 @@
     <section class="tabpanel" id="tab-show" hidden>
       <h2>Show settings</h2>
       <label class="field">Reading depth (default)<select id="set-depth"><option value="standard">Standard: about 3 to 4 minutes a person</option><option value="deep">Deep: about 6 to 7 minutes, adds birth Moon phase, mind, life lessons, work and money, the year ahead and turning points</option></select></label>
+      <section class="ai-box" id="ai-box">
+        <h3>AI answers <small>optional, runs offline on this computer</small></h3>
+        <p class="hint" id="ai-status">Checking this computer…</p>
+        <label class="field">AI model<select id="ai-model"></select></label>
+        <div class="form-actions"><button class="btn primary" type="button" id="ai-load">Download and switch on</button><button class="btn" type="button" id="ai-off">Switch off</button></div>
+        <label class="check"><input type="checkbox" id="ai-use"> Let the AI write the answers to questions</label>
+        <div class="ai-try"><input id="ai-q" type="text" placeholder="Try a chat line: Wanjiru, 15.09.1990, Will I find love this year?" aria-label="Try a question"><button class="btn small" type="button" id="ai-try">Try</button></div>
+        <div class="ai-out" id="ai-out" hidden></div>
+        <p class="hint">The first download needs internet; after that the AI works offline. It only writes the answer to a question, from the person's real chart, and every answer is checked first. Safety, health, legal and money questions are always answered by the built-in engine, and so is anything the AI gets wrong or takes too long on.</p>
+        <button class="btn small ghost" type="button" id="ai-delete">Delete the downloaded model</button>
+      </section>
       <label class="field">Show title<input id="set-title" type="text"></label>
       <label class="field">Tagline<input id="set-tagline" type="text"></label>
       <label class="check"><input type="checkbox" id="set-hold"> Ask chat to wait before each reading</label>
@@ -166,6 +177,7 @@
 <div class="clean-hint" id="clean-hint" hidden>Clean view · move the mouse to show the <b>Exit</b> button, or press <kbd>Esc</kbd></div>
 <div class="toast" id="toast" hidden></div>
 
+<script type="text/plain" id="webllm-lib" data-src="vendor/web-llm-0.2.89.js"></script>
 <script src="../../birth-chart/src/vendor/astronomy.browser.min.js"></script>
 <script src="../../birth-chart/src/ephem-data.js"></script>
 <script src="../../birth-chart/src/engine.js"></script>
@@ -190,6 +202,7 @@
 <script src="cards.js"></script>
 <script src="readings.js"></script>
 <script src="answers.js"></script>
+<script src="ai.js"></script>
 <script src="report.js"></script>
 <script src="show.js"></script>
 </body>

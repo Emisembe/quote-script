@@ -372,7 +372,8 @@
     else lines.open.push(pick(r, [`${you}this is a question about ${it.topic.toLowerCase()}.`, `${you}let us look at ${it.topic.toLowerCase()}.`]));
     if (other) lines.open.push('One thing first: we cannot read another person from your birthdate, so we will read you, and how you can see this more clearly.');
     if (P && P.signOnly) lines.open.push(`We are reading this from the ${P.s('sun').name} Sun you mentioned. With your full birthdate, it gets much more personal.`);
-    if (it.timing && (kind === 'when' || it.alwaysTiming)) lines.advice = timingLines(P, opts.c, it.timing, it.timingWhat, opts.now).concat(lines.advice);
+    // Timing comes from real planetary contacts and is kept apart, so other wording never replaces it.
+    lines.timing = it.timing && (kind === 'when' || it.alwaysTiming) ? timingLines(P, opts.c, it.timing, it.timingWhat, opts.now) : [];
     return { id: it.id, topic: it.topic, kind, lines };
   }
 

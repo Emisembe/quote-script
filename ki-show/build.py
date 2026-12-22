@@ -35,6 +35,13 @@ def inline(html: str) -> str:
         code = code.replace("</script", "<\\/script")
         return f"<script>\n/* {Path(path).name} */\n{code}\n</script>"
 
+    def dormant(m):
+        # Large optional code (the offline AI library) is embedded as plain text and only turned
+        # into a module when the feature is switched on, so it costs nothing at page load.
+        code = (SRC / m.group(2)).resolve().read_text(encoding="utf-8").replace("</script", "<\\/script")
+        return f'<script type="text/plain" id="{m.group(1)}">\n{code}\n</script>'
+
+    html = re.sub(r'<script type="text/plain" id="([^"]+)" data-src="([^"]+)"></script>', dormant, html)
     html = re.sub(r'<link rel="stylesheet" href="(?!https?:)([^"]+)">', css, html)
     html = re.sub(r'<script src="(?!https?:)([^"]+)"></script>', js, html)
     return html
