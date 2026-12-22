@@ -17,7 +17,7 @@ SLIDES = [
                'Guten Abend, liebe Freunde. Herzlich willkommen. Karibu. Bienvenue. Welcome.\n\n'
                'Danke, dass Sie mir heute Abend Ihre Zeit schenken. Ich weiß, wie hart Sie arbeiten. Sechs Tage die Woche, manchmal sieben. '
                'Dass Sie heute hier sind, sagt mir schon etwas: Auch Sie spüren, dass sich etwas ändern muss.\n\n'
-               '[KLICK] Schauen Sie auf dieses Bild. Jeder Kreis ist ein Laden. Allein ist jeder klein. Verbunden werden sie zu etwas, das niemand übersehen kann. '
+               '[KLICK] Schauen Sie auf dieses Bild. Jeder Kreis ist ein Laden. Allein ist jeder klein. Verbunden werden sie zu etwas, das niemand übersehen kann. Und schauen Sie in die Mitte: nicht eine Person – unser gemeinsamer Name. Das gehört uns allen. '
                'Darum geht es heute Abend.\n\n'
                'Mein Name ist Murdock Emisembe. In den nächsten 35 Minuten zeige ich Ihnen einen Plan. Danach fragen Sie mich alles, was Sie wollen.'),
     # 2
@@ -435,6 +435,15 @@ SLIDES = [
                '[KLICK] Schreiben Sie jetzt JA in den Chat. Oder antworten Sie morgen JA auf meine E-Mail oder WhatsApp. Ich rufe diese Woche jeden einzelnen Laden persönlich an.\n\n'
                '[KLICK] Scannen Sie diesen Code und holen Sie sich Ihre kostenlose Shop-Seite. Fünf Minuten.\n\n'
                '[KLICK] Und im Januar treffen sich die ersten Läden als Gründungskreis. Wir legen gemeinsam die Prioritäten fest und beginnen, die Regeln zu schreiben.\n\n'
+               'Ein letztes Bild.'),
+    # Schlusskreis
+    dict(layout='circle',
+         title='Dieser Kreis ist ohne Sie nicht vollständig',
+         lead='21 kleine Läden in Berlin haben EDEKA gegründet. Heute Abend starten wir AfroKauf – gemeinsam.',
+         empty='Ihr Laden',
+         notes='[KLICK] Erinnern Sie sich an diesen Kreis vom Anfang? Läden, verbunden – und in der Mitte unser gemeinsamer Name.\n\n'
+               '[KLICK] Aber schauen Sie: Einige Plätze sind noch leer. Einer davon ist für Ihren Laden. '
+               'Ich kann das nicht allein. Niemand kann das. Es funktioniert nur, wenn jeder von uns dabei ist. Dieser Kreis ist ohne Sie nicht vollständig.\n\n'
                '21 kleine Läden in Berlin haben EDEKA gegründet. Heute Abend gründen wir AfroKauf. Danke. Asante sana. Merci. Thank you.\n\n'
                '(Jetzt die Fragen öffnen: „Schauen wir uns Ihre Fragen an.“ Alle beantworten. Nach dem Call: Aufzeichnung, Folien und Anmeldelink schicken.)'),
 ]

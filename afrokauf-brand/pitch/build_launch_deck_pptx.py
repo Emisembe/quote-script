@@ -75,6 +75,14 @@ def framed(slide, name, kind, x, y, w, h, caption=None):
 
 
 # ------------------------------------------------------------------ layouts
+def hub(slide, cx, cy, r=170):
+    """The shared AfroKauf name in the middle of the ring – not one person."""
+    shape(slide, MSO_SHAPE.OVAL, cx - r, cy - r, 2 * r, 2 * r, 'cream', 'gold', width=4)
+    lw = 2 * r - 56
+    lh = lw * 542 / 2018
+    slide.shapes.add_picture(str(IMG / 'verbund-color.png'), px(cx - lw / 2), px(cy - lh / 2), px(lw), px(lh))
+
+
 def l_cover(slide, s, a, n):
     bg(slide, 'green')
     slide.shapes.add_picture(str(IMG / 'verbund-reverse.png'), px(128), px(110), px(520), px(140))
@@ -93,13 +101,7 @@ def l_cover(slide, s, a, n):
         shape(slide, MSO_SHAPE.OVAL, x - 60, y - 60, 120, 120, 'green2', 'gold', width=2)
         icon(slide, 'shop', 'cream', x - 32, y - 34, 64)
     a.also(1600)
-    photo = IMG / 'founder-photo.png'
-    if photo.exists():
-        slide.shapes.add_picture(str(photo), px(cx - 160), px(cy - 160), px(320), px(320))
-        shape(slide, MSO_SHAPE.OVAL, cx - 164, cy - 164, 328, 328, None, 'gold', width=4)
-    else:
-        c = shape(slide, MSO_SHAPE.OVAL, cx - 160, cy - 160, 320, 320, 'gold')
-        label(c, 'AfroKauf', 40, 'ink')
+    hub(slide, cx, cy)
     slide.shapes.add_picture(str(STRIPE), px(0), px(1064), px(1920), px(16))
 
 
@@ -461,9 +463,45 @@ def l_ask(slide, s, a, n):
     slide.shapes.add_picture(str(STRIPE), px(0), px(1064), px(1920), px(16))
 
 
+def l_circle(slide, s, a, n):
+    """Closing slide: the ring from the cover, with empty places for the shops still to come."""
+    bg(slide, 'green')
+    slide.shapes.add_picture(str(IMG / 'verbund-reverse.png'), px(128), px(110), px(520), px(140))
+    ts = fit(s['title'], 860, 330, 88, True, 1.12)
+    one(slide, 128, 290, 860, 340, s['title'], ts, True, 'cream', name='Title', anchor='bottom')
+    one(slide, 128, 660, 820, 200, s['lead'], 32, False, 'ondark')
+    cx, cy, r = 1440, 540, 320
+    empty = {2, 5, 8}
+    a.click()
+    k = 0
+    for i in range(10):
+        if i in empty:
+            continue
+        ang = 2 * math.pi * i / 10 - math.pi / 2
+        if k:
+            a.also(k * 100)
+        k += 1
+        line(slide, cx + 170 * math.cos(ang), cy + 170 * math.sin(ang), cx + (r - 60) * math.cos(ang), cy + (r - 60) * math.sin(ang), 'gold', 1.5)
+        x, y = cx + r * math.cos(ang), cy + r * math.sin(ang)
+        shape(slide, MSO_SHAPE.OVAL, x - 60, y - 60, 120, 120, 'green2', 'gold', width=2)
+        icon(slide, 'shop', 'cream', x - 32, y - 34, 64)
+    a.also(k * 100 + 300)
+    hub(slide, cx, cy)
+    a.click('fade')
+    for j, i in enumerate(sorted(empty)):
+        if j:
+            a.also(j * 300)
+        ang = 2 * math.pi * i / 10 - math.pi / 2
+        x, y = cx + r * math.cos(ang), cy + r * math.sin(ang)
+        c = shape(slide, MSO_SHAPE.OVAL, x - 66, y - 66, 132, 132, 'gold', 'cream', width=3)
+        c.line.dash_style = 4
+        label(c, s['empty'], 20 if max(len(w) for w in s['empty'].split()) <= 6 else 16, 'ink')
+    slide.shapes.add_picture(str(STRIPE), px(0), px(1064), px(1920), px(16))
+
+
 LAYOUTS = dict(cover=l_cover, cards=l_cards, bignum=l_bignum, path=l_path, numbers=l_numbers, city=l_city, steps=l_steps,
                overview=l_overview, shots=l_shots, advice=l_advice, yours=l_yours, founder=l_founder, price=l_price,
-               motto=l_motto, ladder=l_ladder, ask=l_ask)
+               motto=l_motto, ladder=l_ladder, ask=l_ask, circle=l_circle)
 
 
 def build():

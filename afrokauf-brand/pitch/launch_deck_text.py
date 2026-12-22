@@ -18,7 +18,7 @@ SLIDES = [
                'Good evening, everyone. Welcome. Karibu. Bienvenue. Willkommen.\n\n'
                'Thank you for giving me your evening. I know how hard you work. Six days a week, sometimes seven. '
                'So the fact that you are here tonight already tells me something: you also feel that something has to change.\n\n'
-               '[CLICK] Look at this picture. Every circle is a shop. Alone, each one is small. Connected, they become something nobody can ignore. '
+               '[CLICK] Look at this picture. Every circle is a shop. Alone, each one is small. Connected, they become something nobody can ignore. And look at the middle: not one person – our shared name. This belongs to all of us. '
                'That is what tonight is about.\n\n'
                'My name is Murdock Emisembe. In the next 35 minutes I will show you a plan. Then you ask me anything you want.'),
     # 2 ---------------------------------------------------------------------------------------------
@@ -436,6 +436,15 @@ SLIDES = [
                '[CLICK] Write YES in the chat now. Or reply YES to my email or WhatsApp tomorrow. I will personally call every single shop this week.\n\n'
                '[CLICK] Scan this code and get your free shop page. Five minutes.\n\n'
                '[CLICK] And in January, the first shops meet as the founding circle. We set the priorities together and start writing the rules.\n\n'
-               '21 small shops in Berlin started Edeka. Tonight, we start AfroKauf. Thank you. Asante sana. Merci. Danke.\n\n'
+               'One last picture.'),
+    # closing circle
+    dict(layout='circle',
+         title='This circle is not complete without you',
+         lead='21 small shops in Berlin founded EDEKA. Tonight we start AfroKauf – together.',
+         empty='Your shop',
+         notes='[CLICK] Remember this circle from the beginning? Shops, connected – and in the middle, our shared name.\n\n'
+               '[CLICK] But look: some places are still empty. One of them is for your shop. '
+               'I cannot do this alone. Nobody can. This only works if every one of us is part of it. This circle is not complete without you.\n\n'
+               '21 small shops in Berlin started EDEKA. Tonight, we start AfroKauf. Thank you. Asante sana. Merci. Danke.\n\n'
                '(Now open the questions: "Let us look at your questions." Answer all of them. After the call: send the recording, the slides and the sign-up link.)'),
 ]

@@ -17,7 +17,7 @@ SLIDES = [
                'Bonsoir à tous. Bienvenue. Karibu. Willkommen. Welcome.\n\n'
                'Merci de m’offrir votre soirée. Je sais à quel point vous travaillez dur. Six jours par semaine, parfois sept. '
                'Le fait que vous soyez là ce soir me dit déjà quelque chose : vous aussi, vous sentez que quelque chose doit changer.\n\n'
-               '[CLIC] Regardez cette image. Chaque cercle est une boutique. Seule, chacune est petite. Reliées, elles deviennent quelque chose que personne ne peut ignorer. '
+               '[CLIC] Regardez cette image. Chaque cercle est une boutique. Seule, chacune est petite. Reliées, elles deviennent quelque chose que personne ne peut ignorer. Et regardez au centre : pas une personne – notre nom commun. Cela nous appartient à tous. '
                'C’est de cela qu’il s’agit ce soir.\n\n'
                'Je m’appelle Murdock Emisembe. Dans les 35 prochaines minutes, je vais vous montrer un plan. Ensuite, vous me posez toutes les questions que vous voulez.'),
     # 2
@@ -435,6 +435,15 @@ SLIDES = [
                '[CLIC] Écrivez OUI dans le chat maintenant. Ou répondez OUI demain à mon e-mail ou à mon WhatsApp. J’appellerai personnellement chaque boutique cette semaine.\n\n'
                '[CLIC] Scannez ce code et recevez votre page boutique gratuite. Cinq minutes.\n\n'
                '[CLIC] Et en janvier, les premières boutiques se réunissent comme cercle des fondateurs. Nous fixons les priorités ensemble et commençons à écrire les règles.\n\n'
+               'Une dernière image.'),
+    # cercle final
+    dict(layout='circle',
+         title='Ce cercle n’est pas complet sans vous',
+         lead='21 petites boutiques à Berlin ont fondé EDEKA. Ce soir, nous lançons AfroKauf – ensemble.',
+         empty='Votre boutique',
+         notes='[CLIC] Vous vous souvenez de ce cercle du début ? Des boutiques reliées – et au centre, notre nom commun.\n\n'
+               '[CLIC] Mais regardez : certaines places sont encore vides. L’une d’elles est pour votre boutique. '
+               'Je ne peux pas le faire seul. Personne ne le peut. Cela ne marche que si chacun de nous en fait partie. Ce cercle n’est pas complet sans vous.\n\n'
                '21 petites boutiques à Berlin ont fondé EDEKA. Ce soir, nous lançons AfroKauf. Merci. Asante sana. Danke. Thank you.\n\n'
                '(Ouvrir maintenant les questions : « Regardons vos questions. » Répondre à toutes. Après l’appel : envoyer l’enregistrement, les diapositives et le lien d’inscription.)'),
 ]
