@@ -253,8 +253,10 @@
     status(`Reading: ${rd.title}`);
     const name = spokenName(rd);
     ctx = { rd, cast, layer: -1, who: cast.lead, handling: false, done: false };
-    if (lastTitle && Date.now() - lastEnd < 10 * 60 * 1000) await sayLine(cast.lead, R.line('handoff', { prev: lastTitle, next: name }));
-    if (S.hold && rd.kind !== 'card') await sayLine(cast.partner, R.line('hold', { name }));
+    // A safety answer starts quietly: no page-turn and no "chat, wait" line. Unnamed questions get no page-turn.
+    const named = !/^the /.test(name);
+    if (!rd.safety && named && lastTitle && Date.now() - lastEnd < 10 * 60 * 1000) await sayLine(cast.lead, R.line('handoff', { prev: lastTitle, next: name }));
+    if (S.hold && rd.kind !== 'card' && !rd.safety) await sayLine(cast.partner, R.line('hold', { name }));
     await sayLine(cast.lead, rd.intro, 'Intro');
     for (let i = 0; i < rd.sections.length && !stopAll; i++) {
       skipLayer = false;
@@ -269,8 +271,8 @@
       if (stopAll) break;
       // After a skip, go straight to the next layer: no reaction, prompt or beat.
       if (i < rd.sections.length - 1 && !skipLayer) {
-        if (S.react && S.stage === 'both' && S.speaker === 'cohost' && Math.random() < 0.75) { await sayLine(other(who), R.line('react')); ctx.who = who; }
-        if (S.prompts && i === 1) { await sayLine(cast.lead, R.line('beat')); ctx.who = who; }
+        if (S.react && !rd.safety && S.stage === 'both' && S.speaker === 'cohost' && Math.random() < 0.75) { await sayLine(other(who), R.line('react')); ctx.who = who; }
+        if (S.prompts && !rd.safety && i === 1) { await sayLine(cast.lead, R.line('beat')); ctx.who = who; }
         if (S.beats && !stopAll) { status(`Beat · ${rd.title}`); await beat(S.beatLen); status(`Reading: ${rd.title}`); if (interrupts.length) await handleInterrupts(); }
       }
     }
@@ -286,7 +288,7 @@
     clearCaption(); setSpeaker(null);
     busy = false;
     const wasStopped = stopAll; stopAll = false;
-    if (!wasStopped) { lastTitle = name; lastEnd = Date.now(); }
+    if (!wasStopped) { lastTitle = named && !rd.safety ? name : ''; lastEnd = Date.now(); }
     status(wasStopped ? 'Stopped' : `Finished: ${rd.title}`);
     if (!wasStopped && S.auto && queue.some(q => q.status === 'waiting')) { await V.pause(1500); if (!busy) readNext(); }
   }

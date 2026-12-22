@@ -31,6 +31,7 @@ Open `index.html` in a browser. It needs no internet connection and no other fil
   - Deep (Show tab → Reading depth, or per entry in the form, or `deep` at the end of a pasted line): about 900 words, six to seven minutes. Adds the Moon phase they were born under, the Sun and Moon houses (with a birth time), how their mind works (Mercury), their life teacher (Saturn), their tender spot (Chiron), work and calling with suitable roles and a first step, money, their growth path (North Node), the year ahead (Jupiter and Saturn contacts to their chart over the next twelve months, by month) and their next big turning point (Saturn return, Jupiter return and similar).
   - Card: 24 connection cards (The Baobab, The Calabash, The Talking Drum, The Weaver and more) with the current Moon phase.
 - **Written reports on request.** Tick "Report requested" in the form, or add `report` to a pasted line. On stream, the host tells the person their report is being prepared. Afterwards, press **Report** next to their name in the queue: a print-ready A4 page opens in a new window (never on the stage), always at deep level: their placements, element balance, love, the full reading in four chapters, work and calling, the year ahead and turning points; pairs get the score ring and area bars. Use the Print button and "Save as PDF", then send it to them yourself. The app collects no email addresses or contact details, which keeps you clear of storing personal data.
+- **Questions answered offline.** A question engine (`src/answers.js`) recognises about 50 kinds of question: love, an ex, cheating, crushes, marriage, heartbreak, careers, business and business partners, study, money, debt, investing, family, children, friends, moving, purpose, confidence, stress, decisions, forgiveness, luck, hard times, the year ahead, and sign compatibility ("Are Leo and Scorpio compatible?"). It notices how a question is asked: "when" questions get real timing windows from Jupiter and Saturn's contacts to the chart over the next twelve months; "will I" questions are answered as conditions, not yes or no; questions about what someone else feels are turned towards the asker's own chart, with an invitation for a pair reading. With a birthdate it answers from the chart, with a named sign from that sign, otherwise with general guidance and a card. Crisis and abuse questions are never read as entertainment: the hosts answer with care and point to real support, with no reactions or chat prompts; health, legal, money, death and gambling questions are answered safely.
 - **Paced beats.** Optional breath pause between layers (1 to 10 seconds, with a ring on stage), co-host reactions and chat prompts, so a reading fills time without dead air.
 - **Interruptions that pick up where they left off.** Press "Ask chat to wait", "Call for next" or any Host talk button during a reading and nobody is cut off: the host finishes the sentence, the other host handles it ("Chat, one moment, we see all your names…"), then the reader leads back in ("Right, where were we? Wanjiru, and the deeper pattern layer. Let me carry on.") and continues from the next sentence. With one host on stage, they do both.
 - **Host talk row.** How to join (the four ways: name and birthdate; two names and birthdates for a pair; name, birthdate and a question; name, birthdate and the word card), Pair invite (partners, friends, family, work, conflict), Engage chat, Thank chat, Short break (a "Be right back" screen until you press Resume or `P`, then "And we are back"), and a box to **type anything for a host to say**, choosing Auto, the left seat or the right seat. Keys: `J` how to join, `B` short break.
@@ -51,6 +52,10 @@ Open `index.html` in a browser. It needs no internet connection and no other fil
 - OBS's own Browser Source does not support browser speech voices; use window capture for sound, or turn on "Captions only" in the Show tab if you only need visuals there.
 - Run the controls from a second window or a phone browser if you like: the layout works down to phone width.
 
+## The Reading Room skill
+
+`ki-show/skill/reading-room.zip` is a Claude skill with everything about this show: how it is built, the rules we agreed (add, do not remove; offline; voice-safe; safety), how to extend it, how to test it, and a Reader mode so Claude can give readings in the show's style directly in chat (with a script that computes real charts). Upload the zip in Claude (Settings, Capabilities, Skills). It is also installed in this project at `.claude/skills/reading-room`, so Claude Code sessions here load it automatically.
+
 ## Files
 
 | File | Purpose |
@@ -59,6 +64,7 @@ Open `index.html` in a browser. It needs no internet connection and no other fil
 | `build.py` | Inlines everything from `src/` and the shared chart modules into `index.html` |
 | `src/voice.js` | Speech engine: voices, sentence chunks, cancel, pause, word events, captions-only fallback, voice-safe text |
 | `src/hosts.js` | The two SVG co-hosts and their animation |
+| `src/answers.js` | The offline question engine and safety answers |
 | `src/readings.js` | Four-layer readings for people, pairs, questions and cards; show lines; date and chat-line parsing |
 | `src/report.js` | The printable A4 report for any entry |
 | `src/cards.js` | The 24 connection cards and their card faces |

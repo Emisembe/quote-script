@@ -304,7 +304,10 @@
       `Natural chemistry often comes with people who have strong ${goodWith[0]} or ${goodWith[1]} in their charts. ${CN.LEAD_TEXT[vs.lead]}`,
       p.mbti && CN.MBTI[p.mbti] ? `And as an ${p.mbti.split('').join(' ')}, the ${CN.MBTI[p.mbti].name}, in love you are like this: ${lower1(CN.MBTI[p.mbti].love)}` : ''
     ].filter(Boolean);
-    if (p.question) insight.push(...questionAnswer(p.question, c, r, name));
+    // Their question, answered from their own chart by the question engine (or the simple topic answer).
+    const qa = p.question && root.KIAnswers ? root.KIAnswers.answer(p.question, { c, r }) : null;
+    if (qa) insight.push(`${name}, you asked: ${p.question.replace(/[?.!]*$/, '')}?`, ...qa.lines.open.map(upper1), ...qa.lines.core, ...qa.lines.advice);
+    else if (p.question) insight.push(...questionAnswer(p.question, c, r, name));
 
     const REFLECT = {
       fire: ['Where are you rushing something that would grow better with patience?', 'What would you start tomorrow if you knew nobody would judge you?'],
@@ -318,6 +321,7 @@
       `${pick(r, ['Something you may need to hear today:', 'And a sentence that is just for you:'])} ${ms.say[0].replace(/^"|"$/g, '')}`,
       `Chat, if you also have your Sun in ${sun.name}, or a lot of ${dom} in your chart, type ${dom} in the chat. ${line('next', {}, r)}`
     ];
+    if (qa && qa.lines.reflect[0]) reflect.splice(1, 0, `And for your question, one more thing to carry with you: ${qa.lines.reflect[0]}`);
     // ---------- Deep: more of the chart, woven into the same four chapters ----------
     const deep = depth === 'deep';
     const phase = RH.phaseOf(E.norm(at(c, 'moon').lon - at(c, 'sun').lon));
@@ -607,6 +611,18 @@
     const card = drawCard(r);
     const topic = T.routeQuestion(entry.question);
     const from = entry.name ? ` from ${entry.name}` : '';
+    // The question engine: what the question is really asking, answered from a named sign or with
+    // general guidance, with the drawn card alongside.
+    const qa = root.KIAnswers ? root.KIAnswers.answer(entry.question, { name: entry.name, r }) : null;
+    if (qa) {
+      const parts = [
+        [`The question is: ${entry.question.replace(/[?.!]*$/, '')}?`, ...qa.lines.open.map(upper1), `To help answer it, we drew ${card.name}. ${card.surface}`],
+        [pick(r, ['That is the first layer. But a question like this one usually has a story behind it, so let us look underneath.', 'Now let us go a little deeper, because the real question is often hiding under the one we ask.']), ...qa.lines.core, card.deeper],
+        [pick(r, ['So what can you actually do with this? Here is the practical part.', 'And here is where it becomes useful in real life.']), ...qa.lines.advice, card.insight],
+        ['Every question leads to another one, and here is the one to carry with you.', ...qa.lines.reflect, entry.name ? `${entry.name}, if you share your birthdate, we can read this again with your own chart.` : 'Share your birthdate with the question next time, and we can read it with your own chart.', line('next', {}, r)]
+      ];
+      return { kind: 'question', title: entry.name || 'Question from chat', subtitle: entry.question, intro: line('questionIntro', { from }, r), sections: build(parts, ['The question', 'What lies underneath', 'What you can do', 'Reflection and next prompt']), visual: { type: 'card', card }, topic: qa.topic };
+    }
     const sections = [
       [`The question is: ${entry.question.replace(/[?.!]*$/, '')}?`, topic ? `This is a question about ${topic.name.toLowerCase()}.` : 'This is a personal question, so we will read it with a card.', `To answer it, we drew ${card.name}. ${card.surface}`],
       [`That is the first answer the card gives. But questions like this one usually have a story behind them, so let us look underneath.`, card.deeper],
@@ -622,7 +638,18 @@
     return parts.map((lines, i) => ({ key: LAYERS[i].key, label: (labels && labels[i]) || LAYERS[i].label, lines: lines.filter(Boolean).map(onAir) }));
   }
 
+  // A question about crisis or abuse is never read as entertainment: the hosts answer it with care
+  // and point to real support, with no reactions, prompts or jokes.
+  function safetyReading(entry, q) {
+    const name = entry.name || (entry.person && entry.person.name) || '';
+    const a = root.KIAnswers.answer(q, { name });
+    const card = KC.CARDS.find(x => x.name === 'The Lantern') || KC.CARDS[0];
+    return { kind: 'question', safety: true, title: name || 'A message for you', subtitle: 'Your safety comes first', intro: 'Before we go on, we want to answer this one with care.',
+      sections: build([a.lines.open, a.lines.core, a.lines.advice, a.lines.reflect], ['Before anything else', 'Please reach out', 'One small step', 'For everyone']), visual: { type: 'card', card } };
+  }
   function reading(entry) {
+    const askText = entry.question || (entry.person && entry.person.question) || '';
+    if (askText && root.KIAnswers && root.KIAnswers.isCrisis(askText)) return safetyReading(entry, askText);
     if (entry.type === 'pair') return pairReading(entry.a, entry.b, entry.mode);
     if (entry.type === 'card') return cardReading(entry);
     if (entry.type === 'question') return questionReading(entry);
@@ -681,5 +708,5 @@
   }
 
   const PAIR_MODES = { love: 'Love and relationship', work: 'Business and work partners', friendship: 'Friendship', family: 'Family', conflict: 'Conflict and resolution' };
-  root.KIReadings = { PAIR_MODES, lookAhead, spokenDate, reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
+  root.KIReadings = { PAIR_MODES, elementPair, lookAhead, spokenDate, reading, personReading, pairReading, cardReading, questionReading, parseDate, parseLine, line, LINES, LAYERS, chartOf };
 })(typeof window !== 'undefined' ? window : globalThis);

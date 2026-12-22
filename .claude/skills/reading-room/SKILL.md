@@ -1,0 +1,63 @@
+---
+name: reading-room
+description: Build, extend, fix or run "Reading Room", the offline live-stream reading show in one HTML file (animated KI co-hosts with lip sync and browser voices, four-layer astrology readings for people, pairs, questions and cards, a Wait & Pick queue, interruptions that resume, host talk, a Stage window for OBS capture, printable reports and an offline question engine), and give readings in the show's story style directly in chat. Use whenever the user mentions the Reading Room, the KI show or KI co-hosts, Amara, Kwame, Charlotte, James, Mei or Arjun, ki-show/index.html, wants a new feature, host, voice, question type, reading type or fix for the show, wants to go live with it, or asks for a reading, a pairing, a card or an answer to a question "like the Reading Room does it".
+---
+
+# Reading Room
+
+A live-stream reading show that runs offline in one HTML file. Two animated co-hosts (or one) read names, birthdates, pairs, questions and cards from the chat in four story-like layers, with browser voices, captions and stream-ready framing. Readings come from a real astronomy-based chart engine shared with Natal Chart Studio (`birth-chart/`), so the show agrees with the full chart app.
+
+This skill has two modes. Decide which one the request needs:
+
+- **Builder**: change, extend, fix, test or explain the app. Read "Builder rules" and `references/architecture.md`.
+- **Reader**: give a reading, a pairing, a card or answer a question in chat, in the show's voice. Read "Reader mode" and `references/reading-style.md`.
+
+## Builder rules (agreed with the owner; never break them)
+
+1. **Add, do not remove.** We build on what exists. Never remove a feature, button, setting, text or behaviour unless the owner explicitly asks or approves. Corrections are fine; deletions need a question first.
+2. **Explain first when asked.** If the owner says "tell me what you think first", answer with a short recommendation and wait. Otherwise build.
+3. **Everything stays offline and in one file.** No CDNs, fonts or APIs at runtime. `python3 build.py` inlines every script and style (including `../birth-chart/src` modules) into `ki-show/index.html`. Edit files in `ki-show/src/`, never the built `index.html`.
+4. **Voice-safe text.** Everything a host says must read well aloud: no symbols, emoji, markdown, slashes or "&"; dates as "the 15th of September, 1990"; numbers as words where it matters ("68 out of 100"). Run new text through `KIVoice.sanitize` in mind.
+5. **Reflection and entertainment, never prediction or advice.** Keep the disclaimer on stage. Health, legal and money answers say they are not advice. Crisis and abuse questions never get a reading: they get the safety answer (no reactions, jokes or chat prompts). Do not read another person's mind ("does he love me"): read the asker and offer a pair reading.
+6. **Story flow.** Readings are told as a story about the person, using their name and birthdate, with bridges between layers ("But a story is never only its first page") and page-turns between readings.
+7. **Never stuck on air.** Any failure falls back gracefully: no voices means captions only, a failing voice switches to captions, a reading error puts the entry back in the queue.
+8. **Test before delivering**, then commit with a clear message, push, and give the owner the built `index.html`. See "Testing".
+9. **Talk to the owner plainly.** Short answers, no jargon, say what changed and what they need to do. They stream with Microsoft Edge and OBS / TikTok Live Studio.
+
+## What exists (feature map)
+
+| Area | What it does | Where |
+|---|---|---|
+| Hosts | 6 characters (Amara, Kwame: African; Charlotte, James: British; Mei: East Asian; Arjun: South Asian), layered SVG, blinking, breathing, glances, brows, viseme lip sync from spoken words. Look: Illustrated or Lifelike (skin, hair and fabric textures, contouring, detailed eyes). Size: Normal or Large. On stage: both or one. | `src/hosts.js`, Hosts tab |
+| Voices | Web Speech API, one voice per host with rate, pitch, volume. Sentence chunks (Chrome cuts long text), word events for lip sync and captions, cancel, pause, yield at a sentence end. Voices labelled Woman / Man / Not sure and grouped to match the host. Edge "Natural" voices are best but need internet; everything else is offline. | `src/voice.js` |
+| Readings | Four layers: Surface and vibe, Deeper pattern, Pairing insight, Reflection and next prompt. Person (Standard ~500 words or Deep ~900 with Moon phase, houses, Mercury, Saturn, Chiron, work and money, North Node, year ahead, turning points). Pair: love, work, friendship, family, conflict. Card: 24 African-inspired cards, personal with a birthdate. Question: see question engine. | `src/readings.js`, `src/cards.js` |
+| Question engine | Offline, about 50 question types (love, ex, cheating, crush, marriage, career, business, study, money, debt, family, friends, moving, purpose, confidence, stress, decisions, luck, year ahead, hard times, forgiveness, sign compatibility). Understands when / will I / should I / about someone else. Answers from the chart, a named sign, or general guidance. "When" questions get real Jupiter and Saturn windows. Safety answers for crisis, abuse, health, death, gambling, law. | `src/answers.js` |
+| Show flow | Wait & Pick queue, form (person, pair, question, card, depth, report requested), bulk paste from chat, Read next, Pause, Skip layer, Stop, co-host reactions, paced beats, chat prompts, reminders, auto-continue. | `src/show.js` |
+| Interruptions | Ask chat to wait, Call for next and Host talk buttons work mid-reading: the host finishes the sentence, the other host handles it, the reader says where they were and continues from the next sentence. | `show.js` (`interrupt`, `handleInterrupts`, `sayLine`) |
+| Host talk | How to join, Pair invite, Engage chat, Thank chat, Short break (Be right back screen until Resume), and a Say box for any words, choosing Auto, left or right host. | `index.html` `#talk`, `show.js` |
+| Streaming | Stage window (the live stage moves into its own window for capture; controls stay in the main window), Clean view (stage only; exit with mouse move, Esc, H or double-click), captions, LIVE badge, up next, lower third. | `show.js` (`openStageWindow`), `show.css` |
+| Reports | On request ("report" in the chat line or the checkbox): the host says it is being prepared; the queue's Report button opens a print-ready A4 page (always deep) to save as PDF and send manually. No contact data is collected. | `src/report.js` |
+
+Chat-line syntax for bulk paste (also what "How to join" tells viewers):
+`Wanjiru, 15.09.1990` · `Amina & Brian, 04.03.1992, 20.11.1988` (+ `work`, `friends`, `family`, `conflict`) · `Wanjiru, 15.09.1990, card` · `Wanjiru, 15.09.1990, Will I find love this year?` · `? Will I travel` · add `deep` and/or `report`.
+
+## How to extend (common requests)
+
+- **New question type**: add an entry to `Q` in `src/answers.js` (`id`, `topic`, weight `w`, regex `re`, `build(P)` returning `core`, `advice`, `reflect`; optional `timing` natal points and `timingWhat`). Use `P.chart` (full chart), `P.signOnly` (named sign) or no `P` (general). Then add test questions to the question test and check classification and text.
+- **New host line or segment**: add to `LINES` in `src/readings.js` (arrays pick a variant), a button with `data-talk` in `index.html`, and a case in `performTalk` in `show.js`. Mid-reading it is handled by the interruption flow automatically.
+- **New character**: add to `CHARACTERS` in `src/hosts.js` (skin, lips, eyes, brows, hair `back`/`front`/`ears`, `body`, optional `facial`), a voice preference list in `PREF` in `src/voice.js`, a hair texture in `HAIR_TEX`, and its gender to `GENDER_OF`.
+- **New pair mode**: add to `PAIR_MODES` and the bond builder in `readings.js`, and a keyword in `parseLineCore`.
+- **New language**: start with the show talk (`LINES`) and keep readings in English unless the owner asks for full translation; pick voices by `lang`.
+
+## Testing
+
+Use the pre-installed Playwright (`require('playwright')`), open `file:///…/ki-show/index.html`, and fake speech when you need voices: stub `speechSynthesis` and `SpeechSynthesisUtterance` in `addInitScript`, fire `onstart`, `onboundary` per word and `onend` on timers. `KIVoice.setSilentPace(n)` speeds up captions-only runs. Check at least: a person, pair, card and question reading complete; Stop and Skip; an interruption resumes without repeating; the Stage window opens and returns; layouts at 1920, 1280, 1024 and 390 pixels have no overflow; no page errors. For text, load the modules in Node with `vm` and scan readings and answers for `undefined`, `NaN`, `{placeholders}`, empty lines and odd characters. See `references/architecture.md` for the module APIs.
+
+## Reader mode (readings in chat)
+
+When asked for a reading, a pairing, a card or an answer without the app, write it the way the hosts say it. Full patterns and an example are in `references/reading-style.md`. In short:
+
+1. **Get the facts right.** The Sun sign follows the birthdate. The Moon and the other planets need an ephemeris: if a shell is available, compute them with the chart engine (`birth-chart/src/engine.js` with astronomy-engine, as `references/architecture.md` shows). If you cannot compute a placement, do not guess it; read from the Sun sign and say that a full reading needs the chart.
+2. **Four layers, told as a story**: open on their name and birthdate; Surface and vibe; a bridge; Deeper pattern; a bridge; Pairing or love insight (or the answer to their question); Reflection with one question to carry and something they need to hear; then invite the next guest.
+3. **Voice and tone**: warm, specific, never vague praise; short spoken sentences; their name a few times; no symbols; reflection, not prediction.
+4. **Questions**: follow the question engine's logic: what it is really asking, an answer from their chart or sign, practical advice, timing only from real planetary contacts, one reflective question. Apply the safety rules above without exception.
