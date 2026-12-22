@@ -1,0 +1,51 @@
+# AfroKauf Market Data
+
+A Google Sheet that builds itself. It downloads free official data about the African community and African food
+trade in Germany and turns it into charts, plain explanations and a one-page monthly report for the member
+shops (English, German, French). It is the base of the AfroKauf advisory offer ("Your own advisory team").
+
+Everything is in one file: `Code.gs`. No API keys, no accounts and no payment are needed.
+
+## Install (about 10 minutes)
+
+1. New Google Sheet, name it "AfroKauf Market Data".
+2. Extensions › Apps Script › delete the sample code › paste `Code.gs` › Save.
+3. Reload the sheet. The menu **AfroKauf Data** appears.
+4. AfroKauf Data › **Quick start**. Allow access the first time. Sample data is loaded (marked in red).
+5. AfroKauf Data › **Get the real data**. About one minute.
+
+The full guide with screenshots is built by `afrokauf-brand/guide/build_market_data_guide_docx.py`.
+
+## What it shows
+
+| Tab | Content | Source |
+|---|---|---|
+| Dashboard | 9 key numbers and 4 charts | all below |
+| Communities | African citizens in Germany by home country (10 years), by district and state | Eurostat `migr_pop1ctz`, Census 2022 `cens_21ctzha_r3` |
+| Imports, Import_Prices | EU and German imports from Africa of 18 shop products (value, kg, price per kg, supplier countries) | Eurostat Comext `DS-045409` |
+| Food_Prices | Price changes in German shops (food groups, electricity) | Eurostat HICP `prc_hicp_minr` |
+| Home_Countries | Euro exchange rate, inflation, remittances, cost of sending money | World Bank, IMF WEO |
+| Network | Median margins, categories, sales per shelf metre of member shops | AfroKauf Hub (shown only from 5 shops) |
+| Monthly_Report | One page with three things to do this month; PDF to Drive | all above |
+| Health_Check | Live checks and a full audit | – |
+
+## Privacy
+
+The sheet sends no data out. Network figures come from the AfroKauf Hub and show only when at least 5 shops
+share data (`MAX(5, P_MIN_SHOPS)`; the floor cannot be lowered). Shop references never appear in the report.
+
+## Tests
+
+```
+node tests/workflows.js            # 355 checks: build, real data from fixtures, pickers, charts, report, network, failures
+COVERAGE=1 node tests/workflows.js # also lists functions that are never called
+node tests/fetch_fixtures.js       # refresh tests/fixtures with real API answers (needs network)
+node tests/make_screens.js <out> <path to node_modules with chart.js and chartjs-plugin-datalabels>
+```
+
+`tests/mock.js` imitates SpreadsheetApp, UrlFetchApp and friends; `tests/sheetsim.js` evaluates the formulas.
+The fixtures in `tests/fixtures` are real answers from Eurostat, the World Bank and the IMF for the year 2025.
+
+## Update
+
+Paste the new `Code.gs`, Save, reload, then AfroKauf Data › **Update workbook** (keeps settings and data).
