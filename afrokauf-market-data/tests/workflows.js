@@ -455,7 +455,7 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   ok(Math.abs(ms.get(ML.facts + 6, 2) - M.total) < 1 && /TOTAL MARKET/.test(ms.get(ML.facts + 6, 1)), 'total on the sheet');
   ok(M.cities.length === 25 && M.cities.every((r, i) => i === 0 || M.cities[i - 1][2] >= r[2]) && M.cities.every(r => r[8] === 'WHITE SPOT'), 'no shops: 25 white spots');
   ok(Math.abs(M.cities.reduce((a, r) => a + r[3], 0) - M.cities.reduce((a, r) => a + r[2], 0) / R5.comm.censusTotal) < 1e-9, 'district shares from the census');
-  ok(ms.getCharts().length === 3 && M.nat[0][0] === R5.comm.nat[0][0], 'market charts and communities');
+  ok(ms.getCharts().length === 6 && M.nat[0][0] === R5.comm.nat[0][0], 'market charts and communities');
   const D = (city) => { const i = c5.districtOf_(city, R5.comm.cities); return i < 0 ? '' : R5.comm.cities[i][0]; };
   ok(D('Frankfurt') === 'Frankfurt am Main' && D('Offenbach') === 'Offenbach am Main' && D('Hannover') === 'Region Hannover' && D('Köln') === 'Köln' && D('koeln') === 'Köln' && D('Nowhere') === '' && D('') === '',
     'shop cities matched to districts: ' + [D('Frankfurt'), D('Offenbach'), D('Hannover'), D('Aachen')].join(', '));
@@ -513,7 +513,7 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   const before = c5.readRaw_('rawEcon').filter(r => r[0] === 'SBS').length;
   fakeFetch(c5, { eSBS: -1 }); c5.getRealData();
   ok(/missing: eSBS/.test(P(m5, 'P_ECON_STATUS')) && c5.readRaw_('rawEcon').filter(r => r[0] === 'SBS').length === before && c5.results_().costs.ok, 'failed SBS download keeps the old rows');
-  fakeFetch(c5, { eSPEND: -1, ePOP: -1, ePRICE: -1, eSBS: -1, eSTUD: -1, eASYL: -1, eNATUR: -1 }); c5.getRealData();
+  fakeFetch(c5, { eSPEND: -1, ePOP: -1, ePRICE: -1, eSBS: -1, eSTUD: -1, eASYL: -1, eNATUR: -1, eWOMEN: -1, eHAIR: -1 }); c5.getRealData();
   ok(/^Failed/.test(P(m5, 'P_ECON_STATUS')) && c5.results_().market.ok, 'all economy downloads fail: old data kept');
 }
 
@@ -550,6 +550,48 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   ok(sim6.errors().length === 0, 'no formula errors after update');
   c6.runFullAudit();
   ok(/No problems found/.test(tab(m6, 'Health_Check').get(c6.auditRow_(), 1)), 'audit clean with City_Potential');
+}
+
+// ------------------------------------------------------------- 15. Hair: products, imports from every country, the estimate
+{
+  const m7 = fresh(), c7 = m7.ctx;
+  c7.quickStart(); m7.named.P_YEAR.setValue(Y); fakeFetch(c7); c7.getRealData();
+  const H = c7.results_().hair, L = c7.marketLayout_(), sh = tab(m7, 'Market_Size'), J = JSON.parse(fx('eHAIR')), WJ = JSON.parse(fx('eWOMEN'));
+  const raw = c7.jsonStatRows_(J), sum = (partner, y) => raw.filter(r => r.partner === partner && r.indicators === 'VALUE_IN_EUROS' && Number(r.time) === y).reduce((a, r) => a + r.value, 0);
+  const women = c7.jsonStatRows_(WJ).filter(r => Number(r.time) === H.wy).reduce((a, r) => a + r.value, 0);
+  ok(c7.readProducts_(true).length === 21 && c7.readProducts_(true).filter(p => p.group === 'Hair and beauty').length === 5, '5 hair codes on Products');
+  ok(H.ok && H.women === women && H.women > 200000, 'African women and girls: ' + H.women + ' (' + H.wy + ')');
+  ok(Math.abs(H.world - sum('WORLD', H.iy)) < 1 && Math.abs(H.ext - sum('EXT_EU27_2020', H.iy)) < 1 && Math.abs(H.cn - sum('CN', H.iy)) < 1, `hair imports ${H.iy}: €${Math.round(H.world / 1e6)}M, China €${Math.round(H.cn / 1e6)}M`);
+  ok(H.suppliers[0][0] === 'China' && H.suppliers.length === 10 && H.suppliers.every(r => !/EU|Euro|World|\(/i.test(r[0])) && H.africa < H.world * 0.05, 'suppliers: ' + H.suppliers.slice(0, 3).map(r => r[0]));
+  ok(H.years.length >= 4 && H.years.every((r, i) => i === 0 || r[0] > H.years[i - 1][0]), 'imports by year');
+  let sim7 = fromMock(m7); sim7.run();
+  const I = L.hIn + 1, e = I + 2, v = (r, cc) => sim7.value('Market_Size', r, cc);
+  ok(sim7.errors().length === 0, 'Market_Size with hair: no formula errors');
+  ok(Math.abs(v(e, 2) - H.women * 300) < 1e-6 && Math.abs(v(e + 1, 2) - H.world * 2.5) < 1e-6 && Math.abs(v(e + 2, 2) - H.women * 300 / (H.world * 2.5)) < 1e-12, 'hair estimate: €' + Math.round(v(e, 2) / 1e6) + 'M');
+  ok(Math.abs(v(L.hNat + 1, 3) - H.byNat[0][1] * 300) < 1e-6, 'hair by community: ' + H.byNat[0][0]);
+  m7.named.HAIR_INPUTS.getCell(1, 1).setValue(500);
+  sim7 = fromMock(m7); sim7.run();
+  ok(Math.abs(sim7.value('Market_Size', e, 2) - H.women * 500) < 1e-6, 'yellow cell changes the hair estimate');
+  c7.computeAll();
+  ok(m7.named.HAIR_INPUTS.getCell(1, 1).getValue() === 500, 'Compute keeps the hair spending');
+  // An older workbook (1.3, 18 products, one untick by the user) gets the new codes once, and keeps its own changes
+  const PR = vm.runInContext('PRODUCTS', c7);
+  c7.writeProducts_(c7.SpreadsheetApp.getActive(), PR.slice(0, 18).map((p, i) => i === 0 ? [p[0], 'My yams', p[2], p[3], false] : p));
+  c7.PropertiesService.getDocumentProperties().setProperty(vm.runInContext('APP.versionProp', c7), '1.3');
+  c7.upgradeWorkbook();
+  const P2 = c7.readProducts_(true);
+  ok(P2.length === 21 && P2[0].name === 'My yams' && P2[0].include === false && P2.filter(p => p.code === '670300').length === 1, 'update adds the 3 new hair codes and keeps your own changes');
+  ok(m7.named.HAIR_INPUTS.getCell(1, 1).getValue() === 500, 'update keeps the hair spending');
+  c7.writeProducts_(c7.SpreadsheetApp.getActive(), PR.slice(0, 19));
+  c7.upgradeWorkbook();
+  ok(c7.readProducts_(true).length === 19, 'a 1.4 workbook: deleted products do not come back');
+  const t = c7.reportLines_(c7.results_(), new Date()).map(x => x[1]).join('\n');
+  ok(/Hair: Germany imported .* of it from China – almost nothing from Africa/.test(t), 'report: hair line');
+  ok(checkCharts(m7, 'hair') >= 30, 'chart rules with hair');
+  sim7 = fromMock(m7); sim7.run();
+  ok(sim7.errors().length === 0, 'no formula errors after update');
+  c7.runFullAudit();
+  ok(/No problems found/.test(tab(m7, 'Health_Check').get(c7.auditRow_(), 1)), 'audit clean with hair');
 }
 
 console.log(`RESULT: ${pass} checks passed, ${fail} failed`);

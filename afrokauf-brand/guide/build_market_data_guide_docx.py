@@ -45,7 +45,7 @@ doc.add_heading('AfroKauf Market Data – setup guide and advisory handbook', le
 para('A Google Sheet that builds itself, downloads free official data about our customers and our products, and turns it into '
      'charts, plain explanations and a one-page report for the member shops every month. It is also the base of the '
      'AfroKauf advisory offer: “Big chains have consultants. Our members have AfroKauf.”')
-para('Version 1.3, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
+para('Version 1.4, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
      'Only the network shops and the survey answers on the screenshots are examples (made up).')
 table(['Part', 'For whom', 'Time'], [
     ['1  What it is and what it shows', 'Everyone', '5 minutes reading'],
@@ -214,6 +214,18 @@ bullets([('Part 1 ', 'the market: food and drinks about €1.9 billion, personal
 warn('the figure uses the German average. Africans in Germany may spend more on food and hair care, or less because incomes are lower – '
      'no official figure says which. Shop sales also include customers who are not African. Say “about”, and give the source.')
 shot('md-market-nat', 16.5, 'Market_Size, part 4: the market of each home community.')
+h2('Market_Size, part 5 – hair: wigs, extensions and braiding hair')
+para('Hair is one of the biggest non-food categories of an African shop. The personal-care figure in part 1 is the German average for everyone, '
+     'so part 5 looks at hair on its own: two official figures, and an estimate with yellow cells.')
+shot('md-hair', 16.5, 'Market_Size, part 5 (real data): 305,901 African women and girls in Germany (January 2025); Germany imported €137.7 million '
+     'of hair and wigs in 2025, most of it from China and Indonesia, almost nothing from Africa.')
+bullets([('Official ', 'African women and girls (Eurostat), and the hair Germany imports from every country, by year and by supplier country (customs codes 6703 and 6704).'),
+         ('Estimate ', 'women and girls × hair spending per person (yellow, starts at €300 a year) = about €92 million a year. The second yellow cell turns border prices '
+          'into shop prices (2.5×); the check line shows which part of all hair sold in Germany that would be.'),
+         ('By community ', 'women and girls of each home community, with their estimated hair market.'),
+         ('For the buying group ', 'the supplier list shows where to buy: from the makers in Asia, together, instead of each shop through several wholesalers.')])
+warn('the imports serve all buyers in Germany – also medical wigs, hairdressers and carnival wigs. Never present the hair estimate as an official figure, '
+     'and do not add it to the verified market (part 1 already holds the average for personal care).')
 h2('City_Potential – how many shops, supermarkets and restaurants a place can carry')
 para('The question behind it: when do many small shops in one city make sense as one bigger shop or supermarket? '
      'The tab takes the verified market of each place and asks how many shops that money can carry.')
@@ -296,7 +308,7 @@ h1('9. Updates')
 steps(['Open Extensions › Apps Script, select all in Code.gs, paste the new code, Save.',
        'Reload the sheet.',
        'Click %s. Your settings, product ticks, country names, all downloaded data and every yellow cell (Household_Reach, City_Potential and your shop counts) are kept.' % menu('Update workbook after pasting new code (keeps your data)'),
-       'When a new version downloads new figures (version 1.3: eating out), click %s once.' % menu('Get the real data (free, about 1 minute)'),
+       'When a new version downloads new figures (1.3: eating out; 1.4: hair imports and women), click %s once.' % menu('Get the real data (free, about 1 minute)'),
        'Open Health_Check: every line should say OK. Then run %s: it should say “No problems found”.' % menu('Run full audit (Health_Check)')])
 para('When the code is newer than the sheet, a small message in the corner reminds you to update. %s starts from zero and deletes the data.'
      % menu('Reset workbook (deletes all data)'))
@@ -315,8 +327,10 @@ table(['Data', 'Source', 'How fresh'], [
     ['Costs and margins of food shops and supermarkets', 'Eurostat business statistics (sbs_ovw_act)', 'yearly, about 2 years late'],
     ['Students, new arrivals, new German citizens', 'Eurostat educ_uoe_mobs02, migr_asyappctza, migr_acq', 'yearly'],
     ['Minimum wage', 'German law (written into the code)', 'every two years'],
+    ['Hair and wigs imported into Germany, all countries', 'Eurostat Comext DS-045409 (codes 6703, 6704)', 'monthly, about 2 months late'],
+    ['African women and girls', 'Eurostat migr_pop1ctz', 'once a year'],
 ], widths=[5.5, 6.5, 4.5])
-bullets(['Products: the Products tab lists 18 products by their customs code. Cashew nuts and sesame start unticked: most of it goes to factories '
+bullets(['Products: the Products tab lists 21 products by their customs code (5 of them hair and wigs). Cashew nuts and sesame start unticked: most of it goes to factories '
          'and would hide the shop products. Tick or untick as you like, then get the real data again.',
          'A customs code can include goods for other uses. Read big jumps with care and check the year before.',
          'The sheet sends no shop or customer data out. It downloads public figures, reads the Hub (if you give the link), and the poster QR picture '

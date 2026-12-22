@@ -25,7 +25,7 @@ The full guide with screenshots is built by `afrokauf-brand/guide/build_market_d
 | Imports, Import_Prices | EU and German imports from Africa of 18 shop products (value, kg, price per kg, supplier countries) | Eurostat Comext `DS-045409` |
 | Food_Prices | Price changes in German shops (food groups, electricity) | Eurostat HICP `prc_hicp_minr` |
 | Home_Countries | Euro exchange rate, inflation, remittances; part 3: what sending money costs in euros, all 54 countries | World Bank, IMF WEO |
-| Market_Size | Verified market: African citizens × what one person spends on food and personal care; by district (white spots) and community; our share and potential share (from 5 shops) | Eurostat migr_pop1ctz, nama_10_co3_p3, demo_gind, prc_hicp_aind, Census 2022 |
+| Market_Size | Verified market: African citizens × what one person spends on food and personal care; by district (white spots) and community; our share and potential share (from 5 shops); part 5 hair: African women and girls, Germany's hair imports from every country, and a separate estimate | Eurostat migr_pop1ctz, nama_10_co3_p3, demo_gind, prc_hicp_aind, Census 2022 |
 | City_Potential | How many small shops, supermarkets and restaurants each place can carry (verified market × editable share ÷ editable sales needed), next to the shops you count there | Eurostat + AfroKauf assumptions |
 | Household_Reach | Estimate of the wider circle (Africans who became German, partners, children, friends) with editable low/middle/high assumptions; kept apart from the verified figure | Eurostat migr_acq + AfroKauf assumptions |
 | Business_Costs | Other food shops (NACE 47.29) next to supermarkets (47.11): margin, staff, rent/energy, left over; number of shops; minimum wage 2024–2027; member shops vs benchmark | Eurostat sbs_ovw_act, Mindestlohn |
@@ -44,7 +44,7 @@ The money survey asks no name, email or phone number; results show only from 30 
 ## Tests
 
 ```
-node tests/workflows.js            # 1166 checks: build, real data from fixtures, pickers, charts, report, money home, survey, network, market size, city potential, wider circle, costs, failures
+node tests/workflows.js            # 1471 checks: build, real data from fixtures, pickers, charts, report, money home, survey, network, market size, hair, city potential, wider circle, costs, failures
 COVERAGE=1 node tests/workflows.js # also lists functions that are never called
 node tests/fetch_fixtures.js       # refresh tests/fixtures with real API answers (needs network)
 node tests/make_screens.js <out> <path to node_modules with chart.js and chartjs-plugin-datalabels>

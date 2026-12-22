@@ -16,7 +16,7 @@
 const APP = {
   name: 'AfroKauf Market Data',
   menu: 'AfroKauf Data',
-  version: '1.3',
+  version: '1.4',
   versionProp: 'AKMD_VERSION',
   buildProp: 'AKMD_BUILD',
   backupProp: 'AKMD_BACKUP',
@@ -158,7 +158,14 @@ const PRODUCTS = [
   ['030559', 'Dried fish', 'Dried fish, not salted (other than cod)', 'Fish', true],
   ['670419', 'Synthetic hair and wigs', 'Wigs, hair pieces and braids of synthetic material', 'Hair and beauty', true],
   ['670420', 'Human hair wigs', 'Wigs and hair pieces of human hair', 'Hair and beauty', true],
+  ['670411', 'Synthetic wigs', 'Complete wigs of synthetic material', 'Hair and beauty', true],
+  ['670490', 'Wigs and lashes, other', 'Wigs, false eyelashes and hair pieces of other materials', 'Hair and beauty', true],
+  ['670300', 'Human hair (loose)', 'Human hair prepared for wigs and extensions', 'Hair and beauty', true],
 ];
+// Products added by a version: an update adds them to an older workbook (once), next to your own list.
+const PRODUCTS_ADDED = { '1.4': ['670411', '670490', '670300'] };
+// Hair and wigs: all customs codes, for Germany's imports from every country (Market_Size, part 5).
+const HAIR_CODES = ['670300', '670411', '670419', '670420', '670490'];
 
 // Consumer price groups (Eurostat HICP, ECOICOP version 2) that matter for an African shop: [code, short name]
 const FOOD_GROUPS = [
@@ -223,7 +230,8 @@ const TAB_HELP = {
   market: { title: 'Market_Size – how big our market is, and how much of it we have',
     what: ['What African citizens in Germany spend on food and personal care in a year, by city and by home community, and the share of our member shops.'],
     read: ['Market = people (official count) × what one person in Germany spends on average (official national accounts, at today\'s prices).',
-      'White spot = a city or district with many African citizens and no member shop yet: the place to find the next member.'],
+      'White spot = a city or district with many African citizens and no member shop yet: the place to find the next member.',
+      'Part 5 (hair): official counts of African women and imports of hair into Germany, and an estimate of their hair market (yellow cells).'],
     say: ['"African citizens in Germany spend about this much a year on food and personal care. Our member shops have this share of it today."'],
     watch: ['This is the verified figure: only people with an African passport, at the German average spending. Germans of African origin, partners and children are on Household_Reach.',
       'Member shops\' sales include all their customers. Shares show only from 5 shops, and per city only from 5 shops in that city.'] },
@@ -419,7 +427,8 @@ function dashLayout_() { const T = top_('dashboard'); return { T, head: T + 1, f
 function marketLayout_() {
   const T = top_('market'), facts = T + 1, shareT = T + 12, share = shareT + 1, cityT = share + 9, city = cityT + 1, cityN = 25;
   const natT = Math.max(city + cityN + 8, cityT + 2 * CHART_ROWS + 2), nat = natT + 1, natN = 15;
-  return { T, facts, shareT, share, cityT, city, cityN, natT, nat, natN };
+  const hairT = Math.max(nat + natN + 4, nat + CHART_ROWS + 2), hFacts = hairT + 1, hIn = hFacts + 9, hYears = hIn + 9, hSup = hYears + 9, hNat = hSup + 13;
+  return { T, facts, shareT, share, cityT, city, cityN, natT, nat, natN, hairT, hFacts, hIn, hYears, hSup, hNat, end: Math.max(hNat + 14, hairT + 3 * CHART_ROWS + 2) };
 }
 function reachLayout_() {
   const T = top_('reach');
@@ -605,6 +614,8 @@ function backupInputs_(ss) {
   try { snap.products = readProducts_(true).map(p => [p.code, p.name, p.desc, p.group, p.include]); } catch (e) { /* tab missing */ }
   try { snap.countries = readCountries_().map(c => [c.iso2, c.iso3, c.name, c.region, c.cur, c.curName]); } catch (e) { /* tab missing */ }
   try { snap.reach = getRange_('REACH_INPUTS').getValues(); } catch (e) { /* tab missing (before version 1.2) */ }
+  try { snap.hair = getRange_('HAIR_INPUTS').getValues().map(r => r[0]); } catch (e) { /* before version 1.4 */ }
+  snap.built = PropertiesService.getDocumentProperties().getProperty(APP.versionProp) || '';
   try {
     snap.city = getRange_('CITY_INPUTS').getValues().map(r => r[0]);
     const sh = ss.getSheetByName(APP.sheets.city), L = cityLayout_(), counts = {};
@@ -618,7 +629,8 @@ function restoreInputs_(ss) {
   if (!raw) return;
   const snap = JSON.parse(raw);
   Object.keys(snap.params).forEach(k => { if (getRange_(k) && snap.params[k] !== '') setParam_(k, coerce_(snap.params[k])); });
-  if (snap.products && snap.products.length) writeProducts_(ss, snap.products);
+  if (snap.products && snap.products.length) writeProducts_(ss, snap.products.concat(newProducts_(snap.built, snap.products)));
+  if (snap.hair && snap.hair.length === HAIR_INPUTS.length) setBig_('hairInputs', JSON.stringify(snap.hair));
   if (snap.countries && snap.countries.length === COUNTRIES.length) writeCountries_(ss, snap.countries);
   const rg = getRange_('REACH_INPUTS');
   if (rg && snap.reach && snap.reach.length === REACH_ROWS.length) snap.reach.forEach((row, i) => row.forEach((v, j) => {
@@ -628,6 +640,15 @@ function restoreInputs_(ss) {
   if (cg && snap.city && snap.city.length === CITY_INPUTS.length) snap.city.forEach((v, i) => { if (v !== '' && v !== null) cg.getCell(i + 1, 1).setValue(v); });
   if (snap.cityCounts && Object.keys(snap.cityCounts).length) setBig_('cityCounts', JSON.stringify(snap.cityCounts));
   delBig_(APP.backupProp);
+}
+/** Products a newer version added, for a workbook built with an older one (and not on your list yet). */
+function newProducts_(built, have) {
+  const codes = have.map(r => String(r[0])), older = v => { const a = String(v).split('.').map(Number), b = String(built || '0').split('.').map(Number); return (b[0] - a[0] || b[1] - a[1]) < 0; };
+  const add = [];
+  Object.keys(PRODUCTS_ADDED).filter(older).forEach(v => PRODUCTS_ADDED[v].forEach(c => {
+    if (codes.indexOf(c) < 0 && add.indexOf(c) < 0) add.push(c);
+  }));
+  return PRODUCTS.filter(p => add.indexOf(p[0]) >= 0);
 }
 function coerce_(v) { return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v; }
 // Document properties hold at most about 9 KB per value: longer texts are split in parts.
@@ -898,6 +919,8 @@ const SOURCES = [
   ['What households spend', 'Eurostat (national accounts, household final consumption by purpose)', 'Spending on food and drinks (CP011), personal care (CP121) and eating out (CP111, restaurants and cafés) in Germany; divided by the population (demo_gind) = per person', 'Yearly, about 2 years late', 'An average for all residents. Raised to today with the yearly food and care price index (prc_hicp_aind).', 'ec.europa.eu/eurostat (nama_10_co3_p3, demo_gind, prc_hicp_aind)'],
   ['Shop costs and margins', 'Eurostat structural business statistics', 'Number of businesses, sales, purchases, staff costs, what is left over – for other food shops (NACE 47.29) and supermarkets (47.11)', 'Yearly, about 2 years late', 'NACE 47.29 also includes organic shops and delicatessens. Owner-run shops: the owner\'s own pay is in "left over".', 'ec.europa.eu/eurostat (sbs_ovw_act)'],
   ['Minimum wage', 'German law (Mindestlohngesetz, Mindestlohnkommission)', 'The legal minimum wage per hour: €12.41 (2024), €12.82 (2025), €13.90 (2026), €14.60 (2027)', 'Every two years', 'Written into the code: update it when a new rise is decided.', 'bundesregierung.de, mindestlohn-kommission.de'],
+  ['Hair and wigs imported into Germany', 'Eurostat Comext (EU customs data)', 'Value and weight of wigs, extensions, braiding hair and human hair (HS 6703, 6704) that Germany imports, from every country', 'Monthly, about 2 months late', 'Border price, for all buyers (also medical wigs, hairdressers, carnival). Most comes from China and Indonesia.', 'ec.europa.eu/eurostat/comext (DS-045409)'],
+  ['African women and girls in Germany', 'Eurostat migr_pop1ctz', 'Women and girls with the citizenship of an African country, 1 January', 'Yearly', 'Women and girls who became German are not in it.', 'ec.europa.eu/eurostat (migr_pop1ctz)'],
   ['African students in Germany', 'Eurostat (UNESCO-OECD-Eurostat education data)', 'Students from each African country at German universities (bachelor to doctorate)', 'Yearly, about 2 years late', 'Only students who came to Germany to study.', 'ec.europa.eu/eurostat (educ_uoe_mobs02)'],
   ['New arrivals', 'Eurostat asylum statistics', 'First-time asylum applications in Germany by citizenship', 'Yearly (monthly also exists)', 'Not everyone stays; people who come for work or family are not in it.', 'ec.europa.eu/eurostat (migr_asyappctza)'],
   ['Africans who became German', 'Eurostat citizenship statistics', 'People who changed an African citizenship for German, per year', 'Yearly, about 1 year late', 'The sheet adds up the last 20 years. Their children are not counted.', 'ec.europa.eu/eurostat (migr_acq)'],
@@ -999,6 +1022,7 @@ const SAMPLE_TRADE = { // product: [EU imports from Africa (€) in the analysis
   '090421': [16e6, 2.5, 0.3, ['ET', 'EG', 'MA', 'TN', 'ZA']], '091011': [2.6e6, 4, 0.05, ['NG', 'ET', 'CI', 'CM']],
   '030549': [0.26e6, 11, 0.2, ['GH', 'NG', 'SN', 'MA']], '030559': [0.65e6, 7, 0.3, ['NG', 'GH', 'SN', 'UG', 'TZ']],
   '670419': [15.6e6, 8.4, 0.1, ['NG', 'GH', 'KE', 'ZA']], '670420': [0.8e6, 21, 0.05, ['NG', 'GH', 'KE']],
+  '670411': [0.3e6, 12, 0.02, ['NG', 'GH']], '670490': [0.1e6, 15, 0.02, ['NG', 'KE']], '670300': [0.05e6, 30, 0.01, ['NG', 'GH']],
 };
 const SAMPLE_FOOD = { TOTAL: [2.2, 0.4], CP011: [2.5, 0.8], CP01111: [1.5, 1.5], CP011224: [3, 2], CP01131: [2.8, 2], CP01132: [1.5, 5],
   CP01151: [-1, 8], CP01161: [3, 4], CP01175: [0, 10], CP01176: [2, 2], CP01193: [3, 1.5], CP01194: [2.5, 2], CP0126: [4, 2], CP0451: [-3, 4] };
@@ -1108,6 +1132,14 @@ function loadSample_() {
     econ.push(['STUD', c.iso2, c.name, Y - 2, Math.round(base * (0.02 + rnd() * 0.08)), S], ['ASYL', c.iso2, c.name, Y, Math.round(base * rnd() * 0.04), S]);
     for (let y = Y - 10; y <= Y - 1; y++) econ.push(['NATUR', c.iso2, c.name, y, Math.round(base * (0.01 + rnd() * 0.02)), S]);
   });
+  const SH = 'SAMPLE data, not real';
+  C.forEach(c => econ.push(['WOMEN', c.iso2, c.name, Y, Math.round((SAMPLE_POP[c.iso2] || 1000) * (0.38 + rnd() * 0.1)), SH]));
+  for (let y = Y - 4; y <= Y; y++) {
+    const k = Math.pow(1.03, y - Y), cn = 50e6 * k, id = 25e6 * k, ext = 100e6 * k, intra = 20e6 * k;
+    [['WORLD', 'All countries', ext + intra], ['EXT_EU27_2020', 'Outside the EU', ext], ['INT_EU27_2020', 'EU countries', intra], ['CN', 'China', cn], ['ID', 'Indonesia', id],
+      ['BD', 'Bangladesh', 6e6 * k], ['AT', 'Austria', 5e6 * k], ['NG', 'Nigeria', 0.05e6], ['GH', 'Ghana', 0.02e6]].forEach(([code, nm, v]) => econ.push(['HAIR', 'ALL|' + code, nm, y, Math.round(v), SH]));
+    econ.push(['HAIRKG', 'ALL|EXT_EU27_2020', 'Outside the EU', y, Math.round(ext / 60), SH]);
+  }
   writeRaw_('rawEcon', econ);
   const st = `SAMPLE data (made up, not real), loaded ${stamp_()}`;
   ['P_POP_STATUS', 'P_CENSUS_STATUS', 'P_IMP_STATUS', 'P_FOOD_STATUS', 'P_HOME_STATUS', 'P_ECON_STATUS', 'P_NET_STATUS'].forEach(p => setParam_(p, st));
@@ -1130,7 +1162,7 @@ const SBS_SHOPS = 'G4729', SBS_SUPER = 'G4711';
 const MIN_WAGE = [[2024, 12.41], [2025, 12.82], [2026, 13.90], [2027, 14.60]];
 const FULL_TIME_HOURS = 40 * 52 / 12; // hours a month
 // Raw_Economy topics: download key → topic.
-const ECON_TOPICS = { eSPEND: 'SPEND', ePOP: 'POPDE', ePRICE: 'PRICE', eSBS: 'SBS', eSTUD: 'STUD', eASYL: 'ASYL', eNATUR: 'NATUR' };
+const ECON_TOPICS = { eSPEND: 'SPEND', ePOP: 'POPDE', ePRICE: 'PRICE', eSBS: 'SBS', eSTUD: 'STUD', eASYL: 'ASYL', eNATUR: 'NATUR', eWOMEN: 'WOMEN', eHAIR: 'HAIR' };
 function econUrls_(Y, C) {
   const E = URLS.eurostat, cit = C.map(c => `&citizen=${c.iso2}`).join('');
   return [
@@ -1141,6 +1173,9 @@ function econUrls_(Y, C) {
     ['eSTUD', `${E}educ_uoe_mobs02?geo=DE&isced11=ED5-8&sex=T&unit=NR&sinceTimePeriod=${Y - 4}` + C.map(c => `&partner=${c.iso2}`).join('')],
     ['eASYL', `${E}migr_asyappctza?geo=DE&applicant=FRST&age=TOTAL&sex=T&unit=PER&sinceTimePeriod=${Y - 4}` + cit],
     ['eNATUR', `${E}migr_acq?geo=DE&agedef=COMPLET&age=TOTAL&sex=T&unit=NR&sinceTimePeriod=${Y - 20}` + cit],
+    ['eWOMEN', popUrl_(Y, C).replace('sex=T', 'sex=F').replace(/sinceTimePeriod=\d+/, `sinceTimePeriod=${Y - 2}`)],
+    // Every partner country: hair comes mainly from Asia, so a list of African countries is not enough here.
+    ['eHAIR', `${URLS.comext}?freq=A&flow=1&indicators=VALUE_IN_EUROS&indicators=QUANTITY_IN_100KG&reporter=DE&sinceTimePeriod=${Y - 4}` + HAIR_CODES.map(c => `&product=${c}`).join('')],
   ];
 }
 function wbUrl_(isos, id, Y) { return `${URLS.worldBank}${isos.join(';')}/indicator/${id}?format=json&per_page=5000&date=${Y - 6}:${Y}`; }
@@ -1285,15 +1320,50 @@ function parseCensus_(d) {
 function parseEcon_(key, d, C) {
   const rows = jsonStatRows_(d), topic = ECON_TOPICS[key], name = {}; C.forEach(c => { name[c.iso2] = c.name; });
   const src = { eSPEND: 'Eurostat nama_10_co3_p3', ePOP: 'Eurostat demo_gind', ePRICE: 'Eurostat prc_hicp_aind', eSBS: 'Eurostat sbs_ovw_act',
-    eSTUD: 'Eurostat educ_uoe_mobs02', eASYL: 'Eurostat migr_asyappctza', eNATUR: 'Eurostat migr_acq' }[key];
+    eSTUD: 'Eurostat educ_uoe_mobs02', eASYL: 'Eurostat migr_asyappctza', eNATUR: 'Eurostat migr_acq', eWOMEN: 'Eurostat migr_pop1ctz (women)',
+    eHAIR: 'Eurostat Comext DS-045409' }[key];
   const lab = (dim, code) => (rows.labels[dim] || {})[code] || code;
+  if (key === 'eHAIR') return hairRows_(rows, src);
   return rows.map(r => {
     if (key === 'eSPEND' || key === 'ePRICE') return [topic, r.coicop, lab('coicop', r.coicop), Number(r.time), r.value, src];
     if (key === 'ePOP') return [topic, 'DE', 'Germany, average population', Number(r.time), r.value, src];
     if (key === 'eSBS') return [topic, `${r.nace_r2}|${r.indic_sbs}`, lab('indic_sbs', r.indic_sbs), Number(r.time), r.value, src];
-    const iso = key === 'eSTUD' ? r.partner : r.citizen;
+    const iso = key === 'eSTUD' ? r.partner : r.citizen; // eWOMEN, eASYL, eNATUR: by citizenship
     return name[iso] ? [topic, iso, name[iso], Number(r.time), r.value, src] : null;
   }).filter(Boolean).sort((a, b) => String(a[1]).localeCompare(String(b[1])) || a[3] - b[3]);
+}
+/** Hair imports into Germany: per product for the totals and China, per partner for all products together. HAIRKG = weight in kg. */
+const HAIR_TOTALS = ['WORLD', 'EXT_EU27_2020', 'INT_EU27_2020'];
+function hairRows_(rows, src) {
+  const by = {}, name = {}, add = (topic, code, nm, y, v) => { const k = topic + '|' + code + '|' + y; by[k] = by[k] || [topic, code, nm, y, 0, src]; by[k][4] += v; };
+  rows.forEach(r => {
+    const tot = HAIR_TOTALS.indexOf(r.partner) >= 0, country = /^[A-Z]{2}$/.test(r.partner) && ['EU', 'EA'].indexOf(r.partner) < 0;
+    if (!tot && !country) return;
+    const nm = String((rows.labels.partner || {})[r.partner] || r.partner).replace(/\s*\(.*\)\s*$/, ''), y = Number(r.time); // 'Indonesia (incl. East Timor …)' → 'Indonesia'
+    name[r.partner] = nm;
+    if (r.indicators === 'VALUE_IN_EUROS') {
+      add('HAIR', 'ALL|' + r.partner, nm, y, r.value);
+      if (tot || r.partner === 'CN') add('HAIR', r.product + '|' + r.partner, nm, y, r.value);
+    } else if (r.indicators === 'QUANTITY_IN_100KG' && tot) add('HAIRKG', 'ALL|' + r.partner, nm, y, r.value * 100);
+  });
+  return Object.keys(by).map(k => by[k]).filter(r => r[4] > 0).sort((a, b) => String(a[1]).localeCompare(String(b[1])) || a[3] - b[3]);
+}
+/** Market_Size part 5: African women and girls (official), hair imports into Germany (official). The estimate is live on the sheet. */
+function hairResults_(econ, C, Y) {
+  const at = econIndex_(econ), wy = C.reduce((y, c) => Math.max(y, newestYear_(at['WOMEN|' + c.iso2])), 0);
+  const women = C.map(c => [c.name, (at['WOMEN|' + c.iso2] || {})[wy] || 0]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+  const W = at['HAIR|ALL|WORLD'] || {}, iy = newestYear_(W, Y), g = (code, y) => (at['HAIR|' + code] || {})[y] || 0;
+  const out = { ok: wy > 0 && iy > 0, wy, iy, women: women.reduce((a, r) => a + r[1], 0), byNat: women.slice(0, 10) };
+  if (!out.ok) return out;
+  out.world = g('ALL|WORLD', iy); out.ext = g('ALL|EXT_EU27_2020', iy); out.intra = g('ALL|INT_EU27_2020', iy); out.cn = g('ALL|CN', iy);
+  out.africa = C.reduce((a, c) => a + g('ALL|' + c.iso2, iy), 0);
+  const kg = (at['HAIRKG|ALL|EXT_EU27_2020'] || {})[iy] || 0; out.perKg = kg > 0 ? out.ext / kg : '';
+  out.years = Object.keys(W).map(Number).filter(y => y <= Y).sort((a, b) => a - b).map(y => [y, g('ALL|EXT_EU27_2020', y), g('ALL|INT_EU27_2020', y), g('ALL|WORLD', y)]);
+  const totals = HAIR_TOTALS.concat(['EU', 'EA']);
+  out.suppliers = Object.keys(at).filter(k => /^HAIR\|ALL\|[A-Z]{2}$/.test(k) && totals.indexOf(k.split('|')[2]) < 0)
+    .map(k => [econ.filter(r => r[0] === 'HAIR' && r[1] === k.slice(5))[0][2], at[k][iy] || 0]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  out.byProduct = HAIR_CODES.map(c => [c, g(c + '|WORLD', iy)]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+  return out;
 }
 function parseFood_(d) {
   const name = {}; FOOD_GROUPS.forEach(g => { name[g[0]] = g[1]; });
@@ -1850,9 +1920,10 @@ function buildNetwork_(ss) {
 function buildMarket_(ss) {
   const sh = resetSheet_(ss, APP.sheets.market), L = marketLayout_();
   writeBanner_(sh, 'market');
-  ensureRows_(sh, L.nat + L.natN + 30);
+  ensureRows_(sh, L.end + 5);
   [330, 150, 120, 110, 130, 90, 130, 90, 120, 30].forEach((w, i) => sh.setColumnWidth(i + 1, w));
 }
+
 // The wider circle: [group, low, middle, high (per 100 African citizens), share of their spending that counts, why]. Row 1 is the official count.
 const REACH_ROWS = [
   ['Africans who became German citizens (official count, part 1)', '', '', '', 1, 'Official count of the last 20 years: a lower bound, because earlier years and their children are missing. They shop like the core community.'],
@@ -2175,9 +2246,10 @@ function writeMarket_(ss, R) {
   const sh = ss.getSheetByName(APP.sheets.market), L = marketLayout_(), M = R.market, s = M.s || {};
   const S = src_('P_ECON_STATUS', 'Eurostat, Census 2022');
   sh.getCharts().forEach(x => sh.removeChart(x));
+  const hairKeep = (() => { try { const g = getRange_('HAIR_INPUTS'); return g ? g.getValues().map(r => r[0]) : null; } catch (e) { return null; } })();
   clearBelow_(sh, L.T, 20);
   heading_(sh, L.T, '1. The market we can prove (official figures only)');
-  if (!M.ok) { noData_(sh, L.facts + 1); return; }
+  if (!M.ok) { noData_(sh, L.facts + 1); writeHair_(sh, R, L, hairKeep); return; }
   const facts = [
     [`African citizens living in Germany, 1 January ${M.popY}`, M.citizens, 'Eurostat migr_pop1ctz (foreigners register)'],
     [`Food and drinks: what one person in Germany spends a year (prices of ${s.py})`, s.food,
@@ -2225,6 +2297,59 @@ function writeMarket_(ss, R) {
   table_(sh, L.nat, 1, ['Home community', `Citizens ${M.popY}`, 'Market a year', 'Share of all African citizens'], M.nat, [null, FMT.count, FMT.eurB, FMT.pct]);
   if (M.nat.length) chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.nat, 1, Math.min(13, M.nat.length + 1), 1), sh.getRange(L.nat, 3, Math.min(13, M.nat.length + 1), 1)],
     max: M.nat[0][2], title: `Food and personal-care market by home community, € a year (top 12)`, src: S, row: L.nat, col: 11, height: 420 });
+  writeHair_(sh, R, L, hairKeep);
+}
+// Hair estimate (yellow on Market_Size, part 5): [label, starting value, format, why]
+const HAIR_INPUTS = [
+  ['Hair spending per African woman or girl a year (wigs, extensions, braiding hair, hair care – not the hairdresser)', 300, '€#,##0',
+    'Guess. No official figure exists. Ask customers and shop owners, then change it.'],
+  ['Shop price ÷ price at the border (duty, transport, wholesaler, shop, VAT)', 2.5, '0.0"×"',
+    'Guess. Hair products often sell for 2 to 4 times the border price.'],
+];
+function writeHair_(sh, R, L, keep) {
+  const H = R.hair, I = L.hIn + 1, S = src_('P_ECON_STATUS', 'Eurostat Comext, migr_pop1ctz');
+  const saved = getBig_('hairInputs'), vals = saved ? JSON.parse(saved) : keep;
+  if (saved) delBig_('hairInputs');
+  heading_(sh, L.hairT, '5. Hair: wigs, extensions and braiding hair');
+  if (!H || !H.ok) { noData_(sh, L.hFacts + 1); return; }
+  const facts = [
+    [`African women and girls living in Germany, 1 January ${H.wy}`, H.women, 'Eurostat migr_pop1ctz – official'],
+    [`Hair imports into Germany ${H.iy}, all countries (price at the border)`, H.world, 'Eurostat Comext – for ALL buyers in Germany, not only our customers'],
+    ['  of which from outside the EU', H.ext, H.perKg ? `about €${fmtN_(H.perKg, 'en', 1)} per kg at the border` : ''],
+    ['  of which through other EU countries', H.intra, 'Often goods from Asia that arrived through another EU port'],
+    ['  of which from China', H.cn, H.world > 0 ? `${Math.round(H.cn / H.world * 100)}% of all hair imports` : ''],
+    ['  of which directly from African countries', H.africa, 'Almost no hair comes from Africa itself'],
+  ];
+  table_(sh, L.hFacts, 1, ['What (official)', 'Value', 'Note'], facts);
+  sh.getRange(L.hFacts + 1, 2).setNumberFormat(FMT.count); sh.getRange(L.hFacts + 2, 2, 5, 1).setNumberFormat(FMT.eurB);
+  sh.getRange(L.hFacts + 1, 1, facts.length, 1).setWrap(true);
+  header_(sh.getRange(L.hIn, 1, 1, 3), ['Estimate (change the yellow cells)', 'Value', 'How it is worked out']);
+  HAIR_INPUTS.forEach((x, i) => {
+    const v = vals && vals[i] !== '' && vals[i] !== null && vals[i] !== undefined ? vals[i] : x[1];
+    sh.getRange(I + i, 1).setValue(x[0]).setWrap(true);
+    sh.getRange(I + i, 2).setValue(v).setNumberFormat(x[2]).setBackground(APP.color.input).setFontWeight('bold');
+    sh.getRange(I + i, 3).setValue(x[3]).setFontStyle('italic').setFontColor('#5f6b7a');
+  });
+  SpreadsheetApp.getActive().setNamedRange('HAIR_INPUTS', sh.getRange(I, 2, HAIR_INPUTS.length, 1));
+  const W = L.hFacts + 1, IMP = L.hFacts + 2, e = I + HAIR_INPUTS.length;
+  sh.getRange(e, 1, 3, 1).setValues([['ESTIMATED HAIR MARKET OF AFRICAN WOMEN AND GIRLS A YEAR'], ['Hair imports at shop prices, all buyers in Germany (estimate)'],
+    ['African women and girls\' part of all hair sold in Germany (estimate)']]);
+  sh.getRange(e, 2, 3, 1).setFormulas([[`=IFERROR(B${W}*B${I},"")`], [`=IFERROR(B${IMP}*B${I + 1},"")`], [`=IFERROR(B${e}/B${e + 1},"")`]]);
+  sh.getRange(e, 2, 2, 1).setNumberFormat(FMT.eurB); sh.getRange(e + 2, 2).setNumberFormat(FMT.pct0);
+  sh.getRange(e, 3, 3, 1).setValues([['Women and girls × spending per person'], ['Border value × the factor above'], ['A check: it cannot be much more than 100%']]);
+  sh.getRange(e, 1, 1, 2).setFontWeight('bold');
+  sh.getRange(e, 1, 3, 1).setWrap(true);
+  note_(sh, e + 3, 1, 'An estimate, kept apart from the verified market in part 1 (which already holds the German average for personal care). Medical wigs, hairdressers and carnival wigs are in the imports too.');
+  table_(sh, L.hYears, 1, ['Year', 'Hair imports from outside the EU', 'Through other EU countries', 'All countries'], H.years, [null, FMT.eurB, FMT.eurB, FMT.eurB]);
+  table_(sh, L.hSup, 1, [`Where Germany's hair comes from, ${H.iy}`, 'Hair imports (border price)'], H.suppliers, [null, FMT.eurB]);
+  table_(sh, L.hNat, 1, [`Home community: women and girls, ${H.wy}`, 'Women and girls', 'Estimated hair market a year'], H.byNat.map(r => [r[0], r[1], '']), [null, FMT.count, FMT.eurB]);
+  H.byNat.forEach((r, i) => sh.getRange(L.hNat + 1 + i, 3).setFormula(`=IFERROR(B${L.hNat + 1 + i}*$B$${I},"")`));
+  if (H.years.length) chart_(sh, { kind: 'column', ranges: [sh.getRange(L.hYears, 1, H.years.length + 1, 1), sh.getRange(L.hYears, 4, H.years.length + 1, 1)],
+    max: maxOf_(H.years.map(r => [r[3]])), title: 'Hair and wigs: imports into Germany from all countries, € a year', src: S, row: L.hairT, col: 11, height: 400 });
+  if (H.suppliers.length) chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.hSup, 1, H.suppliers.length + 1, 1), sh.getRange(L.hSup, 2, H.suppliers.length + 1, 1)],
+    max: H.suppliers[0][1], colors: [PALETTE.accent], title: `Where Germany's hair and wigs come from, € ${H.iy} (top 10)`, src: S, row: L.hairT + CHART_ROWS, col: 11, height: 400 });
+  if (H.byNat.length) chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.hNat, 1, H.byNat.length + 1, 1), sh.getRange(L.hNat, 2, H.byNat.length + 1, 1)],
+    max: H.byNat[0][1], title: `African women and girls in Germany by home community, ${H.wy}`, src: S, row: L.hairT + 2 * CHART_ROWS, col: 11, height: 400 });
 }
 function writeReach_(ss, R) {
   const sh = ss.getSheetByName(APP.sheets.reach), L = reachLayout_(), M = R.market, nw = R.newc, F = L.facts;
@@ -2334,6 +2459,7 @@ function results_() {
   R.net = networkResults_(shops, readRaw_('netCats'), readRaw_('netZones'), min);
   R.econ = readRaw_('rawEcon');
   R.market = marketResults_(R.econ, R.comm, shops, Y, min);
+  R.hair = hairResults_(R.econ, C, Y);
   R.newc = newcomerResults_(R.econ, R.comm, C);
   R.costs = costResults_(R.econ, shops, min);
   R.survey = surveyResults_(readSurvey_(), R.home.costDE);
@@ -2417,7 +2543,7 @@ const NAMES_DE = { 'All items': 'Alle Waren', 'Food': 'Lebensmittel', 'Cereals (
   'Yams': 'Yams', 'Cassava': 'Maniok', 'Cocoyam (taro)': 'Cocoyam (Taro)', 'Plantains': 'Kochbananen', 'Gari and cassava flour': 'Gari und Maniokmehl',
   'Plantain and fruit flour': 'Kochbananen- und Fruchtmehl', 'Red palm oil': 'Rotes Palmöl', 'Groundnuts': 'Erdnüsse', 'Egusi (melon seeds)': 'Egusi (Melonenkerne)',
   'Sesame': 'Sesam', 'Cashew nuts': 'Cashewnüsse', 'Black-eyed beans': 'Augenbohnen', 'Dried chili pepper': 'Getrocknete Chilis', 'Ginger': 'Ingwer',
-  'Smoked fish': 'Räucherfisch', 'Dried fish': 'Trockenfisch', 'Synthetic hair and wigs': 'Kunsthaar und Perücken', 'Human hair wigs': 'Echthaarperücken' };
+  'Smoked fish': 'Räucherfisch', 'Dried fish': 'Trockenfisch', 'Synthetic hair and wigs': 'Kunsthaar und Perücken', 'Human hair wigs': 'Echthaarperücken', 'Synthetic wigs': 'Kunsthaarperücken', 'Wigs and lashes, other': 'Perücken und Wimpern, andere', 'Human hair (loose)': 'Echthaar (lose)' };
 const NAMES_FR = { 'All items': 'Ensemble des prix', 'Food': 'Alimentation', 'Cereals (incl. rice)': 'Céréales (riz compris)', 'Poultry': 'Volaille',
   'Fish, fresh or frozen': 'Poisson frais ou surgelé', 'Fish, dried or smoked': 'Poisson séché ou fumé', 'Vegetable oils': 'Huiles végétales',
   'Tropical fruits': 'Fruits tropicaux', 'Tubers and plantains': 'Tubercules et bananes plantains', 'Beans and pulses': 'Haricots et légumineuses',
@@ -2425,7 +2551,7 @@ const NAMES_FR = { 'All items': 'Ensemble des prix', 'Food': 'Alimentation', 'Ce
   'Yams': 'Igname', 'Cassava': 'Manioc', 'Cocoyam (taro)': 'Macabo (taro)', 'Plantains': 'Bananes plantains', 'Gari and cassava flour': 'Gari et farine de manioc',
   'Plantain and fruit flour': 'Farine de plantain et de fruits', 'Red palm oil': 'Huile de palme rouge', 'Groundnuts': 'Arachides', 'Egusi (melon seeds)': 'Egusi (graines de melon)',
   'Sesame': 'Sésame', 'Cashew nuts': 'Noix de cajou', 'Black-eyed beans': 'Haricots niébé', 'Dried chili pepper': 'Piment séché', 'Ginger': 'Gingembre',
-  'Smoked fish': 'Poisson fumé', 'Dried fish': 'Poisson séché', 'Synthetic hair and wigs': 'Cheveux synthétiques et perruques', 'Human hair wigs': 'Perruques en cheveux naturels' };
+  'Smoked fish': 'Poisson fumé', 'Dried fish': 'Poisson séché', 'Synthetic hair and wigs': 'Cheveux synthétiques et perruques', 'Human hair wigs': 'Perruques en cheveux naturels', 'Synthetic wigs': 'Perruques synthétiques', 'Wigs and lashes, other': 'Perruques et cils, autres', 'Human hair (loose)': 'Cheveux naturels (en vrac)' };
 // Country names in German and French (other names stay as typed on Countries).
 const COUNTRY_DE = { 'Algeria': 'Algerien', 'Angola': 'Angola', 'Benin': 'Benin', 'Botswana': 'Botswana', 'Burkina Faso': 'Burkina Faso', 'Burundi': 'Burundi', 'Cabo Verde': 'Cabo Verde', 'Cameroon': 'Kamerun', 'Central African Republic': 'Zentralafrikanische Republik', 'Chad': 'Tschad', 'Comoros': 'Komoren', 'Congo': 'Kongo', 'DR Congo': 'DR Kongo', "Côte d'Ivoire": 'Elfenbeinküste', 'Djibouti': 'Dschibuti', 'Egypt': 'Ägypten', 'Equatorial Guinea': 'Äquatorialguinea', 'Eritrea': 'Eritrea', 'Eswatini': 'Eswatini', 'Ethiopia': 'Äthiopien', 'Gabon': 'Gabun', 'Gambia': 'Gambia', 'Ghana': 'Ghana', 'Guinea': 'Guinea', 'Guinea-Bissau': 'Guinea-Bissau', 'Kenya': 'Kenia', 'Lesotho': 'Lesotho', 'Liberia': 'Liberia', 'Libya': 'Libyen', 'Madagascar': 'Madagaskar', 'Malawi': 'Malawi', 'Mali': 'Mali', 'Mauritania': 'Mauretanien', 'Mauritius': 'Mauritius', 'Morocco': 'Marokko', 'Mozambique': 'Mosambik', 'Namibia': 'Namibia', 'Niger': 'Niger', 'Nigeria': 'Nigeria', 'Rwanda': 'Ruanda', 'Sao Tome and Principe': 'São Tomé und Príncipe', 'Senegal': 'Senegal', 'Seychelles': 'Seychellen', 'Sierra Leone': 'Sierra Leone', 'Somalia': 'Somalia', 'South Africa': 'Südafrika', 'South Sudan': 'Südsudan', 'Sudan': 'Sudan', 'Tanzania': 'Tansania', 'Togo': 'Togo', 'Tunisia': 'Tunesien', 'Uganda': 'Uganda', 'Zambia': 'Sambia', 'Zimbabwe': 'Simbabwe' };
 const COUNTRY_FR = { 'Algeria': 'Algérie', 'Angola': 'Angola', 'Benin': 'Bénin', 'Botswana': 'Botswana', 'Burkina Faso': 'Burkina Faso', 'Burundi': 'Burundi', 'Cabo Verde': 'Cap-Vert', 'Cameroon': 'Cameroun', 'Central African Republic': 'République centrafricaine', 'Chad': 'Tchad', 'Comoros': 'Comores', 'Congo': 'Congo', 'DR Congo': 'RD Congo', "Côte d'Ivoire": 'Côte d’Ivoire', 'Djibouti': 'Djibouti', 'Egypt': 'Égypte', 'Equatorial Guinea': 'Guinée équatoriale', 'Eritrea': 'Érythrée', 'Eswatini': 'Eswatini', 'Ethiopia': 'Éthiopie', 'Gabon': 'Gabon', 'Gambia': 'Gambie', 'Ghana': 'Ghana', 'Guinea': 'Guinée', 'Guinea-Bissau': 'Guinée-Bissau', 'Kenya': 'Kenya', 'Lesotho': 'Lesotho', 'Liberia': 'Liberia', 'Libya': 'Libye', 'Madagascar': 'Madagascar', 'Malawi': 'Malawi', 'Mali': 'Mali', 'Mauritania': 'Mauritanie', 'Mauritius': 'Maurice', 'Morocco': 'Maroc', 'Mozambique': 'Mozambique', 'Namibia': 'Namibie', 'Niger': 'Niger', 'Nigeria': 'Nigeria', 'Rwanda': 'Rwanda', 'Sao Tome and Principe': 'Sao Tomé-et-Principe', 'Senegal': 'Sénégal', 'Seychelles': 'Seychelles', 'Sierra Leone': 'Sierra Leone', 'Somalia': 'Somalie', 'South Africa': 'Afrique du Sud', 'South Sudan': 'Soudan du Sud', 'Sudan': 'Soudan', 'Tanzania': 'Tanzanie', 'Togo': 'Togo', 'Tunisia': 'Tunisie', 'Uganda': 'Ouganda', 'Zambia': 'Zambie', 'Zimbabwe': 'Zimbabwe' };
@@ -2451,6 +2577,7 @@ const REPORT_TEXT = {
     grow: (c, ch) => `Fastest-growing large community: ${c} (${ch} in five years). Do you stock what they buy?`,
     market: (v, pp) => `Together they spend about ${v} a year on food and personal care (at the German average of ${pp} per person).`,
     share: p => `Our member shops sell about ${p} of this market today.`,
+    hair: (v, y, cn) => `Hair: Germany imported ${v} of wigs, extensions and braiding hair in ${y}, ${cn} of it from China – almost nothing from Africa. Buying together, directly from the makers, can lower our prices.`,
     city: (list) => `Most African citizens live in ${list} (Census 2022).`,
     food: (m, f, a) => `Food prices in German shops in ${m}: ${f} on a year before (all prices: ${a}).`,
     risers: list => `Rising most: ${list}.`, fallers: list => `Cheaper than a year ago: ${list}.`,
@@ -2484,6 +2611,7 @@ const REPORT_TEXT = {
     pop: (n, ch, y) => `${n} Menschen mit afrikanischer Staatsangehörigkeit lebten am 1. Januar ${y} in Deutschland${ch ? ` (${ch} in fünf Jahren)` : ''}. Dazu kommen Deutsche afrikanischer Herkunft.`,
     market: (v, pp) => `Zusammen geben sie rund ${v} im Jahr für Lebensmittel und Körperpflege aus (beim deutschen Durchschnitt von ${pp} pro Person).`,
     share: p => `Unsere Mitgliedsläden verkaufen heute etwa ${p} dieses Marktes.`,
+    hair: (v, y, cn) => `Haare: Deutschland führte ${y} Perücken, Extensions und Flechthaar für ${v} ein, davon ${cn} aus China – fast nichts aus Afrika. Gemeinsam direkt beim Hersteller einkaufen kann unsere Preise senken.`,
     top: list => `Größte Gemeinschaften: ${list}.`,
     grow: (c, ch) => `Am schnellsten wachsende große Gemeinschaft: ${c} (${ch} in fünf Jahren). Führen Sie, was sie kauft?`,
     city: list => `Die meisten leben in ${list} (Zensus 2022).`,
@@ -2519,6 +2647,7 @@ const REPORT_TEXT = {
     pop: (n, ch, y) => `${n} personnes de nationalité africaine vivaient en Allemagne au 1er janvier ${y}${ch ? ` (${ch} en cinq ans)` : ''}. S’y ajoutent les Allemands d’origine africaine.`,
     market: (v, pp) => `Ensemble, ils dépensent environ ${v} par an en alimentation et soins personnels (à la moyenne allemande de ${pp} par personne).`,
     share: p => `Nos magasins membres vendent aujourd’hui environ ${p} de ce marché.`,
+    hair: (v, y, cn) => `Cheveux : l’Allemagne a importé pour ${v} de perruques, extensions et mèches en ${y}, dont ${cn} de Chine – presque rien d’Afrique. Acheter ensemble, directement chez les fabricants, peut baisser nos prix.`,
     top: list => `Plus grandes communautés : ${list}.`,
     grow: (c, ch) => `Grande communauté qui grandit le plus vite : ${c} (${ch} en cinq ans). Avez-vous ce qu’elle achète ?`,
     city: list => `La plupart vivent à ${list} (recensement 2022).`,
@@ -2560,6 +2689,8 @@ function reportLines_(R, now) {
   if (c.total) {
     out.push(['line', T.pop(fmtN_(c.total, L), c.total5 ? P(change_(c.total, c.total5), true) : '', c.Y)]);
     const M = R.market;
+    const Hh = R.hair;
+    if (M && M.ok && Hh && Hh.ok && Hh.world > 0) out.push(['line', T.hair(fmtE_(Hh.world, L), Hh.iy, fmtN_(Math.round(Hh.cn / Hh.world * 100), L) + (L === 'en' ? '%' : '\u00A0%'))]);
     if (M && M.ok) out.push(['line', T.market(fmtE_(M.total, L), (L === 'en' ? '€' : '') + fmtN_(Math.round(M.pp), L) + (L === 'en' ? '' : '\u00A0€'))]);
     out.push(['line', T.top(c.nat.filter(r => num_(r[2]) > 0).slice(0, 4).map(r => `${tr_(r[0], L)} (${fmtN_(r[2], L)})`).join(', '))]);
     if (c.grow[0]) out.push(['line', T.grow(tr_(c.grow[0][0], L), P(c.grow[0][4], true))]);
@@ -2918,7 +3049,7 @@ function auditRow_() { return top_('health') + 2 + healthChecks_().length + 3; }
 function auditProblems_() {
   const ss = SpreadsheetApp.getActive(), out = [];
   Object.keys(APP.sheets).filter(k => k !== 'rawSurvey').forEach(k => { if (!ss.getSheetByName(APP.sheets[k])) out.push([APP.sheets[k], '–', 'Tab is missing', 'Run Update workbook.']); });
-  PARAMS.map(p => p[0]).concat(['PICK_NAT', 'PICK_PRODUCT', 'PICK_HOME', 'PICK_SHOP', 'REACH_INPUTS', 'CITY_INPUTS']).forEach(n => {
+  PARAMS.map(p => p[0]).concat(['PICK_NAT', 'PICK_PRODUCT', 'PICK_HOME', 'PICK_SHOP', 'REACH_INPUTS', 'CITY_INPUTS', 'HAIR_INPUTS']).forEach(n => {
     if (!ss.getRangeByName(n)) out.push(['Settings', n, 'Named range is missing', 'Run Update workbook.']);
   });
   ['dashboard', 'report', 'market', 'reach', 'city', 'communities', 'imports', 'prices', 'food', 'costs', 'home', 'survey', 'poster', 'network', 'health'].forEach(k => {
