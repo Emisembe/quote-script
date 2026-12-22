@@ -1,4 +1,4 @@
-/* @mlc-ai/web-llm 0.2.89, Copyright (c) MLC LLM contributors, Apache License 2.0. https://github.com/mlc-ai/web-llm */
+/* @mlc-ai/web-llm 0.2.89, Copyright (c) MLC LLM contributors, Apache License 2.0. https://github.com/mlc-ai/web-llm (one literal U+FFFD written as its escape) */
 const require$$3 = "MLC_DUMMY_REQUIRE_VAR"
 const require$$4 = "MLC_DUMMY_REQUIRE_VAR"
 
@@ -18168,7 +18168,7 @@ function getUnixTimestampSeconds() {
 function countTrailingReplacementChar(value) {
     let count = 0;
     for (let i = value.length - 1; i >= 0; i--) {
-        if (value.charAt(i) !== "�") {
+        if (value.charAt(i) !== "\uFFFD") {
             return count;
         }
         count++;
