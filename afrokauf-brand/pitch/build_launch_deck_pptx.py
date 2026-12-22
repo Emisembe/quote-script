@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """AfroKauf online launch deck (English): the story from the Vision deck plus the member benefits and real screens
 from Pitch v2, with click animations, fade transitions and the full speaker script in the notes.
-    python3 build_launch_deck_pptx.py <image folder> <screens folder> <out folder>
+    python3 build_launch_deck_pptx.py <image folder> <screens folder> <out folder> [en de fr]
 <image folder>: verbund-reverse.png, verbund-color.png, founder-photo.png (round PNG; keep it outside the repository).
-<screens folder>: the screenshots named in launch_deck_text.py (e.g. s06_07.jpg from Pitch v2, md-report-en-c.jpg from the Market Data sheet).
+<screens folder>: the screenshots named in launch_deck_text*.py (e.g. s06_07.jpg from Pitch v2, md-report-c.jpg from the Market Data sheet);
+German and French screens in the subfolders de/ and fr/ (taken from Pitch v2 Deutsch / Français).
 Uses the drawing helpers and the animation code of build_unity_deck_pptx.py.
 """
+import importlib
 import importlib.util
 import math
 import pathlib
@@ -25,7 +27,8 @@ _spec.loader.exec_module(U)
 C, px, bg, shape, label, text, one, line, head, card, band, fit, n_lines, icon, Anim = (
     U.C, U.px, U.bg, U.shape, U.label, U.text, U.one, U.line, U.head, U.card, U.band, U.fit, U.n_lines, U.icon, U.Anim)
 sys.path.insert(0, str(HERE))
-from launch_deck_text import FOOTER, NAME, SLIDES  # noqa: E402
+TEXTS = {'en': 'launch_deck_text', 'de': 'launch_deck_text_de', 'fr': 'launch_deck_text_fr'}
+T = None   # the text module of the language being built
 
 U.ICONS.update({
     'phone': '<rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/>',
@@ -37,15 +40,16 @@ U.ICONS.update({
 
 
 def foot(slide, n, dark=False):
-    one(slide, 128, 990, 900, 30, FOOTER, 22, False, 'ondark' if dark else 'soft')
+    one(slide, 128, 990, 900, 30, T.FOOTER, 22, False, 'ondark' if dark else 'soft')
     one(slide, 1592, 990, 200, 30, str(n), 22, False, 'ondark' if dark else 'soft', align='right')
 
 
 def screen(name):
-    for ext in ('.jpg', '.png'):
-        f = SCREENS / (name + ext)
-        if f.exists():
-            return f
+    for d in ((SCREENS / T.LANG) if T.LANG != 'en' else SCREENS, SCREENS):
+        for ext in ('.jpg', '.png'):
+            f = d / (name + ext)
+            if f.exists():
+                return f
     raise SystemExit('missing screenshot: %s' % name)
 
 
@@ -125,9 +129,14 @@ def l_bignum(slide, s, a, n):
     a.click()
     box = shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 128, y, 900, 430, 'green', None, 24)
     del box
-    one(slide, 180, y + 50, 800, 90, s['big'][0], 64, True, 'ondark')
+    b0, b1 = (b.replace(' ', '\u00a0') for b in s['big'])
+    def wfit(t, size, w):
+        while size > 30 and U._font(size, True).getlength(t) * 1.12 > w:
+            size -= 1
+        return size
+    one(slide, 180, y + 50, 800, 90, b0, wfit(b0, 64, 740), True, 'ondark')
     shape(slide, MSO_SHAPE.DOWN_ARROW, 190, y + 150, 50, 60, 'gold')
-    one(slide, 180, y + 220, 800, 110, s['big'][1], 88, True, 'gold')
+    one(slide, 180, y + 220, 800, 110, b1, wfit(b1, 88, 740), True, 'gold')
     one(slide, 180, y + 340, 800, 70, s['big_sub'], 28, False, 'cream')
     a.click('fly')
     paras = []
@@ -171,7 +180,10 @@ def l_numbers(slide, s, a, n):
         x = 128 + i * (w + gap)
         dark = i == 1
         shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, w, h, 'green' if dark else 'paper', None if dark else 'sand', 22)
-        bs = fit(big, w - 56, 90, 64, True, 1.1, 30)
+        big = big.replace(' ', '\u00a0')
+        bs = 64
+        while bs > 30 and U._font(bs, True).getlength(big) * 1.12 > w - 70:
+            bs -= 1
         one(slide, x + 28, y + 40, w - 56, 100, big, bs, True, 'gold' if dark else 'green')
         shape(slide, MSO_SHAPE.RECTANGLE, x + 28, y + 160, 54, 8, 'gold' if dark else 'clay')
         one(slide, x + 28, y + 190, w - 56, h - 300, what, fit(what, w - 56, h - 300, 32, True, 1.25), True, 'cream' if dark else 'ink')
@@ -260,7 +272,7 @@ def l_shots(slide, s, a, n):
     wide = len(shots) == 1 or all(k == 'desktop' for _, k, _ in shots)
     bw = 640 if wide else 560
     # bullets: one click each, except the last ones share the last click when there are more bullets than clicks
-    clicks = s['notes'].count('[CLICK]')
+    clicks = s['notes'].count(T.CLICK)
     groups = [[] for _ in range(clicks)]
     for i, b in enumerate(s['bullets']):
         groups[min(i, clicks - 1)].append(b)
@@ -284,14 +296,17 @@ def l_shots(slide, s, a, n):
         rest = len(shots) - 1
         pw = (sw - dw - g * rest) / rest
         boxes = [(sx, y, dw, sh)] + [(sx + dw + g + i * (pw + g), y, pw, sh) for i in range(rest)]
+    size = 28
+    while size > 18 and sum(n_lines(b + ' ' + t, size, bw - 40) * size * 1.3 + 36 for b, t in s['bullets']) > 925 - y:
+        size -= 1
     yy = y
     for gi, grp in enumerate(groups):
         a.click('fly')
         for b, t in grp:
-            nl = n_lines(b + ' ' + t, 28, bw - 40)
-            hh = nl * 28 * 1.3 + 10
+            nl = n_lines(b + ' ' + t, size, bw - 40)
+            hh = nl * size * 1.3 + 10
             shape(slide, MSO_SHAPE.RECTANGLE, 128, yy + 8, 8, 26, 'gold')
-            text(slide, 150, yy, bw - 30, hh, [([(b + ' ', 28, True, 'ink'), (t, 28, False, 'soft')], 0)])
+            text(slide, 150, yy, bw - 30, hh, [([(b + ' ', size, True, 'ink'), (t, size, False, 'soft')], 0)])
             yy += hh + 26
         # screens: spread over the clicks
         for k, ((name, kind, cap), box) in enumerate(zip(shots, boxes)):
@@ -315,7 +330,7 @@ def l_advice(slide, s, a, n):
              fill='green' if i == 1 else None, dark=i == 1)
         if i == 1:
             a.also(200)
-            framed(slide, s['shot'], 'desktop', 128 + 1180 + 40, y, 1792 - (128 + 1180 + 40), 950 - y, caption='Monthly market report')
+            framed(slide, s['shot'], 'desktop', 128 + 1180 + 40, y, 1792 - (128 + 1180 + 40), 950 - y, caption=s['shot_caption'])
     foot(slide, n)
 
 
@@ -372,7 +387,7 @@ def l_price(slide, s, a, n):
     y = head(slide, s)
     gap = 32
     w = (1664 - 2 * gap) / 3
-    h = 790 - y
+    h = 750 - y
     for i, (nm, price, items) in enumerate(s['plans']):
         a.click('fly')
         x = 128 + i * (w + gap)
@@ -382,11 +397,11 @@ def l_price(slide, s, a, n):
         one(slide, x + 36, y + 76, w - 72, 80, price, 58, True, 'cream' if dark else 'ink')
         paras = []
         for j, it in enumerate(items):
-            hi = it.startswith('Founding')
-            paras.append(([('✓  ', 22, True, 'gold' if dark else 'green2'), (it, 27, hi, ('gold' if hi else 'ondark') if dark else 'soft')], 14 if j else 0))
+            paras.append(([('✓  ', 22, True, 'gold' if dark else 'green2'), (it, 27, False, 'ondark' if dark else 'soft')], 14 if j else 0))
         text(slide, x + 36, y + 180, w - 72, h - 200, paras)
     a.click()
-    band(slide, 820, 130, s['band'], fill='gold')
+    band(slide, 775, 105, s['band'], fill='gold')
+    one(slide, 128, 900, 1664, 60, s['note'], 21, False, 'soft')
     foot(slide, n)
 
 
@@ -455,18 +470,18 @@ def build():
     prs = Presentation()
     prs.slide_width, prs.slide_height = px(1920), px(1080)
     checks = []
-    for n, s in enumerate(SLIDES, 1):
+    for n, s in enumerate(T.SLIDES, 1):
         sl = prs.slides.add_slide(prs.slide_layouts[6])
         a = Anim(sl)
         LAYOUTS[s['layout']](sl, s, a, n)
         U.v1.notes(sl, s['notes'])
-        checks.append((n, a.finish(), s['notes'].count('[CLICK]')))
+        checks.append((n, a.finish(), s['notes'].count(T.CLICK)))
     bad = [c for c in checks if c[1] != c[2]]
     if bad:
         raise SystemExit('clicks in the slide and [CLICK] marks in the notes differ (slide, clicks, marks): %s' % bad)
-    prs.core_properties.title = 'AfroKauf – Online launch'
+    prs.core_properties.title = T.NAME
     prs.core_properties.author = 'AfroKauf Verbund'
-    out = OUT / ('%s.pptx' % NAME)
+    out = OUT / ('%s.pptx' % T.NAME)
     prs.save(out)
     return out, sum(c[1] for c in checks)
 
@@ -480,5 +495,7 @@ if __name__ == '__main__':
         U.make_icons(U.ICON_DIR)
         STRIPE = U.v1.stripe(U.ICON_DIR / '_stripe.png')
         U.STRIPE = STRIPE
-        out, clicks = build()
-        print(out, '·', len(SLIDES), 'slides ·', clicks, 'clicks')
+        for lang in sys.argv[4:] or ('en', 'de', 'fr'):
+            T = importlib.import_module(TEXTS[lang])
+            out, clicks = build()
+            print(out, '·', len(T.SLIDES), 'slides ·', clicks, 'clicks')

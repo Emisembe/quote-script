@@ -5,6 +5,8 @@ EDEKA figures as on the Vision deck (2025). Screens show SAMPLE shops, not real 
 
 NAME = 'AfroKauf Launch (English)'
 FOOTER = 'AfroKauf Verbund · Online launch'
+CLICK = '[CLICK]'
+LANG = 'en'
 
 SLIDES = [
     # 1 ---------------------------------------------------------------------------------------------
@@ -133,6 +135,26 @@ SLIDES = [
                'The numbers say the money is already there.\n\n'
                '(If somebody asks about a city not on the slide: "Send me your city after the call, I send you its numbers tomorrow.")'),
     # 9 ---------------------------------------------------------------------------------------------
+    dict(layout='numbers',
+         eyebrow='The market we want to capture',
+         title='A market this big belongs to organized shops',
+         items=[('€2.30 billion', 'the whole market today, every year', 'food and personal care of African citizens · Eurostat'),
+                ('€459.5 million', 'already spent in African shops every year', 'our estimate: about 1 in 5 euros'),
+                ('€3.0 billion', 'in 5 years, if the community keeps growing', 'a projection, not a promise'),
+                ('€23 million', 'a year for our shops – for every 1 % of the market we capture', '1 % of €2.30 billion')],
+         band='Alone, each shop gets a small piece. Organized, we capture it – year after year.',
+         notes='So let me put it in one sentence: what are we going for?\n\n'
+               '[CLICK] The whole market: 2.3 billion euros. Every year.\n\n'
+               '[CLICK] About one euro in five already goes to African shops. That is roughly 460 million euros a year. '
+               'But today it is split between hundreds of shops that each fight alone.\n\n'
+               '[CLICK] And the market is growing. If the community keeps growing like this, it is about 3 billion euros in five years. '
+               'That is a projection, not a promise.\n\n'
+               '[CLICK] Now listen to this: every single percent of this market that we capture together is 23 million euros a year – for our shops. '
+               'Not for a chain. Not for a middleman. For us.\n\n'
+               '[CLICK] But be clear: we can only capture it, and keep it, when we are organized. '
+               'Alone, each of us gets a small piece. Organized – buying together, found together, with our own brand – we capture it year after year. '
+               'That is why we are here tonight.'),
+    # 10 --------------------------------------------------------------------------------------------
     dict(layout='steps',
          eyebrow='Our direction',
          title='Three steps – each one built on the last',
@@ -222,15 +244,15 @@ SLIDES = [
     dict(layout='advice',
          eyebrow='Your own advisory team',
          title='Big chains have consultants. Our members have AfroKauf.',
-         cards=[('One question every month', 'Prices, products, stock, your shop floor, marketing or funding – included for members.', 'talk'),
+         cards=[('One question every month', 'Prices, products, stock, your shop floor, marketing or funding – in the Premium + Advisory plan.', 'talk'),
                 ('A market report every month', 'One page: your customers, food prices, supply from Africa, home currencies – and three things to do.', 'note'),
                 ('Compare with the network', 'Margins and best categories from the shops that share data – shown only from 5 shops.', 'chart'),
                 ('Tax and legal: licensed partners', 'We connect you with tax advisers and lawyers who know small shops. We do not give tax or legal advice ourselves.', 'shield')],
-         shot='md-report-en-c',
+         shot='md-report-c', shot_caption='Monthly market report',
          notes='Now something the big chains have and we never had: consultants.\n\n'
-               '[CLICK] Every member can ask one question every month. Prices, products, stock, your shop floor, marketing, funding. '
+               '[CLICK] With the Advisory plan, you can ask one question every month. Prices, products, stock, your shop floor, marketing, funding. '
                'And you get an answer in plain words, in your language.\n\n'
-               '[CLICK] Every month a one-page market report: your customers, food prices, supply from Africa, home currencies – and three things to do this month.\n\n'
+               '[CLICK] And every Premium member gets a one-page market report every month: your customers, food prices, supply from Africa, home currencies – and three things to do this month.\n\n'
                '[CLICK] You can compare your shop with the network. Anonymous – we only show figures when at least five shops share data.\n\n'
                '[CLICK] And for tax and legal questions, we connect you with licensed tax advisers and lawyers. We do not play lawyer.\n\n'
                'I use the same methods the big consultancies use: real data, benchmarks, clear reports. The difference: I know our shops.'),
@@ -269,6 +291,7 @@ SLIDES = [
                '[CLICK] With our market data, I can tell you where the next shop makes sense.\n\n'
                '[CLICK] I studied labour policies. So I can give you a simple guide for staff and the minimum wage – and for the legal part, a lawyer.\n\n'
                '[CLICK] And a guide for hair – one of our strongest categories.\n\n'
+               'The first look is in the Advisory plan; bigger jobs come at fair member prices. '
                'I want to give back to the community what I learned. That is why I am doing this.'),
     # 18 --------------------------------------------------------------------------------------------
     dict(layout='cards', dark=True,
@@ -331,21 +354,45 @@ SLIDES = [
                'And every tool I showed you tonight, I built myself.\n\n'
                '[CLICK] (Read the quote slowly.) I know our community. And I know how German retail works. '
                'I want our shops to own their future – not to be the last link in someone else\'s chain.'),
+    # why this will work
+    dict(layout='cards', cols=3,
+         eyebrow='Why this will work',
+         title='Six reasons this will work – and why I can lead it',
+         cards=[('A proven model', 'EDEKA and REWE began exactly like this: small shop owners who bought together and owned their group together.', 'houses'),
+                ('The money is already here', '€2.30 billion a year, growing 5.5% a year. We do not need to create a market – only to organize it.', 'coins'),
+                ('The tools already work', 'Website, shop pages, Shop Manager, phone app and market data are built and running – not just ideas on slides.', 'phone'),
+                ('Skills that fit the job', 'Warehouse and logistics for buying together, quality audits for suppliers, finance for the cooperative, labour policy for fair rules.', 'star'),
+                ('Small start, small risk', 'Free to join. Step by step. Each step starts only when the last one works.', 'stairs'),
+                ('Trust built into the rules', 'One member, one vote. Open books. You stay the owner of your shop.', 'shield')],
+         notes='Now you may ask: why should this work? Many groups have tried. Let me give you six honest reasons.\n\n'
+               '[CLICK] One: the model is proven. EDEKA and REWE began exactly like this. Small shop owners who bought together and owned their group together. We are not inventing anything.\n\n'
+               '[CLICK] Two: the money is already here. 2.3 billion euros a year, growing every year. We do not need to create a market. We only need to organize it.\n\n'
+               '[CLICK] Three: the tools already work. You saw them tonight. The website, the shop pages, the Shop Manager, the app, the market data. These are not ideas on slides. They are built and running.\n\n'
+               '[CLICK] Four: the skills fit the job. Buying together and stock – that is warehouse and logistics, my work at Wayfair. Checking suppliers – that is quality auditing, ISO 9001. '
+               'Building a cooperative and talking to banks – that is finance, I studied it at a cooperative university. Fair rules and staff – that is labour policy, my master. '
+               'Every part of this plan has a skill behind it.\n\n'
+               '[CLICK] Five: small start, small risk. Joining is free. We go step by step, and the next step starts only when the last one works.\n\n'
+               '[CLICK] Six: trust is built into the rules. One member, one vote. Open books. You stay the owner. '
+               'By failing to prepare, you are preparing to fail – so we prepared. That is why I believe this will work.'),
     # 22 --------------------------------------------------------------------------------------------
     dict(layout='price',
          eyebrow='What it costs',
          title='Free to join. Pay only for more.',
          plans=[('Basic', 'Free', ['Your shop page', 'Orders by WhatsApp', 'Member badge', 'WhatsApp community and live show']),
-                ('Premium', '€19 a month', ['Everything in Basic', 'Shop Manager and phone app', 'Top of the search, featured in the show', 'Founding members: €9 a month']),
-                ('Seminars', 'from €29', ['Rules, taxes, marketing, succession', 'Members pay less'])],
-         band='€19 a month is about 63 cents a day. Three new customers a month pay for it.',
+                ('Premium', '€19 a month', ['Everything in Basic', 'Shop Manager and phone app', 'Monthly market report', 'Top of the search, featured in the show']),
+                ('Premium + Advisory', '€49 a month', ['Everything in Premium', 'One question every month', 'One shop floor check a year', 'Member prices for bigger jobs'])],
+         band='Founding members: half price for the first 12 months – €9.50 and €24.50 a month.',
+         note='€19 a month is about 63 cents a day: one saved box of fish or three new customers, and it has paid for itself. '
+              'A business expense for your shop. Seminars from €29, members pay less.',
          notes='Now, money. Let me be very clear.\n\n'
-               '[CLICK] Joining is free. Your shop page, orders by WhatsApp, the member badge, the community – free.\n\n'
-               '[CLICK] Premium is 19 euros a month. With the Shop Manager, the phone app and more visibility. '
-               'And for the founding members who join now: 9 euros a month.\n\n'
-               '[CLICK] Seminars start at 29 euros, and members pay less.\n\n'
-               '[CLICK] 19 euros a month is 63 cents a day. Less than one Malta. Three new customers a month – and it has paid for itself. '
-               'And if it does not pay for you, you stop. Simple.'),
+               '[CLICK] Joining is free. Your shop page, orders by WhatsApp, the member badge, the community – free. Forever.\n\n'
+               '[CLICK] Premium is 19 euros a month: the Shop Manager, the phone app, the monthly market report and more visibility. '
+               '19 euros is 63 cents a day. Less than one Malta. One saved box of fish, or three new customers a month – and it has paid for itself.\n\n'
+               '[CLICK] Premium plus Advisory is 49 euros a month. That is when you want me and the team for your shop: '
+               'one question every month, one shop floor check a year, and member prices for bigger jobs like a business plan for the bank. '
+               'Honest advice takes time, so it has its own price. And it is still less than one hour with a consultant.\n\n'
+               '[CLICK] And for the founding members who join now: half price for the first twelve months. 9 euros 50, or 24 euros 50.\n\n'
+               'For your shop it is a business expense. And if it does not pay for you, you stop. Simple.'),
     # 23 --------------------------------------------------------------------------------------------
     dict(layout='motto',
          eyebrow='Why now',
