@@ -45,8 +45,8 @@ doc.add_heading('AfroKauf Market Data – setup guide and advisory handbook', le
 para('A Google Sheet that builds itself, downloads free official data about our customers and our products, and turns it into '
      'charts, plain explanations and a one-page report for the member shops every month. It is also the base of the '
      'AfroKauf advisory offer: “Big chains have consultants. Our members have AfroKauf.”')
-para('Version 1.0, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
-     'Only the network figures on the screenshots are example shops (made up).')
+para('Version 1.1, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
+     'Only the network shops and the survey answers on the screenshots are examples (made up).')
 table(['Part', 'For whom', 'Time'], [
     ['1  What it is and what it shows', 'Everyone', '5 minutes reading'],
     ['2  Set it up (steps S1–S8)', 'AfroKauf', 'about 10 minutes, once'],
