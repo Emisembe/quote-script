@@ -6,9 +6,7 @@ let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log('FAIL:', msg); } };
 const fresh = () => { delete require.cache[require.resolve('./mock')]; return require('./mock'); };
 const fx = k => fs.readFileSync(path.join(FIX, k + '.json'), 'utf8');
-const keyOf = url => /migr_pop1ctz/.test(url) ? 'pop' : /cens_21/.test(url) ? 'census' : /prc_hicp/.test(url) ? 'food'
-  : /comext/.test(url) ? (/reporter=DE&/.test(url) ? 'impDE' : /EXT_EU27_2020/.test(url) ? 'impEXT' : 'impEU')
-    : /PA\.NUS\.FCRF/.test(url) ? 'FX' : /BX\.TRF/.test(url) ? 'REMIT' : /COST\.IB/.test(url) ? 'COST_IN' : /COST\.OB/.test(url) ? 'COST_DE' : /datamapper/.test(url) ? 'INFL' : '?';
+const { keyOf } = require('./fixture_keys');
 const resp = (code, text) => ({ getResponseCode: () => code, getContentText: () => text, getBlob: () => ({ setName: n => ({ name: n }) }) });
 /** Fake UrlFetchApp: answers from fixtures; `bad` maps key → number of failures before it answers. */
 function fakeFetch(ctx, bad, log) {
@@ -439,6 +437,84 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   c4.makeSurvey();
   ok(m4.forms.length === 2 && m4.sheets.some(x => /^Survey_Responses \(old /.test(x.name)) && c4.results_().survey.n === 0, 'a new survey starts empty; old answers kept in their own tab');
   ok(P(m4, 'P_SURVEY_LINK') !== link, 'new survey link');
+}
+
+// ------------------------------------------------------------- 13. Market size, wider circle, business costs, newcomers
+{
+  const m5 = fresh(), c5 = m5.ctx;
+  c5.quickStart(); m5.named.P_YEAR.setValue(Y); fakeFetch(c5); c5.getRealData();
+  const R5 = c5.results_(), M = R5.market, s5 = M.s, J = k => JSON.parse(fx(k));
+  const ev = (k, filt) => { const rows = c5.parseEcon_(k, J(k), c5.readCountries_()); return rows.filter(filt); };
+  const sp22 = ev('eSPEND', r => r[1] === 'CP011' && r[3] === s5.sy)[0][4], pop22 = ev('ePOP', r => r[3] === s5.sy)[0][4];
+  const pr = (code, y) => ev('ePRICE', r => r[1] === code && r[3] === y)[0][4];
+  ok(/^Eurostat economy: \d+ rows/.test(P(m5, 'P_ECON_STATUS')) && P(m5, 'P_SOURCE') === 'REAL', 'economy data loaded: ' + P(m5, 'P_ECON_STATUS'));
+  ok(M.ok && s5.sy === 2022 && s5.py === Y && Math.abs(s5.food0 - sp22 * 1e6 / pop22) < 1e-6, `food per person ${s5.sy}: ${Math.round(s5.food0)}`);
+  ok(Math.abs(s5.fu - pr('CP011', Y) / pr('CP011', s5.sy)) < 1e-12 && Math.abs(s5.food - s5.food0 * s5.fu) < 1e-6, 'raised by the food price index');
+  ok(Math.abs(M.total - R5.comm.total * (s5.food + s5.care)) < 1 && M.total > 1e9 && M.total < 5e9, 'verified market = citizens × spending: ' + Math.round(M.total / 1e6) + 'M');
+  const ms = tab(m5, 'Market_Size'), ML = c5.marketLayout_();
+  ok(Math.abs(ms.get(ML.facts + 6, 2) - M.total) < 1 && /TOTAL MARKET/.test(ms.get(ML.facts + 6, 1)), 'total on the sheet');
+  ok(M.cities.length === 25 && M.cities.every((r, i) => i === 0 || M.cities[i - 1][2] >= r[2]) && M.cities.every(r => r[8] === 'WHITE SPOT'), 'no shops: 25 white spots');
+  ok(Math.abs(M.cities.reduce((a, r) => a + r[3], 0) - M.cities.reduce((a, r) => a + r[2], 0) / R5.comm.censusTotal) < 1e-9, 'district shares from the census');
+  ok(ms.getCharts().length === 3 && M.nat[0][0] === R5.comm.nat[0][0], 'market charts and communities');
+  const D = (city) => { const i = c5.districtOf_(city, R5.comm.cities); return i < 0 ? '' : R5.comm.cities[i][0]; };
+  ok(D('Frankfurt') === 'Frankfurt am Main' && D('Offenbach') === 'Offenbach am Main' && D('Hannover') === 'Region Hannover' && D('Köln') === 'Köln' && D('koeln') === 'Köln' && D('Nowhere') === '' && D('') === '',
+    'shop cities matched to districts: ' + [D('Frankfurt'), D('Offenbach'), D('Hannover'), D('Aachen')].join(', '));
+  ['English', 'Deutsch', 'Français'].forEach(l => {
+    m5.named.P_LANG.setValue(l);
+    const t = c5.reportLines_(c5.results_(), new Date()).map(x => x[1]).join('\n');
+    ok(/(about 2\.3 billion euros a year on food and personal care|rund 2,3 Mrd\. Euro im Jahr für Lebensmittel|environ 2,3 milliards d’euros par an)/.test(t), l + ' report: market line');
+  });
+  m5.named.P_LANG.setValue('English');
+  ok(Math.abs(tab(m5, 'Dashboard').get(c5.dashLayout_().first + 1, 2) - M.total) < 1, 'dashboard: market row');
+  // Wider circle: official count, live estimates, kept on update
+  const RL = c5.reachLayout_(), rs = tab(m5, 'Household_Reach'), N5 = R5.newc;
+  let sim5 = fromMock(m5); sim5.run();
+  const v = (r, cc) => sim5.value('Household_Reach', r, cc);
+  ok(sim5.errors().length === 0, 'no formula errors with the new tabs: ' + JSON.stringify(sim5.errors().slice(0, 2)));
+  ok(N5.natAll > 100000 && rs.get(RL.facts + 2, 2) === N5.natAll && v(RL.outFirst, 3) === N5.natAll, 'new German citizens: official count ' + N5.natAll);
+  ok(Math.abs(v(RL.outFirst + 1, 3) - 0.1 * R5.comm.total) < 1e-6 && Math.abs(v(RL.outFirst + 1, 6) - 0.1 * R5.comm.total * M.pp * 0.5) < 1e-3, 'partners: 10 per 100, half their spending');
+  const mid = v(RL.mFirst + 1, 3), extra = [0, 1, 2, 3].reduce((a, i) => a + v(RL.outFirst + i, 6), 0);
+  ok(Math.abs(mid - (M.total + extra)) < 1e-3 && v(RL.mFirst + 1, 2) < mid && mid < v(RL.mFirst + 1, 4), 'market with the circle: low < middle < high');
+  ok(Math.abs(v(RL.mFirst, 3) - M.total) < 1 && rs.getCharts().length === 1, 'verified market first, one chart');
+  m5.named.REACH_INPUTS.getCell(2, 2).setValue(50);
+  sim5 = fromMock(m5); sim5.run();
+  ok(Math.abs(sim5.value('Household_Reach', RL.outFirst + 1, 3) - 0.5 * R5.comm.total) < 1e-6, 'a yellow cell changes the estimate at once');
+  c5.upgradeWorkbook();
+  ok(m5.named.REACH_INPUTS.getCell(2, 2).getValue() === 50 && m5.named.REACH_INPUTS.getCell(1, 4).getValue() === 1, 'update keeps the estimates');
+  // Business costs
+  const K = c5.results_().costs, sb = (ind, nace, y) => ev('eSBS', r => r[1] === `${nace || 'G4729'}|${ind}` && r[3] === (y || K.by))[0][4];
+  ok(K.ok && K.shops.ent === sb('ENT_NR') && Math.abs(K.shops.margin - sb('GM_GD_RS_MEUR') / sb('NETTUR_MEUR')) < 1e-12, `benchmark ${K.by}: ${K.shops.ent} shops, margin ${(K.shops.margin * 100).toFixed(1)}%`);
+  ok(K.super.margin < K.shops.margin && K.rows.length === 13 && K.years.length >= 3, 'supermarkets keep a smaller margin');
+  const w26 = K.wage.filter(r => r[0] === 2026)[0];
+  ok(K.wage.length === 4 && Math.abs(w26[4] - (13.90 - 12.82) * 40 * 52 / 12 * 12 * (1 + K.chargeRate) * K.fteTypical) < 1e-6, 'minimum wage: extra cost 2026 ≈ €' + Math.round(w26[4]));
+  ok(tab(m5, 'Business_Costs').getCharts().length === 2 && K.net.length === 0, 'costs charts; no shop comparison without shops');
+  // Students, new arrivals, new Germans on Communities
+  const CL = c5.commLayout_(), cm = tab(m5, 'Communities');
+  ok(N5.rows.length > 20 && N5.byStud[0][1] >= N5.byStud[1][1] && cm.get(CL.newHead + 1, 1) === N5.rows[0][0], 'newcomers table: ' + N5.rows.slice(0, 3).map(r => r[0]));
+  ok(cm.getCharts().filter(ch => ch.pos.r >= CL.newHead).length === 2, 'two newcomer charts');
+  // Member shops: our share, white spots, privacy per city
+  const hub5 = hub(6), extraShops = ['BER1', 'BER2', 'BER3', 'BER4'];
+  extraShops.forEach((ref, i) => { hub5.Shops.push(hubShop(ref)); hub5.Daily.push({ 'Date': today, 'Shop reference': ref, 'City': 'Berlin', 'Products': 200, 'Stock value': 9000, 'Sales 30 days': 20000 + i, 'Margin %': 30 }); });
+  m5.named.P_HUB.setValue('https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit'); fakeHub(c5, hub5); c5.loadNetwork();
+  const M2 = c5.results_().market, ko = M2.cities.filter(r => r[0] === 'Köln')[0], be = M2.cities.filter(r => r[0] === 'Berlin')[0];
+  const kSales = [1, 2, 3, 4, 5, 6].reduce((a, i) => a + (10000 + i * 1000) * 365 / 30, 0);
+  ok(ko[5] === 6 && Math.abs(ko[6] - kSales) < 1e-6 && Math.abs(ko[7] - kSales / ko[4]) < 1e-12 && ko[8] === 'member shop', 'Köln: 6 shops, sales and share shown');
+  ok(be[5] === 4 && be[6] === '' && be[7] === '' && be[8] === 'member shop', 'Berlin: 4 shops, no sales shown (privacy)');
+  ok(M2.netOk && M2.n === 10 && Math.abs(M2.share - M2.sales / M2.total) < 1e-15 && M2.potential > M2.share && M2.white.every(r => r[5] === 0) && M2.whiteN === 23, 'our share and potential: ' + (M2.share * 100).toFixed(3) + '% → ' + (M2.potential * 100).toFixed(3) + '%');
+  ok(/Our member shops sell about 0\.\d\d% of this market today/.test(c5.reportLines_(c5.results_(), new Date()).map(x => x[1]).join(' ')), 'report: our share');
+  const K2 = c5.results_().costs;
+  ok(K2.net.length === 2 && /benchmark/.test(K2.net[0][3]), 'shops compared with the benchmark');
+  sim5 = fromMock(m5); sim5.run();
+  ok(sim5.errors().length === 0, 'no formula errors with shops');
+  ok(checkCharts(m5, 'market') >= 30, 'chart rules on the new tabs');
+  c5.runFullAudit();
+  ok(/No problems found/.test(tab(m5, 'Health_Check').get(c5.auditRow_(), 1)), 'audit clean: ' + JSON.stringify(c5.auditProblems_().slice(0, 3)));
+  // One economy download fails: its old rows stay, the rest is refreshed
+  const before = c5.readRaw_('rawEcon').filter(r => r[0] === 'SBS').length;
+  fakeFetch(c5, { eSBS: -1 }); c5.getRealData();
+  ok(/missing: eSBS/.test(P(m5, 'P_ECON_STATUS')) && c5.readRaw_('rawEcon').filter(r => r[0] === 'SBS').length === before && c5.results_().costs.ok, 'failed SBS download keeps the old rows');
+  fakeFetch(c5, { eSPEND: -1, ePOP: -1, ePRICE: -1, eSBS: -1, eSTUD: -1, eASYL: -1, eNATUR: -1 }); c5.getRealData();
+  ok(/^Failed/.test(P(m5, 'P_ECON_STATUS')) && c5.results_().market.ok, 'all economy downloads fail: old data kept');
 }
 
 console.log(`RESULT: ${pass} checks passed, ${fail} failed`);

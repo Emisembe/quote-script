@@ -15,9 +15,7 @@ const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g,
 c.quickStart();
 m.named.P_YEAR.setValue(Y);
 m.named.P_CONTACT.setValue('[WhatsApp] · [E-Mail]');
-const keyOf = url => /migr_pop1ctz/.test(url) ? 'pop' : /cens_21/.test(url) ? 'census' : /prc_hicp/.test(url) ? 'food'
-  : /comext/.test(url) ? (/reporter=DE&/.test(url) ? 'impDE' : /EXT_EU27_2020/.test(url) ? 'impEXT' : 'impEU')
-    : /PA\.NUS\.FCRF/.test(url) ? 'FX' : /BX\.TRF/.test(url) ? 'REMIT' : /COST\.IB/.test(url) ? 'COST_IN' : /COST\.OB/.test(url) ? 'COST_DE' : 'INFL';
+const { keyOf } = require('./fixture_keys');
 const resp = u => ({ getResponseCode: () => 200, getContentText: () => fs.readFileSync(path.join(FIX, keyOf(u) + '.json'), 'utf8'), getBlob: () => ({ setName: n => ({ name: n }) }) });
 c.UrlFetchApp = { fetchAll: q => q.map(x => resp(x.url)), fetch: u => resp(u) };
 c.getRealData();
@@ -205,6 +203,11 @@ const SHOTS = [
   ['md-home-money', 'Home_Countries', { cols: 16, from: c.homeLayout_().mT - 1, to: c.homeLayout_().mHead + 57 }, 1900, 1450],
   ['md-survey', 'Money_Survey', { cols: 11, to: T('survey') + 46 }, 1700, 1150],
   ['md-poster', 'Survey_Poster', { cols: 3, from: T('poster'), to: T('poster') + 10, bare: true, merged: true }, 780, 1100, true],
+  ['md-market', 'Market_Size', { cols: 17, to: c.marketLayout_().city + 26 }, 2050, 1500],
+  ['md-market-nat', 'Market_Size', { cols: 17, from: c.marketLayout_().natT - 1, to: c.marketLayout_().nat + 22 }, 2050, 760],
+  ['md-reach', 'Household_Reach', { cols: 14, to: c.reachLayout_().cFirst + 6 }, 2000, 1250],
+  ['md-costs', 'Business_Costs', { cols: 13, to: c.costsLayout_().net + 3 }, 1900, 1500],
+  ['md-newcomers', 'Communities', { cols: 14, from: c.commLayout_().newHead - 2, to: c.commLayout_().newHead + 2 * 21 }, 1900, 1100],
   ['md-health', 'Health_Check', { cols: 4, to: c.auditRow_() + 1 }, 1440, 900],
   ['md-sources', 'Data_Sources', { cols: 6, to: 24 }, 1440, 780],
 ];

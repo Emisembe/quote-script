@@ -21,10 +21,13 @@ The full guide with screenshots is built by `afrokauf-brand/guide/build_market_d
 | Tab | Content | Source |
 |---|---|---|
 | Dashboard | 9 key numbers and 4 charts | all below |
-| Communities | African citizens in Germany by home country (10 years), by district and state | Eurostat `migr_pop1ctz`, Census 2022 `cens_21ctzha_r3` |
+| Communities | African citizens in Germany by home country (10 years), by district and state; students, new arrivals, new German citizens | Eurostat `migr_pop1ctz`, Census 2022 `cens_21ctzha_r3`, `educ_uoe_mobs02`, `migr_asyappctza`, `migr_acq` |
 | Imports, Import_Prices | EU and German imports from Africa of 18 shop products (value, kg, price per kg, supplier countries) | Eurostat Comext `DS-045409` |
 | Food_Prices | Price changes in German shops (food groups, electricity) | Eurostat HICP `prc_hicp_minr` |
 | Home_Countries | Euro exchange rate, inflation, remittances; part 3: what sending money costs in euros, all 54 countries | World Bank, IMF WEO |
+| Market_Size | Verified market: African citizens × what one person spends on food and personal care; by district (white spots) and community; our share and potential share (from 5 shops) | Eurostat migr_pop1ctz, nama_10_co3_p3, demo_gind, prc_hicp_aind, Census 2022 |
+| Household_Reach | Estimate of the wider circle (Africans who became German, partners, children, friends) with editable low/middle/high assumptions; kept apart from the verified figure | Eurostat migr_acq + AfroKauf assumptions |
+| Business_Costs | Other food shops (NACE 47.29) next to supermarkets (47.11): margin, staff, rent/energy, left over; number of shops; minimum wage 2024–2027; member shops vs benchmark | Eurostat sbs_ovw_act, Mindestlohn |
 | Money_Survey | How customers send money home (own 4-question Google Form); shown only from 30 answers | AfroKauf survey |
 | Survey_Poster | QR poster for the survey (EN/DE/FR), PDF to Drive | – |
 | Network | Median margins, categories, sales per shelf metre of member shops | AfroKauf Hub (shown only from 5 shops) |
@@ -40,7 +43,7 @@ The money survey asks no name, email or phone number; results show only from 30 
 ## Tests
 
 ```
-node tests/workflows.js            # 557 checks: build, real data from fixtures, pickers, charts, report, money home, survey, network, failures
+node tests/workflows.js            # 923 checks: build, real data from fixtures, pickers, charts, report, money home, survey, network, market size, wider circle, costs, failures
 COVERAGE=1 node tests/workflows.js # also lists functions that are never called
 node tests/fetch_fixtures.js       # refresh tests/fixtures with real API answers (needs network)
 node tests/make_screens.js <out> <path to node_modules with chart.js and chartjs-plugin-datalabels>

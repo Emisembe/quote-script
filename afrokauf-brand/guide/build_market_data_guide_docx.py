@@ -45,7 +45,7 @@ doc.add_heading('AfroKauf Market Data – setup guide and advisory handbook', le
 para('A Google Sheet that builds itself, downloads free official data about our customers and our products, and turns it into '
      'charts, plain explanations and a one-page report for the member shops every month. It is also the base of the '
      'AfroKauf advisory offer: “Big chains have consultants. Our members have AfroKauf.”')
-para('Version 1.1, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
+para('Version 1.2, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
      'Only the network shops and the survey answers on the screenshots are examples (made up).')
 table(['Part', 'For whom', 'Time'], [
     ['1  What it is and what it shows', 'Everyone', '5 minutes reading'],
@@ -54,8 +54,9 @@ table(['Part', 'For whom', 'Time'], [
     ['4  Network figures from the Hub', 'AfroKauf', '5 minutes'],
     ['5  The monthly report', 'AfroKauf', '10 minutes a month'],
     ['6  Sending money home and the money survey', 'AfroKauf + member shops', '15 minutes once, then 2 minutes a month'],
-    ['7  The advisory offer: how to run it', 'AfroKauf', 'reading + every member question'],
-    ['8–10  Updates, limits, problems', 'Whoever looks after the sheet', 'when needed'],
+    ['7  Market size, the wider circle and business costs', 'AfroKauf + talks with banks and partners', '15 minutes reading'],
+    ['8  The advisory offer: how to run it', 'AfroKauf', 'reading + every member question'],
+    ['9–11  Updates, limits, problems', 'Whoever looks after the sheet', 'when needed'],
 ], widths=[8.5, 5, 3])
 
 # ====================================================================== 1
@@ -195,7 +196,57 @@ para('Making a new survey starts an empty form; the old answers stay in a tab ca
      'To stop the survey, open the edit link on Settings and switch off “Accepting responses”.')
 
 # ====================================================================== 7
-h1('7. The advisory offer: how to run it')
+h1('7. Market size, the wider circle and business costs')
+para('Version 1.2 adds three tabs and a new part on Communities. They answer the questions a bank, a partner or a new member asks first: '
+     'how big is the market, how much of it do we have, where are the gaps, and what does it cost to run a shop like ours?')
+h2('Market_Size – the figure we can prove')
+para('Market = African citizens in Germany (official count) × what one person in Germany spends a year on food, drinks and personal care '
+     '(official national accounts, raised to today with the price index). Both numbers are official, so this is our main figure.')
+shot('md-market', 16.5, 'Market_Size with real data (January 2025): 712,899 African citizens × €3,223 a person = about €2.3 billion a year. '
+     'The member shops here are EXAMPLES (made up), to show how our share and the white spots work.')
+bullets([('Part 1 ', 'the market: food and drinks about €1.9 billion, personal care about €0.4 billion. Growth of the community a year, '
+          'and the market in 5 years if it keeps growing like this.'),
+         ('Part 2 ', 'our share: the member shops’ sales a year ÷ the market. The potential share adds one typical member shop in every white spot. '
+          'Shows only from 5 shops.'),
+         ('Part 3 ', 'every city and district with its market (from the Census 2022), member shops, and WHITE SPOT where we have no member yet. '
+          'Sales per city show only where at least 5 member shops are.'),
+         ('Part 4 ', 'the market of each home community (Moroccans, Nigerians, Eritreans …).')])
+warn('the figure uses the German average. Africans in Germany may spend more on food and hair care, or less because incomes are lower – '
+     'no official figure says which. Shop sales also include customers who are not African. Say “about”, and give the source.')
+shot('md-market-nat', 16.5, 'Market_Size, part 4: the market of each home community.')
+h2('Household_Reach – the wider circle (an estimate)')
+para('Not every customer has an African passport. Africans who became German, their partners, their children with a German passport, '
+     'and friends and colleagues buy African food too. Only the first group is counted officially. The others are our estimates – '
+     'kept on their own tab so they never mix with the verified figure.')
+shot('md-reach', 16.5, 'Household_Reach: part 1 official, parts 2–4 estimates. Yellow cells are yours. With the middle estimate the market is '
+     'about €3.5 billion; the wider circle adds about half.')
+table(['Group', 'Low / middle / high', 'Share of spending that counts', 'Why'], [
+    ['Africans who became German', 'official count, last 20 years (230,846)', '100%', 'They shop like the core community. A lower bound.'],
+    ['Partners without an African passport', '5 / 10 / 20 per 100 African citizens', '50%', 'Guess; no official figure.'],
+    ['Children with a German passport', '10 / 20 / 35 per 100', '75%', 'Guess; not counted as African citizens.'],
+    ['Friends, colleagues, neighbours', '10 / 30 / 60 per 100', '5%', 'Guess; they buy now and then.'],
+], widths=[4.5, 4.5, 3, 4.5])
+para('Change a yellow cell and everything below updates at once. Your numbers are kept when you update the sheet. '
+     'When you learn more (from shop owners, from the money survey, from a bank), put it in and note why.')
+warn('always say which number you show. “The verified market is €2.3 billion. With families and friends we estimate €3.3 to €3.9 billion.” '
+     'Never put the estimate in a funding application as if it were official.')
+h2('Business_Costs – what it costs to run a shop like ours')
+shot('md-costs', 16.5, 'Business_Costs with real data (2024): 8,998 “other food shops” in Germany next to supermarkets.')
+bullets([('Margin ', 'shops like ours keep about 41 cents of every euro after paying for the goods, supermarkets about 24. '
+          'But staff (17%) and rent, energy and services (18%) take most of it: about 8% is left before the owner’s own pay, interest and tax.'),
+         ('Fewer shops ', 'from 10,584 in 2021 to 8,998 in 2024. A buying group helps exactly here: lower purchase prices.'),
+         ('Minimum wage ', '€12.82 in 2025, €13.90 in 2026, €14.60 in 2027. For a typical shop with 3.6 full-time staff on the minimum wage that is '
+          'about €10,000 more in 2026 and €17,000 more in 2027 than in 2025.'),
+         ('Member shops ', 'from 5 shops, part 4 puts their median margin and sales next to the benchmark.')])
+warn('NACE 47.29 (“other food shops”) also includes organic shops and delicatessens, not only African shops. Use it as a benchmark, not as our exact figure.')
+h2('Communities, part 5 – students, new arrivals, new Germans')
+shot('md-newcomers', 16.5, 'Communities, part 5 (real data): 45,743 African students at German universities, 22,880 first asylum applications in 2025, '
+     '22,160 Africans who became German in 2024.')
+para('Students and new arrivals are tomorrow’s customers: they look for familiar food in their first weeks. Egypt, Tunisia and Cameroon send the most '
+     'students; Somalia, Eritrea and Guinea the most new arrivals. Shops near universities and arrival centres can welcome them.')
+
+# ====================================================================== 8
+h1('8. The advisory offer: how to run it')
 para('This is what we promise members (also on the advisory slide in the vision deck and the pitch deck):')
 table(['Part', 'What the member gets', 'Who does it'], [
     ['One question a month', 'An answer in plain words, in their language, about prices, products, stock, the shop floor, marketing or funding.', 'AfroKauf'],
@@ -226,16 +277,16 @@ para('The federal programme for consulting grants to small firms (BAFA, “Förd
      'applications until 31 December 2026, as most official sources say. Whether it continues after that is not confirmed. '
      'It is therefore not on the slides. Before you mention it to a member, check bafa.de. The application must be made before the consulting starts.')
 
-# ====================================================================== 8
-h1('8. Updates')
+# ====================================================================== 9
+h1('9. Updates')
 steps(['Open Extensions › Apps Script, select all in Code.gs, paste the new code, Save.',
        'Reload the sheet.',
        'Click %s. Your settings, product ticks, country names and all downloaded data are kept.' % menu('Update workbook after pasting new code (keeps your data)')])
 para('When the code is newer than the sheet, a small message in the corner reminds you to update. %s starts from zero and deletes the data.'
      % menu('Reset workbook (deletes all data)'))
 
-# ====================================================================== 9
-h1('9. The data and its limits')
+# ====================================================================== 10
+h1('10. The data and its limits')
 table(['Data', 'Source', 'How fresh'], [
     ['African citizens by home country, 1 January', 'Eurostat migr_pop1ctz (from the German foreigners register)', 'once a year, about 15 months late'],
     ['Cities, districts and states', 'Eurostat Census 2022 (cens_21ctzha_r3)', 'Census day 15 May 2022'],
@@ -244,6 +295,10 @@ table(['Data', 'Source', 'How fresh'], [
     ['Currencies, money sent home, cost of sending', 'World Bank', 'yearly'],
     ['Inflation, with next year’s estimate', 'IMF World Economic Outlook', 'twice a year'],
     ['How customers send money home', 'AfroKauf money survey (Google Form)', 'whenever someone answers'],
+    ['What one person spends on food and personal care', 'Eurostat national accounts (nama_10_co3_p3), population (demo_gind), yearly prices (prc_hicp_aind)', 'yearly, about 3 years late; raised to today with prices'],
+    ['Costs and margins of food shops and supermarkets', 'Eurostat business statistics (sbs_ovw_act)', 'yearly, about 2 years late'],
+    ['Students, new arrivals, new German citizens', 'Eurostat educ_uoe_mobs02, migr_asyappctza, migr_acq', 'yearly'],
+    ['Minimum wage', 'German law (written into the code)', 'every two years'],
 ], widths=[5.5, 6.5, 4.5])
 bullets(['Products: the Products tab lists 18 products by their customs code. Cashew nuts and sesame start unticked: most of it goes to factories '
          'and would hide the shop products. Tick or untick as you like, then get the real data again.',
@@ -251,8 +306,8 @@ bullets(['Products: the Products tab lists 18 products by their customs code. Ca
          'The sheet sends no shop or customer data out. It downloads public figures, reads the Hub (if you give the link), and the poster QR picture '
          'is drawn by quickchart.io from the survey link (only the link is sent).'])
 
-# ====================================================================== 10
-h1('10. When something goes wrong')
+# ====================================================================== 11
+h1('11. When something goes wrong')
 table(['You see', 'Do this'], [
     ['No “AfroKauf Data” menu', 'Reload the sheet. Still nothing: check that the code is saved in Apps Script.'],
     ['Settings says “Failed” for a source', 'Run Get the real data again later. The old figures stay until a download works.'],
