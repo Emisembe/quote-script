@@ -102,12 +102,22 @@ const NL = c.needsLayout_(), buyersRows = [], marketRowsT = [];
 const ctryObj = {}; c.readCountries_().forEach(x => { ctryObj[x.iso] = x; });
 const shareAf = c.getParam_('P_SH_AF');
 const s9 = { withBuyers: 0 };
+// Mineral exports straight from Raw_HS4 (analysis year, world partner, exports).
+const MINS = K('MINERALS'), ML = c.minLayout_(), YR = c.getParam_('P_YEAR'), minX = {};
+{ const sh = S('Raw_HS4'), last = sh.getLastRow();
+  for (let r = L.hs4First; r <= last; r++) {
+    if (sh.get(r, 1) !== YR || sh.get(r, 3) !== 'WLD' || sh.get(r, 4) !== 'X') continue;
+    const code = sh.get(r, 5); (minX[code] = minX[code] || {})[sh.get(r, 2)] = (minX[code][sh.get(r, 2)] || 0) + sh.get(r, 6);
+  } }
+const minStats = { exporters: 0 };
 for (const name of names) {
   const PM = c.top_('market') + 3;
   setCell('Value_Lost_Charts', Vc.country + 1, 2, name); setCell('Country_Needs', TN, 2, name); setCell('Country_View', TC, 2, name);
   setCell('Market_Opportunity', PM + 1, 2, name); setCell('Economy_View', EV.T, 2, name);
-  sim.run(8, ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View']);
-  const errs = sim.errors().filter(e => ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View'].includes(e.sheet));
+  const pickedMin = MINS[names.indexOf(name) % MINS.length];
+  setCell('Minerals', ML.T, 2, name); setCell('Minerals', ML.T, 5, pickedMin[0]);
+  sim.run(8, ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View', 'Minerals']);
+  const errs = sim.errors().filter(e => ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View', 'Minerals'].includes(e.sheet));
   ok(!errs.length, `${name}: ${errs.length} errors ${errs[0] ? errs[0].sheet + ' r' + errs[0].r + ' ' + errs[0].msg : ''}`);
   const iso = K('COUNTRIES').find(x => x[2] === name)[0];
   const nChains = [...va.cells.entries()].filter(([k, v]) => k.endsWith(',1') && v === iso).length;
@@ -242,6 +252,29 @@ for (const name of names) {
       ok(Math.abs(imps[i] - want) < 1 && String(V('Country_Needs', B9 + 1 + i, 5)).length > 20, `${name} 9b ${mkt}`);
     }
     if (n9) s9.withBuyers++; }
+  // Minerals: every mineral row, the sorted chart data, and the top exporters of the picked mineral.
+  { let count = 0, total = 0; const exps = [];
+    MINS.forEach(([mName, code], i) => {
+      const r = ML.M + 1 + i, all = minX[code] || {}, mine = all[iso] || 0;
+      const afr = Object.keys(all).reduce((t, k) => t + all[k], 0);
+      ok(Math.abs(V('Minerals', r, 3) - mine) < 1 && Math.abs(V('Minerals', r, 7) - afr) < 1, `${name} ${mName} exports`);
+      if (mine > 0) {
+        count++; total += mine; exps.push([mName, mine]);
+        const rank = Object.keys(all).filter(k => all[k] > mine).length + 1;
+        ok(V('Minerals', r, 5) === rank && Math.abs(V('Minerals', r, 8) - mine / afr) < 1e-9, `${name} ${mName} rank and share`);
+      } else ok(V('Minerals', r, 5) === '' || V('Minerals', r, 5) == null, `${name} ${mName} no rank without exports`);
+    });
+    ok(Math.abs(V('Minerals', ML.M + MINS.length + 1, 3) - total) < 1, `${name} minerals total`);
+    ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.') + ' \\(' + iso + '\\) — exports ' + count + ' of ' + MINS.length).test(V('Minerals', ML.T + 2, 1)),
+      `${name} Minerals NOW SHOWING: ${V('Minerals', ML.T + 2, 1)}`);
+    exps.sort((a, b) => b[1] - a[1]);
+    for (let i = 0; i < Math.min(10, exps.length); i++) ok(Math.abs(V('Minerals', ML.K + 3 + i, 17) - exps[i][1]) < 1, `${name} chart A row ${i}`);
+    const all = minX[pickedMin[1]] || {}, top = Object.keys(all).filter(k => all[k] > 0).sort((a, b) => all[b] - all[a]).slice(0, 10);
+    let shown = 0; while (V('Minerals', ML.S + 1 + shown, 1) && shown < 12) shown++;
+    ok(shown === top.length, `${name} section 4 ${pickedMin[0]}: ${shown} vs ${top.length}`);
+    top.forEach((k, i) => ok(Math.abs(V('Minerals', ML.S + 1 + i, 2) - all[k]) < 1 &&
+      (V('Minerals', ML.S + 1 + i, 4) === (k === iso ? '◀ the country picked above' : '')), `${name} section 4 row ${i}`));
+    if (count) minStats.exporters++; }
   // Country_View
   ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.')).test(V('Country_View', TC + 2, 1)), `${name} Country_View NOW SHOWING`);
   { // Country_View chart data: export split equals the totals; one short opportunity label per opportunity row.
@@ -267,7 +300,7 @@ for (const name of names) {
   ok(!nChains || /^Market waiting for its processed goods/.test(V('Country_Needs', Sx + 4, 1)), `${name} Country_Needs market line`);
 }
 ok(S('Country_Needs').charts ? S('Country_Needs').charts.length === 5 : true, 'Country_Needs has 5 charts');
-console.log('countries with economic data', econStats.withData, 'of', names.length, '| with African buyers in section 9', s9.withBuyers);
+console.log('countries with economic data', econStats.withData, 'of', names.length, '| with African buyers in section 9', s9.withBuyers, '| exporting minerals', minStats.exporters);
 console.log('countries with needs charts filled', needsStats.charts, '| with equipment rows', needsStats.eq, '| with suppliers', needsStats.sup, '| with machinery imports', needsStats.mach, '| with no value chains', needsStats.none, 'of', names.length);
 
 // 10. Explain_Score for 25 random opportunities + one that does not exist

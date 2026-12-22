@@ -148,7 +148,7 @@ const checkCharts = (m, c, credit) => {
 { const m = fresh(), c = m.ctx; c.quickStart();
   const { charts, problems } = checkCharts(m, c, 'Murdock Emisembe');
   console.log('   charts checked against the standards:', charts.length, 'problems:', problems.length);
-  assert(charts.length === 38 && !problems.length, problems.join('\n'));
+  assert(charts.length === 42 && !problems.length, problems.join('\n'));
   // Picking a country redraws the live charts with its name; changing the credit updates every subtitle.
   const ss = c.SpreadsheetApp.getActive(), needs = m.sheets.find(x => x.name === 'Country_Needs'), T = c.top_('needs');
   needs.set(T, 2, 'Kenya'); needs.set(T + 1, 2, 'KEN');
@@ -162,6 +162,10 @@ const checkCharts = (m, c, credit) => {
   ev.set(TE, 2, 'Kenya');
   step('onEdit: country picked on Economy_View', () => c.onEdit({ range: ev.getRange(TE, 2), source: ss }));
   assert(ev.getCharts().length === 6 && ev.getCharts().every(ch => /Kenya/.test(ch.opts.title)), 'Economy_View titles name Kenya');
+  const mn = m.sheets.find(x => x.name === 'Minerals'), TM = c.top_('minerals');
+  mn.set(TM, 2, 'Zambia'); mn.set(TM, 5, 'Gold');
+  step('onEdit: country and mineral picked on Minerals', () => { c.onEdit({ range: mn.getRange(TM, 2), source: ss }); c.onEdit({ range: mn.getRange(TM, 5), source: ss }); });
+  assert(mn.getCharts().length === 4 && mn.getCharts().slice(0, 3).every(ch => /Zambia/.test(ch.opts.title)) && /Gold/.test(mn.getCharts()[3].opts.title), 'Minerals titles name Zambia and Gold');
   const vlc = m.sheets.find(x => x.name === 'Value_Lost_Charts'), VC = c.vlcLayout_().country;
   vlc.set(VC + 1, 2, 'Ghana');
   step('onEdit: country picked on Value_Lost_Charts', () => c.onEdit({ range: vlc.getRange(VC + 1, 2), source: ss }));
@@ -178,7 +182,7 @@ const checkCharts = (m, c, credit) => {
   step('menu: change the chart credit name', () => c.changeChartCredit());
   assert(c.getParam_('P_CREDIT') === 'EFIC Consultancy', 'credit set from the menu');
   const after = checkCharts(m, c, 'EFIC Consultancy');
-  assert(after.charts.length === 38 && !after.problems.length, after.problems.join('\n')); }
+  assert(after.charts.length === 42 && !after.problems.length, after.problems.join('\n')); }
 
 // Staged Update: data stays in place and identical, edits and settings are kept, layout shifts are handled.
 const vmK = (c, n) => require('vm').runInContext(n, c);

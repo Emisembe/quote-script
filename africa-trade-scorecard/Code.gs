@@ -23,7 +23,7 @@
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '3.13.0',
+  version: '3.14.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -57,6 +57,8 @@ const APP = {
     economy: 'Economy',
     access: 'Market_Access',
     buyers: 'Buyers',
+    minerals: 'Minerals',
+    production: 'Mineral_Production',
   },
   color: {
     header: '#1f4e3d',
@@ -777,6 +779,25 @@ const TAB_HELP = {
     watch: ['Medians and ranks only use the countries with data. Unemployment looks low where many people work informally.',
       'Forecasts are the IMF\'s and change twice a year. With SAMPLE data every number is synthetic.'],
   },
+  minerals: {
+    title: 'Minerals — the minerals each country exports, what they are worth, and what they mean to the economy',
+    what: ['Pick a country (B) and a mineral (E). Section 1: resource rents and how much exports depend on minerals and fuels (World Bank).',
+      'Section 2: exports of 32 named minerals and metals (UN Comtrade, HS4): value, share, rank in Africa and share of Africa\'s exports.',
+      'Section 3: mine production and reserves you paste from the USGS. Section 4: the largest African exporters of the chosen mineral. 4 charts.'],
+    read: ['All values are exports in USD for the analysis year, unless the Year column says otherwise. Rank 1 = the largest African exporter.',
+      'Rent = value extracted minus the cost of extracting it, as % of GDP. "Value chain in this tool" points to the tabs that show the value lost by exporting raw.'],
+    say: ['"Here is what this country digs out and sells: which minerals, how much they earn, where it is a leading African supplier,',
+      'and how much its economy depends on them."'],
+    watch: ['Exports only: minerals used at home, smuggled or not reported do not show. Some countries report late to UN Comtrade.',
+      'Production and reserves are not downloaded: add them on Mineral_Production. With SAMPLE data every number is synthetic.'],
+  },
+  production: {
+    title: 'Mineral_Production — mine production and reserves (you paste them, yearly)',
+    what: ['One row per country and mineral: mine production, unit, year, reserves, reserves unit, source. The Minerals tab section 3 reads it.'],
+    read: ['Source: USGS Mineral Commodity Summaries (pubs.usgs.gov/periodicals/mcs), published each January, free. Use ISO3 codes from the Countries tab.'],
+    say: ['"Production shows how much the country mines; reserves show how long it can keep going at that rate."'],
+    watch: ['Not downloaded automatically. Units differ by mineral (tonnes, kilograms, carats): copy the unit with every number. Your rows are kept on Update.'],
+  },
   access: {
     title: 'Market_Access — how to enter outside markets, and what buyers ask for (editable)',
     what: ['Top table: for each outside market, the trade scheme for African exporters, the tariffs in short, the main entry requirements and where to check.',
@@ -899,7 +920,7 @@ const ABBREVIATIONS = [
 ];
 
 // Tabs whose first content row is a table header (frozen under the blue box).
-const DATA_TABS = ['score', 'raw', 'countries', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4', 'equipment', 'suppliers', 'economy', 'access', 'buyers'];
+const DATA_TABS = ['score', 'raw', 'countries', 'products', 'vaScore', 'chains', 'enablers', 'rawHs4', 'equipment', 'suppliers', 'economy', 'access', 'buyers', 'production'];
 
 function bannerLines_(key) {
   const h = TAB_HELP[key];
@@ -936,6 +957,7 @@ const L = (() => {
     ecHead: top_('economy'), ecFirst: top_('economy') + 1,
     acHead: top_('access'), acFirst: top_('access') + 1, acChainHead: top_('access') + 19,
     byHead: top_('buyers'), byFirst: top_('buyers') + 1,
+    mpHead: top_('production'), mpFirst: top_('production') + 1,
     hs4Head: top_('rawHs4'), hs4First: top_('rawHs4') + 1,
     eqHead: top_('equipment'), eqFirst: top_('equipment') + 1,
     supHead: top_('suppliers'), supFirst: top_('suppliers') + 1,
@@ -1122,6 +1144,7 @@ function onEdit(e) {
     if (name === APP.sheets.needs && r === top_('needs') && c === 2) insertNeedsCharts_(sh);
     else if (name === APP.sheets.country && r === top_('country') && c === 2) insertCountryViewCharts_(sh);
     else if (name === APP.sheets.econView && r === top_('econView') && c === 2) insertEconCharts_(sh);
+    else if (name === APP.sheets.minerals && r === top_('minerals') && (c === 2 || c === 5)) insertMineralCharts_(sh);
     else if (name === APP.sheets.vaCharts && r === vlcLayout_().country + 1 && c === 2) insertVlcLiveCharts_(sh);
     else if (name === APP.sheets.market && r === top_('market') + 4 && c === 2) insertMarketLiveChart_(sh);
     else if (name === APP.sheets.settings) {
@@ -1139,6 +1162,7 @@ function redrawCharts() {
   insertNeedsCharts_();
   insertCountryViewCharts_();
   insertEconCharts_();
+  insertMineralCharts_();
   if (hs4Count_() > 0) { insertVlcLiveCharts_(); insertMarketLiveChart_(); }
   refreshChartCredits_();
   notify_('Charts redrawn. For the Africa-wide charts with new data, run 3. Compute.');
@@ -1304,6 +1328,7 @@ function buildSteps_(mode) {
   steps.push(['Market_Opportunity and Country_Needs', ss => { buildMarketOpportunity_(ss); buildCountryNeeds_(ss); }]);
   steps.push(['Top_Gaps, Country_View and Dashboard', ss => { buildTopGaps_(ss); buildCountryView_(ss); buildDashboard_(ss); }]);
   steps.push(['Economy and Economy_View', ss => { buildEconomy_(ss, keep); buildEconView_(ss); }]);
+  steps.push(['Minerals and Mineral_Production', ss => { buildMineralProduction_(ss, keep); buildMinerals_(ss); }]);
   steps.push(['Charts and Explain_Score', ss => { buildCharts_(ss); buildExplainScore_(ss); }]);
   steps.push(['Explanation tabs', ss => { buildGuide_(ss); buildAbout_(ss); buildMethodology_(ss); buildGlossary_(ss); }]);
   steps.push(['Data_Sources, Refresh_&_Updates, FAQ and Health_Check', ss => {
@@ -1438,9 +1463,9 @@ const BACKUP_SHEET = '_Update_Backup';
 /** Creates the tabs that are missing and puts all tabs in order. */
 function arrangeTabs_(ss) {
   const s = APP.sheets;
-  const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.econView, s.explain, s.score, s.settings,
+  const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.explain, s.score, s.settings,
     s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore, s.method, s.glossary, s.sources, s.updates, s.faq,
-    s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access, s.enablers, s.economy, s.buyers, s.raw, s.rawHs4];
+    s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access, s.production, s.enablers, s.economy, s.buyers, s.raw, s.rawHs4];
   order.forEach((name, i) => {
     let sh = ss.getSheetByName(name);
     if (!sh) sh = ss.insertSheet(name, i);
@@ -2176,8 +2201,8 @@ function colourTabs_(ss) {
   const s = APP.sheets;
   const groups = [
     ['#4a86e8', [s.guide, s.about, s.method, s.glossary, s.sources, s.updates, s.faq]],
-    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.econView, s.explain, s.score, s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore]],
-    ['#e8a33d', [s.settings, s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access]],
+    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.explain, s.score, s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore]],
+    ['#e8a33d', [s.settings, s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access, s.production]],
     ['#999999', [s.raw, s.enablers, s.economy, s.buyers, s.rawHs4]],
   ];
   groups.forEach(([colour, names]) => names.forEach(n => {
@@ -2279,6 +2304,7 @@ function buildGuide_(ss) {
       [s.top, 'Results', 'Ranked list of the best trade opportunities. Filter by exporter, importer and sector.'],
       [s.country, 'Results', 'Pick one country: top exports and imports, African buyers and suppliers, best opportunities.'],
       [s.econView, 'Results', 'Pick one country: about 40 economic indicators (growth, jobs, prices, money, government, trade, activity, living standards) vs the African and EU medians, with 6 charts.'],
+      [s.minerals, 'Results', 'Pick a country and a mineral: exports of 32 minerals and metals with rank and share of Africa, resource rents, production and reserves, the largest African exporters; 4 charts.'],
       [s.explain, 'Results', 'Pick one opportunity and see exactly how its score was built, criterion by criterion.'],
       [s.score, 'Results', 'The full composite index: raw inputs, 7 sub-scores (0–1) and the composite score (0–100).'],
       [s.vaSummary, 'Results', 'Value addition per country: raw vs processed exports, processing share, value lost, charts.'],
@@ -2299,6 +2325,7 @@ function buildGuide_(ss) {
       [s.suppliers, 'Your inputs', 'Where to source it: machine makers, plant builders, licensors, finance, certification, trade fairs.'],
       [s.enablers, 'Data', 'World Bank indicators of readiness: electricity, industry, logistics, skills, finance, internet.'],
       [s.economy, 'Data', 'Economic indicators from the World Bank and the IMF for 54 African and 27 EU countries (menu 2e).'],
+      [s.production, 'Your inputs', 'Mine production and reserves per country and mineral, copied each year from the USGS Mineral Commodity Summaries.'],
       [s.access, 'Your inputs', 'How to enter each outside market (trade scheme, tariffs, requirements) and the standards buyers ask for per value chain. Check before use.'],
       [s.buyers, 'Data', 'Who imports each finished product (African countries and outside markets) and the access route between every pair of African countries. Filled by step 3.'],
       [s.raw, 'Data', 'The 2-digit trade figures the trade-gap analysis is calculated from.'],
@@ -2508,6 +2535,8 @@ function buildGlossary_(ss) {
       ['Enabler', 'A condition that makes processing possible: electricity, industrial base, logistics, skills, finance, digital connectivity, standards.'],
       ['Readiness', 'Average of the enabler indicators a value chain needs, scaled 0–1 across African countries.'],
       ['African median', 'The middle value of all African countries for an indicator: half are above, half below. Below it = a GAP flag.'],
+      ['Resource rent', 'The value of a natural resource extracted (oil, gas, coal, minerals, timber) minus the cost of extracting it, as a % of GDP: what the country earns from its resources.'],
+      ['Mineral production and reserves', 'Production = how much is mined in a year. Reserves = how much can still be mined economically with today\'s technology. Both come from the USGS Mineral Commodity Summaries.'],
       ['Access route', 'How the goods can enter another African country: same customs union (no tariffs, shared outside tariff), same REC (regional free trade area), AfCFTA only (tariffs being cut step by step) or other (normal tariff). Shown on Country_Needs section 9.'],
       ['Rules of origin', 'The conditions a product must meet to count as made in a country, for example enough processing at home. Only "originating" goods get the lower tariff of a trade agreement.'],
       ['Africa as one market', 'What all other African countries together pay each year for a finished product (their imports), and how much of it goes to suppliers outside Africa: the part African processors could win.'],
@@ -2563,6 +2592,12 @@ function buildDataSources_(ss) {
     ['p', 'plus bilateral rows between African countries for the analysis year. Values in US dollars (USD).'],
     ['p', 'Raw_HS4 uses the same six columns with 4-digit codes, world partner (WLD) only, for the analysis year — codes listed on the Value_Chains tab.'],
     ['p', 'UN Comtrade (2b) fills both Raw_Trade and Raw_HS4 automatically and then downloads the World Bank enablers and the economic indicators.'],
+    ['gap'],
+    ['h', 'Minerals (Minerals and Mineral_Production tabs)'],
+    ['p', '• Exports of 32 named minerals and metals: UN Comtrade at HS4 (4-digit) level, downloaded with 2b together with the value chains.'],
+    ['p', '• Resource rents and the share of ores, metals and fuels in exports: World Bank WDI, downloaded with 2e.'],
+    ['p', '• Mine production and reserves: USGS (US Geological Survey) Mineral Commodity Summaries, free each January at pubs.usgs.gov.'],
+    ['p', '      Not downloaded automatically: copy one row per country and mineral into Mineral_Production (ISO3, country, mineral, production, unit, year, reserves, unit, source).'],
     ['gap'],
     ['h', 'Economic indicators (Economy and Economy_View tabs)'],
     ['p', '• World Bank WDI (World Development Indicators): growth, jobs, prices, interest rates, money, tax, trade, investment, poverty, inequality, life expectancy.'],
@@ -2656,6 +2691,8 @@ function buildFaq_(ss) {
       ['Why does a country have no value-addition rows?', 'It exports little of the raw materials in the 25 chains, or its HS4 data is missing for that year.'],
       ['Can I add a value chain?', 'Yes: add a row on the Value_Chains tab (codes, multiplier, needs), download data again with Refresh, then run step 3.'],
       ['What does "GAP" mean on Country_Needs?', 'The country is below the African median on that enabler. It is a flag to investigate, not a verdict.'],
+      ['Why does a big mining country show small mineral exports?', 'Exports may be reported late or not at all to UN Comtrade, sold as refined metal under a different code (for example refined copper is HS 7403, not ore 2603: the Minerals tab lists both), or leave informally. Check the Year column and the country\'s reporting status on Settings.'],
+      ['Where do mine production and reserves come from?', 'From the USGS (US Geological Survey) Mineral Commodity Summaries, free each January. They are not downloaded automatically: copy the rows into the Mineral_Production tab.'],
       ['Is the market-access information (trade schemes, tariffs) up to date?', 'It is a starting point written in 2026 and it changes: for example the US AGOA scheme expired in September 2025. Check each row before use (links on the Market_Access tab), update it there and write the date you checked it.'],
       ['How is "Africa as one market" valued?', 'From the imports of the finished products by the other African countries in Raw_HS4 (analysis year). The estimated revenue = what they buy from outside Africa × the Africa target share on Settings.'],
       ['Where do the economic indicators come from?', 'From the World Bank (World Development Indicators) and the IMF (World Economic Outlook), both free with no key. Menu 2e downloads them; Refresh with UN Comtrade also does it at the end.'],
@@ -3900,7 +3937,7 @@ function loadSampleValueAddition_() {
   const countries = readCountries_();
   const chains = readChains_(), year = Number(getParam_('P_YEAR'));
   const base = generateSampleHs4_(countries, chains, year);
-  writeHs4_(base.concat(generateSampleMarketRows_(countries, chains, readMarkets_(), year, base)), true);
+  writeHs4_(base.concat(generateSampleMarketRows_(countries, chains, readMarkets_(), year, base), generateSampleMineralRows_(countries, year)), true);
   const e = generateSampleEnablers_(countries);
   writeEnablers_(e.byIso, e.years, 'SAMPLE — synthetic enabler values, NOT real World Bank data');
   loadSampleEconomy_();
@@ -3974,6 +4011,7 @@ function fetchReporterHs4_(reporter, chains, year, key, countries) {
   const codes = {};
   chains.forEach(k => k.raw.concat(k.semi, k.fin).forEach(c => { codes[c] = true; }));
   MACHINERY.forEach(m => { codes[m[0]] = true; });
+  MINERALS.forEach(m => { codes[m[1]] = true; });
   const list = Object.keys(codes).map(c => ('000' + c).slice(-4));
   if (!list.length) return [];
   const data = comtradeGet_({
@@ -4153,6 +4191,7 @@ function computeValueAddition_() {
   writeValueLostCharts_(res.summary);
   insertNeedsCharts_();
   insertEconCharts_();
+  insertMineralCharts_();
 }
 
 function writeVaScorecard_(rows) {
@@ -4474,6 +4513,15 @@ function insertVlcLiveCharts_(sh) {
  * Returns a message for the user, or '' when nothing was needed.
  */
 function fillMissingValueAddition_() {
+  // Older sample workbooks: no named-mineral rows or no natural-resource indicators yet.
+  if (String(getParam_('P_SOURCE')) === 'SAMPLE' && hs4Count_() > 0) {
+    const codes = sheet_(APP.sheets.rawHs4).getRange(L.hs4First, 5, hs4Count_(), 1).getValues();
+    if (!codes.some(r => Number(r[0]) === 2615 || Number(r[0]) === 2701 || Number(r[0]) === 7110)) loadSampleValueAddition_();
+  }
+  if (econCount_() > 0 && /SAMPLE/.test(String(getParam_('P_ECON_STATUS')))) {
+    const keys = sheet_(APP.sheets.economy).getRange(L.ecFirst, 4, econCount_(), 1).getValues();
+    if (!keys.some(r => r[0] === 'rents_total')) loadSampleEconomy_();
+  }
   if (econCount_() === 0 && SpreadsheetApp.getActive().getSheetByName(APP.sheets.economy)) {
     if (/SAMPLE/.test(String(getParam_('P_WB_STATUS')))) loadSampleEconomy_();
     else { try { fetchEconomy_(); } catch (e) { /* optional: menu 2e loads it later */ } }
@@ -4573,6 +4621,9 @@ function healthChecks_() {
       'Run menu 3 (Compute) to fill the Buyers tab used by Country_Needs section 9.', 'Buyers'],
     ['Market_Access rows filled', `=COUNTA(Market_Access!$B$${L.acFirst}:$B$${L.acFirst + 14})`, '=IF({B}>0,"OK","CHECK")',
       'The Market_Access tab should describe each outside market. Run Update workbook to restore the default rows.', 'Market_Access'],
+    ['Named mineral export rows (Raw_HS4)', `=COUNTIFS(Raw_HS4!$E$${L.hs4First}:$E,2701)+COUNTIFS(Raw_HS4!$E$${L.hs4First}:$E,2615)+COUNTIFS(Raw_HS4!$E$${L.hs4First}:$E,7110)`,
+      `=IF(OR({B}>0,COUNTA(Raw_HS4!$A$${L.hs4First}:$A)=0),"OK","CHECK")`,
+      'Run Refresh data (UN Comtrade) or 2a (sample) to download the named minerals for the Minerals tab.', 'Raw_HS4'],
     ['Economic indicator rows (Economy)', `=COUNTA(${ec_('A')})`, '=IF({B}>=500,"OK","CHECK")',
       'Run menu 2e (World Bank + IMF, free) to load the economic indicators for Economy_View.', 'Economy'],
     ['Economic data source', '=P_ECON_STATUS', '=IF(OR(ISNUMBER(SEARCH("SAMPLE",{B})),ISNUMBER(SEARCH("fail",{B})),ISNUMBER(SEARCH("No economic",{B}))),"CHECK","OK")',
@@ -4660,7 +4711,7 @@ function runFullAudit() {
     if (found > 20) problems.push([s[k], '…', `${found - 20} more error cells`, 'See above.']);
   });
   if (rawCount_() > 0) {
-    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 5], [s.country, 6], [s.econView, 6]].forEach(([name, n]) => {
+    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 5], [s.country, 6], [s.econView, 6], [s.minerals, 4]].forEach(([name, n]) => {
       const sh = ss.getSheetByName(name);
       if (sh && hs4Count_() === 0 && (name === s.vaSummary || name === s.vaCharts)) return;
       if (sh && sh.getCharts().length < n) {
@@ -5225,6 +5276,7 @@ const ECON_CATEGORIES = [
   ['trade', '6. International trade and investment', 'How the country trades with and invests across the rest of the world.'],
   ['activity', '7. Business and consumer activity', 'Spending by businesses and households: a sign of confidence in the future.'],
   ['living', '8. Social and living standards', 'Whether economic development is improving people\'s lives.'],
+  ['resources', '9. Natural resources', 'What the country earns from its natural resources, and how much its exports depend on them (details on the Minerals tab).'],
 ];
 
 // [key, label, full name, category, source WB|IMF|CALC|UNDP, code, format, direction, what it means, why it may be missing]
@@ -5321,6 +5373,21 @@ const ECON = [
     'How many years a newborn can expect to live at today\'s death rates.', ''],
   ['hdi', 'Human Development Index (0–1)', 'Human Development Index, UNDP (United Nations Development Programme)', 'living', 'UNDP', '', 'hdi', 'higher',
     'Combines life expectancy, education and income into one score from 0 to 1. Above 0.8 is very high, below 0.55 low.', 'Not downloaded automatically: paste the yearly UNDP figures into the Economy tab (see Data_Sources).'],
+
+  ['rents_total', 'Natural resource rents (% of GDP)', 'Total natural resources rents, % of GDP', 'resources', 'WB', 'NY.GDP.TOTL.RT.ZS', 'pct', 'neutral',
+    'Oil, gas, coal, mineral and forest rents together: what the country earns from its natural resources beyond the cost of extracting them.', ''],
+  ['rents_min', 'Mineral rents (% of GDP)', 'Mineral rents, % of GDP', 'resources', 'WB', 'NY.GDP.MINR.RT.ZS', 'pct', 'neutral',
+    'Earnings from metals and minerals (gold, copper, iron ore, bauxite, phosphate and others) beyond the cost of mining them.', ''],
+  ['rents_oil', 'Oil rents (% of GDP)', 'Oil rents, % of GDP', 'resources', 'WB', 'NY.GDP.PETR.RT.ZS', 'pct', 'neutral',
+    'Earnings from crude oil beyond the cost of producing it.', ''],
+  ['rents_gas', 'Natural gas rents (% of GDP)', 'Natural gas rents, % of GDP', 'resources', 'WB', 'NY.GDP.NGAS.RT.ZS', 'pct', 'neutral',
+    'Earnings from natural gas beyond the cost of producing it.', ''],
+  ['rents_coal', 'Coal rents (% of GDP)', 'Coal rents, % of GDP', 'resources', 'WB', 'NY.GDP.COAL.RT.ZS', 'pct', 'neutral',
+    'Earnings from coal beyond the cost of mining it.', ''],
+  ['ores_exp', 'Ores and metals (% of merchandise exports)', 'Ores and metals exports, % of merchandise exports', 'resources', 'WB', 'TX.VAL.MMTL.ZS.UN', 'pct', 'neutral',
+    'How much of what the country sells abroad is ores and metals. Above about 50% = exports depend heavily on mining prices.', ''],
+  ['fuel_exp', 'Fuels (% of merchandise exports)', 'Fuel exports, % of merchandise exports', 'resources', 'WB', 'TX.VAL.FUEL.ZS.UN', 'pct', 'neutral',
+    'How much of what the country sells abroad is oil, gas and coal. High = exports depend on energy prices.', ''],
 ];
 
 const ECON_FMT = { usd: FMT.usd, pct: '0.0', num: '#,##0', num1: '0.0', fx: '#,##0.00', index: '0.0', hdi: '0.000' };
@@ -5397,6 +5464,8 @@ function generateSampleEconomy_(countries) {
     imports: [[15, 65], [30, 140]], current: [[-12, 8], [-4, 9]], fdi: [[-1, 8], [-2, 6]], reserves: [[2e8, 6e10], [5e9, 3e11]],
     reserves_m: [[1, 10], [1, 8]], investment: [[12, 38], [17, 27]], consumption: [[50, 90], [45, 60]], consumption_g: [[-2, 7], [-1, 4]],
     poverty: [[2, 70], [0, 1.5]], gini: [[30, 60], [24, 38]], top10: [[25, 50], [20, 30]], life: [[53, 77], [74, 84]], hdi: [[0.39, 0.8], [0.76, 0.96]],
+    rents_total: [[1, 40], [0, 3]], rents_min: [[0, 15], [0, 0.5]], rents_oil: [[0, 30], [0, 1.5]], rents_gas: [[0, 8], [0, 0.5]],
+    rents_coal: [[0, 2], [0, 0.3]], ores_exp: [[1, 80], [2, 10]], fuel_exp: [[0, 90], [2, 15]],
   };
   const rows = [];
   const push = (iso, name, group, tilt) => ECON.forEach(x => {
@@ -5438,7 +5507,8 @@ function fetchEconomyData() {
     return;
   }
   insertEconCharts_();
-  notify_('Economic indicators loaded. See the Economy_View tab.');
+  insertMineralCharts_();
+  notify_('Economic indicators loaded. See the Economy_View and Minerals tabs.');
 }
 
 function fetchEconomy_() {
@@ -5906,4 +5976,265 @@ function buildNeedsMarkets_(sh, iso) {
   }
   sh.getRange(A + 1, 15, 10, 1).setNumberFormat(FMT.usd);
   sh.getRange(A, 14, 11, 2).setFontSize(9);
+}
+
+// ------------------------------------------------------------------
+// Minerals: named mineral exports per country (UN Comtrade HS4), resource rents (World Bank), production and reserves (USGS, pasted)
+// ------------------------------------------------------------------
+
+// [mineral, HS4 code, value chain in this tool ('' = none yet), what it is used for]
+const MINERALS = [
+  ['Crude oil', 2709, 'Crude oil → refined fuels', 'Fuels, plastics and chemicals'],
+  ['Natural gas', 2711, 'Natural gas → ammonia & fertiliser', 'Power, fertiliser, cooking gas'],
+  ['Coal', 2701, '', 'Power stations and steel making'],
+  ['Gold', 7108, 'Gold & diamonds → refining, cutting & jewellery', 'Jewellery, central-bank reserves, electronics'],
+  ['Diamonds', 7102, 'Gold & diamonds → refining, cutting & jewellery', 'Jewellery and cutting tools'],
+  ['Platinum-group metals', 7110, '', 'Car exhaust catalysts, jewellery, hydrogen fuel cells'],
+  ['Silver', 7106, '', 'Electronics, solar panels, jewellery'],
+  ['Copper ore', 2603, 'Copper ore → cathodes, wire & cable', 'Electric wire and cable, motors'],
+  ['Cobalt ore', 2605, 'Cobalt → chemicals & battery materials', 'Batteries for electric cars and phones'],
+  ['Iron ore', 2601, 'Iron ore → iron & steel', 'Steel'],
+  ['Bauxite (aluminium ore)', 2606, 'Bauxite → alumina & aluminium', 'Aluminium'],
+  ['Manganese ore', 2602, 'Manganese & chrome ore → ferro-alloys', 'Steel making and batteries'],
+  ['Chromium ore', 2610, 'Manganese & chrome ore → ferro-alloys', 'Stainless steel'],
+  ['Nickel ore', 2604, '', 'Stainless steel and batteries'],
+  ['Zinc ore', 2608, '', 'Galvanising steel against rust'],
+  ['Lead ore', 2607, '', 'Car batteries'],
+  ['Tin ore', 2609, '', 'Solder in electronics'],
+  ['Tantalum, niobium & zirconium ores (incl. coltan)', 2615, '', 'Capacitors in phones and computers'],
+  ['Tungsten ore', 2611, '', 'Hard-metal cutting tools'],
+  ['Titanium ore', 2614, '', 'Paint pigment, aircraft metal'],
+  ['Uranium & thorium ores', 2612, '', 'Nuclear power'],
+  ['Precious-metal ores', 2616, '', 'Gold and silver refining'],
+  ['Phosphate rock', 2510, 'Phosphate rock → phosphate fertiliser', 'Fertiliser'],
+  ['Graphite', 2504, 'Lithium & graphite → battery materials', 'Battery anodes, steel making'],
+  ['Lithium ore & other minerals (HS 2530)', 2530, 'Lithium & graphite → battery materials', 'Batteries (spodumene) and industry'],
+  ['Rare-earth compounds', 2846, '', 'Magnets for motors and wind turbines'],
+  ['Other ores (HS 2617)', 2617, '', 'Various metals'],
+  ['Copper, unrefined (blister and anodes)', 7402, 'Copper ore → cathodes, wire & cable', 'Refined further into copper cathodes'],
+  ['Copper, refined (cathodes)', 7403, 'Copper ore → cathodes, wire & cable', 'Wire, cable and copper products'],
+  ['Cobalt metal and intermediates', 8105, 'Cobalt → chemicals & battery materials', 'Battery chemicals and alloys'],
+  ['Aluminium, unwrought', 7601, 'Bauxite → alumina & aluminium', 'Aluminium sheets, profiles and cans'],
+  ['Ferro-alloys', 7202, 'Manganese & chrome ore → ferro-alloys', 'Steel and stainless steel making'],
+];
+// Sample-data shape only (NOT real statistics): countries that export each mineral that is not already in a value chain.
+const SAMPLE_MINERAL_PRODUCERS = {
+  2701: ['ZAF', 'MOZ', 'ZWE', 'BWA'], 7110: ['ZAF', 'ZWE'], 7106: ['MAR', 'ZAF', 'COD'], 2604: ['ZAF', 'MDG', 'ZWE'],
+  2608: ['NAM', 'ZAF', 'MAR', 'COD'], 2607: ['MAR', 'NAM', 'NGA'], 2609: ['COD', 'RWA', 'NGA', 'UGA'],
+  2615: ['COD', 'RWA', 'NGA', 'MOZ', 'ETH'], 2611: ['RWA', 'COD', 'UGA'], 2614: ['ZAF', 'MOZ', 'MDG', 'SEN', 'KEN', 'SLE'],
+  2612: ['NER', 'NAM'], 2616: ['GHA', 'ZAF', 'COD', 'TZA'], 2846: ['MDG', 'BDI'], 2617: ['COD', 'NGA'],
+};
+const MIN_CHART_ROWS = 48;
+
+function rh_(col) { return `Raw_HS4!$${col}$${L.hs4First}:$${col}`; }
+function mp_(col) { return `Mineral_Production!$${col}$${L.mpFirst}:$${col}`; }
+
+/** Synthetic export rows for the minerals that are not in a value chain (NOT real statistics). */
+function generateSampleMineralRows_(countries, year) {
+  const rng = mulberry32_(20261006), rows = [];
+  const inChain = {};
+  readChains_().forEach(k => k.raw.concat(k.semi, k.fin).forEach(c => { inChain[c] = true; }));
+  countries.forEach(c => {
+    const size = SAMPLE_SIZE[c.iso] || 1;
+    MINERALS.forEach(([, code]) => {
+      if (inChain[code]) return;
+      const producer = (SAMPLE_MINERAL_PRODUCERS[code] || []).indexOf(c.iso) >= 0;
+      const v = producer ? size * 1.2e8 * (0.3 + rng()) : rng() < 0.05 ? size * 2e6 * rng() : 0;
+      if (v >= 1000) rows.push([year, c.iso, 'WLD', 'X', code, Math.round(v)]);
+    });
+  });
+  return rows;
+}
+
+function buildMineralProduction_(ss, keep) {
+  const sh = keep ? dataSheet_(ss, APP.sheets.production, 'ISO3', L.mpHead) : resetSheet_(ss, APP.sheets.production);
+  trimColumns_(sh, 12);
+  writeBanner_(sh, 'production');
+  header_(sh.getRange(L.mpHead, 1, 1, 10), ['ISO3', 'Country', 'Mineral', 'Mine production', 'Unit', 'Year', 'Reserves', 'Reserves unit',
+    'Source', 'Notes']);
+  sh.getRange(L.mpHead, 1, 1, 10).setWrap(true);
+  sh.setFrozenRows(L.mpHead);
+  sh.getRange(L.mpFirst, 1, 200, 10).setBackground(APP.color.input);
+  [70, 170, 220, 130, 110, 60, 130, 120, 220, 260].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+}
+
+/** Row positions of the Minerals tab. */
+function minLayout_() {
+  const T = top_('minerals'), K = T + 3, E = T + 3 + MIN_CHART_ROWS;
+  const R = E + 3, M = E + 14, P = M + MINERALS.length + 6, S = P + 26;
+  return { T, K, E, R, M, P, S, last: M + MINERALS.length };
+}
+
+function buildMinerals_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.minerals);
+  writeBanner_(sh, 'minerals');
+  const { T, K, E, R, M, P, S } = minLayout_();
+  const iso = `$B$${T + 1}`, names = COUNTRIES.map(c => c[2]).sort();
+  const heading = (row, text) => sh.getRange(row, 1).setValue(text).setFontWeight('bold').setFontSize(12)
+    .setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const note = (row, text) => sh.getRange(row, 1).setValue(text).setFontStyle('italic').setFontColor('#555555')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+
+  // Pickers: country (B) and mineral (E).
+  sh.getRange(T, 1, 1, 2).setValues([['Country', 'DR Congo']]);
+  sh.getRange(T, 2).setBackground(APP.color.input).setFontWeight('bold');
+  dropdown_(sh.getRange(T, 2), names);
+  sh.getRange(T + 1, 1, 1, 2).setValues([['ISO3 code',
+    `=IFERROR(INDEX(Countries!$A$${L.ctryFirst}:$A,MATCH($B$${T},Countries!$C$${L.ctryFirst}:$C,0)),"")`]]);
+  sh.getRange(T, 1, 2, 1).setFontWeight('bold');
+  sh.getRange(T, 4).setValue('Mineral (chart D and section 4)').setFontWeight('bold');
+  sh.getRange(T, 5).setValue('Copper ore').setBackground(APP.color.input).setFontWeight('bold');
+  dropdown_(sh.getRange(T, 5), MINERALS.map(m => m[0]));
+  sh.getRange(T + 1, 4).setValue('HS4 code').setFontWeight('bold');
+  sh.getRange(T + 1, 5).setFormula(`=IFERROR(INDEX($B$${M + 1}:$B$${M + MINERALS.length},MATCH($E$${T},$A$${M + 1}:$A$${M + MINERALS.length},0)),"")`)
+    .setNumberFormat('0000');
+  steps_(sh, T, 7, ['Step 1: choose a country (yellow, B) and a mineral (yellow, E).',
+    'Step 2: the green NOW SHOWING line confirms both. Step 3: the 4 charts and the tables below update.']);
+  sh.getRange(T, 2).setNote('Pick a country: its mineral exports, resource rents and production figures update.');
+  sh.getRange(T, 5).setNote('Pick a mineral: chart D and section 4 show which African countries export it most.');
+  const exp = `C${M + 1}:C${M + MINERALS.length}`;
+  nowShowing_(sh.getRange(T + 2, 1), `=IF(${iso}="","Choose a country in the yellow cell.",IF(COUNTA(${rh_('A')})=0,` +
+    `"No mineral data yet: run Africa Trade → 2b (UN Comtrade) or 2a (sample).",` +
+    `"NOW SHOWING: "&$B$${T}&" ("&${iso}&") — exports "&COUNTIF(${exp},">0")&" of ${MINERALS.length} minerals, worth "&TEXT(SUM(${exp}),"$#,##0")&` +
+    `" in "&P_YEAR&"  ·  mineral: "&$E$${T}&". Everything below is for this country and mineral."))`);
+
+  sh.getRange(K, 1).setValue('Charts — they redraw when you pick a country or a mineral (the titles name them)')
+    .setFontWeight('bold').setFontSize(12).setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  note(K + 1, 'Values are exports in US dollars for the analysis year. A mineral the country produces but does not export (or does not report) shows no bar.');
+
+  // 1. What natural resources mean to the economy (World Bank, via the Economy tab).
+  heading(E, '1. What natural resources mean to the economy');
+  note(E + 1, 'Rent = the value of the resource extracted minus the cost of extracting it: what the country earns from its resources, as a share of GDP.');
+  header_(sh.getRange(R - 1, 1, 1, 9), ['Indicator', 'Value', 'Year', 'African median', 'EU median', 'Rank in Africa (1 = highest)',
+    'African countries with data', 'Reading', 'What it means']);
+  ECON.filter(x => x[3] === 'resources').forEach((x, i) => {
+    const row = R + i, k = `"${x[0]}"`;
+    const pick = col => `=IFERROR(INDEX(FILTER(${ec_(col)},${ec_('A')}=${iso},${ec_('D')}=${k}),1),"")`;
+    const med = g => `=IFERROR(MEDIAN(FILTER(${ec_('E')},${ec_('C')}="${g}",${ec_('D')}=${k})),"")`;
+    sh.getRange(row, 1, 1, 9).setValues([[x[1], pick('E'), pick('F'), med('AFR'), med('EU'),
+      `=IF(ISNUMBER(B${row}),COUNTIFS(${ec_('C')},"AFR",${ec_('D')},${k},${ec_('E')},">"&B${row})+1,"")`,
+      `=COUNTIFS(${ec_('C')},"AFR",${ec_('D')},${k})`,
+      `=IF(NOT(ISNUMBER(B${row})),"No data: ${x[9] || 'not reported to the World Bank for the 10 years up to the analysis year.'}",` +
+      `IF(NOT(ISNUMBER(D${row})),"No African median yet",IF(B${row}=D${row},"At the African median",IF(B${row}>D${row},"Above the African median","Below the African median"))))`,
+      x[8]]]);
+    sh.getRange(row, 2).setNumberFormat('0.0');
+    sh.getRange(row, 4, 1, 2).setNumberFormat('0.0');
+  });
+  sh.getRange(R, 8, 7, 2).setWrap(true);
+
+  // 2. Mineral exports, mineral by mineral.
+  heading(M - 2, '2. Mineral exports, mineral by mineral (UN Comtrade, analysis year)');
+  note(M - 1, 'Rank 1 = the largest African exporter of that mineral. "Its share of Africa" = this country\'s exports ÷ all African exports of the mineral.');
+  header_(sh.getRange(M, 1, 1, 10), ['Mineral', 'HS4 code', 'Exports (USD)', 'Share of its mineral exports', 'Rank among African exporters',
+    'African countries exporting it', 'Africa\'s total exports (USD)', 'Its share of Africa\'s exports', 'Value chain in this tool', 'Used for']);
+  sh.getRange(M, 1, 1, 10).setWrap(true);
+  sh.setRowHeight(M, 48);
+  const tot = M + MINERALS.length + 1;
+  MINERALS.forEach(([name, code, chain, use], i) => {
+    const r = M + 1 + i;
+    const base = `${rh_('A')},P_YEAR,${rh_('C')},"WLD",${rh_('D')},"X",${rh_('E')},B${r}`;
+    sh.getRange(r, 1, 1, 10).setValues([[name, code,
+      `=SUMIFS(${rh_('F')},${rh_('B')},${iso},${base})`,
+      `=IF(AND(C${r}>0,C$${tot}>0),C${r}/C$${tot},"")`,
+      `=IF(C${r}>0,COUNTIFS(${base},${rh_('F')},">"&C${r})+1,"")`,
+      `=COUNTIFS(${base},${rh_('F')},">0")`,
+      `=SUMIFS(${rh_('F')},${base})`,
+      `=IF(AND(C${r}>0,G${r}>0),C${r}/G${r},"")`,
+      chain ? `See value chain: ${chain}` : 'Not a value chain here yet (exports only)', use]]);
+  });
+  sh.getRange(tot, 1, 1, 3).setValues([['All minerals together', '', `=SUM(C${M + 1}:C${M + MINERALS.length})`]]).setFontWeight('bold');
+  sh.getRange(M + 1, 2, MINERALS.length, 1).setNumberFormat('0000');
+  sh.getRange(M + 1, 3, MINERALS.length + 1, 1).setNumberFormat(FMT.usd);
+  sh.getRange(M + 1, 7, MINERALS.length, 1).setNumberFormat(FMT.usd);
+  sh.getRange(M + 1, 4, MINERALS.length, 1).setNumberFormat('0%');
+  sh.getRange(M + 1, 8, MINERALS.length, 1).setNumberFormat('0.0%');
+  note(tot + 1, 'Exports only: minerals used at home or not reported to UN Comtrade do not appear. Some codes are groups (HS 2530 includes lithium ore and other minerals).');
+  note(tot + 2, '0 = no exports recorded for that year. Many African countries report late; mirror data from importers is not used here.');
+
+  // 3. Production and reserves (pasted from USGS on the Mineral_Production tab).
+  heading(P - 2, '3. Mine production and reserves (from the Mineral_Production tab)');
+  note(P - 1, 'Not downloaded automatically: each year, copy the figures from the USGS Mineral Commodity Summaries (pubs.usgs.gov) into the Mineral_Production tab.');
+  header_(sh.getRange(P, 1, 1, 7), ['Mineral', 'Mine production', 'Unit', 'Year', 'Reserves', 'Reserves unit', 'Source']);
+  sh.getRange(P + 1, 1).setFormula(`=IFERROR(FILTER({${mp_('C')},${mp_('D')},${mp_('E')},${mp_('F')},${mp_('G')},${mp_('H')},${mp_('I')}},${mp_('A')}=${iso}),` +
+    `"No production or reserves figures for this country yet: add them on the Mineral_Production tab (source: USGS Mineral Commodity Summaries).")`);
+  sh.getRange(P + 1, 2, 20, 1).setNumberFormat('#,##0');
+  sh.getRange(P + 1, 5, 20, 1).setNumberFormat('#,##0');
+
+  // 4. Who exports the chosen mineral in Africa.
+  heading(S - 2, '4. Which African countries export the chosen mineral (largest first, top 10)');
+  sh.getRange(S - 1, 1).setFormula(`="Mineral: "&$E$${T}&" (HS "&TEXT($E$${T + 1},"0000")&"). The country picked above is marked ◀ when it is in the top 10."`)
+    .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  header_(sh.getRange(S, 1, 1, 4), ['Country', 'Exports (USD)', 'Share of Africa\'s exports', '']);
+  const HC = 12;
+  sh.getRange(S, HC, 1, 2).setValues([['ISO3 (helper)', 'Exports (helper)']]).setFontColor('#999999').setFontSize(8);
+  sh.getRange(S + 1, HC).setFormula(`=IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({${rh_('B')},${rh_('F')}},${rh_('A')}=P_YEAR,${rh_('C')}="WLD",` +
+    `${rh_('D')}="X",${rh_('E')}=$E$${T + 1},${rh_('F')}>0),2,FALSE),10,2),"")`);
+  sh.getRange(S + 1, HC, 10, 2).setFontColor('#999999').setFontSize(8);
+  for (let i = 0; i < 10; i++) {
+    const r = S + 1 + i, h = `${colLetter_(HC)}${r}`, v = `${colLetter_(HC + 1)}${r}`;
+    sh.getRange(r, 1, 1, 4).setValues([[`=IF(${h}="","",IFERROR(INDEX(Countries!$C$${L.ctryFirst}:$C,MATCH(${h},Countries!$A$${L.ctryFirst}:$A,0)),${h}))`,
+      `=IF(${h}="","",${v})`,
+      `=IF(${h}="","",IFERROR(${v}/SUMIFS(${rh_('F')},${rh_('A')},P_YEAR,${rh_('C')},"WLD",${rh_('D')},"X",${rh_('E')},$E$${T + 1}),""))`,
+      `=IF(AND(${h}<>"",${h}=${iso}),"◀ the country picked above","")`]]);
+  }
+  sh.getRange(S + 1, 2, 10, 1).setNumberFormat(FMT.usd);
+  sh.getRange(S + 1, 3, 10, 1).setNumberFormat('0.0%');
+  sh.getRange(S + 11, 1).setFormula(`=IF(A${S + 1}="","No African country reports exports of this mineral for "&P_YEAR&" in this data.","")`)
+    .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+
+  // Chart data (columns P–X): sorted copies for charts A and B, rents for chart C.
+  const D = 16;
+  header_(sh.getRange(K + 2, D, 1, 2), ['Mineral (chart A)', 'Exports']);
+  sh.getRange(K + 3, D).setFormula(`=IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({A${M + 1}:A${M + MINERALS.length},C${M + 1}:C${M + MINERALS.length}},` +
+    `C${M + 1}:C${M + MINERALS.length}>0),2,FALSE),10,2),"")`);
+  header_(sh.getRange(K + 2, D + 3, 1, 2), ['Mineral (chart B)', 'Share of Africa']);
+  sh.getRange(K + 3, D + 3).setFormula(`=IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({A${M + 1}:A${M + MINERALS.length},H${M + 1}:H${M + MINERALS.length}},` +
+    `C${M + 1}:C${M + MINERALS.length}>0),2,FALSE),10,2),"")`);
+  header_(sh.getRange(K + 2, D + 6, 1, 3), ['Rent (chart C)', '', 'African median']);
+  sh.getRange(K + 2, D + 7).setFormula(`=$B$${T}`);
+  [['rents_total', 'All natural resources'], ['rents_min', 'Minerals'], ['rents_oil', 'Oil'], ['rents_gas', 'Natural gas'], ['rents_coal', 'Coal']]
+    .forEach(([key, label], i) => {
+      const row = R + ECON.filter(x => x[3] === 'resources').findIndex(x => x[0] === key);
+      sh.getRange(K + 3 + i, D + 6, 1, 3).setValues([[label, `=IF(ISNUMBER(B${row}),B${row},"")`, `=IF(ISNUMBER(D${row}),D${row},"")`]]);
+    });
+  sh.getRange(K + 3, D + 1, 10, 1).setNumberFormat(FMT.usd);
+  sh.getRange(K + 3, D + 4, 10, 1).setNumberFormat('0%');
+  sh.getRange(K + 3, D + 7, 5, 2).setNumberFormat('0.0');
+  header_(sh.getRange(S, 6, 1, 2), ['Country (chart D)', 'Exports']);
+  for (let i = 0; i < 10; i++) {
+    const r = S + 1 + i;
+    sh.getRange(r, 6, 1, 2).setValues([[`=IF(A${r}="","",A${r})`, `=IF(A${r}="","",B${r})`]]);
+  }
+  sh.getRange(S + 1, 7, 10, 1).setNumberFormat(FMT.usd);
+  sh.getRange(S, 6, 11, 2).setFontSize(9);
+  [300, 80, 140, 120, 160, 120, 130, 120, 300, 260, 20, 90, 90, 20, 20, 190, 120, 20, 190, 110, 20, 160, 100, 110]
+    .forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  insertMineralCharts_(sh);
+}
+
+/** The 4 live charts of the Minerals tab (at build, after Compute, and when the country or mineral is changed). */
+function insertMineralCharts_(sh) {
+  sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.minerals);
+  if (!sh) return;
+  const { T, K, S } = minLayout_(), D = 16, Y = chartYear_();
+  sh.getCharts().forEach(ch => sh.removeChart(ch));
+  const country = String(sh.getRange(T, 2).getValue() || 'no country chosen');
+  const mineral = String(sh.getRange(T, 5).getValue() || 'no mineral chosen');
+  const cap = (row, col, text) => sh.getRange(row, col).setValue(text).setFontStyle('italic').setFontSize(9).setFontColor('#555555')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const a = sh.getRange(K + 3, D + 1, 10, 1), b = sh.getRange(K + 3, D + 4, 10, 1), cR = sh.getRange(K + 3, D + 7, 5, 2);
+  const d = sh.getRange(S + 1, 7, 10, 1);
+  cap(K + 2, 1, 'Longest bar = the mineral that earns the country most from exports.');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.blue], ranges: [sh.getRange(K + 2, D, 11, 2)], max: rangeMax_([a]),
+    title: `Top mineral exports, ${country}, USD, ${Y}`, width: 600, height: 420, row: K + 3, col: 1 }));
+  cap(K + 2, 5, 'Where the country is a leading African supplier: its share of all African exports of each mineral.');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.teal], ranges: [sh.getRange(K + 2, D + 3, 11, 2)], max: rangeMax_([b]),
+    title: `Share of Africa's exports of each mineral, ${country}, %, ${Y}`, width: 640, height: 420, row: K + 3, col: 5 }));
+  cap(K + 24, 1, 'Resource rents as % of GDP. Blue = this country, light grey = African median. High = the economy depends on its resources.');
+  sh.insertChart(chart_(sh, { kind: 'bar', series: 2, colors: [PALETTE.blue, PALETTE.lightSlate], src: chartWbSource_(),
+    ranges: [sh.getRange(K + 2, D + 6, 6, 3)], max: rangeMax_([cR]),
+    title: `Natural resource rents, ${country} vs African median, % of GDP, latest data up to ${Y}`, width: 600, height: 420, row: K + 25, col: 1 }));
+  cap(K + 24, 5, 'The largest African exporters of the mineral chosen in cell E (section 4 has the table).');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.amber], ranges: [sh.getRange(S, 6, 11, 2)], max: rangeMax_([d]),
+    title: `Largest African exporters of ${mineral}, USD, ${Y}`, width: 640, height: 420, row: K + 25, col: 5 }));
 }
