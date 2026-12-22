@@ -42,6 +42,16 @@ This skill has two modes. Decide which one the request needs:
 Chat-line syntax for bulk paste (also what "How to join" tells viewers):
 `Wanjiru, 15.09.1990` · `Amina & Brian, 04.03.1992, 20.11.1988` (+ `work`, `friends`, `family`, `conflict`) · `Wanjiru, 15.09.1990, card` · `Wanjiru, 15.09.1990, Will I find love this year?` · `? Will I travel` · add `deep` and/or `report`.
 
+## Owner support (answers to questions the owner has asked)
+
+- **Does it work offline?** Yes, all of it, except Microsoft Edge's "Natural" voices (they need internet; without it the show uses captions) and the AI model's first download.
+- **Is the AI downloaded?** The Show tab's AI panel says "Ready: the … model is running offline on this computer" when it is. "Loading …%" means it is still downloading (first time) or starting from the computer (later times).
+- **Do I download the AI every time?** No. The model is stored in the browser (IndexedDB) after the first download and starts by itself next time, offline, if "Let the AI write the answers" stays ticked. Moving or renaming the show file is fine (all local files share one browser storage). It downloads again only in another browser, in an InPrivate window, after clearing the browser's site data, or after "Delete the downloaded model".
+- **How fast is it?** Seen on the owner's computer: about 67 seconds for the first Balanced answer after loading (the graphics card warms up on the first answer; later ones are faster). Under about 25 seconds is good for live use because answers are prepared in the background while earlier readings play. If answers stay around a minute, recommend the Small model. At read time the show waits at most 25 seconds, then uses the built-in engine, so a slow AI never stops the show.
+- **Better AI answers**: the Try box (and chat lines) need a name and birthdate, e.g. `Wanjiru, 15.09.1990, What is the best way to approach conflict?`; without them the AI can only answer generally.
+- **Hiding the controls on stream**: use the Stage window (capture only "Reading Room · Stage"); Clean view also works with keyboard shortcuts, and is left by moving the mouse, Esc, H or a double-click.
+- **Choosing voices**: the voice menu is grouped Woman / Man / Not sure, with the group matching the host on top; Edge has the most natural voices.
+
 ## How to extend (common requests)
 
 - **New question type**: add an entry to `Q` in `src/answers.js` (`id`, `topic`, weight `w`, regex `re`, `build(P)` returning `core`, `advice`, `reflect`; optional `timing` natal points and `timingWhat`). Use `P.chart` (full chart), `P.signOnly` (named sign) or no `P` (general). Then add test questions to the question test and check classification and text.
