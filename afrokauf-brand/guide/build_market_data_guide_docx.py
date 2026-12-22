@@ -83,7 +83,7 @@ steps([('S1  ', 'Open Google Drive with the AfroKauf Google account. New › Goo
          'Name it “AfroKauf Market Data”.'),
        ('S2  ', 'In the sheet: Extensions › Apps Script. A new tab opens with a file called Code.gs.'),
        ('S3  ', 'Delete everything in Code.gs. Open the file “AfroKauf Market Data – Code.gs.txt” from the Drive folder '
-                '“17 Market data”, copy all of it, paste it into Code.gs and press Save (the disk icon).'),
+                '“17 Market data and advice”, copy all of it, paste it into Code.gs and press Save (the disk icon).'),
        ('S4  ', 'Go back to the sheet tab and reload the page. After a few seconds the menu “AfroKauf Data” appears on the right of “Help”.'),
        ('S5  ', 'Click %s. The first time, Google asks for permission: Continue › choose the AfroKauf account › '
                 '“Google hasn’t verified this app” › Advanced › Go to … (unsafe) › Allow. This is normal for your own scripts.' % menu('Quick start (build + sample data)')),
