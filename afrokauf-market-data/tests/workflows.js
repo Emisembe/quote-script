@@ -594,5 +594,44 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   ok(/No problems found/.test(tab(m7, 'Health_Check').get(c7.auditRow_(), 1)), 'audit clean with hair');
 }
 
+// ------------------------------------------------------------- 16. Long jobs: Google's 6-minute limit
+{
+  const m8 = fresh(), c8 = m8.ctx, props = c8.PropertiesService.getDocumentProperties(), VP = vm.runInContext('APP.versionProp', c8);
+  c8.quickStart(); m8.named.P_YEAR.setValue(Y); fakeFetch(c8);
+  const realNow = Date.now; let clock = realNow(), steps = 0;
+  c8.Date.now = () => clock;
+  // Every step "takes" 2 minutes: the job must stop after about 3 minutes and go on from a trigger.
+  const origNotify = c8.notify_;
+  c8.notify_ = (msg, a) => { if (/^Step \d+ of/.test(String(msg))) { steps++; clock += 2 * 60 * 1000; } return origNotify(msg, a); };
+  props.setProperty(VP, '1.0');
+  c8.getRealData();
+  let rounds = 1;
+  ok(/^In progress: \d+ of \d+ steps done/.test(P(m8, 'P_BUILD')) && m8.triggers.some(t => t.fn === 'continueBuild'), 'real data: stops before the limit and plans a continue: ' + P(m8, 'P_BUILD'));
+  while (props.getProperty(vm.runInContext('APP.buildProp', c8)) && rounds < 20) { c8.continueBuild(); rounds++; }
+  ok(/^Done \(real data, version/.test(P(m8, 'P_BUILD')) && rounds >= 4 && !m8.triggers.some(t => t.fn === 'continueBuild'), `real data: finished in ${rounds} runs, ${steps} steps`);
+  ok(P(m8, 'P_SOURCE') === 'REAL' && Math.abs(tab(m8, 'Market_Size').get(c8.marketLayout_().facts + 6, 2) - c8.results_().market.total) < 1, 'all tables made after the pause');
+  ok(props.getProperty(VP) === '1.0', 'a data job does not mark the workbook as updated');
+  ok(m8.alerts.some(a => /rows/.test(String(a))) || m8.toasts.some(a => /rows/.test(String(a))), 'the download message is shown at the end');
+  c8.Date.now = realNow;
+  // A step that fails stops the job with a clear message
+  const wm = c8.writeMarket_;
+  c8.writeMarket_ = () => { throw new Error('test failure'); };
+  c8.computeAll();
+  ok(/^Stopped at step "Tables: market size and hair": test failure/.test(P(m8, 'P_BUILD')) && !props.getProperty(vm.runInContext('APP.buildProp', c8)), 'a failing step stops the job: ' + P(m8, 'P_BUILD'));
+  c8.writeMarket_ = wm;
+  // The monthly refresh does not break into a running job
+  props.setProperty(vm.runInContext('APP.buildProp', c8), JSON.stringify({ mode: 'compute', step: 2, tries: 0 }));
+  c8.autoRefresh();
+  ok(JSON.parse(props.getProperty(vm.runInContext('APP.buildProp', c8))).mode === 'compute', 'auto-refresh waits for a running job');
+  props.deleteProperty(vm.runInContext('APP.buildProp', c8));
+  let pdfs = 0; const mk = c8.makeReportPdf_; c8.makeReportPdf_ = () => { pdfs++; return 'PDF saved'; };
+  c8.autoRefresh();
+  c8.makeReportPdf_ = mk;
+  ok(pdfs === 1, 'auto-refresh makes the report PDF at the end');
+  ok(/^Done \(auto-refresh/.test(P(m8, 'P_BUILD')), 'auto-refresh runs as a job: ' + P(m8, 'P_BUILD') + ' / ' + P(m8, 'P_LAST'));
+  c8.loadSampleData();
+  ok(/SAMPLE/.test(P(m8, 'P_SOURCE')) && /^Done \(sample data/.test(P(m8, 'P_BUILD')), 'sample data runs as a job');
+}
+
 console.log(`RESULT: ${pass} checks passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -16,7 +16,7 @@
 const APP = {
   name: 'AfroKauf Market Data',
   menu: 'AfroKauf Data',
-  version: '1.4',
+  version: '1.5',
   versionProp: 'AKMD_VERSION',
   buildProp: 'AKMD_BUILD',
   backupProp: 'AKMD_BACKUP',
@@ -69,7 +69,7 @@ const PARAMS = [
   ['P_HOME_STATUS', 'Home country data', '—', 'World Bank and IMF: currencies, inflation, money sent home.', false],
   ['P_ECON_STATUS', 'Economy and business data', '—', 'Eurostat: household spending, shop costs, students, new arrivals, new German citizens.', false],
   ['P_NET_STATUS', 'Network data', '—', 'AfroKauf Hub: figures that member shops share.', false],
-  ['P_BUILD', 'Workbook update status', '—', 'Quick start, Update and Reset run in steps. "Done" means finished.', false],
+  ['P_BUILD', 'Workbook update status', '—', 'Long jobs (Quick start, Update, Get the real data, Compute, charts, Hub, auto-refresh) run in steps and go on by themselves near Google\'s 6-minute limit. "Done" means finished.', false],
   ['P_LAST', 'Last computed', '—', 'When the tables, charts and report were last made.', false],
   ['P_AUTO', 'Monthly auto-refresh', 'OFF', 'Switch with the menu: Monthly auto-refresh ON / OFF.', false],
   ['P_REPORT_LINK', 'Last report PDF', '—', 'Link to the last PDF made with the menu "Make the monthly report PDF".', false],
@@ -506,8 +506,19 @@ function resetWorkbook() {
 function continueBuild() { deleteTriggers_(APP.buildHandler); runBuild_(); }
 function requireBuilt_() { if (!SpreadsheetApp.getActive().getSheetByName(APP.sheets.settings)) throw new Error(`Run ${APP.menu} › Quick start first.`); }
 
+// Long jobs run in steps: when Google's 6-minute limit comes near, the job saves its place and goes on by itself a minute later.
+const JOB_NAMES = { sample: 'sample data', quick: 'quick start', update: 'update', reset: 'reset', real: 'real data', compute: 'compute', charts: 'charts', network: 'network', auto: 'auto-refresh' };
+const BUILD_MODES = ['quick', 'update', 'reset'];
 function buildSteps_(mode) {
-  const s = [];
+  const s = [], job = (label, fn) => s.push([label, fn]);
+  if (BUILD_MODES.indexOf(mode) < 0) {
+    if (mode === 'sample') job('Loading sample data', () => loadSample_());
+    if (mode === 'real' || mode === 'auto') job('Downloading the real data', () => jobMsg_(fetchReal_()));
+    if (mode === 'network' || (mode === 'auto' && hubId_(getParam_('P_HUB')))) job('Loading network figures from the Hub', () => jobMsg_(loadNetwork_()));
+    computeSteps_().forEach(x => s.push(x));
+    if (mode === 'auto') job('Monthly report PDF', () => makeReportPdf_());
+    return s;
+  }
   if (mode === 'update') s.push(['Saving your settings', ss => backupInputs_(ss)]);
   s.push(['Arranging tabs', ss => arrangeTabs_(ss, mode === 'reset' || mode === 'quick')]);
   s.push(['Settings, products and countries', ss => { buildSettings_(ss); buildProducts_(ss); buildCountries_(ss); }]);
@@ -516,14 +527,46 @@ function buildSteps_(mode) {
   s.push(['Health check', ss => buildHealth_(ss)]);
   if (mode === 'update') s.push(['Restoring your settings', ss => restoreInputs_(ss)]);
   if (mode === 'quick') s.push(['Loading sample data', () => loadSample_()]);
-  s.push(['Making tables, charts and the report', () => compute_()]);
+  computeSteps_().forEach(x => s.push(x));
   return s;
+}
+/** The result figures, worked out once per run (the first table step always starts fresh, after new data). */
+let RUN_R = null;
+function runResults_(fresh) { if (fresh || !RUN_R) RUN_R = results_(); return RUN_R; }
+function computeSteps_() {
+  const has = (ss, k) => !!ss.getSheetByName(APP.sheets[k]);
+  return [
+    ['Tables: communities, imports, prices', ss => { const R = runResults_(true); writeCommunities_(ss, R); writeImports_(ss, R, R.P); writePrices_(ss, R); }],
+    ['Tables: food prices, home countries', ss => { const R = runResults_(); writeFood_(ss, R); writeHome_(ss, R); }],
+    ['Tables: network, money survey', ss => { const R = runResults_(); writeNetwork_(ss, R);
+      // Tabs added in version 1.1: skipped until the workbook is updated (Update workbook builds them).
+      if (has(ss, 'survey')) writeSurvey_(ss, R); if (has(ss, 'poster')) writePoster_(ss); }],
+    // Tabs added in version 1.2 and later
+    ['Tables: market size and hair', ss => { if (has(ss, 'market')) writeMarket_(ss, runResults_()); }],
+    ['Tables: wider circle, city potential', ss => { const R = runResults_();
+      if (has(ss, 'reach') && getRange_('REACH_INPUTS')) writeReach_(ss, R);
+      if (has(ss, 'city') && getRange_('CITY_INPUTS')) {
+        try { const RL = reachLayout_(), rs = ss.getSheetByName(APP.sheets.reach); R.market.reach = rs ? num_(rs.getRange(RL.mFirst + 1, 3).getValue()) / num_(rs.getRange(RL.mFirst, 3).getValue()) : 0; } catch (e) { R.market.reach = 0; }
+        writeCity_(ss, R);
+      } }],
+    ['Tables: business costs', ss => { if (has(ss, 'costs')) writeCosts_(ss, runResults_()); }],
+    ['Dashboard and monthly report', ss => { const R = runResults_(); writeDashboard_(ss, R); writeReport_(ss, R); setParam_('P_LAST', stamp_()); }],
+  ];
+}
+// Messages a job collects (for example what the download found), shown when it is done.
+function jobMsg_(m) {
+  const props = PropertiesService.getDocumentProperties(), old = props.getProperty('afrokaufJobMsg');
+  props.setProperty('afrokaufJobMsg', (old ? old + '\n' : '') + String(m || '').slice(0, 2000));
 }
 
 function startBuild_(mode) {
   const props = PropertiesService.getDocumentProperties();
-  if (props.getProperty(APP.buildProp) && !confirm_('A build is already running in the background. Start again from the beginning?')) return;
+  if (props.getProperty(APP.buildProp)) {
+    if (mode === 'auto') return; // the monthly refresh never interrupts a job that is running
+    if (!confirm_('A job is already running in the background (see Settings › Workbook update status). Start again from the beginning?')) return;
+  }
   deleteTriggers_(APP.buildHandler);
+  props.deleteProperty('afrokaufJobMsg');
   props.setProperty(APP.buildProp, JSON.stringify({ mode, step: 0, tries: 0 }));
   runBuild_();
 }
@@ -557,8 +600,15 @@ function runBuild_() {
   }
   props.deleteProperty(APP.buildProp);
   deleteTriggers_(APP.buildHandler);
+  progress(`Done (${JOB_NAMES[st.mode] || st.mode}, version ${APP.version}, ${stamp_()})`);
+  const msg = props.getProperty('afrokaufJobMsg');
+  props.deleteProperty('afrokaufJobMsg');
+  if (BUILD_MODES.indexOf(st.mode) < 0) {
+    if (st.mode === 'auto') return;
+    return notify_(msg || { compute: 'Tables, charts and the report are up to date.', charts: 'Charts redrawn.',
+      sample: 'SAMPLE (made-up) data loaded. Use "Get the real data (free)" for real figures.' }[st.mode] || 'Done.', !!msg);
+  }
   props.setProperty(APP.versionProp, APP.version);
-  progress(`Done (${st.mode}, version ${APP.version}, ${stamp_()})`);
   const target = ss.getSheetByName(st.mode === 'quick' ? APP.sheets.dashboard : APP.sheets.guide);
   if (target) ss.setActiveSheet(target);
   notify_({ quick: 'Quick start finished. You see SAMPLE data. Next: menu "Get the real data (free)".',
@@ -566,9 +616,12 @@ function runBuild_() {
     reset: 'Workbook reset. Next: menu "Get the real data (free)".' }[st.mode]);
 }
 function stopBuild_(props, progress, msg) {
+  const st = JSON.parse(props.getProperty(APP.buildProp) || '{}');
   props.deleteProperty(APP.buildProp);
+  props.deleteProperty('afrokaufJobMsg');
   deleteTriggers_(APP.buildHandler);
   progress(msg);
+  if (st.mode === 'auto') try { setParam_('P_LAST', `Auto-refresh stopped: ${msg} (${stamp_()})`); } catch (e) { /* Settings missing */ }
   notify_(msg, true);
 }
 function deleteTriggers_(handler) {
@@ -1035,7 +1088,7 @@ const SAMPLE_CITIES = [['DE300', 'Berlin', 30000], ['DE600', 'Hamburg', 18600], 
 const SAMPLE_CATS = ['Flour and grains', 'Oils and spices', 'Fish and meat', 'Fresh produce', 'Frozen food', 'Drinks', 'Hair and beauty', 'Household'];
 const SAMPLE_ZONES = [['Entrance', 2], ['Fresh produce', 4], ['Freezers', 3], ['Dry goods', 8], ['Hair and beauty', 3], ['By the till', 1]];
 
-function loadSampleData() { requireBuilt_(); loadSample_(); compute_(); notify_('SAMPLE (made-up) data loaded. Use "Get the real data (free)" for real figures.'); }
+function loadSampleData() { requireBuilt_(); startBuild_('sample'); }
 function loadSample_() {
   const Y = year_(), rnd = mulberry32_(20261222), S = 'SAMPLE (made up)', C = readCountries_();
   const name = {}; C.forEach(c => { name[c.iso2] = c.name; });
@@ -1200,10 +1253,8 @@ function realRequests_(Y, C, P) {
 
 function getRealData() {
   requireBuilt_();
-  notify_('Downloading from Eurostat, the World Bank and the IMF. This takes about one minute…');
-  const msg = fetchReal_();
-  compute_();
-  notify_(msg, true);
+  notify_('Downloading from Eurostat, the World Bank and the IMF, then making the tables in steps. If it takes longer than 3 minutes it goes on by itself – watch Settings › Workbook update status.');
+  startBuild_('real');
 }
 
 /** Downloads every source at the same time. A source that fails keeps its old data; the others still load. */
@@ -1418,12 +1469,7 @@ function parseHome_(body, C, Y) {
 }
 
 // ------------------------------------------------------------------ the AfroKauf Hub (network)
-function loadNetwork() {
-  requireBuilt_();
-  const msg = loadNetwork_();
-  compute_();
-  notify_(msg, true);
-}
+function loadNetwork() { requireBuilt_(); startBuild_('network'); }
 function hubId_(link) { const s = String(link || '').trim(), m = s.match(/\/d\/([A-Za-z0-9_-]{20,})/); return m ? m[1] : /^[A-Za-z0-9_-]{20,}$/.test(s) ? s : ''; }
 function loadNetwork_() {
   const id = hubId_(getParam_('P_HUB'));
@@ -1788,7 +1834,7 @@ function changeChartCredit() {
   refreshChartCredits_();
   notify_('Chart credit updated on every chart.');
 }
-function redrawCharts() { requireBuilt_(); compute_(); notify_('Charts redrawn.'); }
+function redrawCharts() { requireBuilt_(); startBuild_('charts'); }
 /** Removes the charts of a tab whose top-left corner is between two rows (to redraw them). */
 function removeCharts_(sh, fromRow, toRow) {
   sh.getCharts().forEach(c => { const r = c.getContainerInfo().getAnchorRow(); if (r >= fromRow && r <= toRow) sh.removeChart(c); });
@@ -2384,17 +2430,15 @@ function writeCity_(ss, R) {
   header_(sh.getRange(L.head, 1, 1, 14), ['Place', 'State', 'African citizens (Germany: newest; places: Census 2022)', 'Food and care market a year (verified)',
     'Eating out a year (verified)', 'Spent in African shops a year', 'Small shops it can carry', 'Supermarkets it can carry', 'Restaurants it can carry',
     'African shops today (you count)', 'African restaurants today (you count)', 'Member shops (Hub)', 'Shops: what it means', 'Supermarket: what it means']);
-  rows.forEach((x, i) => {
-    const r = L.first + i, k = kept[x[0]] || ['', ''];
-    sh.getRange(r, 1, 1, 5).setValues([[x[0], x[1], x[2], x[3], x[4]]]);
-    sh.getRange(r, 12).setValue(x[5]);
-    sh.getRange(r, 6, 1, 4).setFormulas([[`=IFERROR(D${r}*$B$${F}*$B$${I},"")`, `=IFERROR(F${r}/$B$${I + 1},"")`, `=IFERROR(F${r}/$B$${I + 2},"")`,
-      `=IFERROR(E${r}*$B$${F}*$B$${I + 3}/$B$${I + 4},"")`]]);
-    sh.getRange(r, 10, 1, 2).setValues([k]).setBackground(APP.color.input);
-    sh.getRange(r, 13, 1, 2).setFormulas([[`=IF(G${r}="","",IF(J${r}="","Count the African shops here",IF(J${r}>G${r}*1.2,"More shops than the market carries: buy together, then merge",IF(J${r}<G${r}*0.8,"Room for more shops","About right"))))`,
-      `=IF(H${r}="","",IF(H${r}>=0.95,"Money for about "&ROUND(H${r},0)&" supermarket(s)","Too small for a supermarket on its own"))`]]);
-  });
-  const n = rows.length;
+  const n = rows.length, at = i => L.first + i;
+  sh.getRange(L.first, 1, n, 5).setValues(rows.map(x => x.slice(0, 5)));
+  sh.getRange(L.first, 12, n, 1).setValues(rows.map(x => [x[5]]));
+  sh.getRange(L.first, 6, n, 4).setFormulas(rows.map((x, i) => { const r = at(i); return [`=IFERROR(D${r}*$B$${F}*$B$${I},"")`, `=IFERROR(F${r}/$B$${I + 1},"")`,
+    `=IFERROR(F${r}/$B$${I + 2},"")`, `=IFERROR(E${r}*$B$${F}*$B$${I + 3}/$B$${I + 4},"")`]; }));
+  sh.getRange(L.first, 10, n, 2).setValues(rows.map(x => kept[x[0]] || ['', ''])).setBackground(APP.color.input);
+  sh.getRange(L.first, 13, n, 2).setFormulas(rows.map((x, i) => { const r = at(i); return [
+    `=IF(G${r}="","",IF(J${r}="","Count the African shops here",IF(J${r}>G${r}*1.2,"More shops than the market carries: buy together, then merge",IF(J${r}<G${r}*0.8,"Room for more shops","About right"))))`,
+    `=IF(H${r}="","",IF(H${r}>=0.95,"Money for about "&ROUND(H${r},0)&" supermarket(s)","Too small for a supermarket on its own"))`]; }));
   [null, null, FMT.count, FMT.eurB, FMT.eurB, FMT.eurB, '#,##0', '#,##0.0', '#,##0', FMT.count, FMT.count, FMT.count].forEach((f, j) => { if (f) sh.getRange(L.first, 1 + j, n, 1).setNumberFormat(f); });
   sh.getRange(L.first, 1, 1, 14).setFontWeight('bold');
   sh.getRange(L.first, 13, n, 2).setWrap(true);
@@ -2447,7 +2491,7 @@ function writeCosts_(ss, R) {
 }
 
 // ------------------------------------------------------------------ Compute: every table, chart and the report
-function computeAll() { requireBuilt_(); compute_(); notify_('Tables, charts and the report are up to date.'); }
+function computeAll() { requireBuilt_(); startBuild_('compute'); }
 function results_() {
   const Y = year_(), C = readCountries_(), P = readProducts_(false), min = minShops_();
   const R = { Y, P, lang: lang_(), min };
@@ -2464,24 +2508,6 @@ function results_() {
   R.costs = costResults_(R.econ, shops, min);
   R.survey = surveyResults_(readSurvey_(), R.home.costDE);
   R.sample = /SAMPLE|MIXED|none/.test(String(getParam_('P_SOURCE')));
-  return R;
-}
-function compute_() {
-  const ss = SpreadsheetApp.getActive(), R = results_();
-  writeCommunities_(ss, R); writeImports_(ss, R, R.P); writePrices_(ss, R); writeFood_(ss, R); writeHome_(ss, R); writeNetwork_(ss, R);
-  // Tabs added in version 1.1: skipped until the workbook is updated (Update workbook builds them).
-  if (ss.getSheetByName(APP.sheets.survey)) writeSurvey_(ss, R);
-  if (ss.getSheetByName(APP.sheets.poster)) writePoster_(ss);
-  // Tabs added in version 1.2
-  if (ss.getSheetByName(APP.sheets.market)) writeMarket_(ss, R);
-  if (ss.getSheetByName(APP.sheets.reach) && getRange_('REACH_INPUTS')) writeReach_(ss, R);
-  if (ss.getSheetByName(APP.sheets.city) && getRange_('CITY_INPUTS')) {
-    try { const RL = reachLayout_(), rs = ss.getSheetByName(APP.sheets.reach); R.market.reach = rs ? num_(rs.getRange(RL.mFirst + 1, 3).getValue()) / num_(rs.getRange(RL.mFirst, 3).getValue()) : 0; } catch (e) { R.market.reach = 0; }
-    writeCity_(ss, R);
-  }
-  if (ss.getSheetByName(APP.sheets.costs)) writeCosts_(ss, R);
-  writeDashboard_(ss, R); writeReport_(ss, R);
-  setParam_('P_LAST', stamp_());
   return R;
 }
 
@@ -2824,7 +2850,7 @@ function makeSurvey_() {
   try { link = form.shortenFormUrl(link); } catch (e) { /* the long link works too */ }
   setParam_('P_SURVEY_LINK', link);
   setParam_('P_SURVEY_EDIT', form.getEditUrl());
-  compute_();
+  writeSurvey_(ss, runResults_(true)); writePoster_(ss); // the rest updates at the next Compute
   const pdf = makeSurveyPosterPdf_();
   ss.setActiveSheet(ss.getSheetByName(APP.sheets.poster));
   return `The survey is ready: ${link}\n\n${pdf}\n\nTest the QR code with your phone, then print the poster for each member shop. Answers arrive in the tab ${APP.sheets.rawSurvey}; results show on ${APP.sheets.survey} from ${SURVEY.min} answers.`;
@@ -2990,12 +3016,7 @@ function toggleAutoRefresh() {
 }
 /** Trigger handler (keep the name): runs without a screen, so it writes its result on Settings. */
 function autoRefresh() {
-  try {
-    fetchReal_();
-    if (hubId_(getParam_('P_HUB'))) loadNetwork_();
-    compute_();
-    makeReportPdf_();
-  } catch (e) { setParam_('P_LAST', `Auto-refresh stopped: ${e.message} (${stamp_()})`); }
+  try { startBuild_('auto'); } catch (e) { setParam_('P_LAST', `Auto-refresh stopped: ${e.message} (${stamp_()})`); }
 }
 
 // ------------------------------------------------------------------ Health_Check and the full audit

@@ -44,7 +44,7 @@ The money survey asks no name, email or phone number; results show only from 30 
 ## Tests
 
 ```
-node tests/workflows.js            # 1471 checks: build, real data from fixtures, pickers, charts, report, money home, survey, network, market size, hair, city potential, wider circle, costs, failures
+node tests/workflows.js            # 1482 checks: build, real data from fixtures, pickers, charts, report, money home, survey, network, market size, hair, city potential, wider circle, costs, failures
 COVERAGE=1 node tests/workflows.js # also lists functions that are never called
 node tests/fetch_fixtures.js       # refresh tests/fixtures with real API answers (needs network)
 node tests/make_screens.js <out> <path to node_modules with chart.js and chartjs-plugin-datalabels>

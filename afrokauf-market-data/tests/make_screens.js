@@ -58,7 +58,7 @@ c.makeSurvey_();
       .forEach((v, j) => rs.set(i + 2, j + 1, v));
   }
 }
-c.compute_();
+c.computeAll();
 { const st = ss.getSheetByName('Money_Survey'), r = c.surveyLayout_().status; st.getRange(r, 1).setValue('EXAMPLE answers on the screenshot (made up) · ' + st.get(r, 1)); }
 c.runFullAudit();
 const sim = fromMock(m); sim.run();
@@ -222,13 +222,13 @@ let QR = '';
     if (file === 'md-report-de') {
       // the report alone (no sheet frame) in the three languages, for the pitch slide
       for (const [lang, sfx] of [['English', 'en'], ['Deutsch', 'de'], ['Français', 'fr']]) {
-        m.named.P_LANG.setValue(lang); c.compute_();
+        m.named.P_LANG.setValue(lang); c.computeAll();
         const s2 = fromMock(m); s2.run(); sim.value = s2.value.bind(s2);
         const R0 = T('report'), last = R0 + c.reportLines_(c.results_(), new Date()).length - 1;
         await shot(b, 'md-report-' + sfx + '-c', tabHtml('Monthly_Report', { cols: 1, from: R0, to: last, bare: true }), 800, 1500, true);
         if (sfx === 'de') await shot(b, 'md-report-de', tabHtml('Monthly_Report', { cols: 2, to: T('report') + 40 }), 900, 1300);
       }
-      m.named.P_LANG.setValue('English'); c.compute_(); continue;
+      m.named.P_LANG.setValue('English'); c.computeAll(); continue;
     }
     await shot(b, file, tabHtml(tab, o), w || 1440, h || 780, arguments_full(file));
   }

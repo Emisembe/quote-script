@@ -45,7 +45,7 @@ doc.add_heading('AfroKauf Market Data – setup guide and advisory handbook', le
 para('A Google Sheet that builds itself, downloads free official data about our customers and our products, and turns it into '
      'charts, plain explanations and a one-page report for the member shops every month. It is also the base of the '
      'AfroKauf advisory offer: “Big chains have consultants. Our members have AfroKauf.”')
-para('Version 1.4, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
+para('Version 1.5, December 2026. The screenshots show the real code with real data from Eurostat, the World Bank and the IMF. '
      'Only the network shops and the survey answers on the screenshots are examples (made up).')
 table(['Part', 'For whom', 'Time'], [
     ['1  What it is and what it shows', 'Everyone', '5 minutes reading'],
@@ -342,7 +342,9 @@ table(['You see', 'Do this'], [
     ['No “AfroKauf Data” menu', 'Reload the sheet. Still nothing: check that the code is saved in Apps Script.'],
     ['Settings says “Failed” for a source', 'Run Get the real data again later. The old figures stay until a download works.'],
     ['Health_Check says CHECK', 'Read the “What to do” column on the same row.'],
-    ['“Exceeded maximum execution time”', 'Nothing to do: the build continues by itself in the background. Wait two minutes.'],
+    ['“Exceeded maximum execution time”', 'From version 1.5 every long job (Update, Get the real data, Compute, charts, Hub, auto-refresh) runs in steps and goes on by itself. '
+     'Wait two or three minutes and watch Settings › Workbook update status until it says Done. If it says Stopped, run the menu item again. '
+     'With an older version: paste the newest code and run Update workbook.'],
     ['A chart is empty or old', menu('Charts: redraw charts')],
     ['The report says SAMPLE', 'Get the real data first. A SAMPLE report must not be sent.'],
     ['Network says “from 5 shops”', 'Fewer than 5 shops share data. That is the privacy rule.'],
