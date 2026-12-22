@@ -341,15 +341,16 @@ SLIDES = [
          eyebrow='Qui est derrière AfroKauf',
          title='Murdock Emisembe – fondateur',
          subtitle='Né au Kenya, vit et travaille en Allemagne',
-         points=[('Logistique et entrepôts', 'Wayfair Allemagne 2021–2022 : de magasinier à auditeur qualité ; membre de l’équipe qui a réduit de 30 % le délai de cross-dock.'),
-                 ('Qualité et conformité', 'Documentation ISO 9001, audits et descriptions de processus ; responsable qualité formé.'),
-                 ('Finance, personnes et coopératives', 'Licence en finance (Co-operative University College of Kenya) ; master en politiques du travail et mondialisation (Kassel et Berlin).'),
-                 ('Outils numériques', 'Construit ses propres systèmes avec Google Sheets et Apps Script ; travaille avec SAP et des systèmes d’entrepôt. Les outils AfroKauf sont son propre travail.')],
+         points=[('De l’intérieur du grand commerce', 'A travaillé chez Wayfair en Allemagne – de l’entrepôt jusqu’au contrôle qualité. A vu de l’intérieur comment les grands achètent, stockent et contrôlent la marchandise.'),
+                 ('Qualité et processus clairs', 'A contrôlé fournisseurs, livraisons et processus – et les a écrits pour que chacun puisse les suivre.'),
+                 ('A déjà fondé une coopérative', 'Fondateur et président de la première coopérative d’épargne et de crédit pour étudiants (SACCO) d’Afrique de l’Est et centrale, pendant ses études de finance au Kenya.'),
+                 ('Construit les outils lui-même', 'Le site, les pages boutiques, le Shop Manager et l’application vus ce soir sont son propre travail.')],
          quote='« Je connais notre communauté, et je sais comment fonctionnent le commerce et les entrepôts en Allemagne. Je veux que nos boutiques possèdent leur avenir – et ne soient pas le dernier maillon de la chaîne de quelqu’un d’autre. »',
          notes='Certains d’entre vous me connaissent. Pour les autres, laissez-moi vous dire qui vous demande votre confiance.\n\n'
-               '[CLIC] Je suis né au Kenya, et je vis et travaille ici en Allemagne. Chez Wayfair, j’ai commencé comme magasinier et je suis devenu auditeur qualité. '
-               'Notre équipe a réduit de 30 pour cent le délai de cross-dock. Je connais l’ISO 9001, les audits et les processus. '
-               'J’ai étudié la finance dans une université coopérative, et les politiques du travail à Kassel et à Berlin. '
+               '[CLIC] Je suis né au Kenya, et je vis et travaille ici en Allemagne. J’ai travaillé chez Wayfair, l’un des grands vendeurs en ligne – de l’entrepôt jusqu’au contrôle qualité. '
+               'J’ai vu de l’intérieur comment les grands achètent, stockent et contrôlent leur marchandise – et je veux que nos boutiques aient la même force. '
+               'Et ce n’est pas ma première coopérative. Quand j’étudiais la finance à l’université coopérative du Kenya, j’ai fondé la première coopérative d’épargne et de crédit pour étudiants (SACCO) d’Afrique de l’Est et centrale, et j’en étais le président. '
+               'Je sais donc comment lancer un groupe à partir de rien, et comment garder les membres ensemble. Ensuite, j’ai fait mon master en politiques du travail ici en Allemagne. '
                'Et chaque outil que je vous ai montré ce soir, je l’ai construit moi-même.\n\n'
                '[CLIC] (Lire la citation lentement.) Je connais notre communauté. Et je sais comment fonctionne le commerce en Allemagne. '
                'Je veux que nos boutiques possèdent leur avenir – et ne soient pas le dernier maillon de la chaîne de quelqu’un d’autre.'),
@@ -367,8 +368,8 @@ SLIDES = [
                '[CLIC] Un : le modèle a fait ses preuves. EDEKA et REWE ont commencé exactement ainsi. De petits commerçants qui achetaient ensemble et possédaient leur groupe ensemble. Nous n’inventons rien.\n\n'
                '[CLIC] Deux : l’argent est déjà là. 2,3 milliards d’euros par an, et cela grandit chaque année. Nous n’avons pas à créer un marché. Nous devons seulement l’organiser.\n\n'
                '[CLIC] Trois : les outils fonctionnent déjà. Vous les avez vus ce soir. Le site, les pages boutiques, le Shop Manager, l’application, les données de marché. Ce ne sont pas des idées sur des diapositives. Ils sont construits et ils tournent.\n\n'
-               '[CLIC] Quatre : les compétences correspondent au travail. Acheter ensemble et gérer le stock – c’est l’entrepôt et la logistique, mon travail chez Wayfair. Contrôler les fournisseurs – c’est l’audit qualité, ISO 9001. '
-               'Construire une coopérative et parler aux banques – c’est la finance, étudiée dans une université coopérative. Des règles justes et le personnel – ce sont les politiques du travail, mon master. '
+               '[CLIC] Quatre : les compétences correspondent au travail. Acheter ensemble et gérer le stock – c’est l’entrepôt et la logistique, mon travail chez Wayfair. Contrôler les fournisseurs – c’est le contrôle qualité, mon travail de chaque jour. '
+               'Construire une coopérative et parler aux banques – c’est la finance, et je l’ai déjà fait : étudiant, j’ai fondé la première coopérative d’épargne et de crédit pour étudiants d’Afrique de l’Est et centrale. Des règles justes et le personnel – ce sont les politiques du travail, mon master. '
                'Derrière chaque partie de ce plan, il y a une compétence.\n\n'
                '[CLIC] Cinq : petit départ, petit risque. L’adhésion est gratuite. Nous avançons étape par étape, et l’étape suivante ne commence que quand la précédente fonctionne.\n\n'
                '[CLIC] Six : la confiance est inscrite dans les règles. Un membre, une voix. Comptes ouverts. Vous restez le propriétaire. '

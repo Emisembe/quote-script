@@ -342,15 +342,16 @@ SLIDES = [
          eyebrow='Who is behind AfroKauf',
          title='Murdock Emisembe – founder',
          subtitle='Kenya-born, living and working in Germany',
-         points=[('Logistics and warehouses', 'Wayfair Germany 2021–2022: from warehouse clerk to quality auditor; part of the team that cut cross-dock lead time by 30 %.'),
-                 ('Quality and compliance', 'ISO 9001 documentation, audits and process descriptions; trained quality management representative.'),
-                 ('Finance, people and cooperatives', 'Bachelor in Finance (Co-operative University College of Kenya); Master in Labour Policies and Globalisation (Kassel and Berlin).'),
-                 ('Digital tools', 'Builds his own systems with Google Sheets and Apps Script; works with SAP and warehouse systems. The AfroKauf tools are his own work.')],
+         points=[('Inside big retail', 'Worked at Wayfair in Germany – from the warehouse floor up to quality checks. Saw from the inside how the big players buy, store and check goods.'),
+                 ('Quality and clear processes', 'Checked suppliers, deliveries and processes – and wrote them down so that anyone can follow them.'),
+                 ('Has built a cooperative before', 'Founder and chairman of the first students’ savings and credit cooperative (SACCO) in East and Central Africa, while studying finance in Kenya.'),
+                 ('Builds the tools himself', 'The website, shop pages, Shop Manager and app you saw tonight are his own work.')],
          quote='"I know our community, and I know how German retail and warehouses work. I want our shops to own their future – not be the last link in someone else\'s chain."',
          notes='Some of you know me. For those who don\'t, let me tell you who is asking for your trust.\n\n'
-               '[CLICK] I was born in Kenya, and I live and work here in Germany. At Wayfair I started as a warehouse clerk and became a quality auditor. '
-               'Our team cut the cross-dock lead time by 30 percent. I know ISO 9001, audits and processes. '
-               'I studied finance at a cooperative university, and labour policies in Kassel and Berlin. '
+               '[CLICK] I was born in Kenya, and I live and work here in Germany. I worked at Wayfair, one of the big online retailers, from the warehouse floor up to quality checks. '
+               'I have seen from the inside how the big players buy, store and check their goods – and I want our shops to have the same strength. '
+               'And this is not my first cooperative. When I studied finance at the Co-operative University in Kenya, I founded the first students’ savings and credit cooperative (SACCO) in East and Central Africa, and I was its chairman. '
+               'So I know how to start a group from nothing, and how to keep members together. Later I did my master in labour policies here in Germany. '
                'And every tool I showed you tonight, I built myself.\n\n'
                '[CLICK] (Read the quote slowly.) I know our community. And I know how German retail works. '
                'I want our shops to own their future – not to be the last link in someone else\'s chain.'),
@@ -368,8 +369,8 @@ SLIDES = [
                '[CLICK] One: the model is proven. EDEKA and REWE began exactly like this. Small shop owners who bought together and owned their group together. We are not inventing anything.\n\n'
                '[CLICK] Two: the money is already here. 2.3 billion euros a year, growing every year. We do not need to create a market. We only need to organize it.\n\n'
                '[CLICK] Three: the tools already work. You saw them tonight. The website, the shop pages, the Shop Manager, the app, the market data. These are not ideas on slides. They are built and running.\n\n'
-               '[CLICK] Four: the skills fit the job. Buying together and stock – that is warehouse and logistics, my work at Wayfair. Checking suppliers – that is quality auditing, ISO 9001. '
-               'Building a cooperative and talking to banks – that is finance, I studied it at a cooperative university. Fair rules and staff – that is labour policy, my master. '
+               '[CLICK] Four: the skills fit the job. Buying together and stock – that is warehouse and logistics, my work at Wayfair. Checking suppliers – that is quality checks, which I did every day. '
+               'Building a cooperative and talking to banks – that is finance, and I have done it before: as a student I founded the first students’ savings and credit cooperative (SACCO) in East and Central Africa. Fair rules and staff – that is labour policy, my master. '
                'Every part of this plan has a skill behind it.\n\n'
                '[CLICK] Five: small start, small risk. Joining is free. We go step by step, and the next step starts only when the last one works.\n\n'
                '[CLICK] Six: trust is built into the rules. One member, one vote. Open books. You stay the owner. '

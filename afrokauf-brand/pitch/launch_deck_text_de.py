@@ -341,15 +341,16 @@ SLIDES = [
          eyebrow='Wer hinter AfroKauf steht',
          title='Murdock Emisembe – Gründer',
          subtitle='In Kenia geboren, lebt und arbeitet in Deutschland',
-         points=[('Logistik und Lager', 'Wayfair Deutschland 2021–2022: vom Lagermitarbeiter zum Qualitätsauditor; Teil des Teams, das die Cross-Dock-Durchlaufzeit um 30 % senkte.'),
-                 ('Qualität und Compliance', 'ISO-9001-Dokumentation, Audits und Prozessbeschreibungen; ausgebildeter Qualitätsmanagementbeauftragter.'),
-                 ('Finanzen, Menschen und Genossenschaften', 'Bachelor in Finance (Co-operative University College of Kenya); Master in Labour Policies and Globalisation (Kassel und Berlin).'),
-                 ('Digitale Werkzeuge', 'Baut eigene Systeme mit Google Sheets und Apps Script; arbeitet mit SAP und Lagersystemen. Die AfroKauf-Werkzeuge sind seine eigene Arbeit.')],
+         points=[('Von innen im großen Handel', 'Bei Wayfair in Deutschland gearbeitet – vom Lager bis zur Qualitätskontrolle. Von innen gesehen, wie die Großen einkaufen, lagern und Ware prüfen.'),
+                 ('Qualität und klare Abläufe', 'Lieferanten, Lieferungen und Abläufe geprüft – und so aufgeschrieben, dass jeder sie befolgen kann.'),
+                 ('Genossenschaft schon gegründet', 'Gründer und Vorsitzender der ersten Spar- und Kreditgenossenschaft für Studierende (SACCO) in Ost- und Zentralafrika – im Finanzstudium in Kenia.'),
+                 ('Baut die Werkzeuge selbst', 'Website, Shop-Seiten, Shop Manager und App, die Sie heute gesehen haben, sind seine eigene Arbeit.')],
          quote='„Ich kenne unsere Community, und ich weiß, wie deutscher Handel und Lager funktionieren. Ich will, dass unsere Läden ihre Zukunft besitzen – und nicht das letzte Glied in der Kette eines anderen sind.“',
          notes='Einige von Ihnen kennen mich. Für alle anderen: Lassen Sie mich sagen, wer hier um Ihr Vertrauen bittet.\n\n'
-               '[KLICK] Ich bin in Kenia geboren und lebe und arbeite hier in Deutschland. Bei Wayfair habe ich als Lagermitarbeiter angefangen und bin Qualitätsauditor geworden. '
-               'Unser Team hat die Cross-Dock-Durchlaufzeit um 30 Prozent gesenkt. Ich kenne ISO 9001, Audits und Prozesse. '
-               'Ich habe Finanzen an einer genossenschaftlichen Hochschule studiert und Arbeitspolitik in Kassel und Berlin. '
+               '[KLICK] Ich bin in Kenia geboren und lebe und arbeite hier in Deutschland. Ich habe bei Wayfair gearbeitet, einem der großen Online-Händler – vom Lager bis zur Qualitätskontrolle. '
+               'Ich habe von innen gesehen, wie die Großen einkaufen, lagern und ihre Ware prüfen – und ich will, dass unsere Läden dieselbe Stärke haben. '
+               'Und das ist nicht meine erste Genossenschaft. Als ich an der genossenschaftlichen Hochschule in Kenia Finanzen studiert habe, habe ich die erste Spar- und Kreditgenossenschaft für Studierende (SACCO) in Ost- und Zentralafrika gegründet und war ihr Vorsitzender. '
+               'Ich weiß also, wie man eine Gruppe aus dem Nichts startet und die Mitglieder zusammenhält. Später habe ich hier in Deutschland meinen Master in Arbeitspolitik gemacht. '
                'Und jedes Werkzeug, das ich Ihnen heute gezeigt habe, habe ich selbst gebaut.\n\n'
                '[KLICK] (Das Zitat langsam lesen.) Ich kenne unsere Community. Und ich weiß, wie der deutsche Handel funktioniert. '
                'Ich will, dass unsere Läden ihre Zukunft besitzen – und nicht das letzte Glied in der Kette eines anderen sind.'),
@@ -367,8 +368,8 @@ SLIDES = [
                '[KLICK] Erstens: Das Modell ist bewährt. EDEKA und REWE haben genauso angefangen. Kleine Kaufleute, die gemeinsam einkauften und ihre Gruppe gemeinsam besaßen. Wir erfinden nichts.\n\n'
                '[KLICK] Zweitens: Das Geld ist schon da. 2,3 Milliarden Euro im Jahr, und es wächst jedes Jahr. Wir müssen keinen Markt schaffen. Wir müssen ihn nur organisieren.\n\n'
                '[KLICK] Drittens: Die Werkzeuge laufen schon. Sie haben sie heute gesehen. Website, Shop-Seiten, Shop Manager, App, Marktdaten. Das sind keine Ideen auf Folien. Sie sind gebaut und laufen.\n\n'
-               '[KLICK] Viertens: Die Fähigkeiten passen zur Aufgabe. Gemeinsam einkaufen und Bestand – das ist Lager und Logistik, meine Arbeit bei Wayfair. Lieferanten prüfen – das ist Qualitätsaudit, ISO 9001. '
-               'Eine Genossenschaft aufbauen und mit Banken sprechen – das ist Finanzen, studiert an einer genossenschaftlichen Hochschule. Faire Regeln und Personal – das ist Arbeitspolitik, mein Master. '
+               '[KLICK] Viertens: Die Fähigkeiten passen zur Aufgabe. Gemeinsam einkaufen und Bestand – das ist Lager und Logistik, meine Arbeit bei Wayfair. Lieferanten prüfen – das ist Qualitätskontrolle, meine tägliche Arbeit. '
+               'Eine Genossenschaft aufbauen und mit Banken sprechen – das ist Finanzen, und ich habe es schon einmal gemacht: Als Student habe ich die erste Spar- und Kreditgenossenschaft für Studierende in Ost- und Zentralafrika gegründet. Faire Regeln und Personal – das ist Arbeitspolitik, mein Master. '
                'Hinter jedem Teil dieses Plans steht eine Fähigkeit.\n\n'
                '[KLICK] Fünftens: kleiner Start, kleines Risiko. Der Beitritt ist kostenlos. Wir gehen Schritt für Schritt, und der nächste Schritt beginnt erst, wenn der vorige funktioniert.\n\n'
                '[KLICK] Sechstens: Vertrauen steckt in den Regeln. Ein Mitglied, eine Stimme. Offene Bücher. Sie bleiben der Inhaber. '
