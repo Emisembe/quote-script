@@ -3706,6 +3706,21 @@ html.efic-rtl .ef-kicker:before { margin: 0 0 4px 12px; }
 /* Footer social icons: wrap onto a second centred row on narrow phones (the row was
    a fixed 392 px, so the last icon was cut off at 320-390 px) */
 #jugas_footer .foot-social ul#social { flex-wrap: wrap; width: auto !important; max-width: 100%; margin: 0 auto; box-sizing: border-box; row-gap: 12px; }
+
+/* ---------- Booking: button in the contact section; a menu link to /p/booking.html is gold (a button when it is a main item) ---------- */
+.efic-book-cta { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px 18px; margin: -6px auto 36px; padding: 0 16px; text-align: center; }
+.efic-book-cta span { font-size: 17px; color: #4A5568; }
+/* The gold sits behind the link, so the link keeps its size and the menu-fit check is not upset. */
+#outer-wrapper #menu ul#nav1 > li > a[href*='/p/booking'] { position: relative; z-index: 0; color: #14213D; margin-left: 8px; padding: 0 16px; }
+#outer-wrapper #menu ul#nav1 > li > a[href*='/p/booking']:before {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 40px; margin-top: -20px; z-index: -1;
+  background: #E7B165; border-radius: 2px; transition: background .25s ease;
+}
+#outer-wrapper #menu ul#nav1 > li > a[href*='/p/booking']:hover { color: #14213D; }
+#outer-wrapper #menu ul#nav1 > li > a[href*='/p/booking']:hover:before { background: linear-gradient(135deg, #F5D08A 0%, #E7B165 55%, #C9924A 100%); }
+/* Recommended: as a dropdown item under Contact (Layout > Main Menu: "_Book an appointment"), gold on navy */
+#outer-wrapper #menu ul > li > ul > li a[href*='/p/booking'] { color: #E7B165; font-weight: 700; box-shadow: inset 3px 0 0 #E7B165; white-space: nowrap; }
+.slicknav_nav a[href*='/p/booking'] { color: #E7B165; font-weight: 700; }
 ]]></b:skin>
 <style>
 /*-------Typography and ShortCodes-------*/
@@ -6142,6 +6157,7 @@ https://www.youtube.com/watch?v=2bjBiOVQrUs]]></b:widget-setting>
 <h4>Get in Touch</h4>
 <span>Feel free to drop us a line to contact us</span>
 </div>
+<div class='efic-book-cta'><span>Prefer to talk it through?</span><a class='efic-btn efic-btn-gold' href='/p/booking.html'>Book an appointment</a></div>
   <div style='clear:both'/>
 <div class='office-contacts-wrap'>
 <b:section class='office-contacts' id='office-contacts' name='Office Contacts' showaddelement='yes'>

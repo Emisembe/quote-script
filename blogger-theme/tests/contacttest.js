@@ -29,7 +29,7 @@ const BLOGGER = () => {
 };
 
 (async () => {
-  const b = await chromium.launch({executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', proxy: process.env.HTTPS_PROXY ? {server: process.env.HTTPS_PROXY} : undefined});
+  const b = await chromium.launch({executablePath: process.env.CHROMIUM || undefined, proxy: process.env.HTTPS_PROXY ? {server: process.env.HTTPS_PROXY} : undefined});
   async function open(w, time) {
     const c = await b.newContext({viewport: {width: w, height: 900}, ignoreHTTPSErrors: true});
     await c.route(/font-awesome\.min\.css/, r => fs.existsSync(FA) ? r.fulfill({path: path.join(FA, 'css/font-awesome.min.css'), contentType: 'text/css'}) : r.fulfill({body: ''}));

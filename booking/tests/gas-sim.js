@@ -1,0 +1,165 @@
+// A small stand-in for Google Apps Script, so booking/apps-script/Code.gs can be tested in Node.
+// It runs the real Code.gs in a sandbox with in-memory Sheets, Calendar, Mail, Cache and Lock,
+// and a clock you can set. Usage:
+//   const sim = require('./gas-sim').create({now: '2026-12-21T10:00:00+03:00'});
+//   sim.run('setup'); sim.get({action: 'config'}); sim.post({action: 'book', ...});
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const CODE = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8');
+
+function create(opts) {
+  opts = opts || {};
+  let nowMs = new Date(opts.now || Date.now()).getTime();
+  const SS_TZ = opts.spreadsheetTz || 'Europe/Berlin';
+  const mails = [], events = [], logs = [];
+
+  // ----- clock -----
+  const RealDate = Date;
+  class FakeDate extends RealDate {
+    constructor(...a) { if (a.length === 0) super(nowMs); else super(...a); }
+    static now() { return nowMs; }
+  }
+
+  // ----- Utilities.formatDate (Java SimpleDateFormat subset) -----
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function zparts(d, tz) {
+    const f = new Intl.DateTimeFormat('en-US', {timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', weekday: 'short', timeZoneName: 'short'});
+    const o = {}; f.formatToParts(d).forEach(p => { o[p.type] = p.value; });
+    const utc = RealDate.UTC(+o.year, +o.month - 1, +o.day, +o.hour, +o.minute, +o.second);
+    const off = Math.round((utc - Math.floor(d.getTime() / 1000) * 1000) / 60000);
+    return {y: +o.year, M: +o.month, d: +o.day, H: +o.hour, m: +o.minute, s: +o.second, wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(o.weekday), off, name: o.timeZoneName};
+  }
+  const pad = (n, l = 2) => String(n).padStart(l, '0');
+  function formatDate(date, tz, pattern) {
+    if (!(date instanceof RealDate)) throw new Error('formatDate needs a Date');
+    new Intl.DateTimeFormat('en-US', {timeZone: tz}); // throws RangeError on a bad zone, like Apps Script
+    const p = zparts(date, tz);
+    return pattern.replace(/'([^']*)'|y+|M+|d+|H+|m+|s+|E+|Z|z/g, (t, lit) => {
+      if (lit !== undefined) return lit;
+      switch (t[0]) {
+        case 'y': return pad(p.y, 4);
+        case 'M': return t.length >= 4 ? MON[p.M - 1] : t.length === 3 ? MON[p.M - 1].slice(0, 3) : pad(p.M, t.length);
+        case 'd': return pad(p.d, t.length);
+        case 'H': return pad(p.H, t.length);
+        case 'm': return pad(p.m, t.length);
+        case 's': return pad(p.s, t.length);
+        case 'E': return t.length >= 4 ? WD[p.wd] : WD[p.wd].slice(0, 3);
+        case 'Z': { const a = Math.abs(p.off); return (p.off < 0 ? '-' : '+') + pad(Math.floor(a / 60)) + pad(a % 60); }
+        case 'z': return tz === 'Africa/Nairobi' ? 'EAT' : p.name; // Java names Nairobi "EAT"; Intl says GMT+3
+      }
+      return t;
+    });
+  }
+
+  // ----- Sheets -----
+  function makeSheet(name) {
+    const sh = {
+      name, data: [], formats: {}, maxRows: 1000,
+      getName: () => name,
+      getLastRow: () => { for (let r = sh.data.length; r > 0; r--) if ((sh.data[r - 1] || []).some(v => v !== '' && v !== undefined && v !== null)) return r; return 0; },
+      getLastColumn: () => Math.max(0, ...sh.data.map(r => r.length)),
+      getMaxRows: () => Math.max(sh.maxRows, sh.data.length),
+      getRange: (r, c, nr = 1, nc = 1) => range(sh, r, c, nr, nc),
+      getDataRange: () => range(sh, 1, 1, Math.max(sh.getLastRow(), 1), Math.max(sh.getLastColumn(), 1)),
+      appendRow: (vals) => { const r = sh.getLastRow() + 1; sh.data[r - 1] = vals.map(v => store(sh, r, null, v)); return sh; },
+      setColumnWidth: () => sh, setFrozenRows: () => sh
+    };
+    return sh;
+  }
+  // Text cells keep text; a leading apostrophe is hidden like in Sheets.
+  function store(sh, r, c, v) { if (typeof v === 'string' && v.charAt(0) === "'") return v.slice(1); return v; }
+  function range(sh, r, c, nr, nc) {
+    const rg = {
+      getValues: () => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) { const v = (sh.data[r - 1 + i] || [])[c - 1 + j]; row.push(v === undefined || v === null ? '' : v); } out.push(row); } return out; },
+      setValues: (vals) => { vals.forEach((row, i) => row.forEach((v, j) => { const rr = r - 1 + i; sh.data[rr] = sh.data[rr] || []; sh.data[rr][c - 1 + j] = store(sh, rr + 1, c + j, v); })); return rg; },
+      setValue: (v) => { sh.data[r - 1] = sh.data[r - 1] || []; sh.data[r - 1][c - 1] = store(sh, r, c, v); return rg; },
+      setNumberFormat: () => rg, setBackground: () => rg, setFontColor: () => rg, setFontWeight: () => rg, setFontFamily: () => rg,
+      setDataValidation: () => rg
+    };
+    return rg;
+  }
+  const sheets = [makeSheet('Sheet1')];
+  const ss = {
+    getSheetByName: n => sheets.find(s => s.name === n) || null,
+    insertSheet: (n, idx) => { const s = makeSheet(n); if (idx === undefined) sheets.push(s); else sheets.splice(idx, 0, s); return s; },
+    getSheets: () => sheets.slice(),
+    deleteSheet: s => { const i = sheets.indexOf(s); if (i >= 0) sheets.splice(i, 1); },
+    getSpreadsheetTimeZone: () => SS_TZ
+  };
+
+  // ----- Calendar -----
+  let calFail = false;
+  function makeEvent(e) {
+    return { getId: () => e.id, isAllDayEvent: () => !!e.allDay, getMyStatus: () => e.status || 'OWNER',
+      getStartTime: () => new FakeDate(e.start), getEndTime: () => new FakeDate(e.end), getTitle: () => e.title };
+  }
+  const calendar = {
+    getEvents: (a, b) => events.filter(e => e.start < b.getTime() && e.end > a.getTime()).map(makeEvent),
+    getEventById: id => { const e = events.find(x => x.id === id); return e ? Object.assign(makeEvent(e), {deleteEvent: () => events.splice(events.indexOf(e), 1)}) : null; },
+    createEvent: (title, a, b, o) => { if (calFail) throw new Error('Calendar is down'); const e = {id: 'ev' + (events.length + 1) + '@google.com', title, start: a.getTime(), end: b.getTime(), description: o && o.description, location: o && o.location}; events.push(e); return makeEvent(e); }
+  };
+  const advancedCalendar = { Events: { insert: (res, calId, o) => {
+    if (calFail) throw new Error('Calendar is down');
+    const e = {id: 'adv' + (events.length + 1), title: res.summary, start: new RealDate(res.start.dateTime).getTime(), end: new RealDate(res.end.dateTime).getTime(), description: res.description, location: res.location, conference: res.conferenceData, calId, opts: o};
+    events.push(e);
+    e.id = 'adv' + events.length + '@google.com';
+    return {id: 'adv' + events.length, iCalUID: e.id, hangoutLink: res.conferenceData ? 'https://meet.google.com/abc-defg-hij' : undefined};
+  } } };
+
+  // ----- Cache -----
+  const cache = new Map();
+  const ctx = {
+    console: { log: (...a) => logs.push(['log', a.join(' ')]), warn: (...a) => logs.push(['warn', a.join(' ')]), error: (...a) => logs.push(['error', a.join(' ')]) },
+    Date: FakeDate,
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => ss, flush: () => {},
+      getUi: () => { throw new Error('No UI in a web app'); },
+      newDataValidation: () => { const v = { requireValueInList: () => v, setAllowInvalid: () => v, build: () => ({}) }; return v; }
+    },
+    Utilities: { formatDate, newBlob: (data, type, name) => ({ data, type, name, getDataAsString: () => data, getName: () => name }) },
+    CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => { cache.set(k, v); }, remove: k => cache.delete(k) }) },
+    LockService: { getScriptLock: () => ({ waitLock: () => { if (ctx.__lockBusy) throw new Error('Lock timeout'); }, releaseLock: () => {} }) },
+    MailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}}); } },
+    CalendarApp: { getDefaultCalendar: () => calendar, getCalendarById: id => id === 'missing' ? null : calendar },
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
+    ContentService: { MimeType: { JSON: 'application/json' }, createTextOutput: s => { const o = { content: s, mime: 'text/plain', setMimeType: m => { o.mime = m; return o; } }; return o; } },
+    HtmlService: { createHtmlOutput: h => { const o = { html: h, setTitle: () => o }; return o; } }
+  };
+  if (opts.advancedCalendar) ctx.Calendar = advancedCalendar;
+  vm.createContext(ctx);
+  vm.runInContext(CODE, ctx, {filename: 'Code.gs'});
+
+  const sim = {
+    ctx, mails, events, logs, sheets, ss,
+    setNow: t => { nowMs = new RealDate(t).getTime(); },
+    advance: ms => { nowMs += ms; },
+    now: () => nowMs,
+    run: (fn, ...a) => ctx[fn](...a),
+    get: params => { const out = ctx.doGet({parameter: params || {}}); return out.content !== undefined ? JSON.parse(out.content) : out; },
+    post: data => JSON.parse(ctx.doPost({postData: {contents: JSON.stringify(data)}}).content),
+    // Answer a web request the way the deployed web app would (for Playwright routes).
+    handle: (url, method, body) => {
+      const u = new URL(url);
+      if (method === 'POST') return ctx.doPost({postData: {contents: body || ''}}).content;
+      const p = {}; u.searchParams.forEach((v, k) => { p[k] = v; });
+      const out = ctx.doGet({parameter: p});
+      return out.content !== undefined ? out.content : out.html;
+    },
+    sheet: n => ss.getSheetByName(n),
+    rows: n => { const s = ss.getSheetByName(n); return s ? s.data.slice(0, s.getLastRow()) : []; },
+    setSetting: (name, value) => {
+      const s = ss.getSheetByName('Settings');
+      const row = s.data.find(r => r && String(r[0]).toLowerCase() === name.toLowerCase());
+      if (!row) throw new Error('no setting ' + name);
+      row[1] = value;
+      cache.clear();
+    },
+    addEvent: e => events.push(Object.assign({id: 'own' + (events.length + 1)}, e)),
+    calendarDown: v => { calFail = v; },
+    clearCache: () => cache.clear(),
+    FakeDate, formatDate
+  };
+  return sim;
+}
+
+module.exports = { create };

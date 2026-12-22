@@ -4,7 +4,7 @@ const { chromium } = (() => { try { return require('playwright'); } catch (e) { 
 const path=require('path');const fs=require('fs');
 const FA = process.env.FA || __dirname + '/fa';
 const results=[];const ok=(c,m)=>results.push((c?'PASS ':'FAIL ')+m);
-(async()=>{const b=await chromium.launch({executablePath:process.env.CHROMIUM||'/opt/pw-browsers/chromium-1194/chrome-linux/chrome',proxy:{server:process.env.HTTPS_PROXY}});
+(async()=>{const b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,proxy:{server:process.env.HTTPS_PROXY}});
 async function open(page,w){const c=await b.newContext({viewport:{width:w,height:800},ignoreHTTPSErrors:true});const p=await c.newPage();
  await p.route(/font-awesome\.min\.css/, r => fs.existsSync(FA) ? r.fulfill({path: path.join(FA, 'css/font-awesome.min.css'), contentType: 'text/css'}) : r.fulfill({body: ''}));
  await p.route(/\/fonts\/fontawesome-webfont/, r => fs.existsSync(FA) ? r.fulfill({path: path.join(FA, 'fonts', new URL(r.request().url()).pathname.split('/').pop())}) : r.fulfill({body: ''}));

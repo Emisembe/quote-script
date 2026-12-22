@@ -12,7 +12,7 @@ const EXTRA = "<div class='widget Image' id='Image2'><h2>Blogger photo</h2><div 
   + "<div class='widget HTML' id='HTML12'><h2 class='title'>Short video</h2><div class='widget-content'><a href='https://youtu.be/HHP_3h1BjhA?si=x'>Watch</a></div></div>";
 
 (async () => {
-  const b = await chromium.launch({executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', proxy: {server: process.env.HTTPS_PROXY}});
+  const b = await chromium.launch({executablePath: process.env.CHROMIUM || undefined, proxy: {server: process.env.HTTPS_PROXY}});
   async function open(w, opts = {}) {
     const c = await b.newContext({viewport: {width: w, height: opts.h || 800}, ignoreHTTPSErrors: true, hasTouch: !!opts.touch, reducedMotion: opts.reduce ? 'reduce' : 'no-preference'});
     await c.route(/font-awesome\.min\.css/, r => fs.existsSync(FA) ? r.fulfill({path: path.join(FA, 'css/font-awesome.min.css'), contentType: 'text/css'}) : r.fulfill({body: ''}));

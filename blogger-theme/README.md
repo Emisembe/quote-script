@@ -11,11 +11,11 @@ The theme for eficc.blogspot.com, rebranded to the EFIC Brand Colour Guide v1.0.
 | `scripts/check.py` | Pre-upload audit. Everything must be proven by the original theme. |
 | `reference/proven.json` | What the original theme proves Blogger accepts, plus two documented exceptions. |
 | `scripts/preview.py` | Writes `preview/home.html` and `preview/post.html` for browser testing. |
-| `tests/` | Browser tests (Playwright): `full.js` menus and sharing, `langtest.js` languages and office cards, `slidetest.js` slideshow, `featuretest.js` Technology tile, message & video, newsletter, certifications, `statstest.js` numbers band, `contacttest.js` contact form prospect number, `cardtest.js` post cards (pictures, videos playing in the card). |
+| `tests/` | Browser tests (Playwright): `full.js` menus and sharing, `langtest.js` languages and office cards, `slidetest.js` slideshow, `featuretest.js` Technology tile, message & video, newsletter, certifications, `statstest.js` numbers band, `contacttest.js` contact form prospect number, `cardtest.js` post cards (pictures, videos playing in the card), `booktest.js` booking button and menu link. |
 
 ```bash
 python3 scripts/build.py && python3 scripts/check.py theme-eficc.xml && python3 scripts/preview.py
-node tests/full.js && node tests/langtest.js && node tests/slidetest.js && node tests/featuretest.js && node tests/statstest.js && node tests/contacttest.js && node tests/cardtest.js
+node tests/full.js && node tests/langtest.js && node tests/slidetest.js && node tests/featuretest.js && node tests/statstest.js && node tests/contacttest.js && node tests/cardtest.js && node tests/booktest.js
 ```
 
 ## Install
@@ -123,6 +123,11 @@ node tests/full.js && node tests/langtest.js && node tests/slidetest.js && node 
 - **Clicking the title or the card** still opens the post.
 - **Where the picture comes from:** the script reads each post from the blog feed. If your feed is set to short (**Settings → Site feed**), it reads the post page instead, so it works either way.
 - **Cards added by Learn More** are handled the same way.
+
+**Booking page: "Book an appointment"**
+- The page itself and its Google Sheet are a separate project: see `../booking/README.md`.
+- **Contact section:** a gold **Book an appointment** button under "Get in Touch" links to `/p/booking.html`. Make that page first (title it *Booking*, publish, then rename it), so the button never leads nowhere.
+- **Menu:** add the link in **Layout → Main Menu → Edit** as `_Book an appointment` with the link `/p/booking.html`, right under **Contact**. It shows in gold in the Contact dropdown and in the phone menu. Your main row is full: an 8th main item would switch big screens to the hamburger menu. A main item linking to `/p/booking…` (for example *Book now*, if you remove another item) is shown as a gold button.
 
 **Contact form: a prospect number for every message**
 - Every message sent through the contact form gets a number, for example **P-JD-20261029-143522**:

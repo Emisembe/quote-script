@@ -1,0 +1,843 @@
+<!--
+  EFIC BOOKING PAGE ("Book an appointment")
+  Blogger: Pages > New page > title "Booking" > switch to "HTML view" > paste this whole file > Publish.
+  Then change the title to "Book an appointment" (the link stays /p/booking.html).
+  Go live: paste your Apps Script web app link into BOOKING_URL below (see booking/README.md).
+  Until then the page runs in preview mode: it works, but nothing is saved or emailed.
+  Keep this file ASCII-only (python3 skills/efic-brand-web/scripts/blogger_safe.py check FILE).
+-->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+
+<style>
+/* -- This page only: keep the site menu and footer, hide the page title, share bar, comments and sidebar -- */
+.post-header, .post-head, h1.post-title, .post-footer, .share-box, #related-posts, .comments, #comments,
+#sidebar-wrapper, #main > .widget:not(.Blog), .feed-links, #blog-pager { display: none !important; }
+/* the theme's page banner (blog name and slogan) gives way to this page's own hero; the menu stays */
+.fenix-head { display: none !important; }
+#header-wrapper { padding-bottom: 0 !important; margin-bottom: 0 !important; border-bottom: 0 !important; min-height: 0 !important; }
+#content-wrapper { max-width: 100% !important; width: 100% !important; margin-top: 0 !important; padding: 0 !important; }
+#main-wrapper, .item #main-wrapper, .static_page #main-wrapper { float: none !important; width: 100% !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+.post-body { padding: 0 !important; margin: 0 !important; }
+
+/* -- App shell -- */
+#ebk-app { font-family: Calibri, Arial, 'Helvetica Neue', sans-serif; font-size: 16px; line-height: 1.5; color: #14213D; background: #F7F6F2; text-align: left; }
+#ebk-app *, #ebk-app *:before, #ebk-app *:after { box-sizing: border-box; }
+#ebk-app [hidden] { display: none !important; }
+#ebk-app h1, #ebk-app h2, #ebk-app h3, #ebk-app p, #ebk-app ul, #ebk-app ol, #ebk-app dl, #ebk-app dd { margin: 0; padding: 0; text-transform: none; }
+#ebk-app ul, #ebk-app ol, #ebk-app li { list-style: none; margin: 0; padding: 0; }
+#ebk-app li::marker { content: ''; }
+#ebk-app button, #ebk-app input, #ebk-app textarea { font: inherit; color: inherit; }
+#ebk-app :focus-visible { outline: 2px solid #E7B165; outline-offset: 2px; }
+#ebk-app .ebk-inner { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+#ebk-app .ebk-mont { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; }
+
+/* preview banner */
+#ebk-app .ebk-preview { background: #0F1A30; color: #FFFFFF; font-size: 14px; padding: 10px 24px; text-align: center; border-bottom: 1px solid rgba(231, 177, 101, 0.5); }
+#ebk-app .ebk-preview strong { color: #E7B165; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; margin-right: 8px; }
+
+/* hero */
+#ebk-app .ebk-hero { background: #14213D; border-bottom: 3px solid #E7B165; color: #FFFFFF; padding: 44px 0 40px; position: relative; overflow: hidden; }
+#ebk-app .ebk-hero:after { content: 'EFIC'; position: absolute; right: -10px; bottom: -48px; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 800; font-size: 190px; letter-spacing: 8px; color: rgba(231, 177, 101, 0.07); pointer-events: none; line-height: 1; }
+#ebk-app .ebk-eyebrow { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: #E7B165; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+#ebk-app .ebk-eyebrow:before { content: ''; width: 4px; height: 18px; background: linear-gradient(180deg, #F5D08A 0%, #E7B165 50%, #C9924A 100%); }
+#ebk-app .ebk-hero h1 { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 40px; font-weight: 800; line-height: 1.15; color: #FFFFFF; margin: 0 0 12px; letter-spacing: 0; }
+#ebk-app .ebk-lead { font-size: 18px; color: rgba(255, 255, 255, 0.85); max-width: 640px; }
+#ebk-app .ebk-facts { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 22px; }
+#ebk-app .ebk-facts li { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+#ebk-app .ebk-facts li:before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #E7B165; flex: none; }
+
+/* steps */
+#ebk-app .ebk-steps { display: flex; gap: 0; max-width: 1120px; margin: 0 auto; padding: 22px 24px 0; counter-reset: ebkstep; }
+#ebk-app .ebk-steps li { flex: 1 1 0; min-width: 0; }
+#ebk-app .ebk-step { width: 100%; background: none; border: 0; border-bottom: 3px solid #D9D5CA; padding: 0 6px 10px 0; display: flex; align-items: center; gap: 10px; text-align: left; cursor: default; color: #718096; }
+#ebk-app .ebk-step .ebk-num { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #D9D5CA; display: inline-flex; align-items: center; justify-content: center; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 700; font-size: 13px; flex: none; background: #FFFFFF; }
+#ebk-app .ebk-step .ebk-lbl { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 700; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ebk-app .ebk-step.is-current { color: #14213D; border-bottom-color: #E7B165; }
+#ebk-app .ebk-step.is-current .ebk-num { background: #14213D; border-color: #14213D; color: #E7B165; }
+#ebk-app .ebk-step.is-done { color: #14213D; border-bottom-color: #14213D; cursor: pointer; }
+#ebk-app .ebk-step.is-done .ebk-num { background: #E7B165; border-color: #E7B165; color: #14213D; }
+#ebk-app .ebk-step.is-done:hover .ebk-lbl { text-decoration: underline; text-decoration-color: #E7B165; text-underline-offset: 4px; }
+
+/* layout */
+#ebk-app .ebk-body { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 28px; padding-top: 26px; padding-bottom: 56px; align-items: start; }
+#ebk-app .ebk-card { background: #FFFFFF; border: 1px solid #E8E5DC; border-top: 3px solid #14213D; padding: 30px; min-width: 0; }
+#ebk-app .ebk-card h2 { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 22px; font-weight: 700; color: #14213D; margin: 0 0 6px; line-height: 1.3; }
+#ebk-app .ebk-card h2:focus { outline: none; }
+#ebk-app .ebk-rule { width: 48px; height: 3px; background: #E7B165; margin: 0 0 18px; }
+#ebk-app .ebk-hint { color: #4A5568; margin: 0 0 18px; }
+#ebk-app .ebk-label { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #4A5568; margin: 0 0 10px; display: block; }
+
+/* buttons */
+#ebk-app .ebk-btn { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; line-height: 1; padding: 14px 22px; border: 1px solid transparent; border-radius: 2px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; transition: background .2s, color .2s, border-color .2s; }
+#ebk-app .ebk-btn-gold { background: #E7B165; color: #14213D; border-color: #E7B165; }
+#ebk-app .ebk-btn-gold:hover { background: linear-gradient(135deg, #F5D08A 0%, #E7B165 55%, #C9924A 100%); }
+#ebk-app .ebk-btn-gold[disabled] { background: #E8E5DC; border-color: #E8E5DC; color: #718096; cursor: not-allowed; }
+#ebk-app .ebk-btn-outline { background: #FFFFFF; color: #14213D; border-color: #14213D; }
+#ebk-app .ebk-btn-outline:hover { background: #14213D; color: #FFFFFF; }
+#ebk-app .ebk-btn-link { background: none; border: 0; padding: 14px 4px; color: #14213D; text-decoration: underline; text-decoration-color: #E7B165; text-underline-offset: 4px; }
+#ebk-app .ebk-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 26px; padding-top: 20px; border-top: 1px solid #E8E5DC; flex-wrap: wrap; }
+#ebk-app .ebk-nav .ebk-btn-gold { margin-left: auto; }
+#ebk-app .ebk-spin { width: 14px; height: 14px; border: 2px solid rgba(20, 33, 61, 0.25); border-top-color: #14213D; border-radius: 50%; animation: ebkspin .8s linear infinite; }
+@keyframes ebkspin { to { transform: rotate(360deg); } }
+
+/* step 1: services */
+#ebk-app .ebk-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+#ebk-app .ebk-option { position: relative; display: block; cursor: pointer; min-width: 0; }
+#ebk-app .ebk-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#ebk-app .ebk-option .ebk-box { display: block; height: 100%; border: 1px solid #D9D5CA; border-left: 4px solid #D9D5CA; padding: 16px 18px; background: #FFFFFF; transition: border-color .2s, box-shadow .2s, transform .2s; }
+#ebk-app .ebk-option:hover .ebk-box { border-color: #14213D; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15, 26, 48, 0.08); }
+#ebk-app .ebk-option input:focus-visible + .ebk-box { outline: 2px solid #E7B165; outline-offset: 2px; }
+#ebk-app .ebk-option input:checked + .ebk-box { border-color: #14213D; border-left-color: #E7B165; background: #F7F6F2; box-shadow: 0 0 0 1px #14213D inset; }
+#ebk-app .ebk-option .ebk-name { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 700; font-size: 16px; color: #14213D; display: block; padding-right: 26px; }
+#ebk-app .ebk-option .ebk-mins { display: inline-block; margin: 6px 0 8px; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; background: #14213D; color: #E7B165; padding: 4px 8px; border-radius: 2px; }
+#ebk-app .ebk-option .ebk-desc { display: block; color: #4A5568; font-size: 15px; }
+#ebk-app .ebk-option .ebk-tick { position: absolute; top: 16px; right: 16px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #D9D5CA; background: #FFFFFF; }
+#ebk-app .ebk-option input:checked ~ .ebk-tick { border-color: #14213D; background: #14213D; box-shadow: inset 0 0 0 4px #14213D, inset 0 0 0 10px #E7B165; }
+#ebk-app .ebk-formats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+#ebk-app .ebk-formats .ebk-box { padding: 12px 40px 12px 14px; font-weight: 600; }
+#ebk-app .ebk-formats .ebk-tick { top: 50%; margin-top: -10px; right: 12px; }
+
+/* step 2: calendar and times */
+#ebk-app .ebk-when { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 26px; }
+#ebk-app .ebk-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+#ebk-app .ebk-month { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 700; font-size: 15px; }
+#ebk-app .ebk-arrow { width: 36px; height: 36px; border: 1px solid #D9D5CA; background: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; font-size: 18px; line-height: 1; color: #14213D; }
+#ebk-app .ebk-arrow:hover { border-color: #14213D; }
+#ebk-app .ebk-arrow[disabled] { opacity: .35; cursor: default; border-color: #E8E5DC; }
+#ebk-app .ebk-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+#ebk-app .ebk-dow { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #718096; text-align: center; padding: 4px 0; }
+#ebk-app .ebk-day { aspect-ratio: 1 / 1; min-height: 34px; border: 1px solid transparent; background: none; border-radius: 2px; display: flex; align-items: center; justify-content: center; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 13px; font-weight: 600; color: #718096; padding: 0; position: relative; }
+#ebk-app .ebk-day.is-open { color: #14213D; border-color: #D9D5CA; background: #FFFFFF; cursor: pointer; font-weight: 700; }
+#ebk-app .ebk-day.is-open:after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #E7B165; }
+#ebk-app .ebk-day.is-open:hover { border-color: #14213D; }
+#ebk-app .ebk-day.is-picked { background: #14213D; border-color: #14213D; color: #FFFFFF; }
+#ebk-app .ebk-day.is-closed { text-decoration: line-through; text-decoration-color: rgba(113, 128, 150, 0.6); opacity: .6; }
+#ebk-app .ebk-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: #4A5568; }
+#ebk-app .ebk-legend span { display: inline-flex; align-items: center; gap: 6px; }
+#ebk-app .ebk-legend i { width: 8px; height: 8px; border-radius: 50%; background: #E7B165; display: inline-block; }
+#ebk-app .ebk-times-head { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 700; font-size: 15px; margin-bottom: 10px; min-height: 36px; display: flex; align-items: center; }
+#ebk-app .ebk-part { margin-bottom: 14px; }
+#ebk-app .ebk-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+#ebk-app .ebk-time { border: 1px solid #D9D5CA; background: #FFFFFF; padding: 10px 4px; text-align: center; cursor: pointer; border-radius: 2px; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 700; font-size: 14px; color: #14213D; line-height: 1.2; }
+#ebk-app .ebk-time small { display: block; font-family: Calibri, Arial, sans-serif; font-weight: 400; font-size: 11px; color: #718096; margin-top: 3px; }
+#ebk-app .ebk-time:hover { border-color: #14213D; }
+#ebk-app .ebk-time.is-picked { background: #14213D; border-color: #14213D; color: #FFFFFF; }
+#ebk-app .ebk-time.is-picked small { color: #E7B165; }
+#ebk-app .ebk-empty { background: #F7F6F2; border-left: 4px solid #E7B165; padding: 14px 16px; color: #4A5568; }
+#ebk-app .ebk-tznote { font-size: 14px; color: #4A5568; margin: -8px 0 18px; }
+#ebk-app .ebk-tznote strong { color: #14213D; }
+
+/* step 3: form */
+#ebk-app .ebk-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 18px; }
+#ebk-app .ebk-field { min-width: 0; }
+#ebk-app .ebk-field.ebk-wide { grid-column: 1 / -1; }
+#ebk-app .ebk-field label.ebk-label { margin-bottom: 6px; }
+#ebk-app .ebk-field label .ebk-opt { font-weight: 600; letter-spacing: .5px; text-transform: none; color: #718096; }
+#ebk-app .ebk-input { width: 100%; border: 1px solid #D9D5CA; background: #FFFFFF; padding: 12px 14px; border-radius: 2px; font-size: 16px; color: #14213D; }
+#ebk-app textarea.ebk-input { min-height: 110px; resize: vertical; }
+#ebk-app .ebk-input:focus { outline: none; border-color: #E7B165; box-shadow: 0 0 0 3px rgba(231, 177, 101, 0.3); }
+#ebk-app .ebk-input[aria-invalid="true"], #ebk-app .ebk-bad .ebk-box { border-color: #C9924A; box-shadow: 0 0 0 1px #C9924A inset; }
+#ebk-app .ebk-err { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; font-weight: 700; color: #14213D; margin-top: 6px; }
+#ebk-app .ebk-err:before { content: '!'; flex: none; width: 18px; height: 18px; border-radius: 50%; background: #14213D; color: #E7B165; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+#ebk-app .ebk-consent { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; color: #4A5568; cursor: pointer; }
+#ebk-app .ebk-consent input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: #14213D; flex: none; }
+#ebk-app .ebk-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* alerts */
+#ebk-app .ebk-alert { display: flex; gap: 12px; align-items: flex-start; background: #F7F6F2; border: 1px solid #E8E5DC; border-left: 4px solid #14213D; padding: 14px 16px; margin: 0 0 18px; color: #14213D; }
+#ebk-app .ebk-alert:before { content: '!'; flex: none; width: 22px; height: 22px; border-radius: 50%; background: #14213D; color: #E7B165; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 800; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+#ebk-app .ebk-alert a { color: #14213D; font-weight: 700; text-decoration: underline; text-decoration-color: #E7B165; }
+#ebk-app .ebk-loading { display: flex; align-items: center; gap: 10px; color: #4A5568; padding: 18px 0; }
+
+/* step 4: done */
+#ebk-app .ebk-done { text-align: center; padding: 8px 0 4px; }
+#ebk-app .ebk-check { width: 68px; height: 68px; border-radius: 50%; background: #14213D; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px; box-shadow: 0 0 0 6px rgba(231, 177, 101, 0.25); }
+#ebk-app .ebk-done h2 { font-size: 26px; }
+#ebk-app .ebk-done .ebk-rule { margin: 0 auto 16px; }
+#ebk-app .ebk-ref { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; background: #14213D; color: #FFFFFF; border-bottom: 3px solid #E7B165; padding: 14px 20px; margin: 6px 0 18px; max-width: 100%; }
+#ebk-app .ebk-ref span { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #E7B165; }
+#ebk-app .ebk-ref strong { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 20px; font-weight: 800; letter-spacing: 1px; word-break: break-all; }
+#ebk-app .ebk-ref button { background: transparent; color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.35); font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 6px 10px; cursor: pointer; border-radius: 2px; }
+#ebk-app .ebk-ref button:hover { color: #E7B165; border-color: #E7B165; }
+#ebk-app .ebk-done-list { max-width: 460px; margin: 0 auto 20px; text-align: left; border: 1px solid #E8E5DC; border-left: 4px solid #E7B165; }
+#ebk-app .ebk-done-list div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 9px 14px; }
+#ebk-app .ebk-done-list div:nth-child(odd) { background: #F7F6F2; }
+#ebk-app .ebk-done-list dt { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #4A5568; padding-top: 3px; }
+#ebk-app .ebk-done-list dd { overflow-wrap: anywhere; }
+#ebk-app .ebk-done-list a { color: #14213D; font-weight: 700; text-decoration-color: #E7B165; }
+#ebk-app .ebk-done-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#ebk-app .ebk-sent { color: #4A5568; margin: 0 auto 6px; max-width: 520px; }
+
+/* summary */
+#ebk-app .ebk-summary { background: #14213D; color: #FFFFFF; padding: 24px; border-bottom: 3px solid #E7B165; position: sticky; top: 90px; }
+#ebk-app .ebk-summary h3 { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #E7B165; margin: 0 0 16px; padding-left: 12px; border-left: 4px solid #E7B165; }
+#ebk-app .ebk-sum div { padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+#ebk-app .ebk-sum dt { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255, 255, 255, 0.6); margin-bottom: 2px; }
+#ebk-app .ebk-sum dd { font-size: 16px; font-weight: 700; color: #FFFFFF; overflow-wrap: anywhere; }
+#ebk-app .ebk-sum dd.is-empty { font-weight: 400; color: rgba(255, 255, 255, 0.45); }
+#ebk-app .ebk-sum-note { font-size: 14px; color: rgba(255, 255, 255, 0.75); margin-top: 16px; }
+#ebk-app .ebk-sum-note a { color: #E7B165; }
+
+@media (max-width: 900px) {
+  #ebk-app .ebk-body { grid-template-columns: minmax(0, 1fr); }
+  #ebk-app .ebk-summary { position: static; order: -1; padding: 16px 18px; }
+  #ebk-app .ebk-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 16px; }
+  #ebk-app .ebk-sum div { padding: 6px 0; }
+  #ebk-app .ebk-summary h3 { margin-bottom: 8px; }
+  #ebk-app .ebk-sum-note { display: none; }
+}
+@media (max-width: 720px) {
+  #ebk-app .ebk-when { grid-template-columns: minmax(0, 1fr); }
+  #ebk-app .ebk-fields { grid-template-columns: minmax(0, 1fr); }
+  #ebk-app .ebk-hero h1 { font-size: 30px; }
+  #ebk-app .ebk-lead { font-size: 16px; }
+  #ebk-app .ebk-hero:after { font-size: 120px; bottom: -30px; }
+  #ebk-app .ebk-step .ebk-lbl { display: none; }
+  #ebk-app .ebk-step.is-current .ebk-lbl { display: block; }
+  #ebk-app .ebk-steps li { flex: 0 0 auto; }
+  #ebk-app .ebk-steps li.is-cur { flex: 1 1 auto; }
+  #ebk-app .ebk-step { padding-right: 14px; }
+}
+@media (max-width: 480px) {
+  #ebk-app .ebk-inner, #ebk-app .ebk-steps { padding-left: 16px; padding-right: 16px; }
+  #ebk-app .ebk-card { padding: 20px 16px; }
+  #ebk-app .ebk-hero { padding: 30px 0 28px; }
+  #ebk-app .ebk-nav .ebk-btn-gold { width: 100%; }
+  #ebk-app .ebk-done-list div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+</style>
+
+<div id="ebk-app">
+  <div class="ebk-preview" id="ebk-preview" hidden><strong>Preview mode</strong>Bookings are not saved or emailed yet. Paste your web app link into BOOKING_URL to go live.</div>
+
+  <header class="ebk-hero">
+    <div class="ebk-inner">
+      <p class="ebk-eyebrow" id="ebk-business">EFIC Consultancy Ltd</p>
+      <h1>Book an appointment</h1>
+      <p class="ebk-lead">Choose a service, pick a time that suits you and get your confirmation by email straight away.</p>
+      <ul class="ebk-facts">
+        <li>Free to book</li>
+        <li>Instant email confirmation</li>
+        <li id="ebk-tzfact">Times in Nairobi time</li>
+      </ul>
+    </div>
+  </header>
+
+  <ol class="ebk-steps" aria-label="Booking steps">
+    <li><button type="button" class="ebk-step" data-go="1"><span class="ebk-num">1</span><span class="ebk-lbl">Service</span></button></li>
+    <li><button type="button" class="ebk-step" data-go="2"><span class="ebk-num">2</span><span class="ebk-lbl">Date &amp; time</span></button></li>
+    <li><button type="button" class="ebk-step" data-go="3"><span class="ebk-num">3</span><span class="ebk-lbl">Your details</span></button></li>
+    <li><button type="button" class="ebk-step" data-go="4"><span class="ebk-num">4</span><span class="ebk-lbl">Confirmed</span></button></li>
+  </ol>
+
+  <div class="ebk-body ebk-inner">
+    <div class="ebk-card" id="ebk-card">
+      <div class="ebk-alert" id="ebk-alert" role="alert" hidden></div>
+
+      <!-- Step 1 -->
+      <section data-step="1" aria-labelledby="ebk-h1">
+        <h2 id="ebk-h1" tabindex="-1">Choose a service</h2>
+        <div class="ebk-rule"></div>
+        <p class="ebk-hint">What would you like to talk about?</p>
+        <div class="ebk-loading" id="ebk-svc-loading"><span class="ebk-spin"></span>Loading services...</div>
+        <div class="ebk-services" id="ebk-services" role="radiogroup" aria-labelledby="ebk-h1"></div>
+        <div class="ebk-nav">
+          <button type="button" class="ebk-btn ebk-btn-gold" id="ebk-next1" disabled>Continue</button>
+        </div>
+      </section>
+
+      <!-- Step 2 -->
+      <section data-step="2" aria-labelledby="ebk-h2" hidden>
+        <h2 id="ebk-h2" tabindex="-1">Pick a date and time</h2>
+        <div class="ebk-rule"></div>
+        <p class="ebk-tznote" id="ebk-tznote"></p>
+        <div class="ebk-loading" id="ebk-av-loading" hidden><span class="ebk-spin"></span>Checking free times...</div>
+        <div class="ebk-when" id="ebk-when" hidden>
+          <div>
+            <div class="ebk-cal-head">
+              <button type="button" class="ebk-arrow" id="ebk-prev" aria-label="Previous month">&#8249;</button>
+              <span class="ebk-month" id="ebk-month" aria-live="polite"></span>
+              <button type="button" class="ebk-arrow" id="ebk-nextm" aria-label="Next month">&#8250;</button>
+            </div>
+            <div class="ebk-grid" id="ebk-grid"></div>
+            <div class="ebk-legend"><span><i></i>Free times available</span></div>
+          </div>
+          <div>
+            <div class="ebk-times-head" id="ebk-times-head" aria-live="polite">Choose a day</div>
+            <div id="ebk-times"></div>
+          </div>
+        </div>
+        <div class="ebk-empty" id="ebk-none" hidden>There are no free times in the next weeks. Please <a href="/#section-6">contact us</a> and we will find a time with you.</div>
+        <div class="ebk-nav">
+          <button type="button" class="ebk-btn ebk-btn-link" data-go="1">Back</button>
+          <button type="button" class="ebk-btn ebk-btn-gold" id="ebk-next2" disabled>Continue</button>
+        </div>
+      </section>
+
+      <!-- Step 3 -->
+      <section data-step="3" aria-labelledby="ebk-h3" hidden>
+        <h2 id="ebk-h3" tabindex="-1">Your details</h2>
+        <div class="ebk-rule"></div>
+        <p class="ebk-hint">We use these only to confirm and hold your appointment.</p>
+        <form id="ebk-form" novalidate>
+          <div class="ebk-fields">
+            <div class="ebk-field">
+              <label class="ebk-label" for="ebk-name">Full name</label>
+              <input class="ebk-input" id="ebk-name" name="name" autocomplete="name" maxlength="100" required>
+            </div>
+            <div class="ebk-field">
+              <label class="ebk-label" for="ebk-email">Email</label>
+              <input class="ebk-input" id="ebk-email" name="email" type="email" autocomplete="email" maxlength="160" required>
+            </div>
+            <div class="ebk-field">
+              <label class="ebk-label" for="ebk-phone">Phone / WhatsApp <span class="ebk-opt" id="ebk-phone-opt">(optional)</span></label>
+              <input class="ebk-input" id="ebk-phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+            </div>
+            <div class="ebk-field">
+              <label class="ebk-label" for="ebk-company">Company <span class="ebk-opt">(optional)</span></label>
+              <input class="ebk-input" id="ebk-company" name="company" autocomplete="organization" maxlength="120">
+            </div>
+            <div class="ebk-field ebk-wide" id="ebk-format-field">
+              <span class="ebk-label" id="ebk-format-label">How should we meet?</span>
+              <div class="ebk-formats" id="ebk-formats" role="radiogroup" aria-labelledby="ebk-format-label"></div>
+            </div>
+            <div class="ebk-field ebk-wide">
+              <label class="ebk-label" for="ebk-message">What would you like to discuss? <span class="ebk-opt">(optional)</span></label>
+              <textarea class="ebk-input" id="ebk-message" name="message" maxlength="2000"></textarea>
+            </div>
+            <div class="ebk-trap" aria-hidden="true"><label for="ebk-website">Website</label><input id="ebk-website" name="website" tabindex="-1" autocomplete="off"></div>
+            <div class="ebk-field ebk-wide">
+              <label class="ebk-consent"><input type="checkbox" id="ebk-consent"><span>I agree that EFIC Consultancy Ltd stores my details to manage this appointment and may contact me about it.</span></label>
+            </div>
+          </div>
+          <div class="ebk-nav">
+            <button type="button" class="ebk-btn ebk-btn-link" data-go="2">Back</button>
+            <button type="submit" class="ebk-btn ebk-btn-gold" id="ebk-submit">Confirm booking</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Step 4 -->
+      <section data-step="4" aria-labelledby="ebk-h4" hidden>
+        <div class="ebk-done">
+          <div class="ebk-check" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#E7B165" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+          <h2 id="ebk-h4" tabindex="-1">Your appointment is booked</h2>
+          <div class="ebk-rule"></div>
+          <div class="ebk-ref"><span>Booking no.</span><strong id="ebk-ref"></strong><button type="button" id="ebk-copy">Copy</button></div>
+          <dl class="ebk-done-list" id="ebk-done-list"></dl>
+          <p class="ebk-sent" id="ebk-sent"></p>
+          <p class="ebk-sent">Please quote your booking number when you contact us. To change or cancel, simply reply to the confirmation email.</p>
+          <div class="ebk-done-actions" style="margin-top:18px">
+            <a class="ebk-btn ebk-btn-gold" id="ebk-gcal" href="#" target="_blank" rel="noopener">Add to Google Calendar</a>
+            <button type="button" class="ebk-btn ebk-btn-outline" id="ebk-ics">Download calendar file</button>
+            <button type="button" class="ebk-btn ebk-btn-link" id="ebk-again">Book another appointment</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="ebk-summary" aria-label="Your appointment">
+      <h3>Your appointment</h3>
+      <dl class="ebk-sum">
+        <div><dt>Service</dt><dd id="ebk-s-service" class="is-empty">Not chosen yet</dd></div>
+        <div><dt>Date</dt><dd id="ebk-s-date" class="is-empty">Not chosen yet</dd></div>
+        <div><dt>Time</dt><dd id="ebk-s-time" class="is-empty">Not chosen yet</dd></div>
+        <div><dt>Meeting</dt><dd id="ebk-s-format" class="is-empty">Not chosen yet</dd></div>
+      </dl>
+      <p class="ebk-sum-note">Questions first? <a href="/#section-6">Send us a message</a>.</p>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ===== SETTINGS =====
+  // Paste your Apps Script web app link here (Deploy > Manage deployments > Web app URL).
+  var BOOKING_URL = 'PASTE_YOUR_WEB_APP_URL_HERE';
+  // ====================
+
+  var app = document.getElementById('ebk-app');
+  if (!app || app.getAttribute('data-ready')) return;
+  app.setAttribute('data-ready', '1');
+
+  var LIVE = /^https:\/\/script\.google(usercontent)?\.com\//.test(BOOKING_URL);
+  var $ = function (id) { return document.getElementById(id); };
+  var NDASH = '\u2013';
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var DOW = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+
+  var state = { step: 1, maxStep: 1, cfg: null, service: null, av: null, avFor: '', date: '', slot: null, month: '', format: '', result: null, sending: false };
+
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function parts(d) { var p = d.split('-'); return { y: +p[0], m: +p[1] - 1, d: +p[2] }; }
+  function longDate(d) { var p = parts(d), dt = new Date(Date.UTC(p.y, p.m, p.d, 12)); return WEEKDAYS[dt.getUTCDay()] + ', ' + p.d + ' ' + MONTHS[p.m] + ' ' + p.y; }
+  function shortTz(label) { return String(label || '').replace(/\s*\(.*$/, ''); }
+  function localHM(ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+  // ---- Talking to the booking service ----
+  function api(method, params) {
+    if (!LIVE) return demo(method, params);
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 30000) : null;
+    var req;
+    if (method === 'GET') {
+      var q = Object.keys(params).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
+      req = fetch(BOOKING_URL + (BOOKING_URL.indexOf('?') < 0 ? '?' : '&') + q + '&_=' + Date.now(), { signal: ctrl ? ctrl.signal : undefined });
+    } else {
+      // text/plain keeps this a "simple" request, which Apps Script accepts from other sites.
+      req = fetch(BOOKING_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params), signal: ctrl ? ctrl.signal : undefined });
+    }
+    return req.then(function (r) {
+      if (timer) clearTimeout(timer);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }, function (e) { if (timer) clearTimeout(timer); throw e; });
+  }
+
+  // ---- Preview mode: a pretend booking service, so the page can be tried before it is connected ----
+  var demoTaken = {};
+  function demo(method, p) {
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        var tz = 'Africa/Nairobi', tzLabel = 'Nairobi time (EAT, GMT+3)';
+        var services = [
+          { name: 'Free consultation', minutes: 30, description: 'A short first conversation about your project or needs.' },
+          { name: 'Project meeting', minutes: 60, description: 'A detailed meeting to plan or review a project with our team.' }
+        ];
+        if (p.action === 'config') return resolve({ ok: true, business: 'EFIC Consultancy Ltd', tz: tz, tzLabel: tzLabel, services: services,
+          formats: ['Phone call', 'Online (Google Meet)', 'In person at our office'], address: 'Tubman St. 100475-00101, Kenya', contact: 'askeficc@gmail.com', ahead: 30 });
+        var svc = services.filter(function (s) { return s.name === p.service; })[0];
+        if (p.action === 'availability') {
+          var days = [], now = Date.now(), nai = new Date(now + 3 * 3600000);
+          for (var i = 1; i <= 30; i++) {
+            var dt = new Date(Date.UTC(nai.getUTCFullYear(), nai.getUTCMonth(), nai.getUTCDate() + i));
+            var ds = dt.getUTCFullYear() + '-' + pad(dt.getUTCMonth() + 1) + '-' + pad(dt.getUTCDate()), slots = [];
+            var wd = dt.getUTCDay();
+            if (wd > 0 && wd < 6) for (var t = 540; t + svc.minutes <= 1020; t += 30) {
+              var hm = pad(Math.floor(t / 60)) + ':' + pad(t % 60);
+              if ((dt.getUTCDate() * 7 + t / 30) % 5 === 0 || demoTaken[ds + ' ' + hm]) continue;
+              slots.push({ t: hm, at: Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()) + (t - 180) * 60000 });
+            }
+            days.push({ date: ds, slots: slots });
+          }
+          return resolve({ ok: true, service: svc.name, minutes: svc.minutes, tz: tz, tzLabel: tzLabel, days: days });
+        }
+        if (p.action === 'book') {
+          var words = String(p.name).toUpperCase().replace(/[^A-Z\s]/g, ' ').split(/\s+/).filter(Boolean);
+          var ini = words.slice(0, 3).map(function (w) { return w[0]; }).join('') || 'WEB', n = new Date(Date.now() + 3 * 3600000);
+          var ref = 'B-' + ini + '-' + n.getUTCFullYear() + pad(n.getUTCMonth() + 1) + pad(n.getUTCDate()) + '-' + pad(n.getUTCHours()) + pad(n.getUTCMinutes()) + pad(n.getUTCSeconds());
+          demoTaken[p.date + ' ' + p.time] = true;
+          var a = state.slot ? state.slot.at : Date.now(), e = a + svc.minutes * 60000, end = new Date(e + 3 * 3600000);
+          return resolve({ ok: true, ref: ref, service: svc.name, minutes: svc.minutes, date: p.date, time: p.time, end: pad(end.getUTCHours()) + ':' + pad(end.getUTCMinutes()),
+            format: p.format, startMs: a, endMs: e, tz: tz, tzLabel: tzLabel, meetLink: '', address: /person|office/i.test(p.format) ? 'Tubman St. 100475-00101, Kenya' : '',
+            business: 'EFIC Consultancy Ltd', contact: 'askeficc@gmail.com', preview: true });
+        }
+        resolve({ ok: false, code: 'invalid', message: 'Unknown request.' });
+      }, 350);
+    });
+  }
+
+  // ---- Messages ----
+  function showAlert(text, withContact) {
+    var a = $('ebk-alert');
+    a.textContent = '';
+    var span = el('span', '', text + (withContact ? ' ' : ''));
+    if (withContact) {
+      var c = state.cfg && state.cfg.contact;
+      var link = el('a', '', c ? c : 'contact us');
+      link.href = c ? 'mailto:' + c : '/#section-6';
+      span.appendChild(document.createTextNode('You can also reach us at '));
+      span.appendChild(link);
+      span.appendChild(document.createTextNode('.'));
+    }
+    a.appendChild(span);
+    a.hidden = false;
+  }
+  function hideAlert() { $('ebk-alert').hidden = true; }
+
+  // ---- Steps ----
+  function go(step, focus) {
+    if (step > state.maxStep || state.sending) return;
+    if (state.step === 4 && step < 4) return;
+    state.step = step;
+    hideAlert();
+    Array.prototype.forEach.call(app.querySelectorAll('section[data-step]'), function (s) { s.hidden = +s.getAttribute('data-step') !== step; });
+    Array.prototype.forEach.call(app.querySelectorAll('.ebk-step'), function (b) {
+      var n = +b.getAttribute('data-go');
+      var done = n < 4 && (n < step || n <= state.maxStep);
+      b.className = 'ebk-step' + (n === step ? ' is-current' : done ? ' is-done' : '');
+      b.parentNode.className = n === step ? 'is-cur' : '';
+      if (n === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      b.disabled = n > state.maxStep || state.step === 4 || n === step;
+    });
+    if (step === 2) loadAvailability();
+    if (focus !== false) {
+      var h = $('ebk-h' + step);
+      var top = $('ebk-card').getBoundingClientRect().top;
+      if (top < 80 || top > window.innerHeight * 0.6) window.scrollTo({ top: window.pageYOffset + top - 100, behavior: 'smooth' });
+      if (h) h.focus({ preventScroll: true });
+    }
+  }
+  app.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-go]') : null;
+    if (t && app.contains(t) && !t.disabled) go(+t.getAttribute('data-go'));
+  });
+
+  function setSum(id, text) { var d = $(id); d.textContent = text || 'Not chosen yet'; d.className = text ? '' : 'is-empty'; }
+  function updateSummary() {
+    setSum('ebk-s-service', state.service ? state.service.name + ' (' + state.service.minutes + ' min)' : '');
+    setSum('ebk-s-date', state.date ? longDate(state.date) : '');
+    var tzs = state.cfg ? shortTz(state.cfg.tzLabel) : '';
+    setSum('ebk-s-time', state.slot ? state.slot.t + ' ' + NDASH + ' ' + endTime(state.slot.t) + (tzs ? ' (' + tzs + ')' : '') : '');
+    setSum('ebk-s-format', state.format);
+  }
+  function endTime(t) { var m = +t.slice(0, 2) * 60 + +t.slice(3) + state.service.minutes; return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); }
+
+  // ---- Step 1: services ----
+  function radioCard(group, value, checked, build) {
+    var lab = el('label', 'ebk-option'), inp = el('input');
+    inp.type = 'radio'; inp.name = group; inp.value = value; inp.checked = !!checked;
+    var box = el('span', 'ebk-box');
+    build(box);
+    lab.appendChild(inp); lab.appendChild(box); lab.appendChild(el('span', 'ebk-tick'));
+    return lab;
+  }
+  function renderServices() {
+    var box = $('ebk-services');
+    box.textContent = '';
+    state.cfg.services.forEach(function (s) {
+      box.appendChild(radioCard('ebk-service', s.name, state.service && state.service.name === s.name, function (b) {
+        b.appendChild(el('span', 'ebk-name', s.name));
+        b.appendChild(el('span', 'ebk-mins', s.minutes + ' minutes'));
+        if (s.description) b.appendChild(el('span', 'ebk-desc', s.description));
+      }));
+    });
+    $('ebk-svc-loading').hidden = true;
+  }
+  $('ebk-services').addEventListener('change', function (e) {
+    var name = e.target.value;
+    state.service = state.cfg.services.filter(function (s) { return s.name === name; })[0] || null;
+    if (state.avFor !== name) { state.date = ''; state.slot = null; state.maxStep = 2; }
+    $('ebk-next1').disabled = !state.service;
+    state.maxStep = Math.max(state.maxStep, 2);
+    updateSummary();
+    prefetch();
+  });
+  $('ebk-next1').addEventListener('click', function () { if (state.service) go(2); });
+
+  // ---- Step 2: date and time ----
+  var avPromise = null;
+  function prefetch() {
+    if (!state.service) return null;
+    var name = state.service.name;
+    if (state.avFor === name && avPromise) return avPromise;
+    state.avFor = name; state.av = null;
+    avPromise = api('GET', { action: 'availability', service: name }).then(function (r) {
+      if (state.avFor !== name) return;
+      if (!r || !r.ok) throw new Error((r && r.message) || 'availability');
+      state.av = r;
+    });
+    avPromise.catch(function () { avPromise = null; state.avFor = ''; });
+    return avPromise;
+  }
+  function loadAvailability(force) {
+    if (force) { state.avFor = ''; avPromise = null; }
+    $('ebk-when').hidden = true; $('ebk-none').hidden = true;
+    $('ebk-av-loading').hidden = !!state.av && !force;
+    var p = prefetch();
+    if (!p) return;
+    p.then(function () { renderCalendar(); }, function () {
+      $('ebk-av-loading').hidden = true;
+      showAlert('We could not load the free times. Please check your connection and try again.', true);
+    });
+  }
+  function dayMap() { var m = {}; (state.av ? state.av.days : []).forEach(function (d) { m[d.date] = d.slots; }); return m; }
+  function renderCalendar() {
+    $('ebk-av-loading').hidden = true;
+    var map = dayMap(), open = state.av.days.filter(function (d) { return d.slots.length; });
+    var tzl = state.av.tzLabel || (state.cfg && state.cfg.tzLabel) || '';
+    var note = $('ebk-tznote'); note.textContent = '';
+    note.appendChild(document.createTextNode('All times are '));
+    note.appendChild(el('strong', '', tzl));
+    var sample = open.length ? open[0].slots[0] : null;
+    if (sample && localHM(sample.at) !== sample.t) note.appendChild(document.createTextNode('. Your own time is shown under each time.'));
+    else note.appendChild(document.createTextNode('.'));
+    if (!open.length) { $('ebk-none').hidden = false; return; }
+    $('ebk-when').hidden = false;
+    if (state.date && !(map[state.date] && map[state.date].length)) { state.date = ''; state.slot = null; }
+    if (!state.month) state.month = (state.date || open[0].date).slice(0, 7);
+    drawMonth(map);
+    drawTimes(map);
+  }
+  function monthsInRange() {
+    var d = state.av.days, a = d[0].date.slice(0, 7), b = d[d.length - 1].date.slice(0, 7);
+    return { first: a, last: b };
+  }
+  function shiftMonth(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + pad(m + 1); }
+  function drawMonth(map) {
+    var ym = state.month, y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1, range = monthsInRange();
+    $('ebk-month').textContent = MONTHS[m] + ' ' + y;
+    $('ebk-prev').disabled = ym <= range.first;
+    $('ebk-nextm').disabled = ym >= range.last;
+    var g = $('ebk-grid'); g.textContent = '';
+    DOW.forEach(function (d) { g.appendChild(el('div', 'ebk-dow', d)); });
+    var first = new Date(Date.UTC(y, m, 1)).getUTCDay(), lead = (first + 6) % 7, count = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    for (var i = 0; i < lead; i++) g.appendChild(el('div', ''));
+    for (var d = 1; d <= count; d++) {
+      var ds = ym + '-' + pad(d), slots = map[ds], b = el('button', 'ebk-day', String(d));
+      b.type = 'button';
+      if (slots && slots.length) {
+        b.className += ' is-open' + (ds === state.date ? ' is-picked' : '');
+        b.setAttribute('data-date', ds);
+        b.setAttribute('aria-label', longDate(ds) + ', ' + slots.length + ' free time' + (slots.length > 1 ? 's' : ''));
+        b.setAttribute('aria-pressed', ds === state.date ? 'true' : 'false');
+      } else {
+        b.disabled = true;
+        if (slots) b.className += ' is-closed';
+        b.setAttribute('aria-label', longDate(ds) + ', no free times');
+      }
+      g.appendChild(b);
+    }
+  }
+  $('ebk-grid').addEventListener('click', function (e) {
+    var b = e.target.closest('.ebk-day.is-open');
+    if (!b) return;
+    if (state.date !== b.getAttribute('data-date')) { state.date = b.getAttribute('data-date'); state.slot = null; }
+    var map = dayMap(); drawMonth(map); drawTimes(map); updateSummary();
+    var first = $('ebk-times').querySelector('.ebk-time');
+    if (first && window.innerWidth <= 720) $('ebk-times-head').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('ebk-prev').addEventListener('click', function () { state.month = shiftMonth(state.month, -1); drawMonth(dayMap()); });
+  $('ebk-nextm').addEventListener('click', function () { state.month = shiftMonth(state.month, 1); drawMonth(dayMap()); });
+  function drawTimes(map) {
+    var box = $('ebk-times'); box.textContent = '';
+    $('ebk-next2').disabled = !state.slot;
+    if (!state.date) { $('ebk-times-head').textContent = 'Choose a day'; return; }
+    $('ebk-times-head').textContent = longDate(state.date);
+    var groups = [['Morning', []], ['Afternoon', []], ['Evening', []]];
+    (map[state.date] || []).forEach(function (s) { var h = +s.t.slice(0, 2); groups[h < 12 ? 0 : h < 17 ? 1 : 2][1].push(s); });
+    groups.forEach(function (gp) {
+      if (!gp[1].length) return;
+      var part = el('div', 'ebk-part');
+      part.appendChild(el('span', 'ebk-label', gp[0]));
+      var grid = el('div', 'ebk-times');
+      gp[1].forEach(function (s) {
+        var b = el('button', 'ebk-time' + (state.slot && state.slot.t === s.t ? ' is-picked' : ''), s.t);
+        b.type = 'button'; b.setAttribute('data-t', s.t);
+        b.setAttribute('aria-pressed', state.slot && state.slot.t === s.t ? 'true' : 'false');
+        var mine = localHM(s.at);
+        if (mine !== s.t) { b.appendChild(el('small', '', mine + ' your time')); }
+        grid.appendChild(b);
+      });
+      part.appendChild(grid);
+      box.appendChild(part);
+    });
+  }
+  $('ebk-times').addEventListener('click', function (e) {
+    var b = e.target.closest('.ebk-time');
+    if (!b) return;
+    var t = b.getAttribute('data-t');
+    state.slot = (dayMap()[state.date] || []).filter(function (s) { return s.t === t; })[0] || null;
+    state.maxStep = Math.max(state.maxStep, state.slot ? 3 : 2);
+    drawTimes(dayMap()); updateSummary();
+    $('ebk-next2').focus({ preventScroll: true });
+    if (window.innerWidth <= 720) $('ebk-next2').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('ebk-next2').addEventListener('click', function () { if (state.slot) { state.maxStep = Math.max(state.maxStep, 3); go(3); } });
+
+  // ---- Step 3: details ----
+  function renderFormats() {
+    var box = $('ebk-formats'); box.textContent = '';
+    var list = state.cfg.formats || [];
+    $('ebk-format-field').hidden = !list.length;
+    if (list.length === 1) state.format = list[0];
+    list.forEach(function (f) {
+      box.appendChild(radioCard('ebk-format', f, state.format === f, function (b) { b.textContent = f; }));
+    });
+    updateSummary();
+  }
+  $('ebk-formats').addEventListener('change', function (e) {
+    state.format = e.target.value; updateSummary(); clearErr('format');
+    $('ebk-phone-opt').textContent = /phone|call/i.test(state.format) ? '(needed for a call)' : '(optional)';
+  });
+
+  var FIELD_INPUT = { name: 'ebk-name', email: 'ebk-email', phone: 'ebk-phone', consent: 'ebk-consent', format: 'ebk-formats' };
+  function setErr(field, msg) {
+    var inp = $(FIELD_INPUT[field]);
+    if (!inp) return;
+    clearErr(field);
+    var holder = field === 'consent' ? inp.parentNode.parentNode : inp.parentNode;
+    var m = el('div', 'ebk-err', msg); m.id = 'ebk-err-' + field;
+    holder.appendChild(m);
+    if (field === 'format') { inp.className = 'ebk-formats ebk-bad'; }
+    else inp.setAttribute('aria-invalid', 'true');
+    inp.setAttribute('aria-describedby', m.id);
+  }
+  function clearErr(field) {
+    var m = $('ebk-err-' + field); if (m) m.parentNode.removeChild(m);
+    var inp = $(FIELD_INPUT[field]); if (!inp) return;
+    inp.removeAttribute('aria-invalid'); inp.removeAttribute('aria-describedby');
+    if (field === 'format') inp.className = 'ebk-formats';
+  }
+  ['name', 'email', 'phone'].forEach(function (f) { $(FIELD_INPUT[f]).addEventListener('input', function () { clearErr(f); }); });
+  $('ebk-consent').addEventListener('change', function () { clearErr('consent'); });
+
+  function values() {
+    return {
+      name: $('ebk-name').value.trim(), email: $('ebk-email').value.trim(), phone: $('ebk-phone').value.trim(),
+      company: $('ebk-company').value.trim(), message: $('ebk-message').value.trim(), website: $('ebk-website').value,
+      consent: $('ebk-consent').checked
+    };
+  }
+  function check(v) {
+    var errs = {};
+    if (v.name.length < 2) errs.name = 'Please enter your name.';
+    if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i.test(v.email)) errs.email = 'Please enter a valid email address.';
+    if (v.phone && !/^[0-9+()\/.\s-]{6,40}$/.test(v.phone)) errs.phone = 'Please check the phone number.';
+    if (!v.phone && /phone|call/i.test(state.format)) errs.phone = 'Please add a number we can call.';
+    if ((state.cfg.formats || []).length && !state.format) errs.format = 'Please choose how we should meet.';
+    if (!v.consent) errs.consent = 'Please agree so we can manage your appointment.';
+    return errs;
+  }
+  function showErrs(errs) {
+    var order = ['name', 'email', 'phone', 'format', 'consent'], first = null;
+    order.forEach(function (f) { if (errs[f]) { setErr(f, errs[f]); if (!first) first = f; } });
+    if (first) {
+      var t = $(FIELD_INPUT[first]);
+      if (first === 'format') { var r = t.querySelector('input'); if (r) r.focus(); } else t.focus();
+    }
+    return first;
+  }
+
+  $('ebk-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (state.sending) return;
+    hideAlert();
+    ['name', 'email', 'phone', 'format', 'consent'].forEach(clearErr);
+    var v = values(), errs = check(v);
+    if (showErrs(errs)) return;
+    if (!state.service || !state.slot) { go(state.service ? 2 : 1); return; }
+    state.sending = true;
+    var btn = $('ebk-submit');
+    btn.disabled = true; btn.textContent = '';
+    btn.appendChild(el('span', 'ebk-spin')); btn.appendChild(document.createTextNode('Booking...'));
+    api('POST', {
+      action: 'book', service: state.service.name, date: state.date, time: state.slot.t, format: state.format,
+      name: v.name, email: v.email, phone: v.phone, company: v.company, message: v.message, website: v.website, consent: v.consent
+    }).then(function (r) {
+      done();
+      if (r && r.ok) { state.result = r; state.result.email = v.email; showDone(); return; }
+      var code = r && r.code;
+      if (code === 'invalid' && r.errors) {
+        if (r.errors.time || r.errors.service) { goBackToTimes(r.message); return; }
+        showErrs(r.errors);
+        showAlert(r.message || 'Please check the highlighted fields.');
+        return;
+      }
+      if (code === 'taken') { goBackToTimes(r.message); return; }
+      showAlert((r && r.message) || 'Your booking could not be completed. Please try again.', code === 'server' || code === 'limit');
+    }, function () {
+      done();
+      showAlert('We could not reach the booking service. Please check your internet connection and try again. If you received a confirmation email, your booking is already saved.', true);
+    });
+    function done() { state.sending = false; btn.disabled = false; btn.textContent = 'Confirm booking'; }
+  });
+
+  function goBackToTimes(msg) {
+    state.slot = null; state.maxStep = 2;
+    updateSummary();
+    loadAvailability(true);
+    go(2);
+    showAlert(msg || 'Sorry, that time was just booked by someone else. Please choose another time.');
+  }
+
+  // ---- Step 4: confirmation ----
+  function gcalStamp(ms) { return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+  function showDone() {
+    var r = state.result;
+    $('ebk-ref').textContent = r.ref;
+    var list = $('ebk-done-list'); list.textContent = '';
+    var tzs = shortTz(r.tzLabel);
+    var rows = [['Service', r.service + ' (' + r.minutes + ' min)'], ['Date', longDate(r.date)],
+      ['Time', r.time + ' ' + NDASH + ' ' + r.end + (tzs ? ' (' + tzs + ')' : '') + (localHM(r.startMs) !== r.time ? ', ' + localHM(r.startMs) + ' your time' : '')],
+      ['Meeting', r.format]];
+    if (r.meetLink) rows.push(['Link', r.meetLink]);
+    if (r.address) rows.push(['Address', r.address]);
+    rows.forEach(function (row) {
+      var d = el('div'), dd = el('dd');
+      d.appendChild(el('dt', '', row[0]));
+      if (row[0] === 'Link') { var a = el('a', '', row[1]); a.href = row[1]; a.target = '_blank'; a.rel = 'noopener'; dd.appendChild(a); }
+      else dd.textContent = row[1];
+      d.appendChild(dd); list.appendChild(d);
+    });
+    $('ebk-sent').textContent = r.preview ? 'Preview mode: nothing was saved and no email was sent.'
+      : 'A confirmation has been sent to ' + r.email + '. Not there in a few minutes? Please check your spam folder.';
+    var details = 'Booking no.: ' + r.ref + '\nMeeting: ' + r.format + (r.meetLink ? '\nLink: ' + r.meetLink : '');
+    $('ebk-gcal').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+      '&text=' + encodeURIComponent(r.service + ' with ' + (r.business || 'EFIC Consultancy Ltd')) +
+      '&dates=' + gcalStamp(r.startMs) + '/' + gcalStamp(r.endMs) +
+      '&details=' + encodeURIComponent(details) +
+      (r.meetLink || r.address ? '&location=' + encodeURIComponent(r.meetLink || r.address) : '');
+    state.maxStep = 4;
+    go(4);
+  }
+  function icsText(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1'); }
+  $('ebk-ics').addEventListener('click', function () {
+    var r = state.result; if (!r) return;
+    var loc = r.meetLink || r.address || '';
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EFIC//Booking//EN', 'BEGIN:VEVENT', 'UID:' + r.ref + '@efic-booking',
+      'DTSTAMP:' + gcalStamp(Date.now()), 'DTSTART:' + gcalStamp(r.startMs), 'DTEND:' + gcalStamp(r.endMs),
+      'SUMMARY:' + icsText(r.service + ' with ' + (r.business || 'EFIC Consultancy Ltd')),
+      'DESCRIPTION:' + icsText('Booking no.: ' + r.ref + '\nMeeting: ' + r.format + (r.meetLink ? '\nLink: ' + r.meetLink : '')),
+      loc ? 'LOCATION:' + icsText(loc) : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    a.download = 'appointment-' + r.ref + '.ics';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.parentNode.removeChild(a); }, 1000);
+  });
+  $('ebk-copy').addEventListener('click', function () {
+    var b = this, ref = $('ebk-ref').textContent;
+    function ok() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ref).then(ok, function () {});
+    else { var r = document.createRange(); r.selectNodeContents($('ebk-ref')); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); ok(); } catch (x) {} }
+  });
+  $('ebk-again').addEventListener('click', function () {
+    state.step = 1; state.maxStep = 1; state.service = null; state.date = ''; state.slot = null; state.month = ''; state.result = null;
+    state.avFor = ''; state.av = null; avPromise = null;
+    $('ebk-message').value = ''; $('ebk-consent').checked = false;
+    $('ebk-next1').disabled = true;
+    renderServices(); updateSummary();
+    go(1);
+  });
+
+  // ---- Start ----
+  $('ebk-preview').hidden = LIVE;
+  go(1, false);
+  api('GET', { action: 'config' }).then(function (cfg) {
+    if (!cfg || !cfg.ok) throw new Error('config');
+    state.cfg = cfg;
+    if (cfg.business) $('ebk-business').textContent = cfg.business;
+    if (cfg.tzLabel) $('ebk-tzfact').textContent = 'Times in ' + shortTz(cfg.tzLabel);
+    if (!cfg.services || !cfg.services.length) {
+      $('ebk-svc-loading').hidden = true;
+      showAlert('Online booking is paused at the moment.', true);
+      return;
+    }
+    // A link like /p/booking.html?service=Project%20meeting picks that service.
+    var want = (location.search.match(/[?&]service=([^&]+)/) || [])[1];
+    if (want) { try { want = decodeURIComponent(want.replace(/\+/g, ' ')).toLowerCase(); } catch (x) { want = ''; } }
+    var pick = cfg.services.filter(function (s) { return s.name.toLowerCase() === want; })[0] || (cfg.services.length === 1 ? cfg.services[0] : null);
+    if (pick) { state.service = pick; state.maxStep = 2; $('ebk-next1').disabled = false; prefetch(); }
+    renderServices(); renderFormats(); updateSummary();
+    go(1, false);
+  }).catch(function () {
+    $('ebk-svc-loading').hidden = true;
+    showAlert('Online booking is not available right now. Please try again later.', true);
+  });
+})();
+</script>

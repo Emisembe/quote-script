@@ -14,7 +14,7 @@ const FAKE = `window.google={translate:{TranslateElement:function(o,id){window._
  setTimeout(function(){window.googleTranslateElementInit();},0);`;
 
 (async () => {
-  const b = await chromium.launch({executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', proxy: {server: process.env.HTTPS_PROXY}});
+  const b = await chromium.launch({executablePath: process.env.CHROMIUM || undefined, proxy: {server: process.env.HTTPS_PROXY}});
   async function ctx(w, opts = {}) {
     const c = await b.newContext({viewport: {width: w, height: 800}, ignoreHTTPSErrors: true});
     const reqs = [];

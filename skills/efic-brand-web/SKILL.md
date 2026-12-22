@@ -89,6 +89,7 @@ These rules come from real failures on eficc.blogspot.com.
 16. **Document types**: delivery notes, packing slips and bills of lading carry no prices, totals or bank details. Invoices need an editable document number and VAT/tax ID fields.
 17. **Locale**: format dates and amounts with `toLocaleDateString`/`toLocaleString` for the chosen language, and translate every visible label.
 18. **Accessibility**: collapsible heads are `<button aria-expanded>`, icon-only buttons get `aria-label`, Escape closes dialogs, keep pinch-zoom (no `maximum-scale`).
+19. **Pages that save data** (bookings, sign-ups): Blogger can't store anything, so pair the page with a Google Apps Script web app and a Sheet. Read with GET, write with a `text/plain` POST (no CORS preflight), lock and recheck before saving. Until the web app link is pasted in, run the page in a clearly marked preview mode. Example: `booking/` in the repo.
 
 ## 5. Theme-level lessons (eficc.blogspot.com)
 Keep these in mind when touching the theme itself (`blogger-theme/` in the `emisembe/quote-script` repo builds it with `scripts/build.py`, audit `scripts/check.py`):

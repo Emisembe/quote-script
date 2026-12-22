@@ -1333,6 +1333,12 @@ sub("""// Desktop menu: if the Layout menu needs more than one row""", """// Pos
 
 // Desktop menu: if the Layout menu needs more than one row""")
 
+# Booking page: a "Book an appointment" button under the contact section title (page: booking/efic-booking-page.html).
+sub("<span>Feel free to drop us a line to contact us</span>\n</div>",
+    "<span>Feel free to drop us a line to contact us</span>\n</div>\n"
+    "<div class='efic-book-cta'><span>Prefer to talk it through?</span>"
+    "<a class='efic-btn efic-btn-gold' href='/p/booking.html'>Book an appointment</a></div>")
+
 out = text
 if '--check' in sys.argv:
     if not OUT.exists() or OUT.read_text(encoding='utf-8') != out:

@@ -36,7 +36,7 @@ HOME = HOME.replace(/<a class='thumb' href='post\.html'><img alt='' src='[^']*'\
 
 (async () => {
   ok(n === 6, 'test page: six cards prepared (' + n + ')');
-  const b = await chromium.launch({executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', proxy: process.env.HTTPS_PROXY ? {server: process.env.HTTPS_PROXY} : undefined});
+  const b = await chromium.launch({executablePath: process.env.CHROMIUM || undefined, proxy: process.env.HTTPS_PROXY ? {server: process.env.HTTPS_PROXY} : undefined});
   async function open(w, opts = {}) {
     const c = await b.newContext({viewport: {width: w, height: 900}, ignoreHTTPSErrors: true});
     const asked = [];
