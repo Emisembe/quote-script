@@ -768,6 +768,11 @@ footer.hint {
 
 /* Without this, any display rule above would show a hidden element. */
 [hidden] { display: none !important; }
+.cam-panel .note { display: block; opacity: 0.75; padding: 2px 0 6px; }
+#cam-marks { width: 100%; max-width: 520px; margin: 0 auto; font-size: 0.9rem; text-align: center; }
+#cam-marks .chips { justify-content: center; max-height: 112px; overflow-y: auto; }
+#cam-marks .chips button { flex: 0 1 auto; }
+#script-length { margin: 6px 0 0; }
 #remote-app #r-back-btn, #remote-app #r-record-btn { margin-top: 10px; background: #2c2c2c; color: #fff; }
 #remote-app #r-record-btn { background: #7a1616; }
 #remote-app #r-record-btn.on { background: #e02020; }
@@ -806,6 +811,7 @@ button:not(:disabled):active { filter: brightness(1.5); transform: scale(0.95); 
 Type or paste your script here, or load a .txt file with the button below.
 
 Tap Camera mode to see yourself with the words floating over the picture, and press the red button to record. Only you see the words. They are not in the video.</textarea>
+    <p class="hint" id="script-length"></p>
 
     <div class="row" style="margin-top:10px;">
       <button class="btn" id="upload-btn">Upload .txt file</button>
@@ -926,9 +932,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     <div id="cam-panel" class="cam-panel">
       <label>Text size <input type="range" id="cam-font" min="18" max="80"><output id="cam-font-out"></output></label>
       <label>Speed <input type="range" id="cam-speed" min="5" max="150"><output id="cam-speed-out"></output></label>
+      <small class="note" id="read-time"></small>
       <label>Text width <input type="range" id="cam-width" min="40" max="86"><output id="cam-width-out"></output></label>
       <label>Words per line <input type="range" id="cam-phrase" min="2" max="10"><output id="cam-phrase-out"></output></label>
       <label>Text height <input type="range" id="cam-area" min="15" max="70"><output id="cam-area-out"></output></label>
+      <label class="check"><input type="checkbox" id="near-lens"> Keep text close to the camera</label>
+      <label class="check"><input type="checkbox" id="mark-pauses"> Mark my pauses in the video</label>
       <div class="pick" id="quality-pick"><span>Video quality</span><div class="chips"><button type="button" id="q-hd">Full HD</button><button type="button" id="q-4k">4K</button></div><small id="quality-note"></small></div>
       <div class="pick" id="cam-pick" hidden><span>Camera</span><div class="chips" id="cam-choices"></div></div>
       <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><small id="mic-note">Connect another microphone and it appears here to choose. Not there after a few seconds? Check that the phone itself is connected to it, then tap Look again.</small><div class="chips" id="mic-again" hidden><button type="button">Look again</button></div><div class="chips" id="bt-ask" hidden><button type="button">Use a Bluetooth microphone</button></div></div>
@@ -958,6 +967,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         <button class="btn primary" id="cam-save">Save or send</button>
       </div>
       <p id="cam-size"></p>
+      <div id="cam-marks" hidden>
+        <span>Your pauses. Tap one to watch it:</span>
+        <div class="chips" id="mark-list"></div>
+        <button class="btn" id="copy-marks">Copy the times</button>
+      </div>
       <p id="cam-save-note">Tap Save or send, then pick "Save Video" for your phone, or Google Drive to send it there (needs the Google Drive app).</p>
     </div>
   </div>
@@ -1169,6 +1183,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     camSpeed: 30,
     camArea: 40,
     camShade: 0,
+    beforeNear: null, // the text size and shape to return to when "close to the camera" is switched off
+    markPauses: false,
     remoteKeys: {}, // buttons learned from the user's own remote: { pause, back, record }
     camWidth: 74,
     phraseWords: 5, // most words shown together; 2 = the script as it was written
@@ -1290,11 +1306,22 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     scriptText.value = savedDraft;
   }
   let draftTimer = null;
+  // How long the script takes at an ordinary speaking pace, about 140 words a minute.
+  const countWords = (text) => (text.match(/\S*[\p{L}\p{N}]\S*/gu) || []).length;
+  const speakingTime = (words) => fmtTime(words / 140 * 60);
+  function showLength() {
+    const words = countWords(scriptText.value);
+    $('script-length').textContent = words ? `${words} ${words === 1 ? 'word' : 'words'}, about ${speakingTime(words)} when spoken.` : '';
+  }
+  showLength();
+
   function saveDraft() {
+    showLength();
     clearTimeout(draftTimer);
     try { localStorage.setItem(DRAFT_KEY, scriptText.value); } catch {}
   }
   scriptText.addEventListener('input', () => {
+    showLength();
     clearTimeout(draftTimer);
     draftTimer = setTimeout(saveDraft, 400);
   });
@@ -1611,7 +1638,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     return phrases;
   }
 
+  let scriptWords = 0;
   function renderScript(text) {
+    scriptWords = countWords(text);
     const make = (name, parent) => parent.appendChild(Object.assign(document.createElement('div'), { className: name }));
     scriptTrack.innerHTML = '';
     paragraphEls = text.replace(/\r\n?/g, '\n').split(/\n\s*\n/).filter((para, i, all) => all.length === 1 || para.trim()).map(para => {
@@ -1724,6 +1753,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const elapsed = scrollPos / cur('speed');
     const total = maxScroll / cur('speed');
     timeReadout.textContent = `${fmtTime(elapsed)} / ${fmtTime(total)}`;
+    if (camMode) $('read-time').textContent = `The script takes ${fmtTime(total)} at this speed. Spoken at an ordinary pace: about ${speakingTime(scriptWords)}.`;
     sendStateThrottled();
   }
 
@@ -1800,6 +1830,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   playBtn.addEventListener('click', () => {
     if (cancelCountdown()) return;
+    markPause(playing ? 'pause' : 'continue');
     if (playing) {
       setPlaying(false);
     } else if (hasStartedOnce || camMode) {
@@ -1844,6 +1875,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   // Moves to the start of the sentence being read, or to the one before it when
   // already there. Playing or paused stays as it was.
   function goSentence(step) {
+    if (playing && step < 0) markPause('back');
     const line = readLineOffset();
     const starts = [...scriptTrack.querySelectorAll('.sentence')].map(el => Math.max(0, el.offsetTop - line));
     const small = cur('fontSize') * 0.8;
@@ -2155,6 +2187,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       $(id).value = settings[key];
       $(id + '-out').textContent = key === 'phraseWords' ? phraseLabel() : settings[key] + unit;
     });
+    $('near-lens').checked = !!settings.beforeNear;
+    $('mark-pauses').checked = settings.markPauses;
     prompterView.style.setProperty('--cam-area', settings.camArea + '%');
     prompterView.style.setProperty('--cam-width', settings.camWidth + '%');
     scriptTrack.style.fontSize = settings.camFontSize + 'px';
@@ -2179,6 +2213,25 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         $('phrase-label').textContent = phraseLabel();
       }
     });
+  });
+
+  // Less text, right under the lens, so the eyes hardly move.
+  $('near-lens').addEventListener('change', () => {
+    if ($('near-lens').checked) {
+      const { camFontSize, camWidth, camArea } = settings;
+      settings.beforeNear = { camFontSize, camWidth, camArea };
+      settings.camFontSize = Math.min(camFontSize, 26);
+      settings.camWidth = Math.min(camWidth, 54);
+      settings.camArea = Math.min(camArea, 22);
+    } else {
+      Object.assign(settings, settings.beforeNear);
+      settings.beforeNear = null;
+    }
+    applyCamSettings();
+  });
+  $('mark-pauses').addEventListener('change', () => {
+    settings.markPauses = $('mark-pauses').checked;
+    saveSettings();
   });
 
   $('start-camera-btn').addEventListener('click', () => {
@@ -2491,6 +2544,54 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       .find(t => MediaRecorder.isTypeSupported(t)) || '';
   }
 
+  // Where the reader stopped or went back, so those parts are easy to find and cut.
+  let marks = []; // { from, to } in seconds
+  let takeStart = 0;
+  function markPause(what) {
+    if (!settings.markPauses || !recorder || stopTimer) return;
+    const now = (Date.now() - takeStart) / 1000;
+    const last = marks[marks.length - 1];
+    if (what === 'continue') {
+      if (last && last.to === null) last.to = now;
+    } else if (what === 'pause') {
+      marks.push({ from: now, to: null });
+    } else {
+      marks.push({ from: now, to: now });
+    }
+  }
+  const markText = (m) => {
+    const from = fmtTime(Math.floor(m.from)), to = m.to === null ? 'end' : fmtTime(Math.floor(m.to));
+    return from === to ? from : `${from} to ${to}`;
+  };
+  function showMarks() {
+    $('cam-marks').hidden = !marks.length;
+    $('copy-marks').textContent = 'Copy the times';
+    $('mark-list').replaceChildren(...marks.map(m => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = markText(m);
+      b.addEventListener('click', () => {
+        camPlayback.currentTime = Math.max(0, m.from - 3); // a little before, to see why
+        camPlayback.play().catch(() => {});
+      });
+      return b;
+    }));
+  }
+  $('copy-marks').addEventListener('click', async () => {
+    const text = marks.map(markText).join('\n');
+    let ok = true;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Older phone browsers: copy through a text box.
+      const box = document.body.appendChild(Object.assign(document.createElement('textarea'), { value: text }));
+      box.select();
+      ok = document.execCommand('copy');
+      box.remove();
+    }
+    $('copy-marks').textContent = ok ? 'Copied' : 'Copying is not allowed here';
+  });
+
   function startRecording() {
     if (!cameraStream || recorder) return;
     const chunks = [];
@@ -2521,7 +2622,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     recorder = rec;
     cameraError.classList.remove('show');
-    const startedAt = Date.now();
+    const startedAt = takeStart = Date.now();
+    marks = [];
     camTimer.textContent = '0:00';
     recordTimer = setInterval(() => {
       camTimer.textContent = fmtTime(Math.floor((Date.now() - startedAt) / 1000));
@@ -2586,6 +2688,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const file = new File(chunks, `teleprompter-${stamp}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type });
     clip = { file, url: URL.createObjectURL(file), saved: false };
     $('cam-size').textContent = '';
+    showMarks();
     camPlayback.src = clip.url;
     camReview.classList.add('show');
     sendStateNow();
