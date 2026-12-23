@@ -448,3 +448,42 @@ SLIDES = [
                '21 kleine Läden in Berlin haben EDEKA gegründet. Heute Abend gründen wir AfroKauf. Danke. Asante sana. Merci. Thank you.\n\n'
                '(Jetzt die Fragen öffnen: „Schauen wir uns Ihre Fragen an.“ Alle beantworten. Nach dem Call: Aufzeichnung, Folien und Anmeldelink schicken.)'),
 ]
+
+
+# ------------------------------------------------------------------ Video-Fassung (Google Präsentationen „In Video umwandeln“)
+# Die Stimme liest die Notizen. Jeder [KLICK] wird eine eigene Folie; Regieanweisungen in (Klammern) entfernt der Builder.
+# Hier: Sätze, die nur live passen (Chat, Fragerunde, „heute Abend“), bekommen Video-Wortlaut. Schlüssel = Foliennummer.
+VIDEO_NAME = 'AfroKauf Launch Video (Deutsch)'
+VIDEO_WORDS = [('heute Abend', 'heute'), ('Heute Abend', 'Heute')]
+VIDEO = {
+    1: dict(notes='Hallo zusammen. Herzlich willkommen. Karibu. Bienvenue. Welcome.\n\n'
+                  'Danke, dass Sie sich die Zeit für dieses Video nehmen. Ich weiß, wie hart Sie arbeiten. Sechs Tage die Woche, manchmal sieben. '
+                  'Dass Sie zuschauen, sagt mir schon etwas: Auch Sie spüren, dass sich etwas ändern muss.\n\n'
+                  '[KLICK] Schauen Sie auf dieses Bild. Jeder Kreis ist ein Laden. Allein ist jeder klein. Verbunden werden sie zu etwas, das niemand übersehen kann. '
+                  'Und schauen Sie in die Mitte: nicht eine Person – unser gemeinsamer Name. Das gehört uns allen.\n\n'
+                  'Mein Name ist Murdock Emisembe. In den nächsten Minuten zeige ich Ihnen einen Plan. Am Ende sage ich Ihnen, wie Sie mich erreichen.'),
+    2: dict(title='Das ist kein Verkaufsgespräch. Es ist eine Einladung.',
+            cards=[('Sagen Sie uns, wo Sie sind', 'Schreiben Sie Ihre Stadt in die Kommentare oder per WhatsApp. Ich schicke Ihnen die Zahlen für Ihre Stadt.', 'globe'),
+                   ('Fragen Sie alles', 'Schicken Sie mir Ihre Fragen per WhatsApp oder E-Mail. Ich beantworte jede einzelne.', 'talk'),
+                   ('Entscheiden Sie selbst', 'Niemand muss etwas unterschreiben. Zuhören, nachdenken und den eigenen Schritt wählen.', 'heart')],
+            notes='Bevor wir anfangen, drei kleine Dinge.\n\n'
+                  '[KLICK] Erstens: Sagen Sie mir, wo Sie sind. Schreiben Sie Ihre Stadt in die Kommentare oder schicken Sie sie mir per WhatsApp. '
+                  'Später in diesem Video zeige ich Ihnen echte Zahlen für die großen Städte – und für Ihre Stadt schicke ich Ihnen die Zahlen selbst.\n\n'
+                  '[KLICK] Zweitens: Fragen. Schicken Sie sie mir per WhatsApp oder E-Mail, wann immer sie kommen. Ich beantworte jede einzelne.\n\n'
+                  '[KLICK] Drittens, und das ist wichtig: Niemand muss etwas unterschreiben. Das ist kein Verkaufsgespräch. Es ist eine Einladung. '
+                  'Sie hören zu, Sie denken nach, und Sie wählen Ihren eigenen Schritt.'),
+    27: dict(cards=[('Antworten Sie mit JA', 'In den Kommentaren, per E-Mail oder WhatsApp. Ich rufe jeden Laden, der Ja sagt, persönlich an.', 'talk'),
+                    ('Ihre kostenlose Shop-Seite', 'Code scannen und in 5 Minuten anmelden: Öffnungszeiten, Produkte, drei Fotos.', 'shop'),
+                    ('Treffen des Gründungskreises', 'Januar 2027: Die ersten Läden treffen sich, legen die Prioritäten fest und beginnen mit den Regeln.', 'people')],
+             notes='Hier ist also meine Einladung.\n\n'
+                   '[KLICK] Antworten Sie mit JA – in den Kommentaren, auf meine E-Mail oder per WhatsApp. Ich rufe jeden Laden, der Ja sagt, persönlich an.\n\n'
+                   '[KLICK] Scannen Sie diesen Code und holen Sie sich Ihre kostenlose Shop-Seite. Fünf Minuten.\n\n'
+                   '[KLICK] Und im Januar treffen sich die ersten Läden als Gründungskreis. Wir legen gemeinsam die Prioritäten fest und beginnen, die Regeln zu schreiben.\n\n'
+                   'Ein letztes Bild.'),
+    28: dict(notes='[KLICK] Erinnern Sie sich an diesen Kreis vom Anfang? Läden, verbunden – und in der Mitte unser gemeinsamer Name.\n\n'
+                   '[KLICK] Aber schauen Sie: Einige Plätze sind noch leer. Einer davon ist für Ihren Laden. '
+                   'Ich kann das nicht allein. Niemand kann das. Es funktioniert nur, wenn jeder von uns dabei ist. Dieser Kreis ist ohne Sie nicht vollständig.\n\n'
+                   '21 kleine Läden in Berlin haben EDEKA gegründet. Heute gründen wir AfroKauf. '
+                   'Schicken Sie mir Ihre Fragen und Ihr JA per WhatsApp oder E-Mail – ich beantworte jede Nachricht. '
+                   'Danke. Asante sana. Merci. Thank you.'),
+}

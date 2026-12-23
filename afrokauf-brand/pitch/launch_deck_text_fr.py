@@ -448,3 +448,42 @@ SLIDES = [
                '21 petites boutiques à Berlin ont fondé EDEKA. Ce soir, nous lançons AfroKauf. Merci. Asante sana. Danke. Thank you.\n\n'
                '(Ouvrir maintenant les questions : « Regardons vos questions. » Répondre à toutes. Après l’appel : envoyer l’enregistrement, les diapositives et le lien d’inscription.)'),
 ]
+
+
+# ------------------------------------------------------------------ version vidéo (Google Slides « transformer en vidéo »)
+# La voix lit les notes. Chaque [CLIC] devient sa propre diapositive ; le builder enlève les indications entre (parenthèses).
+# Ici : les phrases qui ne vont qu’en direct (chat, questions, « ce soir ») ont une version vidéo. Clés = numéro de diapositive.
+VIDEO_NAME = 'AfroKauf Launch Video (Français)'
+VIDEO_WORDS = [('ce soir', 'aujourd’hui'), ('Ce soir', 'Aujourd’hui')]
+VIDEO = {
+    1: dict(notes='Bonjour à tous. Bienvenue. Karibu. Willkommen. Welcome.\n\n'
+                  'Merci de prendre le temps de regarder cette vidéo. Je sais à quel point vous travaillez dur. Six jours par semaine, parfois sept. '
+                  'Le fait que vous regardiez me dit déjà quelque chose : vous aussi, vous sentez que quelque chose doit changer.\n\n'
+                  '[CLIC] Regardez cette image. Chaque cercle est une boutique. Seule, chacune est petite. Reliées, elles deviennent quelque chose que personne ne peut ignorer. '
+                  'Et regardez au centre : pas une personne – notre nom commun. Cela nous appartient à tous.\n\n'
+                  'Je m’appelle Murdock Emisembe. Dans les prochaines minutes, je vais vous montrer un plan. À la fin, je vous dis comment me joindre.'),
+    2: dict(title='Ce n’est pas une vente. C’est une invitation.',
+            cards=[('Dites-nous où vous êtes', 'Écrivez votre ville en commentaire ou par WhatsApp. Je vous envoie les chiffres de votre ville.', 'globe'),
+                   ('Posez toutes vos questions', 'Envoyez-moi vos questions par WhatsApp ou par e-mail. Je réponds à chacune.', 'talk'),
+                   ('Décidez vous-même', 'Personne ne doit rien signer. Écoutez, réfléchissez et choisissez votre propre étape.', 'heart')],
+            notes='Avant de commencer, trois petites choses.\n\n'
+                  '[CLIC] Un : dites-moi où vous êtes. Écrivez votre ville en commentaire, ou envoyez-la-moi par WhatsApp. '
+                  'Plus loin dans cette vidéo, je vous montre de vrais chiffres pour les grandes villes – et pour votre ville, je vous envoie les chiffres moi-même.\n\n'
+                  '[CLIC] Deux : les questions. Envoyez-les-moi par WhatsApp ou par e-mail, dès qu’elles viennent. Je réponds à chacune.\n\n'
+                  '[CLIC] Trois, et c’est important : personne ne doit rien signer. Ce n’est pas une vente. C’est une invitation. '
+                  'Vous écoutez, vous réfléchissez, et vous choisissez votre propre étape.'),
+    27: dict(cards=[('Répondez OUI', 'En commentaire, par e-mail ou par WhatsApp. J’appelle personnellement chaque boutique qui dit oui.', 'talk'),
+                    ('Votre page boutique gratuite', 'Scannez le code et inscrivez-vous en 5 minutes : horaires, produits, trois photos.', 'shop'),
+                    ('Réunion du cercle des fondateurs', 'Janvier 2027 : les premières boutiques se réunissent, fixent les priorités et commencent les règles.', 'people')],
+             notes='Voici donc mon invitation.\n\n'
+                   '[CLIC] Répondez OUI – en commentaire, à mon e-mail ou par WhatsApp. J’appellerai personnellement chaque boutique qui dit oui.\n\n'
+                   '[CLIC] Scannez ce code et recevez votre page boutique gratuite. Cinq minutes.\n\n'
+                   '[CLIC] Et en janvier, les premières boutiques se réunissent comme cercle des fondateurs. Nous fixons les priorités ensemble et commençons à écrire les règles.\n\n'
+                   'Une dernière image.'),
+    28: dict(notes='[CLIC] Vous vous souvenez de ce cercle du début ? Des boutiques reliées – et au centre, notre nom commun.\n\n'
+                   '[CLIC] Mais regardez : certaines places sont encore vides. L’une d’elles est pour votre boutique. '
+                   'Je ne peux pas le faire seul. Personne ne le peut. Cela ne marche que si chacun de nous en fait partie. Ce cercle n’est pas complet sans vous.\n\n'
+                   '21 petites boutiques à Berlin ont fondé EDEKA. Aujourd’hui, nous lançons AfroKauf. '
+                   'Envoyez-moi vos questions et votre OUI par WhatsApp ou par e-mail – je réponds à chaque message. '
+                   'Merci. Asante sana. Danke. Thank you.'),
+}

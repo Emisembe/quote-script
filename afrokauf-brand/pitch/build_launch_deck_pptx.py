@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """AfroKauf online launch deck (English): the story from the Vision deck plus the member benefits and real screens
 from Pitch v2, with click animations, fade transitions and the full speaker script in the notes.
-    python3 build_launch_deck_pptx.py <image folder> <screens folder> <out folder> [en de fr]
+    python3 build_launch_deck_pptx.py <image folder> <screens folder> <out folder> [en de fr] [live] [video]
+live (default): one slide per topic, click animations, the full speaker script with [CLICK] marks and stage directions.
+video: for Google Slides 'turn into video' (it reads the speaker notes aloud). Every click step becomes its own slide with
+only the words for that step, stage directions removed and live-only lines (chat, Q&A) replaced via VIDEO in the text
+files, so picture and voice stay together.
 <image folder>: verbund-reverse.png, verbund-color.png, founder-photo.png (round PNG; keep it outside the repository).
 <screens folder>: the screenshots named in launch_deck_text*.py (e.g. s06_07.jpg from Pitch v2, md-report-c.jpg from the Market Data sheet);
 German and French screens in the subfolders de/ and fr/ (taken from Pitch v2 Deutsch / Français).
@@ -11,6 +15,7 @@ import importlib
 import importlib.util
 import math
 import pathlib
+import re
 import sys
 import tempfile
 
@@ -504,6 +509,15 @@ LAYOUTS = dict(cover=l_cover, cards=l_cards, bignum=l_bignum, path=l_path, numbe
                motto=l_motto, ladder=l_ladder, ask=l_ask, circle=l_circle)
 
 
+def pin_chrome(a):
+    """Footer and bottom stripe are always visible: take them out of the click groups (they are drawn last)."""
+    a._close()
+    for g in a.groups:
+        for shapes, _, _ in g:
+            shapes[:] = [x for x in shapes if x.top < px(985)]
+        g[:] = [part for part in g if part[0]]
+
+
 def build():
     prs = Presentation()
     prs.slide_width, prs.slide_height = px(1920), px(1080)
@@ -512,6 +526,7 @@ def build():
         sl = prs.slides.add_slide(prs.slide_layouts[6])
         a = Anim(sl)
         LAYOUTS[s['layout']](sl, s, a, n)
+        pin_chrome(a)
         U.v1.notes(sl, s['notes'])
         checks.append((n, a.finish(), s['notes'].count(T.CLICK)))
     bad = [c for c in checks if c[1] != c[2]]
@@ -524,6 +539,74 @@ def build():
     return out, sum(c[1] for c in checks)
 
 
+STAGE = re.compile(r'\s*\(([^()]*)\)')
+
+
+def speak(t):
+    """What the video voice should read: no stage directions like (Pause.), keep short names like (SACCO)."""
+    t = STAGE.sub(lambda m: '' if (' ' in m.group(1) or m.group(1).endswith('.')) else m.group(0), t)
+    t = re.sub(r'[ \t]+', ' ', t)
+    t = re.sub(r' *\n *', '\n', t)
+    return re.sub(r'\n{3,}', '\n\n', t).strip()
+
+
+def video_spec(s, n):
+    s = dict(s, **getattr(T, 'VIDEO', {}).get(n, {}))
+    words = getattr(T, 'VIDEO_WORDS', [])
+
+    def swap(v):
+        if isinstance(v, str):
+            for a, b in words:
+                v = v.replace(a, b)
+            return v
+        if isinstance(v, (list, tuple)):
+            return type(v)(swap(x) for x in v)
+        return v
+    return {k: swap(v) for k, v in s.items()}
+
+
+def fade(slide):
+    sld = slide._element
+    clr = sld.find(U.qn('p:clrMapOvr'))
+    anchor = clr if clr is not None else sld.find(U.qn('p:cSld'))
+    trans = U.etree.SubElement(sld, U.qn('p:transition'), spd='med')
+    U.etree.SubElement(trans, U.qn('p:fade'))
+    anchor.addnext(trans)
+
+
+def build_video():
+    """One slide per click step: step i shows the first i click groups and carries only the words spoken for it."""
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = px(1920), px(1080)
+    count = 0
+    for n, s0 in enumerate(T.SLIDES, 1):
+        s = video_spec(s0, n)
+        segs = s['notes'].split(T.CLICK)
+        for i, seg in enumerate(segs):
+            words = speak(seg)
+            if i == 0 and not words and len(segs) > 1:
+                continue
+            sl = prs.slides.add_slide(prs.slide_layouts[6])
+            a = Anim(sl)
+            LAYOUTS[s['layout']](sl, s, a, n)
+            pin_chrome(a)
+            groups = [g for g in a.groups if g]
+            if len(groups) != len(segs) - 1:
+                raise SystemExit('slide %d: %d click groups but %d [CLICK] marks' % (n, len(groups), len(segs) - 1))
+            for g in groups[i:]:
+                for shapes, _, _ in g:
+                    for shp in shapes:
+                        shp._element.getparent().remove(shp._element)
+            fade(sl)
+            U.v1.notes(sl, words)
+            count += 1
+    prs.core_properties.title = T.VIDEO_NAME
+    prs.core_properties.author = 'AfroKauf Verbund'
+    out = OUT / ('%s.pptx' % T.VIDEO_NAME)
+    prs.save(out)
+    return out, count
+
+
 if __name__ == '__main__':
     IMG, SCREENS, OUT = (pathlib.Path(p) for p in sys.argv[1:4])
     OUT.mkdir(parents=True, exist_ok=True)
@@ -533,7 +616,13 @@ if __name__ == '__main__':
         U.make_icons(U.ICON_DIR)
         STRIPE = U.v1.stripe(U.ICON_DIR / '_stripe.png')
         U.STRIPE = STRIPE
-        for lang in sys.argv[4:] or ('en', 'de', 'fr'):
+        args = sys.argv[4:]
+        modes = [m for m in ('live', 'video') if m in args] or ['live']
+        for lang in [x for x in args if x in TEXTS] or ('en', 'de', 'fr'):
             T = importlib.import_module(TEXTS[lang])
-            out, clicks = build()
-            print(out, '·', len(T.SLIDES), 'slides ·', clicks, 'clicks')
+            if 'live' in modes:
+                out, clicks = build()
+                print(out, '·', len(T.SLIDES), 'slides ·', clicks, 'clicks')
+            if 'video' in modes:
+                out, count = build_video()
+                print(out, '·', count, 'video slides')

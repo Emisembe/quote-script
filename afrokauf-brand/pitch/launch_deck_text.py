@@ -449,3 +449,42 @@ SLIDES = [
                '21 small shops in Berlin started EDEKA. Tonight, we start AfroKauf. Thank you. Asante sana. Merci. Danke.\n\n'
                '(Now open the questions: "Let us look at your questions." Answer all of them. After the call: send the recording, the slides and the sign-up link.)'),
 ]
+
+
+# ------------------------------------------------------------------ video version (Google Slides 'turn into video')
+# The voice reads the notes. Each [CLICK] becomes its own slide; stage directions in (brackets) are dropped by the builder.
+# Here: the lines that only make sense in a live call (chat, Q&A, 'tonight') get video wording. Keys are slide numbers.
+VIDEO_NAME = 'AfroKauf Launch Video (English)'
+VIDEO_WORDS = [('tonight', 'today'), ('Tonight', 'Today')]
+VIDEO = {
+    1: dict(notes='Hello, everyone. Welcome. Karibu. Bienvenue. Willkommen.\n\n'
+                  'Thank you for taking the time to watch this. I know how hard you work. Six days a week, sometimes seven. '
+                  'So the fact that you are watching already tells me something: you also feel that something has to change.\n\n'
+                  '[CLICK] Look at this picture. Every circle is a shop. Alone, each one is small. Connected, they become something nobody can ignore. '
+                  'And look at the middle: not one person – our shared name. This belongs to all of us.\n\n'
+                  'My name is Murdock Emisembe. In the next minutes I will show you a plan. At the end I tell you how to reach me.'),
+    2: dict(title='This is not a sales talk. It is an invitation.',
+            cards=[('Tell us where you are', 'Write your city in the comments or send it to me on WhatsApp. I send you the numbers for your city.', 'globe'),
+                   ('Ask anything', 'Send me your questions on WhatsApp or by email. I answer every single one.', 'talk'),
+                   ('Decide for yourself', 'Nobody has to sign anything. Listen, think it over, and choose your own step.', 'heart')],
+            notes='Before we start, three small things.\n\n'
+                  '[CLICK] One: tell me where you are. Write your city in the comments, or send it to me on WhatsApp. '
+                  'Later in this video I show you real numbers for the big cities – and for your city, I send you the numbers myself.\n\n'
+                  '[CLICK] Two: questions. Send them to me on WhatsApp or by email, whenever they come. I answer every single one.\n\n'
+                  '[CLICK] Three, and this is important: nobody has to sign anything. This is not a sales talk. It is an invitation. '
+                  'You listen, you think it over, and you decide your own step.'),
+    27: dict(cards=[('Reply YES', 'In the comments, by email or on WhatsApp. I personally call every shop that says yes.', 'talk'),
+                    ('Get your free shop page', 'Scan the code and sign up in 5 minutes: hours, products, three photos.', 'shop'),
+                    ('Founding circle meeting', 'January 2027: the first shops meet, set the priorities and start the rules.', 'people')],
+             notes='So here is my invitation.\n\n'
+                   '[CLICK] Reply YES – in the comments, to my email, or on WhatsApp. I will personally call every shop that says yes.\n\n'
+                   '[CLICK] Scan this code and get your free shop page. Five minutes.\n\n'
+                   '[CLICK] And in January, the first shops meet as the founding circle. We set the priorities together and start writing the rules.\n\n'
+                   'One last picture.'),
+    28: dict(notes='[CLICK] Remember this circle from the beginning? Shops, connected – and in the middle, our shared name.\n\n'
+                   '[CLICK] But look: some places are still empty. One of them is for your shop. '
+                   'I cannot do this alone. Nobody can. This only works if every one of us is part of it. This circle is not complete without you.\n\n'
+                   '21 small shops in Berlin started EDEKA. Today, we start AfroKauf. '
+                   'Send me your questions and your YES on WhatsApp or by email – I answer every one. '
+                   'Thank you. Asante sana. Merci. Danke.'),
+}
