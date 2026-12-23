@@ -112,6 +112,8 @@ jobs:
       matrix:
         os: [macos-15-intel, macos-15, macos-latest]
     continue-on-error: true
+    permissions:
+      contents: write
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -125,6 +127,20 @@ jobs:
           zip -qry "$GITHUB_WORKSPACE/Teleprompter-iPhone-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
         with: { name: 'iphone-app-${{ matrix.os }}', path: Teleprompter-iPhone-unsigned.ipa }
+      # The first Mac that is done publishes; the others may still be waiting for their turn.
+      - name: Add to the downloads, once per version
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="teleprompter-v$VERSION"; NAME=Teleprompter-iPhone-unsigned.ipa
+          cp teleprompter/index.html Teleprompter.html
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
+            --title "Teleprompter $VERSION" --notes-file teleprompter/INSTALL.md Teleprompter.html || sleep 10
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$NAME"; then
+            echo "Already published for $VERSION"; exit 0
+          fi
+          gh release upload "$TAG" "$NAME"
 
   release-android:
     needs: [todo, android]
@@ -149,35 +165,6 @@ jobs:
             echo "Already published for $VERSION"; exit 0
           fi
           gh release upload "$TAG" "Teleprompter-Android.apk"
-
-  release-ios:
-    needs: [todo, ios]
-    if: always() && github.ref == 'refs/heads/main' && needs.todo.outputs.ios == 'yes'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { pattern: 'iphone-app-*', path: builds }
-      - name: Add to the downloads, once per version
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          IPA=$(find builds -name '*.ipa' 2>/dev/null | head -1)
-          if [ -z "$IPA" ]; then
-            echo "::warning::No iPhone app this time. See the ios jobs: usually no Mac was free. Run this again later."; exit 0
-          fi
-          cp "$IPA" Teleprompter-iPhone-unsigned.ipa
-          TAG="teleprompter-v$VERSION"
-          cp teleprompter/index.html Teleprompter.html
-          # Whichever app finishes first creates the page; the other adds its file.
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
-            --title "Teleprompter $VERSION" --notes-file teleprompter/INSTALL.md Teleprompter.html || sleep 10
-          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "Teleprompter-iPhone-unsigned.ipa"; then
-            echo "Already published for $VERSION"; exit 0
-          fi
-          gh release upload "$TAG" "Teleprompter-iPhone-unsigned.ipa"
 
   reuse-ios:
     needs: [todo, release-android]
