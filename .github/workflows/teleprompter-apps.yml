@@ -8,6 +8,7 @@ on:
     paths:
       - 'teleprompter/**'
       - '!teleprompter/**.md'
+      - '!teleprompter/ios/test/**'
       - '.github/workflows/teleprompter-apps.yml'
 
 permissions:
@@ -88,27 +89,6 @@ jobs:
           zip -qry "$GITHUB_WORKSPACE/Teleprompter-iPhone-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
         with: { name: iphone-app, path: Teleprompter-iPhone-unsigned.ipa }
-      # Slow, so only when started by hand from the Actions tab.
-      - name: Open it in the simulator
-        if: github.event_name == 'workflow_dispatch'
-        timeout-minutes: 20
-        working-directory: teleprompter/ios
-        run: |
-          xcodebuild -project Teleprompter.xcodeproj -target Teleprompter -configuration Debug -sdk iphonesimulator \
-            CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build" -quiet
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')))")
-          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" build/Debug-iphonesimulator/Teleprompter.app
-          mkdir -p shots
-          xcrun simctl launch "$ID" io.github.emisembe.teleprompter -bundled
-          sleep 20
-          xcrun simctl io "$ID" screenshot shots/iphone.png
-          sips -Z 800 -s format jpeg -s formatOptions 55 shots/iphone.png --out shots/iphone.jpg >/dev/null
-          echo "SHOT iphone.png $(base64 -i shots/iphone.jpg | tr -d '\n')"
-          xcrun simctl spawn "$ID" launchctl list | grep io.github.emisembe.teleprompter
-      - if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with: { name: iphone-screens, path: teleprompter/ios/shots }
 
   release-android:
     needs: android

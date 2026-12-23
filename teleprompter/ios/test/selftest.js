@@ -1,0 +1,95 @@
+// Runs inside the iPhone app on a simulator, with WebKit's pretend camera.
+(async () => {
+  const say = (line) => webkit.messageHandlers.test.postMessage({ line });
+  const check = (name, ok, extra = '') => say(`${ok ? 'PASS' : 'FAIL'} ${name} ${extra}`);
+  const $ = (id) => document.getElementById(id);
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const until = async (what, test, ms = 20000) => {
+    const end = performance.now() + ms;
+    while (performance.now() < end) { if (test()) return true; await wait(50); }
+    throw new Error('gave up waiting for ' + what);
+  };
+  window.addEventListener('error', (e) => say('FAIL page error ' + e.message));
+  window.confirm = () => true;
+  // Longest time the page did not answer while `ms` passed.
+  const longestFreeze = async (ms) => {
+    let worst = 0, last = performance.now(); const end = last + ms;
+    while (last < end) { await wait(5); const now = performance.now(); worst = Math.max(worst, now - last); last = now; }
+    return Math.round(worst);
+  };
+  const colour = (source, w, h) => {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const x = c.getContext('2d'); x.drawImage(source, 0, 0, w, h, 0, 0, 32, 32);
+    const d = x.getImageData(0, 0, 32, 32).data; let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+    return Math.round(sum / 3072);
+  };
+  try {
+    say('browser ' + navigator.userAgent);
+    let draws = 0;
+    const draw = WebGLRenderingContext.prototype.drawArrays;
+    WebGLRenderingContext.prototype.drawArrays = function (...a) { draws++; return draw.apply(this, a); };
+    await wait(1500);
+    $('start-camera-btn').click();
+    const cam = $('camera-bg');
+    await until('camera', () => cam.videoWidth > 0);
+    await wait(1000);
+    const st = cam.srcObject.getVideoTracks()[0].getSettings();
+    say(`camera picture ${cam.videoWidth}x${cam.videoHeight}, track ${st.width}x${st.height}, frame callback ${!!cam.requestVideoFrameCallback}`);
+
+    // Which upload format is slow here?
+    const gl = document.createElement('canvas').getContext('webgl');
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const f of ['RGB', 'RGBA']) {
+      const t = performance.now();
+      for (let i = 0; i < 10; i++) { gl.texImage2D(gl.TEXTURE_2D, 0, gl[f], gl[f], gl.UNSIGNED_BYTE, cam); gl.finish(); }
+      say(`upload ${f}: ${((performance.now() - t) / 10).toFixed(1)} ms each, error ${gl.getError()}`);
+    }
+
+    $('cam-look').click();
+    const chips = [...document.querySelectorAll('#look-chips button')];
+    for (const chip of chips) {
+      chip.click();
+      const from = draws;
+      const freeze = await longestFreeze(2000);
+      const canvas = $('cam-canvas');
+      const on = canvas.classList.contains('on');
+      check(`look ${chip.textContent}`, freeze < 400 && chip.classList.contains('on'),
+        `longest pause ${freeze} ms, ${(draws - from) / 2} pictures/s, canvas ${on ? canvas.width + 'x' + canvas.height : 'off'}`);
+    }
+    let slowest = 0;
+    const golden = chips.find(c => c.textContent === 'Golden');
+    for (let round = 0; round < 3; round++) {
+      for (const el of [golden, chips[0], golden, $('cam-light-toggle'), $('cam-settings'), $('cam-look'), $('cam-look'),
+        $('cam-scroll'), $('cam-restart'), $('cam-close')]) {
+        const t = performance.now(); el.click(); await wait(80); slowest = Math.max(slowest, performance.now() - t - 80);
+      }
+      $('start-camera-btn').click();
+      await until('camera again', () => !$('cam-record').disabled && cam.videoWidth > 0);
+      await wait(400);
+    }
+    check('every button, back and forth', slowest < 400, `slowest ${Math.round(slowest)} ms`);
+
+    for (const name of ['Golden', 'Original']) {
+      chips.find(c => c.textContent === name).click();
+      await wait(500);
+      $('cam-record').click();
+      await until('recording', () => $('cam-record').classList.contains('rec'));
+      const freeze = await longestFreeze(4000);
+      $('cam-record').click();
+      await until('review', () => $('cam-review').classList.contains('show'));
+      const v = $('cam-playback'); v.muted = true;
+      const blob = await (await fetch(v.src)).blob();
+      await v.play().catch(e => say('play: ' + e.message));
+      await wait(1500);
+      check(`record with ${name}`, freeze < 600 && blob.size > 20000 && v.videoWidth > 0 && v.currentTime > 0.3 && colour(v, v.videoWidth, v.videoHeight) > 5,
+        `${v.videoWidth}x${v.videoHeight}, ${blob.type}, ${Math.round(blob.size / 1024)} KB, longest pause ${freeze} ms, brightness ${colour(v, v.videoWidth, v.videoHeight)}`);
+      $('cam-retake').click();
+      await wait(800);
+    }
+    check('microphone list', !$('mic-pick').hidden, [...$('mic-select').options].map(o => o.text).join(' | '));
+  } catch (e) {
+    say('FAIL ' + e.message);
+  }
+  say('DONE');
+})();

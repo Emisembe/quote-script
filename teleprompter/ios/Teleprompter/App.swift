@@ -48,6 +48,9 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         config.userContentController.add(self, name: "save")
         config.userContentController.addUserScript(
             WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #if DEBUG
+        prepareSelfTest(config)
+        #endif
         web = WKWebView(frame: view.bounds, configuration: config)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.isOpaque = false
@@ -131,7 +134,15 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.securityOrigin.host == Self.host,
-              let body = message.body as? [String: Any], let step = body["step"] as? String else { return }
+              let body = message.body as? [String: Any] else { return }
+        #if DEBUG
+        if message.name == "test" {
+            print("TEST", body["line"] ?? "")
+            fflush(stdout)
+            return
+        }
+        #endif
+        guard let step = body["step"] as? String else { return }
         switch step {
         case "begin":
             discardFile()
@@ -169,6 +180,18 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             break
         }
     }
+
+    #if DEBUG
+    /// Used by the automatic test only: WebKit's built-in pretend camera, and a
+    /// script that uses the page the way a person would. Not in release builds.
+    private func prepareSelfTest(_ config: WKWebViewConfiguration) {
+        guard let script = ProcessInfo.processInfo.environment["SELFTEST"] else { return }
+        config.preferences.setValue(true, forKey: "mockCaptureDevicesEnabled")
+        config.userContentController.add(self, name: "test")
+        config.userContentController.addUserScript(
+            WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+    }
+    #endif
 
     private func discardFile() {
         try? file?.close()

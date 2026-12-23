@@ -1,0 +1,48 @@
+# Uses the iPhone app on a simulator with a pretend camera, and prints what happened.
+name: Teleprompter iPhone check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/teleprompter-web-app-qi98hj]
+    paths:
+      - 'teleprompter/index.html'
+      - 'teleprompter/ios/**'
+      - '.github/workflows/teleprompter-iphone-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: teleprompter-iphone-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    # The result is read from the log; a busy Mac should not send failure emails.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the app
+        working-directory: teleprompter/ios
+        run: |
+          xcodebuild -version
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; k=sorted((r for r in d if 'iOS' in r and any(x['name'].startswith('iPhone') for x in d[r])), key=lambda r:[int(n) for n in r.split('iOS-')[1].split('-')])[-1]; print(k,file=sys.stderr); print(next(x['udid'] for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$ID" &
+          xcodebuild -project Teleprompter.xcodeproj -target Teleprompter -configuration Debug -sdk iphonesimulator \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build" -quiet
+          wait; xcrun simctl bootstatus "$ID" -b | tail -2
+          xcrun simctl install "$ID" build/Debug-iphonesimulator/Teleprompter.app
+          export SIMCTL_CHILD_SELFTEST="$(cat test/selftest.js)"
+          xcrun simctl launch --console-pty "$ID" io.github.emisembe.teleprompter -bundled > test.log 2>&1 &
+          for i in $(seq 1 90); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
+          grep TEST test.log || tail -40 test.log
+          xcrun simctl io "$ID" screenshot b.png
+          for f in a b; do [ -f $f.png ] && sips -Z 700 -s format jpeg -s formatOptions 50 $f.png --out $f.jpg >/dev/null && echo "SHOT $f.png $(base64 -i $f.jpg | tr -d '\n')"; done
+          grep -q "TEST DONE" test.log && ! grep -q "TEST FAIL" test.log
