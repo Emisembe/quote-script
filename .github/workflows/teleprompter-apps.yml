@@ -23,7 +23,25 @@ env:
   VERSION: '1.2'
 
 jobs:
+  # A Mac is not always free, and then only the iPhone app is missing. This lets a
+  # new push build just that, instead of everything again.
+  todo:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      android: ${{ steps.look.outputs.android }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          HAVE=$(gh release view "teleprompter-v$VERSION" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          if echo "$HAVE" | grep -qx "Teleprompter-Android.apk"; then echo "android=no"; else echo "android=yes"; fi | tee -a "$GITHUB_OUTPUT"
+
   android:
+    needs: todo
+    if: needs.todo.outputs.android == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
