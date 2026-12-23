@@ -32,14 +32,23 @@ jobs:
     outputs:
       android: ${{ steps.look.outputs.android }}
       ios: ${{ steps.look.outputs.ios }}
+      from: ${{ steps.look.outputs.from }}
     steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           HAVE=$(gh release view "teleprompter-v$VERSION" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)
           if echo "$HAVE" | grep -qx "Teleprompter-Android.apk"; then echo "android=no"; else echo "android=yes"; fi | tee -a "$GITHUB_OUTPUT"
-          if echo "$HAVE" | grep -qx "Teleprompter-iPhone-unsigned.ipa"; then echo "ios=no"; else echo "ios=yes"; fi | tee -a "$GITHUB_OUTPUT"
+          # Only the page changed since the last iPhone app? Then that app is reused, without a Mac.
+          FROM=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select((.tag_name | startswith("teleprompter-v")) and any(.assets[]; .name == "Teleprompter-iPhone-unsigned.ipa"))][0].tag_name // ""')
+          same() {
+            [ -n "$FROM" ] && git diff --quiet "$FROM" HEAD -- teleprompter/ios/Teleprompter &&
+              ! git diff "$FROM" HEAD -- teleprompter/ios/Teleprompter.xcodeproj | grep '^[-+][^-+]' | sed -E 's/^.//; s/(CURRENT_PROJECT|MARKETING)_VERSION = [^;]*;//g' | sort | uniq -c | grep -vqE '^ *(2|4|6) '
+          }
+          if echo "$HAVE" | grep -qx "Teleprompter-iPhone-unsigned.ipa"; then echo "ios=no"; elif same; then echo "ios=reuse"; echo "from=$FROM"; else echo "ios=yes"; fi | tee -a "$GITHUB_OUTPUT"
 
   # Always tested, because the app shows the live page. Only a new version is published.
   android:
@@ -169,3 +178,25 @@ jobs:
             echo "Already published for $VERSION"; exit 0
           fi
           gh release upload "$TAG" "Teleprompter-iPhone-unsigned.ipa"
+
+  reuse-ios:
+    needs: [todo, release-android]
+    if: always() && github.ref == 'refs/heads/main' && needs.todo.outputs.ios == 'reuse'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put the new page into the last iPhone app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ needs.todo.outputs.from }}
+        run: |
+          TAG="teleprompter-v$VERSION"; NAME=Teleprompter-iPhone-unsigned.ipa
+          gh release download "$FROM" -p "$NAME" -O old.ipa
+          BUILD=$(grep -o "CURRENT_PROJECT_VERSION = [0-9]*" teleprompter/ios/Teleprompter.xcodeproj/project.pbxproj | head -1 | grep -o "[0-9]*$")
+          python3 teleprompter/ios/repack.py old.ipa teleprompter/index.html "$VERSION" "$BUILD" "$NAME"
+          cp teleprompter/index.html Teleprompter.html
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
+            --title "Teleprompter $VERSION" --notes-file teleprompter/INSTALL.md Teleprompter.html
+          gh release upload "$TAG" "$NAME"
