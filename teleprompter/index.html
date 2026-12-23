@@ -1248,7 +1248,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function saveSettings() {
     // The camera clears the backdrop temporarily; don't remember that as the user's choice.
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, opacity: opacityBeforeCamera ?? settings.opacity }));
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, opacity: opacityBeforeCamera ?? settings.opacity }));
+    } catch {} // storage full or switched off: the settings still work for now
   }
 
   function applySettingsToUI() {
@@ -1276,10 +1278,25 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     scriptText.value = savedDraft;
   }
   let draftTimer = null;
+  function saveDraft() {
+    clearTimeout(draftTimer);
+    try { localStorage.setItem(DRAFT_KEY, scriptText.value); } catch {}
+  }
   scriptText.addEventListener('input', () => {
     clearTimeout(draftTimer);
-    draftTimer = setTimeout(() => localStorage.setItem(DRAFT_KEY, scriptText.value), 400);
+    draftTimer = setTimeout(saveDraft, 400);
   });
+  const firstText = scriptText.defaultValue;
+
+  // Puts another script on screen, unless that would lose unsaved work.
+  function replaceScript(text, name) {
+    const now = scriptText.value;
+    const safe = !now.trim() || now === text || now === firstText || loadLibrary().some(x => x.text === now);
+    if (!safe && !confirm('The script on screen is not saved. Replace it?')) return;
+    scriptText.value = text;
+    saveNameInput.value = name;
+    saveDraft();
+  }
 
   countdownToggle.addEventListener('change', () => {
     settings.countdownEnabled = countdownToggle.checked;
@@ -1316,8 +1333,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         loadBtn.className = 'btn';
         loadBtn.textContent = 'Load';
         loadBtn.onclick = () => {
-          scriptText.value = item.text;
-          saveNameInput.value = item.name;
+          replaceScript(item.text, item.name);
         };
         const delBtn = document.createElement('button');
         delBtn.className = 'btn danger';
@@ -1352,7 +1368,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     } else {
       list.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), name, text, updatedAt: Date.now() });
     }
-    saveLibrary(list);
+    try {
+      saveLibrary(list);
+    } catch {
+      alert('The script could not be saved: the storage for this page is full. Delete an old script and try again.');
+      return;
+    }
     renderLibrary();
   });
 
@@ -1366,8 +1387,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      scriptText.value = reader.result;
-      saveNameInput.value = file.name.replace(/\.[^.]+$/, '');
+      replaceScript(reader.result, file.name.replace(/\.[^.]+$/, ''));
     };
     reader.readAsText(file);
     fileInput.value = '';
@@ -1376,6 +1396,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   clearBtn.addEventListener('click', () => {
     if (scriptText.value.trim() && !confirm('Clear the script text?')) return;
     scriptText.value = '';
+    saveDraft();
   });
 
   // Inside the Android and iPhone apps the page hands files to the app in
@@ -1480,7 +1501,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     scriptTrack.style.fontSize = v + 'px';
     centerLine.style.fontSize = v + 'px';
     saveSettings();
-    recomputeMaxScroll();
+    keepPlace();
     updateProgressUI();
   }
 
@@ -1504,9 +1525,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   async function requestWakeLock() {
     try {
-      if ('wakeLock' in navigator) {
-        wakeLock = await navigator.wakeLock.request('screen');
-      }
+      if (!('wakeLock' in navigator) || (wakeLock && !wakeLock.released)) return;
+      const lock = await navigator.wakeLock.request('screen');
+      if (wakeLock && !wakeLock.released) lock.release().catch(() => {}); // asked twice at once
+      else wakeLock = lock;
     } catch {
       // ignore - not fatal, screen may just dim if unsupported
     }
@@ -1610,7 +1632,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       scriptText.focus();
       return;
     }
-    localStorage.setItem(DRAFT_KEY, scriptText.value);
+    saveDraft();
     renderScript(scriptText.value);
     scriptTrack.style.fontSize = settings.fontSize + 'px';
     centerLine.style.fontSize = settings.fontSize + 'px';
@@ -1650,6 +1672,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   let scrollPos = 0;
   let lastTs = null;
   let lastProgressTs = 0;
+  let tickId = 0;
   let paragraphEls = [];
   let maxScroll = 1;
   let hasStartedOnce = false;
@@ -1665,6 +1688,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function recomputeMaxScroll() {
     maxScroll = Math.max(1, scriptTrack.scrollHeight - prompterStage.clientHeight);
+  }
+
+  // After a change of layout: stay at the same place in the script.
+  function keepPlace() {
+    const place = Math.min(1, scrollPos / maxScroll);
+    recomputeMaxScroll();
+    scrollPos = place * maxScroll;
+    applyScrollTransform();
   }
 
   function fmtTime(s) {
@@ -1702,7 +1733,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       }
     }
     lastTs = ts;
-    requestAnimationFrame(tick);
+    tickId = requestAnimationFrame(tick);
   }
 
   function setPlaying(v) {
@@ -1712,8 +1743,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     playBtn.classList.toggle('active', playing);
     camScrollBtn.textContent = playing ? 'Pause' : 'Scroll';
     camScrollBtn.classList.toggle('on', playing);
+    cancelAnimationFrame(tickId);
     if (playing) {
-      requestAnimationFrame(tick);
+      if (scrollPos >= maxScroll) scrollPos = 0; // at the end: begin again
+      tickId = requestAnimationFrame(tick);
       requestWakeLock();
     } else if (!camMode) {
       releaseWakeLock();
@@ -1804,7 +1837,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   window.addEventListener('resize', () => {
     if (camMode) applyCamSettings();
-    else if (prompterView.classList.contains('active')) recomputeMaxScroll();
+    else if (prompterView.classList.contains('active')) keepPlace();
   });
 
   // ---------- Mirror ----------
@@ -1993,6 +2026,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function stopCamera() {
     cameraRequest++;
+    if (camMode) cancelCountdown();
     if (cameraStream) {
       cameraStream.getTracks().forEach(t => t.stop());
       cameraStream = null;
@@ -2096,9 +2130,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     scriptTrack.style.paddingTop = line + 'px';
     scriptTrack.style.paddingBottom = Math.max(0, prompterStage.clientHeight - line - settings.camFontSize * 1.3) + 'px';
     prompterView.style.setProperty('--read-line', (line + settings.camFontSize * 0.65) + 'px');
-    recomputeMaxScroll();
-    scrollPos = Math.min(scrollPos, maxScroll);
-    applyScrollTransform();
+    keepPlace();
     updateProgressUI();
     saveSettings();
   }
@@ -2106,13 +2138,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   camRanges.forEach(([id, key]) => {
     $(id).addEventListener('input', () => {
       settings[key] = +$(id).value;
-      const place = scrollPos / maxScroll;
       if (key === 'phraseWords') renderScript(scriptText.value);
       applyCamSettings();
       if (key === 'phraseWords') {
-        // Stay at the same place in the script.
-        scrollPos = place * maxScroll;
-        applyScrollTransform();
         $('phrase-range').value = settings.phraseWords;
         $('phrase-label').textContent = phraseLabel();
       }
@@ -2124,7 +2152,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       scriptText.focus();
       return;
     }
-    localStorage.setItem(DRAFT_KEY, scriptText.value);
+    saveDraft();
     renderScript(scriptText.value);
     scriptTrack.style.fontFamily = settings.fontFamily;
     prompterStage.classList.remove('mirror-h', 'mirror-v', 'mirror-hv');
@@ -2192,6 +2220,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   const PAINT_SIZES = [960, 1280, 1920];
   let paintSize = matchMedia('(pointer: coarse)').matches ? 1 : 2;
   let paintLimit = 2;
+  let trialSince = 0;
 
   function createPainter() {
     const gl = camCanvas.getContext('webgl', { alpha: false, antialias: false });
@@ -2255,7 +2284,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
     return () => {
       const w = cameraBg.videoWidth, h = cameraBg.videoHeight;
-      if (!w || cameraBg.readyState < 2) return;
+      if (!w || cameraBg.readyState < 2) return false;
       // Keep the size fixed during a recording, even if the phone is turned.
       const scale = Math.min(1, PAINT_SIZES[paintSize] / Math.max(w, h));
       const cw = Math.round(w * scale / 2) * 2, ch = Math.round(h * scale / 2) * 2;
@@ -2309,6 +2338,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       let fresh = true, nextPaint = 0, lastPaint = 0, lastTick = 0, count = 0, cost = 0;
       // Remembered until the look has proved it runs. If the page freezes and
       // has to be closed, the next visit goes back to Original.
+      trialSince = Date.now();
       try { localStorage.setItem(LOOK_TRIAL_KEY, '1'); } catch {}
       const watch = () => {
         fresh = true;
@@ -2329,7 +2359,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         if (start >= nextPaint && (fresh || start - lastPaint > 66)) {
           fresh = false;
           lastPaint = start;
-          painter();
+          if (painter() === false) {
+            requestAnimationFrame(loop);
+            return;
+          }
           const took = Math.max(performance.now() - start, gap);
           // Rest at least as long as the painting took, so taps always get through.
           nextPaint = start + took * 2;
@@ -2442,6 +2475,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       return;
     }
     recorder = rec;
+    cameraError.classList.remove('show');
     const startedAt = Date.now();
     camTimer.textContent = '0:00';
     recordTimer = setInterval(() => {
@@ -2597,6 +2631,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   document.addEventListener('visibilitychange', () => {
     if (!camMode) return;
     if (document.visibilityState === 'hidden') {
+      // Left within a few seconds: that is just someone in a hurry, not a freeze.
+      if (Date.now() - trialSince < 5000) try { localStorage.removeItem(LOOK_TRIAL_KEY); } catch {}
       stopRecording();
       setPlaying(false);
     } else if (!recorder && cameraStream && cameraStream.getTracks().some(t => t.readyState === 'ended')) {
