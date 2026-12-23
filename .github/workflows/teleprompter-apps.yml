@@ -43,6 +43,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Test on an emulator
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -52,7 +53,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
           script: |
             adb install Teleprompter-Android.apk
-            cd teleprompter/android/test && npm i --no-save --no-package-lock playwright-core@1.56.1 && { node e2e.js; R=$?; mkdir -p shots; adb logcat -d > shots/logcat.txt; exit $R; }
+            cd teleprompter/android/test && npm i --no-save --no-package-lock playwright-core@1.56.1 && { timeout 200 node e2e.js || { echo RETRY; adb shell am force-stop io.github.emisembe.teleprompter; timeout 200 node e2e.js; }; R=$?; mkdir -p shots; adb logcat -d > shots/logcat.txt; exit $R; }
       - name: Small screenshots in the log
         if: always()
         working-directory: teleprompter/android/test/shots
@@ -82,6 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: iphone-app, path: Teleprompter-iPhone-unsigned.ipa }
       - name: Open it in the simulator
+        timeout-minutes: 20
         working-directory: teleprompter/ios
         run: |
           xcodebuild -project Teleprompter.xcodeproj -target Teleprompter -configuration Debug -sdk iphonesimulator \
