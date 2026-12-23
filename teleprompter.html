@@ -50,34 +50,6 @@ input[type="range"] {
   width: 100%;
 }
 
-/* ---------- Role picker (first screen) ---------- */
-#role-picker {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100%;
-  padding: 24px;
-  text-align: center;
-  gap: 14px;
-}
-#role-picker.hidden { display: none; }
-#role-picker h1 { font-size: 1.6rem; margin: 0 0 4px; }
-#role-picker p.lead { opacity: 0.75; max-width: 420px; margin: 0 0 10px; }
-.role-btn {
-  width: 100%;
-  max-width: 380px;
-  padding: 20px;
-  font-size: 1.02rem;
-  border-radius: 14px;
-  border: 1px solid #3a3a3a;
-  background: #171717;
-  color: #f2f2f2;
-  text-align: left;
-}
-.role-btn b { display: block; font-size: 1.1rem; margin-bottom: 4px; }
-.role-btn span { opacity: 0.7; font-size: 0.85rem; }
-.role-btn:hover { background: #1f1f1f; }
 .switch-role-link {
   background: none;
   border: none;
@@ -241,60 +213,40 @@ label.field-label {
 #prompter-stage.mirror-v { transform: scaleY(-1); }
 #prompter-stage.mirror-hv { transform: scale(-1, -1); }
 
+/* Fixed window the script scrolls inside. Fades go on this element, never on
+   #script-track, which moves. */
+#script-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+/* Reading guide: two arrows in the side margins, so nothing covers the text. */
 #center-line {
   position: absolute;
   left: 0;
   right: 0;
-  top: 50%;
-  border-top: 2px dashed rgba(255, 80, 80, 0.75);
+  top: calc(30% + 0.6em);
   pointer-events: none;
   display: none;
   z-index: 3;
 }
 #center-line.on { display: block; }
-
 .eye-marker {
   position: absolute;
-  top: -15px;
-  font-size: 22px;
-  filter: drop-shadow(0 0 4px rgba(0,0,0,0.9));
+  top: -9px;
+  border: 9px solid transparent;
+  filter: drop-shadow(0 0 2px #000);
 }
-.eye-marker-left { left: 10px; }
-.eye-marker-right { right: 10px; }
+.eye-marker-left { left: 3px; border-left: 14px solid #ff5050; border-right: 0; }
+.eye-marker-right { right: 3px; border-right: 14px solid #ff5050; border-left: 0; }
 
-.eye-line-label {
-  position: absolute;
-  top: -11px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(255, 80, 80, 0.9);
-  color: #1a0000;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  padding: 2px 10px;
-  border-radius: 10px;
-  white-space: nowrap;
-  text-transform: uppercase;
-  opacity: 1;
-  transition: opacity 0.6s ease;
-}
-/* It sits right on the reading line, so it would otherwise cover whatever
-   text scrolls under it — show it as a brief orientation hint, then fade
-   it out and leave just the thin line + edge markers in place. */
-.eye-line-label.faded { opacity: 0; }
-
-/* Reading-guide spotlight: dim text away from the center line, like a
-   physical teleprompter's read zone. Toggled together with #center-line. */
-#prompter-stage.spotlight-on #script-track {
-  -webkit-mask-image: linear-gradient(to bottom,
-    rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.15) 30%,
-    rgba(0,0,0,1) 47%, rgba(0,0,0,1) 53%,
-    rgba(0,0,0,0.15) 70%, rgba(0,0,0,0.15) 100%);
-  mask-image: linear-gradient(to bottom,
-    rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.15) 30%,
-    rgba(0,0,0,1) 47%, rgba(0,0,0,1) 53%,
-    rgba(0,0,0,0.15) 70%, rgba(0,0,0,0.15) 100%);
+#prompter-stage.spotlight-on #script-window {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, #000 18%, #000 60%, rgba(0,0,0,0.4) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, #000 18%, #000 60%, rgba(0,0,0,0.4) 100%);
 }
 
 #progress-bar {
@@ -414,16 +366,26 @@ label.field-label {
 #script-track {
   width: 100%;
   max-width: 900px;
-  padding: 100vh 24px;
+  flex: none;
+  /* first and last lines both rest on the reading line, 30% down, which stays
+     clear of the controls on a phone */
+  padding: 30vh 24px 68vh;
   word-wrap: break-word;
   text-align: center;
   will-change: transform;
 }
 
+/* Over a live camera picture the text needs its own dark edge to stay readable. */
+.camera-on #script-track {
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 10px rgba(0,0,0,0.85);
+}
+#camera-bg.selfie { transform: scaleX(-1); }
+
 #script-track .para {
   white-space: pre-wrap;
   margin: 0 0 1.2em;
 }
+#prompter-view #script-track .para:last-child { margin-bottom: 0; }
 
 #prompter-controls {
   position: absolute;
@@ -488,8 +450,8 @@ label.field-label {
   min-height: 44px;
   font-size: 1rem;
 }
-.icon-btn.active { background: var(--accent); border-color: var(--accent); color: #06202f; }
 .icon-btn:hover { background: rgba(255,255,255,0.16); }
+.icon-btn.active, .icon-btn.active:hover { background: var(--accent); border-color: var(--accent); color: #06202f; }
 
 #show-controls-tab {
   position: absolute;
@@ -540,6 +502,125 @@ footer.hint {
   .control-group { min-width: 100%; }
   #editor-view { padding: 12px; }
 }
+
+/* ---------- Camera mode: clear text over the camera, with recording ---------- */
+#start-camera-btn { width: 100%; padding: 16px; font-size: 1.1rem; margin-top: 10px; }
+
+#cam-ui { display: none; }
+#prompter-view.cam-mode { position: fixed; inset: 0; background: #000; }
+#prompter-view.cam-mode #cam-ui { display: block; }
+.cam-mode #prompter-controls,
+.cam-mode #show-controls-tab,
+.cam-mode #quick-font-controls,
+.cam-mode #time-readout { display: none; }
+.cam-mode #progress-bar { top: env(safe-area-inset-top, 0px); height: 3px; }
+
+.cam-mode #prompter-stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(env(safe-area-inset-top, 0px) + 50px);
+  height: var(--cam-area, 40%);
+  flex: none;
+  touch-action: none;
+}
+.cam-mode #script-window {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 78%, transparent 100%);
+}
+.cam-mode #script-track { padding-left: 24px; padding-right: 24px; line-height: 1.3; font-weight: 600; color: #fff; }
+.cam-mode #script-track .para { margin-bottom: 0.7em; }
+.cam-mode #center-line { top: var(--read-line, 40px); display: block; }
+
+#cam-top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 7;
+}
+#cam-timer {
+  font-variant-numeric: tabular-nums;
+  background: rgba(0,0,0,0.45);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.95rem;
+}
+#cam-timer.rec { background: #e02020; }
+#cam-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+  z-index: 10;
+}
+.cam-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0,0,0,0.5);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0;
+}
+.cam-btn:disabled { opacity: 0.35; }
+.cam-btn.on { background: #fff; color: #000; }
+#cam-close { width: 40px; height: 40px; font-size: 1.1rem; }
+#cam-record {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  background: rgba(0,0,0,0.25);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#cam-record i { width: 58px; height: 58px; border-radius: 50%; background: #e02020; transition: all 0.15s; }
+#cam-record.rec i { width: 30px; height: 30px; border-radius: 6px; }
+#cam-record:disabled { opacity: 0.4; }
+
+#cam-panel {
+  display: none;
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);
+  max-width: 460px;
+  margin: 0 auto;
+  background: rgba(15,15,15,0.82);
+  border-radius: 14px;
+  padding: 8px 14px;
+  z-index: 8;
+}
+#cam-panel.show { display: block; }
+#cam-panel label { display: grid; grid-template-columns: 84px 1fr 48px; align-items: center; gap: 10px; min-height: 40px; font-size: 0.9rem; }
+#cam-panel output { text-align: right; font-variant-numeric: tabular-nums; }
+
+#cam-review {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: #000;
+  z-index: 15;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) 0 calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+#cam-review.show { display: flex; }
+#cam-review video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+#cam-review .row { padding: 12px; justify-content: center; }
+#cam-review p { margin: 0; padding: 0 16px; text-align: center; font-size: 0.85rem; opacity: 0.8; }
+
+.cam-mode #camera-error { top: 45%; z-index: 9; font-size: 1rem; padding: 14px 18px; width: 86%; }
 
 /* ---------- Remote-control app (second device) ----------
    Scoped under #remote-app so its generic class names (.btn, .panel, …)
@@ -647,28 +728,14 @@ footer.hint {
 </head>
 <body>
 
-<!-- ============= ROLE PICKER ============= -->
-<div id="role-picker">
-  <h1>Teleprompter</h1>
-  <p class="lead">One file, two jobs. Pick what this device is doing right now — you can switch later.</p>
-  <button class="role-btn" id="pick-teleprompter">
-    <b>📽 The Teleprompter</b>
-    <span>This is the screen you'll read from.</span>
-  </button>
-  <button class="role-btn" id="pick-remote">
-    <b>🔗 The Remote Control</b>
-    <span>Use this device to control a teleprompter running on another device.</span>
-  </button>
-</div>
-
 <!-- ============= TELEPROMPTER APP ============= -->
-<div id="teleprompter-app">
+<div id="teleprompter-app" class="active">
 
 <!-- ---- EDITOR VIEW ---- -->
 <div id="editor-view" class="view active">
-  <button class="switch-role-link" id="switch-role-from-editor">↩ Switch device role</button>
+  <button class="switch-role-link" id="switch-role-from-editor">🔗 Use this device as the remote control instead</button>
   <h1>Teleprompter</h1>
-  <p class="subtitle">Write or load a script, tune it to taste, then hit Start.</p>
+  <p class="subtitle">Add your script, then tap Camera mode to read it over your front camera while you record.</p>
 
   <div class="panel">
     <label class="field-label" for="script-text">Script</label>
@@ -676,7 +743,7 @@ footer.hint {
 
 Type or paste your script here, or load a .txt file with the button below.
 
-Once you hit Start, this text will scroll smoothly. You can change the font size, scroll speed, mirror it for a beamsplitter rig, or turn on the camera background to see through the screen while you read.</textarea>
+Tap Camera mode to see yourself with the words floating over the picture, and press the red button to record. Only you see the words. They are not in the video.</textarea>
 
     <div class="row" style="margin-top:10px;">
       <button class="btn" id="upload-btn">Upload .txt file</button>
@@ -684,8 +751,9 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
       <button class="btn" id="clear-btn">Clear</button>
       <button class="btn" id="download-btn">Download as .txt</button>
       <div style="flex:1"></div>
-      <button class="btn primary" id="start-btn">Start Teleprompter ▶</button>
+      <button class="btn" id="start-btn">Text-only screen ▶</button>
     </div>
+    <button class="btn primary" id="start-camera-btn">🎥 Camera mode: read and record</button>
   </div>
 
   <div class="panel">
@@ -701,7 +769,7 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   </div>
 
   <div class="panel">
-    <label class="field-label">Starting settings</label>
+    <label class="field-label">Text-only screen settings</label>
     <div class="row">
       <div style="flex:1; min-width:160px;">
         <label class="field-label">Font size (<span id="font-size-label">48</span>px)</label>
@@ -729,7 +797,7 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   </div>
 
   <footer class="hint">
-    Tip: for camera see-through mode you'll need to allow camera access, and most mobile browsers only allow that over HTTPS (or localhost). On iPhone, use Share → "Add to Home Screen" to run this full-screen without Safari's address bar.
+    The camera only works when this page is opened from its https:// link, not from a saved file. On iPhone, use Share → "Add to Home Screen" to run this full-screen without Safari's address bar.
   </footer>
 </div>
 
@@ -744,11 +812,10 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
 
   <div id="prompter-stage">
     <div id="center-line">
-      <span class="eye-marker eye-marker-left">👁</span>
-      <span class="eye-line-label">Look here — eye line</span>
-      <span class="eye-marker eye-marker-right">👁</span>
+      <span class="eye-marker eye-marker-left"></span>
+      <span class="eye-marker eye-marker-right"></span>
     </div>
-    <div id="script-track"></div>
+    <div id="script-window"><div id="script-track"></div></div>
   </div>
 
   <div id="quick-font-controls">
@@ -757,6 +824,34 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   </div>
 
   <div id="countdown-overlay"><span id="countdown-number">3</span></div>
+
+  <div id="cam-ui">
+    <div id="cam-top">
+      <span id="cam-timer">0:00</span>
+      <button class="cam-btn" id="cam-close" aria-label="Close camera mode">✕</button>
+    </div>
+    <div id="cam-panel">
+      <label>Text size <input type="range" id="cam-font" min="18" max="80"><output id="cam-font-out"></output></label>
+      <label>Speed <input type="range" id="cam-speed" min="5" max="150"><output id="cam-speed-out"></output></label>
+      <label>Text area <input type="range" id="cam-area" min="20" max="70"><output id="cam-area-out"></output></label>
+      <label>Darken <input type="range" id="cam-shade" min="0" max="80"><output id="cam-shade-out"></output></label>
+    </div>
+    <div id="cam-bottom">
+      <button class="cam-btn" id="cam-settings" aria-label="Text settings">Aa</button>
+      <button class="cam-btn" id="cam-restart" aria-label="Back to the start of the script">Top</button>
+      <button id="cam-record" aria-label="Start recording"><i></i></button>
+      <button class="cam-btn" id="cam-scroll" aria-label="Practise without recording">Scroll</button>
+      <button class="cam-btn" id="cam-flip" aria-label="Switch front or back camera">Flip</button>
+    </div>
+    <div id="cam-review">
+      <video id="cam-playback" controls playsinline></video>
+      <div class="row">
+        <button class="btn" id="cam-retake">Record again</button>
+        <button class="btn primary" id="cam-save">Save video</button>
+      </div>
+      <p id="cam-save-note">On iPhone, tap Save video, then choose "Save Video" to put it in Photos.</p>
+    </div>
+  </div>
 
   <button id="show-controls-tab">⚙ Controls</button>
 
@@ -803,7 +898,7 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   <div id="remote-modal" class="modal-overlay">
     <div class="modal-box">
       <h2>Pair a remote control</h2>
-      <p>On your other phone or laptop, open this same file and choose "🔗 The Remote Control", then follow the two steps below — they only happen once per session.</p>
+      <p>On your other phone or laptop, open this same page and tap "🔗 Use this device as the remote control", then follow the two steps below — they only happen once per session.</p>
       <p id="remote-status" class="remote-status">Not connected</p>
 
       <label class="field-label">Step 1 — generate a code and copy it to the other device</label>
@@ -829,7 +924,7 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
 <div id="remote-app">
 
   <div id="r-pairing-screen" class="screen active">
-    <button class="switch-role-link" id="switch-role-from-remote">↩ Switch device role</button>
+    <button class="switch-role-link" id="switch-role-from-remote">↩ Back to the teleprompter</button>
     <h1>Teleprompter Remote</h1>
     <p class="subtitle">Pairs directly with the teleprompter screen — no account, no app.</p>
     <p id="r-status" class="status">Not connected</p>
@@ -881,31 +976,25 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
 <script>
 (() => {
   'use strict';
-  const rolePicker = document.getElementById('role-picker');
   const teleprompterApp = document.getElementById('teleprompter-app');
   const remoteApp = document.getElementById('remote-app');
 
   function chooseRole(role) {
-    rolePicker.classList.add('hidden');
     teleprompterApp.classList.toggle('active', role === 'teleprompter');
     remoteApp.classList.toggle('active', role === 'remote');
   }
 
-  document.getElementById('pick-teleprompter').addEventListener('click', () => chooseRole('teleprompter'));
-  document.getElementById('pick-remote').addEventListener('click', () => chooseRole('remote'));
-
-  // Switching role resets all state cleanly (closes any WebRTC connection,
-  // stops the camera, etc.) — simplest and safest as a full reload.
-  document.getElementById('switch-role-from-editor').addEventListener('click', () => location.reload());
+  // Going back from the remote is a full reload, which also closes any
+  // WebRTC connection.
+  document.getElementById('switch-role-from-editor').addEventListener('click', () => chooseRole('remote'));
   document.getElementById('switch-role-from-remote').addEventListener('click', () => location.reload());
 })();
 </script>
 
 <script>
 // ============================================================
-// Teleprompter app logic (runs only once the "Teleprompter" role is picked;
-// harmless to initialize while hidden — nothing here executes network/camera
-// access until the user presses a button inside the now-visible UI).
+// Teleprompter app logic. Nothing here touches the network or the camera
+// until the user presses a button.
 // ============================================================
 (() => {
   'use strict';
@@ -922,8 +1011,16 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
     fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif",
     mirrorMode: 0, // 0 none, 1 horizontal, 2 vertical, 3 both
     backdropColor: '#000000',
-    countdownEnabled: true
+    countdownEnabled: true,
+    // Camera mode keeps its own values, since it suits smaller text.
+    camFontSize: 32,
+    camSpeed: 30,
+    camArea: 40,
+    camShade: 0
   };
+
+  let camMode = false;
+  const cur = (key) => camMode ? settings[key === 'speed' ? 'camSpeed' : 'camFontSize'] : settings[key];
 
   let settings = loadSettings();
 
@@ -997,7 +1094,8 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   }
 
   function saveSettings() {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    // The camera clears the backdrop temporarily; don't remember that as the user's choice.
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, opacity: opacityBeforeCamera ?? settings.opacity }));
   }
 
   function applySettingsToUI() {
@@ -1150,11 +1248,16 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   pFontSize.addEventListener('input', () => setFontSize(+pFontSize.value));
   pSpeed.addEventListener('input', () => setSpeed(+pSpeed.value));
   pOpacity.addEventListener('input', () => {
-    settings.opacity = +pOpacity.value;
-    scrim.style.opacity = settings.opacity / 100;
-    pOpacityValue.textContent = settings.opacity + '%';
+    setOpacity(+pOpacity.value);
     saveSettings();
   });
+
+  function setOpacity(v) {
+    settings.opacity = v;
+    pOpacity.value = v;
+    scrim.style.opacity = v / 100;
+    pOpacityValue.textContent = v + '%';
+  }
 
   backdropBlackBtn.addEventListener('click', () => setBackdropColor('#000000'));
   backdropGreenBtn.addEventListener('click', () => setBackdropColor('#00b140'));
@@ -1168,18 +1271,29 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   }
 
   function setFontSize(v) {
+    if (camMode) {
+      settings.camFontSize = Math.max(18, Math.min(80, v));
+      applyCamSettings();
+      return;
+    }
     settings.fontSize = v;
     fontSizeRange.value = v;
     pFontSize.value = v;
     fontSizeLabel.textContent = v;
     pFontSizeValue.textContent = v + 'px';
     scriptTrack.style.fontSize = v + 'px';
+    centerLine.style.fontSize = v + 'px';
     saveSettings();
     recomputeMaxScroll();
     updateProgressUI();
   }
 
   function setSpeed(v) {
+    if (camMode) {
+      settings.camSpeed = v;
+      applyCamSettings();
+      return;
+    }
     settings.speed = v;
     speedRange.value = v;
     pSpeed.value = v;
@@ -1210,7 +1324,7 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && playing && prompterView.classList.contains('active')) {
+    if (document.visibilityState === 'visible' && (playing || camMode) && prompterView.classList.contains('active')) {
       requestWakeLock();
     }
   });
@@ -1231,8 +1345,10 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
       scriptText.focus();
       return;
     }
+    localStorage.setItem(DRAFT_KEY, scriptText.value);
     renderScript(scriptText.value);
     scriptTrack.style.fontSize = settings.fontSize + 'px';
+    centerLine.style.fontSize = settings.fontSize + 'px';
     scriptTrack.style.fontFamily = settings.fontFamily;
     scrim.style.background = settings.backdropColor;
     scrim.style.opacity = settings.opacity / 100;
@@ -1254,6 +1370,8 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   backBtn.addEventListener('click', exitToEditor);
 
   function exitToEditor() {
+    if (camMode && !leaveCamMode()) return;
+    cancelCountdown();
     setPlaying(false);
     stopCamera();
     releaseWakeLock();
@@ -1269,6 +1387,11 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   let paragraphEls = [];
   let maxScroll = 1;
   let hasStartedOnce = false;
+
+  // Distance from the top of the text window to the line being read.
+  function readLineOffset() {
+    return camMode ? camReadLine() : prompterStage.clientHeight * 0.3;
+  }
 
   function applyScrollTransform() {
     scriptTrack.style.transform = `translateY(-${scrollPos}px)`;
@@ -1288,8 +1411,8 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   function updateProgressUI() {
     const pct = maxScroll ? Math.min(100, (scrollPos / maxScroll) * 100) : 0;
     progressFill.style.width = pct + '%';
-    const elapsed = settings.speed ? scrollPos / settings.speed : 0;
-    const total = settings.speed ? maxScroll / settings.speed : 0;
+    const elapsed = scrollPos / cur('speed');
+    const total = maxScroll / cur('speed');
     timeReadout.textContent = `${fmtTime(elapsed)} / ${fmtTime(total)}`;
     sendStateThrottled();
   }
@@ -1298,7 +1421,7 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
     if (!playing) return;
     if (lastTs !== null) {
       const dt = (ts - lastTs) / 1000;
-      scrollPos += settings.speed * dt;
+      scrollPos += cur('speed') * dt;
       if (scrollPos >= maxScroll) {
         scrollPos = maxScroll;
         applyScrollTransform();
@@ -1318,49 +1441,64 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
     lastTs = null;
     playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
     playBtn.classList.toggle('active', playing);
+    camScrollBtn.textContent = playing ? 'Pause' : 'Scroll';
+    camScrollBtn.classList.toggle('on', playing);
     if (playing) {
       requestAnimationFrame(tick);
       requestWakeLock();
-    } else {
+    } else if (!camMode) {
       releaseWakeLock();
     }
     sendStateNow();
   }
 
-  function beginCountdownThenPlay() {
+  let countdownTimer = null;
+
+  function runCountdown(done) {
+    cancelCountdown();
     if (!settings.countdownEnabled) {
-      setPlaying(true);
+      done();
       return;
     }
     let n = 3;
     countdownNumber.textContent = n;
     countdownOverlay.classList.add('show');
-    const iv = setInterval(() => {
+    countdownTimer = setInterval(() => {
       n--;
       if (n <= 0) {
-        clearInterval(iv);
-        countdownOverlay.classList.remove('show');
-        setPlaying(true);
+        cancelCountdown();
+        done();
       } else {
         countdownNumber.textContent = n;
       }
     }, 800);
   }
 
+  // Returns true if a countdown was running.
+  function cancelCountdown() {
+    const wasRunning = countdownTimer !== null;
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+    countdownOverlay.classList.remove('show');
+    return wasRunning;
+  }
+
   playBtn.addEventListener('click', () => {
+    if (cancelCountdown()) return;
     if (playing) {
       setPlaying(false);
-      return;
-    }
-    if (!hasStartedOnce) {
-      hasStartedOnce = true;
-      beginCountdownThenPlay();
-    } else {
+    } else if (hasStartedOnce || camMode) {
       setPlaying(true);
+    } else {
+      runCountdown(() => {
+        hasStartedOnce = true;
+        setPlaying(true);
+      });
     }
   });
 
   resetBtn.addEventListener('click', () => {
+    cancelCountdown();
     scrollPos = 0;
     hasStartedOnce = false;
     applyScrollTransform();
@@ -1369,7 +1507,7 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
 
   // ---------- Paragraph navigation (jump by blank-line-separated section) ----------
   function currentParaIndex() {
-    const centerLocal = scrollPos + prompterStage.clientHeight / 2;
+    const centerLocal = scrollPos + readLineOffset() + 1;
     let idx = 0;
     for (let i = 0; i < paragraphEls.length; i++) {
       if (paragraphEls[i].offsetTop <= centerLocal) idx = i;
@@ -1382,7 +1520,7 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
     if (!paragraphEls.length) return;
     idx = Math.max(0, Math.min(paragraphEls.length - 1, idx));
     const el = paragraphEls[idx];
-    const target = el.offsetTop - prompterStage.clientHeight / 2 + el.offsetHeight / 2;
+    const target = el.offsetTop - readLineOffset();
     scrollPos = Math.max(0, Math.min(maxScroll, target));
     applyScrollTransform();
     updateProgressUI();
@@ -1392,11 +1530,12 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   nextParaBtn.addEventListener('click', () => jumpToParagraph(currentParaIndex() + 1));
 
   // ---------- Quick on-screen font size nudge ----------
-  fontDecBtn.addEventListener('click', () => setFontSize(Math.max(20, settings.fontSize - 4)));
-  fontIncBtn.addEventListener('click', () => setFontSize(Math.min(200, settings.fontSize + 4)));
+  fontDecBtn.addEventListener('click', () => setFontSize(Math.max(20, cur('fontSize') - 4)));
+  fontIncBtn.addEventListener('click', () => setFontSize(Math.min(200, cur('fontSize') + 4)));
 
   window.addEventListener('resize', () => {
-    if (prompterView.classList.contains('active')) recomputeMaxScroll();
+    if (camMode) applyCamSettings();
+    else if (prompterView.classList.contains('active')) recomputeMaxScroll();
   });
 
   // ---------- Mirror ----------
@@ -1421,40 +1560,94 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   let cameraStream = null;
   let facingMode = 'user';
 
-  async function startCamera() {
-    try {
-      cameraError.classList.remove('show');
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Camera API not available (needs HTTPS or localhost).');
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode }, audio: false
-      });
-      cameraStream = stream;
-      cameraBg.srcObject = stream;
-      cameraBg.classList.add('on');
-      cameraBtn.classList.add('active');
-      flipCamBtn.style.display = 'inline-block';
-    } catch (err) {
-      showCameraError(err.message || 'Could not access camera.');
+  let cameraRequest = 0;
+  let opacityBeforeCamera = null;
+
+  function cameraErrorText(err) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return 'The camera only works when this page is opened from its https:// link.';
+    }
+    switch (err.name) {
+      case 'NotAllowedError':
+        return 'Camera or microphone access is blocked. On iPhone: Settings, Apps, Safari, then set Camera and Microphone to Ask or Allow, and reload this page.';
+      case 'NotFoundError':
+        return 'No camera or microphone was found on this device.';
+      case 'NotReadableError':
+        return 'Another app is using the camera. Close it and try again.';
+      default:
+        return err.message || 'Could not open the camera.';
     }
   }
 
+  async function startCamera() {
+    const request = ++cameraRequest;
+    try {
+      cameraError.classList.remove('show');
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: camMode
+          ? { facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } }
+          : { facingMode },
+        audio: camMode
+      });
+      // The user may have closed or flipped the camera while we waited.
+      if (request !== cameraRequest) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
+      cameraStream = stream;
+      cameraBg.srcObject = stream;
+      cameraBg.play().catch(() => {});
+      cameraBg.classList.add('on');
+      cameraBg.classList.toggle('selfie', facingMode === 'user');
+      prompterView.classList.add('camera-on');
+      cameraBtn.classList.add('active');
+      flipCamBtn.style.display = 'inline-block';
+      if (camMode) {
+        stream.getTracks().forEach(t => t.addEventListener('ended', () => {
+          if (cameraStream === stream) stopRecording();
+        }));
+      } else if (opacityBeforeCamera === null) {
+        // A solid backdrop would hide the camera picture, so clear it.
+        opacityBeforeCamera = settings.opacity;
+        setOpacity(0);
+      }
+    } catch (err) {
+      if (request === cameraRequest) showCameraError(cameraErrorText(err));
+    }
+    updateCamButtons();
+  }
+
   function stopCamera() {
+    cameraRequest++;
     if (cameraStream) {
       cameraStream.getTracks().forEach(t => t.stop());
       cameraStream = null;
     }
     cameraBg.srcObject = null;
     cameraBg.classList.remove('on');
+    prompterView.classList.remove('camera-on');
     cameraBtn.classList.remove('active');
     flipCamBtn.style.display = 'none';
+    if (opacityBeforeCamera !== null) {
+      setOpacity(opacityBeforeCamera);
+      opacityBeforeCamera = null;
+    }
+    updateCamButtons();
   }
 
+  let cameraErrorTimer = null;
   function showCameraError(msg) {
     cameraError.textContent = msg;
     cameraError.classList.add('show');
-    setTimeout(() => cameraError.classList.remove('show'), 4000);
+    clearTimeout(cameraErrorTimer);
+    // In camera mode there is nothing else to look at, so leave it up.
+    if (!camMode) cameraErrorTimer = setTimeout(() => cameraError.classList.remove('show'), 6000);
+  }
+
+  function flipCamera() {
+    facingMode = facingMode === 'user' ? 'environment' : 'user';
+    stopCamera();
+    startCamera();
   }
 
   cameraBtn.addEventListener('click', () => {
@@ -1462,34 +1655,270 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
     else startCamera();
   });
 
-  flipCamBtn.addEventListener('click', () => {
-    facingMode = facingMode === 'user' ? 'environment' : 'user';
-    stopCamera();
+  flipCamBtn.addEventListener('click', flipCamera);
+
+  // ---------- Camera mode: clear text over the camera, with recording ----------
+  const $ = (id) => document.getElementById(id);
+  const camRecordBtn = $('cam-record');
+  const camFlipBtn = $('cam-flip');
+  const camTimer = $('cam-timer');
+  const camPanel = $('cam-panel');
+  const camReview = $('cam-review');
+  const camPlayback = $('cam-playback');
+  const camRanges = [
+    ['cam-font', 'camFontSize', 'px'],
+    ['cam-speed', 'camSpeed', ''],
+    ['cam-area', 'camArea', '%'],
+    ['cam-shade', 'camShade', '%']
+  ];
+
+  let recorder = null;
+  let recordTimer = null;
+  let clip = null; // { file, url, saved }
+
+  // The line being read sits close to the lens at the top of the phone.
+  function camReadLine() {
+    return Math.round(Math.max(16, prompterStage.clientHeight * 0.12));
+  }
+
+  function applyCamSettings() {
+    camRanges.forEach(([id, key, unit]) => {
+      $(id).value = settings[key];
+      $(id + '-out').textContent = settings[key] + unit;
+    });
+    prompterView.style.setProperty('--cam-area', settings.camArea + '%');
+    scriptTrack.style.fontSize = settings.camFontSize + 'px';
+    scrim.style.background = '#000';
+    scrim.style.opacity = settings.camShade / 100;
+    const line = camReadLine();
+    scriptTrack.style.paddingTop = line + 'px';
+    scriptTrack.style.paddingBottom = Math.max(0, prompterStage.clientHeight - line - settings.camFontSize * 1.3) + 'px';
+    prompterView.style.setProperty('--read-line', (line + settings.camFontSize * 0.65) + 'px');
+    recomputeMaxScroll();
+    scrollPos = Math.min(scrollPos, maxScroll);
+    applyScrollTransform();
+    updateProgressUI();
+    saveSettings();
+  }
+
+  camRanges.forEach(([id, key]) => {
+    $(id).addEventListener('input', () => {
+      settings[key] = +$(id).value;
+      applyCamSettings();
+    });
+  });
+
+  $('start-camera-btn').addEventListener('click', () => {
+    if (!scriptText.value.trim()) {
+      scriptText.focus();
+      return;
+    }
+    localStorage.setItem(DRAFT_KEY, scriptText.value);
+    renderScript(scriptText.value);
+    scriptTrack.style.fontFamily = settings.fontFamily;
+    prompterStage.classList.remove('mirror-h', 'mirror-v', 'mirror-hv');
+    camMode = true;
+    facingMode = 'user';
+    scrollPos = 0;
+    camTimer.textContent = '0:00';
+    camPanel.classList.remove('show');
+    prompterView.classList.add('cam-mode', 'active');
+    editorView.classList.remove('active');
+    setPlaying(false);
+    applyCamSettings();
+    requestWakeLock();
     startCamera();
   });
 
-  // ---------- Eye-line reading guide ----------
-  const eyeLineLabel = document.querySelector('#teleprompter-app .eye-line-label');
-  let labelFadeTimer = null;
-
-  centerlineBtn.addEventListener('click', () => {
-    const turningOn = !centerLine.classList.contains('on');
-    centerLine.classList.toggle('on');
-    prompterStage.classList.toggle('spotlight-on');
-    centerlineBtn.classList.toggle('active');
-    clearTimeout(labelFadeTimer);
-    if (turningOn) {
-      // Show the "look here" label as a one-time hint, then fade it so it
-      // stops sitting on top of (and blocking) the text scrolling past it.
-      eyeLineLabel.classList.remove('faded');
-      labelFadeTimer = setTimeout(() => eyeLineLabel.classList.add('faded'), 2500);
+  // Returns false if the user chose to stay.
+  function leaveCamMode() {
+    if (recorder) {
+      stopRecording(); // shows the review screen, so the take isn't lost
+      return false;
     }
+    if (!discardClip()) return false;
+    camMode = false;
+    prompterView.classList.remove('cam-mode');
+    cameraError.classList.remove('show');
+    scriptTrack.style.paddingTop = '';
+    scriptTrack.style.paddingBottom = '';
+    return true;
+  }
+
+  function updateCamButtons() {
+    camRecordBtn.disabled = !cameraStream;
+    camFlipBtn.disabled = !!recorder;
+    camRecordBtn.classList.toggle('rec', !!recorder);
+    camRecordBtn.setAttribute('aria-label', recorder ? 'Stop recording' : 'Start recording');
+    camTimer.classList.toggle('rec', !!recorder);
+  }
+
+  function pickRecordingType() {
+    // MP4 first: it's what iPhone Photos accepts, and what Safari records.
+    return ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+      .find(t => MediaRecorder.isTypeSupported(t)) || '';
+  }
+
+  function startRecording() {
+    if (!cameraStream || recorder) return;
+    const chunks = [];
+    let rec;
+    try {
+      const mimeType = pickRecordingType();
+      rec = new MediaRecorder(cameraStream, { ...(mimeType && { mimeType }), videoBitsPerSecond: 8000000 });
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = () => finishRecording(rec, chunks);
+      rec.onerror = () => stopRecording();
+      rec.start(1000);
+    } catch (err) {
+      showCameraError('This browser could not start recording. ' + (err.message || ''));
+      return;
+    }
+    recorder = rec;
+    const startedAt = Date.now();
+    camTimer.textContent = '0:00';
+    recordTimer = setInterval(() => {
+      camTimer.textContent = fmtTime(Math.floor((Date.now() - startedAt) / 1000));
+    }, 250);
+    camPanel.classList.remove('show');
+    updateCamButtons();
+    setPlaying(true);
+  }
+
+  function stopRecording() {
+    cancelCountdown();
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+  }
+
+  function finishRecording(rec, chunks) {
+    clearInterval(recordTimer);
+    recorder = null;
+    setPlaying(false);
+    updateCamButtons();
+    if (!chunks.length) {
+      showCameraError('Nothing was recorded. Please try again.');
+      return;
+    }
+    const type = (rec.mimeType || chunks[0].type || 'video/mp4').split(';')[0];
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const file = new File(chunks, `teleprompter-${stamp}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type });
+    clip = { file, url: URL.createObjectURL(file), saved: false };
+    camPlayback.src = clip.url;
+    camReview.classList.add('show');
+  }
+
+  function discardClip() {
+    if (!clip) return true;
+    if (!clip.saved && !confirm('This video is not saved yet. Delete it?')) return false;
+    camPlayback.pause();
+    camPlayback.removeAttribute('src');
+    camPlayback.load();
+    URL.revokeObjectURL(clip.url);
+    clip = null;
+    camReview.classList.remove('show');
+    return true;
+  }
+
+  camRecordBtn.addEventListener('click', () => {
+    if (recorder) { stopRecording(); return; }
+    if (cancelCountdown()) return;
+    setPlaying(false);
+    runCountdown(startRecording);
+  });
+
+  $('cam-retake').addEventListener('click', () => {
+    if (!discardClip()) return;
+    scrollPos = 0;
+    camTimer.textContent = '0:00';
+    applyScrollTransform();
+    updateProgressUI();
+    // Phones may shut the camera off while the clip plays or the page is away.
+    if (!cameraStream || cameraStream.getTracks().some(t => t.readyState === 'ended')) {
+      stopCamera();
+      startCamera();
+    } else {
+      cameraBg.play().catch(() => {});
+    }
+  });
+
+  $('cam-save').addEventListener('click', async () => {
+    if (!clip) return;
+    const { file, url } = clip;
+    // Phones get the share sheet; computers get a normal download.
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        if (clip) clip.saved = true;
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    a.click();
+    clip.saved = true;
+  });
+
+  const camScrollBtn = $('cam-scroll');
+  camScrollBtn.addEventListener('click', () => playBtn.click());
+  $('cam-restart').addEventListener('click', () => resetBtn.click());
+  $('cam-settings').addEventListener('click', () => camPanel.classList.toggle('show'));
+  $('cam-close').addEventListener('click', exitToEditor);
+  camFlipBtn.addEventListener('click', flipCamera);
+
+  // Leaving the page makes the phone cut the camera, so keep what we have.
+  document.addEventListener('visibilitychange', () => {
+    if (!camMode) return;
+    if (document.visibilityState === 'hidden') {
+      stopRecording();
+      setPlaying(false);
+    } else if (!recorder && cameraStream && cameraStream.getTracks().some(t => t.readyState === 'ended')) {
+      stopCamera();
+      startCamera();
+    }
+  });
+
+  // Tap the text to pause or continue; drag it to move through the script.
+  let drag = null;
+  prompterStage.addEventListener('pointerdown', (e) => {
+    if (!camMode) return;
+    drag = { y: e.clientY, from: scrollPos, moved: false };
+    prompterStage.setPointerCapture(e.pointerId);
+  });
+  prompterStage.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dy) < 8) return;
+    if (!drag.moved) {
+      drag = { y: e.clientY, from: scrollPos, moved: true };
+      return;
+    }
+    scrollPos = Math.max(0, Math.min(maxScroll, drag.from - dy));
+    applyScrollTransform();
+    updateProgressUI();
+  });
+  prompterStage.addEventListener('pointerup', () => {
+    if (drag && !drag.moved && !countdownTimer) playBtn.click();
+    drag = null;
+  });
+  prompterStage.addEventListener('pointercancel', () => { drag = null; });
+
+  // ---------- Eye-line reading guide ----------
+  centerlineBtn.addEventListener('click', () => {
+    const on = centerLine.classList.toggle('on');
+    prompterStage.classList.toggle('spotlight-on', on);
+    centerlineBtn.classList.toggle('active', on);
   });
 
   // ---------- Fullscreen ----------
   fullscreenBtn.addEventListener('click', () => {
     if (!document.fullscreenElement) {
-      (document.documentElement.requestFullscreen || function () {}).call(document.documentElement).catch(() => {});
+      // iPhone Safari has no page fullscreen; Add to Home Screen does the job there.
+      document.documentElement.requestFullscreen?.().catch(() => {});
     } else {
       document.exitFullscreen().catch(() => {});
     }
@@ -1587,10 +2016,10 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
       switch (msg.type) {
         case 'toggle': playBtn.click(); break;
         case 'reset': resetBtn.click(); break;
-        case 'speedUp': setSpeed(Math.min(150, settings.speed + 5)); break;
-        case 'speedDown': setSpeed(Math.max(5, settings.speed - 5)); break;
-        case 'fontUp': setFontSize(Math.min(200, settings.fontSize + 4)); break;
-        case 'fontDown': setFontSize(Math.max(20, settings.fontSize - 4)); break;
+        case 'speedUp': setSpeed(Math.min(150, cur('speed') + 5)); break;
+        case 'speedDown': setSpeed(Math.max(5, cur('speed') - 5)); break;
+        case 'fontUp': setFontSize(Math.min(200, cur('fontSize') + 4)); break;
+        case 'fontDown': setFontSize(Math.max(20, cur('fontSize') - 4)); break;
         case 'nextPara': jumpToParagraph(currentParaIndex() + 1); break;
         case 'prevPara': jumpToParagraph(currentParaIndex() - 1); break;
         case 'mirror': mirrorBtn.click(); break;
@@ -1606,8 +2035,8 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
     rtcDc.send(JSON.stringify({
       type: 'state',
       playing,
-      speed: settings.speed,
-      fontSize: settings.fontSize,
+      speed: cur('speed'),
+      fontSize: cur('fontSize'),
       time: timeReadout.textContent,
       pct: parseFloat(progressFill.style.width) || 0
     }));
@@ -1679,6 +2108,7 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
   // ---------- Keyboard shortcuts ----------
   document.addEventListener('keydown', (e) => {
     if (!prompterView.classList.contains('active')) return;
+    if (camMode && (clip || 'mMcC'.includes(e.key))) return;
     switch (e.key) {
       case ' ':
       case 'Enter':
@@ -1687,11 +2117,11 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
         break;
       case 'ArrowUp':
         e.preventDefault();
-        setSpeed(Math.min(150, settings.speed + 5));
+        setSpeed(Math.min(150, cur('speed') + 5));
         break;
       case 'ArrowDown':
         e.preventDefault();
-        setSpeed(Math.max(5, settings.speed - 5));
+        setSpeed(Math.max(5, cur('speed') - 5));
         break;
       case 'PageDown':
         e.preventDefault();
@@ -1703,10 +2133,10 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
         break;
       case '+':
       case '=':
-        setFontSize(Math.min(200, settings.fontSize + 4));
+        setFontSize(Math.min(200, cur('fontSize') + 4));
         break;
       case '-':
-        setFontSize(Math.max(20, settings.fontSize - 4));
+        setFontSize(Math.max(20, cur('fontSize') - 4));
         break;
       case 'm':
       case 'M':
@@ -1721,6 +2151,10 @@ Once you hit Start, this text will scroll smoothly. You can change the font size
       case 'f':
       case 'F':
         fullscreenBtn.click();
+        break;
+      case 'r':
+      case 'R':
+        if (camMode && !e.repeat) camRecordBtn.click();
         break;
       case 'Escape':
         exitToEditor();

@@ -4,7 +4,9 @@ on:
   push:
     branches:
       - main
-      - claude/teleprompter-web-app-qi98hj
+    paths:
+      - teleprompter.html
+      - .github/workflows/pages.yml
   workflow_dispatch:
 
 permissions:
@@ -24,9 +26,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - run: mkdir _site && cp teleprompter.html _site/index.html && cp teleprompter.html _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
