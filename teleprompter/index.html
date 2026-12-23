@@ -2371,7 +2371,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (on && !painting) {
       painting = true;
       // Paint once per new camera picture, not once per screen refresh.
-      let fresh = true, nextPaint = 0, lastPaint = 0, lastTick = 0, count = 0, cost = 0;
+      let fresh = true, nextPaint = 0, lastPaint = 0, lastTick = 0, count = 0, cost = 0, warmUp = 5;
       // Remembered until the look has proved it runs. If the page freezes and
       // has to be closed, the next visit goes back to Original.
       trialSince = Date.now();
@@ -2402,9 +2402,16 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           const took = Math.max(performance.now() - start, gap);
           // Rest at least as long as the painting took, so taps always get through.
           nextPaint = start + took + Math.min(took, 300);
+          // The first pictures are slow on any phone, and say nothing about the rest.
+          if (warmUp > 0) {
+            warmUp--;
+            requestAnimationFrame(loop);
+            return;
+          }
           count++;
           cost += took;
           if (count % 10 === 0) {
+            const before = paintSize;
             const average = cost / 10;
             cost = 0;
             if (count === 30) try { localStorage.removeItem(LOOK_TRIAL_KEY); } catch {}
@@ -2418,6 +2425,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
                 setTimeout(() => cameraError.classList.remove('show'), 5000);
               }
             }
+            if (paintSize !== before) warmUp = 5;
           }
         }
         requestAnimationFrame(loop);
