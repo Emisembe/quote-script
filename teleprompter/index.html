@@ -584,6 +584,8 @@ footer.hint {
 }
 .cam-btn:disabled { opacity: 0.35; }
 .cam-btn.on { background: #fff; color: #000; }
+/* Their own layer: iPhones otherwise repaint buttons over a live picture only in part. */
+#cam-top, #cam-bottom { transform: translateZ(0); }
 #cam-top .cam-btn { width: 44px; height: 44px; margin-left: 6px; }
 #cam-close { font-size: 1.1rem; }
 #cam-record {

@@ -70,14 +70,45 @@
     }
     check('every button, back and forth', slowest < 400, `slowest ${Math.round(slowest)} ms`);
 
+    // Which kinds of recording work here at all?
+    chips.find(c => c.textContent === 'Golden').click();
+    await wait(1500);
+    say(`audio track ${cam.srcObject.getAudioTracks()[0]?.readyState}, muted ${cam.srcObject.getAudioTracks()[0]?.muted}; video muted ${cam.srcObject.getVideoTracks()[0].muted}`);
+    const painted = () => $('cam-canvas').captureStream(30).getVideoTracks()[0];
+    const sound = () => cam.srcObject.getAudioTracks();
+    for (const [name, tracks] of [
+      ['camera + sound', () => cam.srcObject.getTracks()], ['camera only', () => cam.srcObject.getVideoTracks()],
+      ['canvas + sound', () => [painted(), ...sound()]], ['canvas only', () => [painted()]], ['sound only', sound]
+    ]) {
+      const sizes = []; let ended = 'no stop event';
+      try {
+        const rec = new MediaRecorder(new MediaStream(tracks()), name === 'sound only' ? {} : { mimeType: 'video/mp4', videoBitsPerSecond: 8000000 });
+        rec.ondataavailable = (e) => sizes.push(e.data.size);
+        rec.onerror = (e) => { sizes.push('error ' + (e.error?.name || '')); };
+        const stopped = new Promise(r => { rec.onstop = r; });
+        rec.start(1000);
+        await wait(3000);
+        const t = performance.now(); rec.stop();
+        await Promise.race([stopped.then(() => { ended = `stopped in ${Math.round(performance.now() - t)} ms`; }), wait(8000)]);
+      } catch (e) { ended = e.name + ' ' + e.message; }
+      say(`recorder, ${name}: pieces ${sizes.join(',') || 'none'}; ${ended}`);
+    }
+
     for (const name of ['Golden', 'Original']) {
       chips.find(c => c.textContent === name).click();
       await wait(500);
       $('cam-record').click();
       await until('recording', () => $('cam-record').classList.contains('rec'));
       const freeze = await longestFreeze(4000);
+      const pressed = performance.now();
       $('cam-record').click();
-      await until('review', () => $('cam-review').classList.contains('show'));
+      await until('the end of the recording', () => $('cam-review').classList.contains('show') || $('camera-error').classList.contains('show'));
+      say(`stop took ${Math.round(performance.now() - pressed)} ms`);
+      if (!$('cam-review').classList.contains('show')) {
+        check(`record with ${name}`, false, $('camera-error').textContent);
+        await wait(2500);
+        continue;
+      }
       const v = $('cam-playback'); v.muted = true;
       const blob = await (await fetch(v.src)).blob();
       await v.play().catch(e => say('play: ' + e.message));
