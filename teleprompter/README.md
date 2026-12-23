@@ -36,6 +36,13 @@ Open the same page on a second device and tap "Use this device as the remote con
 
 `manifest.webmanifest`, `sw.js` and the icons exist only for this. Once installed it opens without internet.
 
+## Android and iPhone apps
+
+- `android/`: Android app. `ios/`: iPhone app (Xcode project). Both show the online page, so page updates arrive without reinstalling, and carry a copy of `index.html` for when there is no internet.
+- `.github/workflows/teleprompter-apps.yml` builds both, tests them, and publishes the downloads from `main` as release `teleprompter-v<version>`. Raise `VERSION` there (and in both projects) for a new release.
+- The APK is signed with a throwaway test key, so a newer APK needs the old app uninstalled first. The iPhone file is unsigned.
+- Installing: see `INSTALL.md`.
+
 ## Hosting
 
 GitHub Pages publishes the `main` branch. Address: https://emisembe.github.io/quote-script/teleprompter/

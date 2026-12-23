@@ -1,0 +1,104 @@
+# Builds the Teleprompter apps only. Nothing here touches the other projects in this repo.
+name: Teleprompter apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/teleprompter-web-app-qi98hj]
+    paths:
+      - 'teleprompter/**'
+      - '!teleprompter/**.md'
+      - '.github/workflows/teleprompter-apps.yml'
+
+permissions:
+  contents: read
+
+env:
+  VERSION: '1.0'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Build
+        working-directory: teleprompter/android
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Teleprompter-Android.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android-app, path: Teleprompter-Android.apk }
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Test on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: |
+            adb install Teleprompter-Android.apk
+            cd teleprompter/android/test && npm i --no-save --no-package-lock playwright-core@1.56.1 && node e2e.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: android-screens, path: teleprompter/android/test/shots }
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iPhone (unsigned)
+        working-directory: teleprompter/ios
+        run: |
+          xcodebuild -project Teleprompter.xcodeproj -target Teleprompter -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build" -quiet
+          mkdir -p Payload && cp -R build/Release-iphoneos/Teleprompter.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/Teleprompter-iPhone-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone-app, path: Teleprompter-iPhone-unsigned.ipa }
+      - name: Open it in the simulator
+        working-directory: teleprompter/ios
+        run: |
+          xcodebuild -project Teleprompter.xcodeproj -target Teleprompter -configuration Debug -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build" -quiet
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')))")
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Debug-iphonesimulator/Teleprompter.app
+          mkdir -p shots
+          xcrun simctl launch "$ID" io.github.emisembe.teleprompter -bundled
+          sleep 20
+          xcrun simctl io "$ID" screenshot shots/iphone.png
+          xcrun simctl spawn "$ID" launchctl list | grep -q io.github.emisembe.teleprompter
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: iphone-screens, path: teleprompter/ios/shots }
+
+  release:
+    needs: [android, ios]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: '*-app', merge-multiple: true }
+      - name: Publish the downloads, once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="teleprompter-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already published"; exit 0; fi
+          cp teleprompter/index.html Teleprompter.html
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Teleprompter $VERSION" \
+            --notes-file teleprompter/INSTALL.md Teleprompter-Android.apk Teleprompter-iPhone-unsigned.ipa Teleprompter.html

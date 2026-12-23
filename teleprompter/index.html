@@ -1068,7 +1068,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   const text = document.getElementById('install-text');
   const btn = document.getElementById('install-btn');
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (installed) return;
+  if (installed || window.TeleprompterNative) return;
 
   if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
     text.textContent = 'In Safari, tap Share, then "Add to Home Screen".';
@@ -1324,8 +1324,49 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     scriptText.value = '';
   });
 
+  // Inside the Android and iPhone apps the page hands files to the app in
+  // pieces, and the app saves them and opens the phone's share menu.
+  async function nativeSave(file) {
+    const app = window.TeleprompterNative;
+    const STEP = 768 * 1024; // a multiple of 3, so the base64 pieces join up
+    const check = (ok) => { if (ok === false) throw new Error('The phone could not save the file. Is storage full?'); };
+    check(app.begin(file.name, file.type));
+    for (let at = 0; at < file.size; at += STEP) {
+      const url = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file.slice(at, at + STEP));
+      });
+      check(app.chunk(url.slice(url.indexOf(',') + 1)));
+    }
+    check(app.end());
+  }
+
+  // The iPhone app calls this when the share menu was closed without saving.
+  window.teleprompterNotSaved = () => { if (clip) clip.saved = false; };
+
+  // The Android back button. Returns false when the app should close.
+  window.teleprompterBack = () => {
+    if (prompterView.classList.contains('active')) {
+      if (remoteModal.classList.contains('show')) remoteModal.classList.remove('show');
+      else exitToEditor();
+      return true;
+    }
+    if (document.getElementById('remote-app').classList.contains('active')) {
+      location.reload();
+      return true;
+    }
+    return false;
+  };
+
   downloadBtn.addEventListener('click', () => {
     const blob = new Blob([scriptText.value], { type: 'text/plain' });
+    if (window.TeleprompterNative) {
+      const name = (saveNameInput.value.trim() || 'script').replace(/[\\/:*?"<>|]/g, '-') + '.txt';
+      nativeSave(new File([blob], name, { type: 'text/plain' })).catch(err => alert(err.message));
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -2129,6 +2170,20 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   $('cam-save').addEventListener('click', async () => {
     if (!clip) return;
     const { file, url } = clip;
+    if (window.TeleprompterNative) {
+      const saveBtn = $('cam-save');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving…';
+      try {
+        await nativeSave(file);
+        if (clip) clip.saved = true;
+      } catch (err) {
+        alert(err.message);
+      }
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save or send';
+      return;
+    }
     // Phones get the share sheet; computers get a normal download.
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
