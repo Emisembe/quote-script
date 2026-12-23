@@ -11,6 +11,22 @@
   };
   window.addEventListener('error', (e) => say('FAIL page error ' + e.message));
   window.confirm = () => true;
+  // Which browser call keeps the page waiting? The slowest ones, by name.
+  const slow = [];
+  const time = (owner, names) => names.forEach((name) => {
+    const real = owner && owner[name];
+    if (typeof real !== 'function') return;
+    owner[name] = function (...a) {
+      const t = performance.now();
+      try { return real.apply(this, a); } finally { const took = performance.now() - t; if (took > 150) slow.push(`${name} ${Math.round(took)} ms`); }
+    };
+  });
+  time(MediaStreamTrack.prototype, ['getCapabilities', 'getSettings', 'stop', 'clone']);
+  time(HTMLMediaElement.prototype, ['play', 'pause', 'load']);
+  time(WebGLRenderingContext.prototype, ['texImage2D', 'readPixels', 'finish', 'getError', 'compileShader', 'linkProgram', 'getProgramParameter', 'getShaderParameter']);
+  time(CanvasRenderingContext2D.prototype, ['drawImage', 'getImageData']);
+  time(HTMLCanvasElement.prototype, ['captureStream', 'getContext']);
+  time(MediaRecorder.prototype, ['start', 'stop', 'requestData']);
   // Longest time the page did not answer while `ms` passed.
   const longestFreeze = async (ms) => {
     let worst = 0, last = performance.now(); const end = last + ms;
@@ -69,7 +85,7 @@
       go = false;
       say(`screen refreshes with ${name}: ${(ticks / 3).toFixed(1)}/s`);
     }
-    let slowest = 0, slowestName = '';
+    let slowest = 0, slowestName = ''; slow.length = 0;
     const golden = chips.find(c => c.textContent === 'Golden');
     for (let round = 0; round < 3; round++) {
       for (const el of [golden, chips[0], golden, $('cam-light-toggle'), $('cam-settings'), $('cam-look'), $('cam-look'),
@@ -80,7 +96,7 @@
       await until('camera again', () => !$('cam-record').disabled && cam.videoWidth > 0);
       await wait(400);
     }
-    check('every button, back and forth', slowest < 400, `slowest ${Math.round(slowest)} ms, ${slowestName}`);
+    check('every button, back and forth', slowest < 400, `slowest ${Math.round(slowest)} ms, ${slowestName}; slow calls: ${slow.join(', ') || 'none'}`);
 
     // Which kinds of recording work here at all?
     chips.find(c => c.textContent === 'Golden').click();
@@ -252,5 +268,6 @@
   } catch (e) {
     say('FAIL ' + e.message);
   }
+  say('slow calls after that: ' + (slow.slice(0, 20).join(', ') || 'none'));
   say('DONE');
 })();

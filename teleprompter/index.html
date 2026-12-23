@@ -2281,6 +2281,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       } catch (err) {
         why = err.name && err.name !== 'Error' ? err.name : err.message;
         onCall = onCall || !!err.onCall;
+        // Only the browser part knows this one, so let it try after all.
+        if (w === APP_WAY && order.length === 1 && /not offered/.test(why)) order.push(first);
       }
       if (between) between.stop();
       if (over()) {
