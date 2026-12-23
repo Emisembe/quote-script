@@ -1780,9 +1780,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const track = cameraStream.getTracks().find(t => t.kind === (kind === 'videoinput' ? 'video' : 'audio'));
       const inUse = track && track.getSettings().deviceId;
       select.replaceChildren(...list.map((d, i) => new Option(d.label || `${word} ${i + 1}`, d.deviceId, false, d.deviceId === inUse)));
-      return list.length > 1;
+      return list.length;
     };
-    const cams = fill($('cam-select'), 'videoinput', 'Camera');
+    const cams = fill($('cam-select'), 'videoinput', 'Camera') > 1;
     fill($('p-cam-select'), 'videoinput', 'Camera');
     $('cam-pick').hidden = !cams;
     $('p-cam-select').style.display = cams ? 'inline-block' : 'none';

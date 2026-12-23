@@ -145,7 +145,10 @@ public class MainActivity extends Activity {
             }
             if (pendingPermission != null) pendingPermission.deny();
             pendingPermission = request;
-            requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, ASK_CAMERA);
+            // Bluetooth is only for wireless microphones; everything works without it.
+            requestPermissions(Build.VERSION.SDK_INT >= 31
+                    ? new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_CONNECT}
+                    : new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, ASK_CAMERA);
         }
 
         @Override

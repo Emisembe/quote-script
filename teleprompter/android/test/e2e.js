@@ -23,7 +23,20 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   await page.waitForFunction(() => document.getElementById('camera-bg').videoWidth > 0, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
   await shot('2-camera');
-  await page.evaluate(() => document.querySelector('#look-chips button:nth-child(2)').click());
+  await page.evaluate(() => document.getElementById('cam-settings').click());
+  await page.waitForTimeout(800);
+  await shot('2b-settings');
+  const mics = await page.evaluate(() => document.getElementById('mic-pick').hidden ? [] : [...document.getElementById('mic-select').options].map(o => o.text));
+  check('microphone list shown', mics.length > 0, mics.join(' | '));
+  await page.evaluate(() => {
+    const s = document.getElementById('mic-select');
+    s.selectedIndex = s.options.length - 1;
+    s.dispatchEvent(new Event('change'));
+  });
+  await page.waitForTimeout(2500);
+  await page.waitForFunction(() => !document.getElementById('cam-record').disabled, null, { timeout: 15000 });
+  check('chosen microphone is on', await page.evaluate(() => document.getElementById('camera-bg').srcObject.getAudioTracks()[0].readyState === 'live'));
+  await page.evaluate(() => document.querySelector('#look-chips button:nth-child(3)').click());
   await page.evaluate(() => document.getElementById('cam-record').click());
   await page.waitForSelector('#cam-record.rec', { timeout: 15000 });
   await page.waitForTimeout(5000);

@@ -4,7 +4,7 @@ name: Teleprompter apps
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/teleprompter-web-app-qi98hj]
+    branches: [main]
     paths:
       - 'teleprompter/**'
       - '!teleprompter/**.md'
