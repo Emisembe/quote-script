@@ -499,7 +499,7 @@ final class Microphone {
 
     #if DEBUG
     /// For the automatic test only: a steady tone, sent the way a microphone would be.
-    private func testTone(_ current: Int, at start: Int = 0) {
+    private func testTone(_ current: Int, at start: Int = 0, since: DispatchTime = .now()) {
         guard run == current else { return }
         if start == 0 {
             // Holds the sound the way a real microphone does: the page must go on playing.
@@ -509,7 +509,9 @@ final class Microphone {
         }
         let sound = (0..<1600).map { Int16(sin(Double(start + $0) * 2 * .pi * 440 / 16000) * 12000) }
         tell("sound('\(sound.withUnsafeBytes { Data($0) }.base64EncodedString())', 16000, 0)")
-        queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.testTone(current, at: start + 1600) }
+        // By the clock, because a real microphone is never late either.
+        let next = start + 1600
+        queue.asyncAfter(deadline: since + Double(next) / 16000) { [weak self] in self?.testTone(current, at: next, since: since) }
     }
     #endif
 }

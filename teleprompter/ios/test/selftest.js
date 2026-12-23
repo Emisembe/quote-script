@@ -100,7 +100,12 @@
         await Promise.race([v.play(), wait(5000).then(() => { throw new Error('play does not start'); })]);
         for (let n = 0; n < 30 && v.currentTime < 0.2; n++) await wait(100);
         out = `${v.currentTime >= 0.2 ? 'plays' : 'BROKEN stands still'} ${v.videoWidth}x${v.videoHeight} ${v.duration.toFixed(1)}s`;
-      } catch (e) { out = `BROKEN ${e.message} ${v.error?.message || ''}`; }
+      } catch (e) {
+        // The file, or only the first try? The same video once more.
+        out = `BROKEN ${e.message} ${v.error?.message || ''}`;
+        const again = await Promise.race([v.play().then(() => 'yes', x => x.message), wait(8000).then(() => 'no')]);
+        out += `, plays on the second try: ${again} ${v.videoWidth}x${v.videoHeight}`;
+      }
       v.remove();
       URL.revokeObjectURL(v.src);
       return out;
@@ -189,28 +194,33 @@
       const ctx = new AudioContext();
       const x = await ctx.decodeAudioData(await (await fetch(v.src)).arrayBuffer());
       const d = x.getChannelData(0), n = Math.round(x.sampleRate / 20);
-      let good = 0, all = 0;
+      let good = 0, all = 0; const bad = [];
       for (let i = x.sampleRate / 2; i + n < d.length - x.sampleRate / 5; i += n) {
         let re = 0, im = 0, en = 0;
         for (let k = 0; k < n; k++) { const q = d[Math.round(i) + k], w = 2 * Math.PI * 440 * k / x.sampleRate; re += q * Math.cos(w); im += q * Math.sin(w); en += q * q; }
         all++;
-        if (en > 0.5 && 2 * (re * re + im * im) / n / en > 0.8) good++;
+        if (en > 0.5 && 2 * (re * re + im * im) / n / en > 0.8) good++; else bad.push((i / x.sampleRate).toFixed(2));
       }
       ctx.close();
-      check('app microphone in the video', all > 40 && good >= all * 0.95, `${good} of ${all} parts clean, ${x.duration.toFixed(1)} s, ${$('cam-size').textContent}`);
+      check('app microphone in the video', all > 40 && good >= all * 0.95, `${good} of ${all} parts clean, not at ${bad.join(' ') || 'any'}, ${x.duration.toFixed(1)} s, ${$('cam-size').textContent}`);
     } catch (e) { check('app microphone in the video', false, e.name + ' ' + e.message); }
     $('cam-save').click(); // the app moves the sound and prints the result
     await wait(5000);
     $('cam-retake').click();
     await wait(1500);
     // The real way of opening a microphone: one that is not there, then the one in use.
+    // The page goes to an ordinary one first, or it would call its own one back.
+    [...$('mic-choices').children].find(o => o.textContent === 'Mock audio device 2')?.click();
+    await wait(500);
+    await until('an ordinary microphone', () => !$('cam-record').disabled);
+    await wait(1000);
     const ask = (name) => new Promise((done) => {
       const old = window.teleprompterMic, end = (x) => { window.teleprompterMic = old; clearTimeout(late); done(x); };
       const late = setTimeout(() => end({ why: 'no answer' }), 25000);
       let parts = 0;
       window.teleprompterMic = {
         state: (ok, why, reason) => { if (!ok) end({ why, reason }); },
-        sound: (text, rate) => { if (++parts === 20) end({ ok: true, why: `20 parts at ${rate}` }); }
+        sound: (text, rate) => { if (++parts === 60) end({ ok: true, why: `60 parts at ${rate}` }); }
       };
       TeleprompterNative.mic(name);
     });
