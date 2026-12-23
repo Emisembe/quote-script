@@ -2784,12 +2784,19 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     };
   }
 
+  // Phones can reset their graphics, for example after another app was open.
+  let graphicsLost = false;
   camCanvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     stopRecording();
     painter = null;
+    graphicsLost = true;
+    updateLook(); // the plain camera picture meanwhile, not a frozen one
   });
-  camCanvas.addEventListener('webglcontextrestored', updateLook);
+  camCanvas.addEventListener('webglcontextrestored', () => {
+    graphicsLost = false;
+    updateLook();
+  });
 
   const lookIsOn = () => LOOK_KEYS.some(k => settings.look[k] !== 0);
 
@@ -2803,7 +2810,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
 
   function updateLook() {
-    const wanted = camMode && !!cameraStream && (lookIsOn() || recordsSideways());
+    const wanted = !graphicsLost && camMode && !!cameraStream && (lookIsOn() || recordsSideways());
     if (wanted && !painter) {
       try { painter = createPainter(); } catch { painter = null; }
       if (!painter && lookIsOn()) showCameraError('Looks are not available in this browser.');
