@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://" + HOST + PATH;
     private static final int ASK_CAMERA = 1;
     private static final int PICK_FILE = 2;
+    private static final int ASK_BLUETOOTH = 3;
 
     private WebView web;
     /** True when the online page can't be reached: the copy inside the app is used. */
@@ -145,10 +146,7 @@ public class MainActivity extends Activity {
             }
             if (pendingPermission != null) pendingPermission.deny();
             pendingPermission = request;
-            // Bluetooth is only for wireless microphones; everything works without it.
-            requestPermissions(Build.VERSION.SDK_INT >= 31
-                    ? new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_CONNECT}
-                    : new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, ASK_CAMERA);
+            requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, ASK_CAMERA);
         }
 
         @Override
@@ -174,6 +172,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == ASK_BLUETOOTH) {
+            boolean allowed = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            Toast.makeText(this, allowed
+                    ? "Connect your microphone, then close Teleprompter and open it again."
+                    : "To use a Bluetooth microphone, allow Nearby devices for Teleprompter in Settings, Apps.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
         if (code != ASK_CAMERA || pendingPermission == null) return;
         if (hasCameraAndMic()) {
             pendingPermission.grant(pendingPermission.getResources());
@@ -220,6 +226,20 @@ public class MainActivity extends Activity {
 
     /** Called by the page. Videos go to the Gallery, text files to Downloads. */
     private class Saver {
+        /** True while Android still hides Bluetooth microphones from this app. */
+        @JavascriptInterface
+        public boolean needsBluetooth() {
+            return Build.VERSION.SDK_INT >= 31
+                    && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void allowBluetooth() {
+            runOnUiThread(() -> {
+                if (needsBluetooth()) requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, ASK_BLUETOOTH);
+            });
+        }
+
         private Uri uri;
         private OutputStream out;
         private String type;
