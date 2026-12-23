@@ -37,6 +37,8 @@
     const st = cam.srcObject.getVideoTracks()[0].getSettings();
     say(`camera picture ${cam.videoWidth}x${cam.videoHeight}, track ${st.width}x${st.height}, frame callback ${!!cam.requestVideoFrameCallback}`);
 
+    // Two Macs can share the work: one tests the picture, one the microphones.
+    if (window.TESTPART !== 'microphone') {
     // Which upload format is slow here?
     const gl = document.createElement('canvas').getContext('webgl');
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -164,6 +166,8 @@
       $('cam-retake').click();
       await wait(800);
     }
+    }
+    if (window.TESTPART !== 'picture') {
     // The app's own microphone, with a steady tone instead of a real one.
     const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
     navigator.mediaDevices.enumerateDevices = async () => [...await list(), { kind: 'audioinput', deviceId: 'tone', label: 'Test tone' }];
@@ -210,9 +214,13 @@
       };
       TeleprompterNative.mic(name);
     });
-    const none = await ask('Not there');
+    let none = null;
+    ask('Not there').then(x => { none = x; });
+    const froze = await longestFreeze(1500), answered = performance.now();
+    await until('an answer', () => none, 30000);
+    say(`answer after ${Math.round(performance.now() - answered + 1500)} ms, longest pause ${froze} ms`);
     TeleprompterNative.mic('');
-    check('a missing microphone is refused with a reason', !none.ok && /alone:.*shared:/.test(none.why), JSON.stringify(none));
+    check('a missing microphone is refused with a reason', !none.ok && /alone:.*not offered/.test(none.why), JSON.stringify(none));
     const real = (/alone: ([^,;]*)/.exec(none.why) || [])[1];
     if (real && real !== 'none') {
       const got = await ask(real);
@@ -229,6 +237,7 @@
       await until('the microphone', () => !$('cam-record').disabled);
       say('microphone: ' + $('mic-status').textContent);
       check('switch microphone', cam.srcObject && cam.srcObject.getAudioTracks()[0].label === name && document.querySelector('#mic-choices .on')?.textContent === name, name);
+    }
     }
   } catch (e) {
     say('FAIL ' + e.message);

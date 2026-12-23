@@ -263,25 +263,50 @@ final class Microphone {
     private var observers: [NSObjectProtocol] = []
     private var session: AVAudioSession { AVAudioSession.sharedInstance() }
 
-    init(tell: @escaping (String) -> Void) { self.tell = tell }
+    /// Everything here happens on this queue: iOS can take seconds to answer about
+    /// sound, and the screen must not freeze meanwhile.
+    private let queue = DispatchQueue(label: "microphone", qos: .userInitiated)
+    private lazy var arrivals: OperationQueue = {
+        let arrivals = OperationQueue()
+        arrivals.maxConcurrentOperationCount = 1
+        arrivals.underlyingQueue = queue
+        return arrivals
+    }()
 
-    func start(_ wanted: String) {
-        stop()
+    init(tell: @escaping (String) -> Void) {
+        self.tell = { script in DispatchQueue.main.async { tell(script) } }
+    }
+
+    func start(_ wanted: String) { queue.async { self.begin(wanted) } }
+    func stop() { queue.async { self.halt() } }
+    func share() { queue.async { self.mixIn() } }
+
+    private func note(_ what: @autoclosure () -> String) {
+        #if DEBUG
+        print("TEST native", String(format: "%.2f", ProcessInfo.processInfo.systemUptime), what())
+        fflush(stdout)
+        #endif
+    }
+
+    private func begin(_ wanted: String) {
+        halt()
         shared = false
         name = wanted
         let current = run
         #if DEBUG
         if wanted == "Test tone" { testTone(current); return }
         #endif
+        note("asks for \(wanted)")
         session.requestRecordPermission { [weak self] allowed in
-            DispatchQueue.main.async {
+            self?.queue.async {
                 guard let self = self, self.run == current else { return }
+                self.note("allowed: \(allowed)")
                 if allowed { self.open(current) } else { self.fail("not allowed") }
             }
         }
     }
 
-    func stop() {
+    private func halt() {
         run += 1
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
@@ -326,6 +351,7 @@ final class Microphone {
         var problem = ""
         let step = { (what: String, work: () throws -> Void) in
             do { try work() } catch { problem += " \(what) error \((error as NSError).code)" }
+            self.note("\(way.label): \(what)\(problem)")
         }
         coolDown()
         try? session.setActive(false)
@@ -341,7 +367,7 @@ final class Microphone {
         step("choice") { try choose() } // some routes accept the choice only once active
         // Some Bluetooth microphones only connect once sound is really running.
         let engine = AVAudioEngine()
-        if session.isInputAvailable, engine.inputNode.inputFormat(forBus: 0).sampleRate > 0 {
+        if session.isInputAvailable, !inUse.isEmpty, engine.inputNode.inputFormat(forBus: 0).sampleRate > 0 {
             engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { _, _ in }
             engine.prepare()
             step("start") { try engine.start() }
@@ -355,7 +381,10 @@ final class Microphone {
                 self.listen(current)
             } else {
                 let stayed = self.inUse.isEmpty ? "none" : self.inUse
-                self.attempt(current, order: Array(order.dropFirst()), notes: notes + ["\(way.label): \(stayed)\(problem)"])
+                self.note("\(way.label) stayed on \(stayed)")
+                // Not even listed: the other ways cannot find it either.
+                let listed = self.session.availableInputs?.contains { $0.portName == self.name } ?? false
+                self.attempt(current, order: listed ? Array(order.dropFirst()) : [], notes: notes + ["\(way.label): \(stayed)\(problem)"])
             }
         }
     }
@@ -374,7 +403,7 @@ final class Microphone {
     }
 
     /// Lets the page play sound beside this microphone, when it could not otherwise.
-    func share() {
+    private func mixIn() {
         guard engine != nil, !shared else { return }
         shared = true
         try? session.setCategory(.playAndRecord, mode: session.mode, options: [.allowBluetooth, .mixWithOthers])
@@ -394,7 +423,7 @@ final class Microphone {
         if inUse == name { then(true); return }
         if tries >= limit { then(false); return }
         if tries % 4 == 3 { try? choose() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+        queue.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             self?.waitForRoute(current, tries: tries + 1, limit: limit, then: then)
         }
     }
@@ -407,7 +436,7 @@ final class Microphone {
         // Right after a change the old and the new microphone can be mixed up.
         guard format.sampleRate > 0, format.channelCount > 0, abs(format.sampleRate - session.sampleRate) < 1 else {
             if tries >= 8 { fail("it gives no sound (\(format.sampleRate), \(session.sampleRate))"); return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.listen(current, tries: tries + 1) }
+            queue.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.listen(current, tries: tries + 1) }
             return
         }
         let latency = session.inputLatency
@@ -416,7 +445,7 @@ final class Microphone {
             let rate = buffer.format.sampleRate
             let sound = (0..<Int(buffer.frameLength)).map { Int16(max(-1, min(1, samples[$0])) * 32767) }
             let text = sound.withUnsafeBytes { Data($0) }.base64EncodedString()
-            DispatchQueue.main.async {
+            self?.queue.async {
                 guard let self = self, self.run == current else { return }
                 self.tell("sound('\(text)', \(rate), \(latency))")
             }
@@ -450,16 +479,16 @@ final class Microphone {
         }
         let center = NotificationCenter.default
         observers = [
-            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main, using: restart),
-            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main, using: restart),
-            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main, using: restart)
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: arrivals, using: restart),
+            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: arrivals, using: restart),
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: arrivals, using: restart)
         ]
     }
 
     private func report() { tell("state(true, \(quoted(name)))") }
 
     private func fail(_ why: String, _ reason: String = "") {
-        stop()
+        halt()
         tell("state(false, \(quoted(why, reason)))")
     }
 
@@ -480,7 +509,7 @@ final class Microphone {
         }
         let sound = (0..<1600).map { Int16(sin(Double(start + $0) * 2 * .pi * 440 / 16000) * 12000) }
         tell("sound('\(sound.withUnsafeBytes { Data($0) }.base64EncodedString())', 16000, 0)")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.testTone(current, at: start + 1600) }
+        queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.testTone(current, at: start + 1600) }
     }
     #endif
 }
