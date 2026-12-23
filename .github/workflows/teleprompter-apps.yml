@@ -41,9 +41,8 @@ jobs:
           if echo "$HAVE" | grep -qx "Teleprompter-Android.apk"; then echo "android=no"; else echo "android=yes"; fi | tee -a "$GITHUB_OUTPUT"
           if echo "$HAVE" | grep -qx "Teleprompter-iPhone-unsigned.ipa"; then echo "ios=no"; else echo "ios=yes"; fi | tee -a "$GITHUB_OUTPUT"
 
+  # Always tested, because the app shows the live page. Only a new version is published.
   android:
-    needs: todo
-    if: needs.todo.outputs.android == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -119,8 +118,8 @@ jobs:
         with: { name: 'iphone-app-${{ matrix.os }}', path: Teleprompter-iPhone-unsigned.ipa }
 
   release-android:
-    needs: android
-    if: github.ref == 'refs/heads/main'
+    needs: [todo, android]
+    if: github.ref == 'refs/heads/main' && needs.todo.outputs.android == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: write
