@@ -387,6 +387,9 @@ label.field-label {
   margin: 0 0 1.2em;
 }
 #prompter-view #script-track .para:last-child { margin-bottom: 0; }
+/* Easy reading: one short phrase at a time, a gap after each sentence. */
+#script-track .say { white-space: normal; text-wrap: balance; margin-bottom: 0.28em; }
+#script-track .sentence:not(:last-child) { margin-bottom: 0.75em; }
 
 #prompter-controls {
   position: absolute;
@@ -831,6 +834,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         <input type="range" id="speed-range" min="5" max="150" value="40">
       </div>
       <div style="flex:1; min-width:160px;">
+        <label class="field-label">Words per line (<span id="phrase-label">5</span>)</label>
+        <input type="range" id="phrase-range" min="2" max="10" value="5">
+      </div>
+      <div style="flex:1; min-width:160px;">
         <label class="field-label">Font</label>
         <select id="font-family" class="select-native" style="width:100%;">
           <option value="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif">Sans-serif</option>
@@ -906,6 +913,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <label>Text size <input type="range" id="cam-font" min="18" max="80"><output id="cam-font-out"></output></label>
       <label>Speed <input type="range" id="cam-speed" min="5" max="150"><output id="cam-speed-out"></output></label>
       <label>Text width <input type="range" id="cam-width" min="40" max="86"><output id="cam-width-out"></output></label>
+      <label>Words per line <input type="range" id="cam-phrase" min="2" max="10"><output id="cam-phrase-out"></output></label>
       <label>Text height <input type="range" id="cam-area" min="15" max="70"><output id="cam-area-out"></output></label>
       <div class="pick" id="cam-pick" hidden><span>Camera</span><div class="chips" id="cam-choices"></div></div>
       <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><small id="mic-note">This is the only microphone this device is offering. Connect another one and it will appear here.</small></div>
@@ -1142,6 +1150,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     camArea: 40,
     camShade: 0,
     camWidth: 74,
+    phraseWords: 5, // most words shown together; 2 = the script as it was written
     camLight: false,
     // Chosen camera and microphone ('' = the usual one). Browsers may change the
     // id between visits, so the name is kept to find it again.
@@ -1506,16 +1515,85 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
   });
 
+  // ---------- Easy reading: split a script into short phrases to say ----------
+  const phraseLabel = () => settings.phraseWords > 2 ? String(settings.phraseWords) : 'Off';
+  const wordSet = (words) => new Set(words.split(' '));
+  // Dots after these don't end a sentence (English and German).
+  const SHORT_FORMS = wordSet('mr mrs ms dr prof st vs etc e.g i.e no approx jr sr inc ltd co z.b d.h u.a bzw ca nr str usw evtl ggf inkl hr fr');
+  // A natural place to breathe is just before these...
+  const PAUSE_BEFORE = wordSet('and but or so because when while if that which who where then than although since until before after with without for from to in on at by into about like und aber oder denn weil wenn dass ob als wie damit obwohl während bevor nachdem mit ohne für von zu in im an auf bei aus nach über um');
+  // ...and never just after these, which belong to the next word.
+  const HOLD_AFTER = wordSet("a an the my your his her its our their this that these those of to in on at by for with from and or but so i you he she we they it is are was were be been not no very i'm it's don't can will would should could der die das den dem des ein eine einen einem einer mein meine dein deine sein seine ihr ihre unser unsere und oder aber in im am an auf bei zu zum zur von vom mit für ich du er sie es wir ist sind war nicht kein keine sehr");
+  const bare = (word) => word.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/’/g, "'");
+
+  function splitSentences(text) {
+    const words = text.split(/\s+/).filter(Boolean);
+    const sentences = [];
+    let from = 0;
+    words.forEach((word, i) => {
+      const next = words[i + 1];
+      if (next !== undefined) {
+        if (!/[.!?…。！？]["'”’»)\]]*$/.test(word)) return;
+        if (/^\p{Ll}/u.test(next)) return;
+        if (/\.$/.test(word) && (SHORT_FORMS.has(bare(word)) || /^(\p{L}|\d{1,2})\.$/u.test(word))) return;
+      }
+      sentences.push(words.slice(from, i + 1));
+      from = i + 1;
+    });
+    return sentences;
+  }
+
+  // Picks the breaks that read best overall, with at most `most` words a line.
+  function splitPhrases(words, most) {
+    const best = [{ cost: 0, from: 0 }];
+    for (let end = 1; end <= words.length; end++) {
+      best[end] = { cost: Infinity, from: 0 };
+      for (let from = Math.max(0, end - most); from < end; from++) {
+        const size = end - from;
+        let cost = best[from].cost + ((most - size) / most) ** 2 * 4 + 1;
+        if (size === 1 && words.length > 1) cost += 3;
+        if (end < words.length) {
+          if (/[,;:–—][”"')]*$|^[-–—]$/.test(words[end - 1])) cost -= 3;
+          else {
+            if (HOLD_AFTER.has(bare(words[end - 1]))) cost += 4;
+            if (PAUSE_BEFORE.has(bare(words[end]))) cost -= 1.5;
+          }
+        }
+        if (cost < best[end].cost) best[end] = { cost, from };
+      }
+    }
+    const phrases = [];
+    for (let end = words.length; end > 0; end = best[end].from) phrases.unshift(words.slice(best[end].from, end).join(' '));
+    return phrases;
+  }
+
   function renderScript(text) {
+    const make = (name, parent) => parent.appendChild(Object.assign(document.createElement('div'), { className: name }));
     scriptTrack.innerHTML = '';
-    paragraphEls = text.split(/\n{2,}/).map(para => {
-      const div = document.createElement('div');
-      div.className = 'para';
-      div.textContent = para;
-      scriptTrack.appendChild(div);
+    paragraphEls = text.replace(/\r\n?/g, '\n').split(/\n\s*\n/).filter((para, i, all) => all.length === 1 || para.trim()).map(para => {
+      const div = make('para', scriptTrack);
+      if (settings.phraseWords <= 2) {
+        div.textContent = para;
+        return div;
+      }
+      // Copied text is often cut mid-sentence at the edge of a page: join those lines.
+      para.replace(/([^\s.!?:…])[ \t]*\n[ \t]*(?=\p{Ll})/gu, '$1 ').split('\n').forEach(line => {
+        splitSentences(line).forEach(words => {
+          const sentence = make('sentence', div);
+          splitPhrases(words, settings.phraseWords).forEach(phrase => { make('say', sentence).textContent = phrase; });
+        });
+      });
       return div;
     });
   }
+
+  $('phrase-range').value = settings.phraseWords;
+  $('phrase-label').textContent = phraseLabel();
+  $('phrase-range').addEventListener('input', () => {
+    settings.phraseWords = +$('phrase-range').value;
+    $('phrase-label').textContent = phraseLabel();
+    saveSettings();
+  });
 
   startBtn.addEventListener('click', () => {
     if (!scriptText.value.trim()) {
@@ -1946,6 +2024,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     ['cam-speed', 'camSpeed', ''],
     ['cam-width', 'camWidth', '%'],
     ['cam-area', 'camArea', '%'],
+    ['cam-phrase', 'phraseWords', ''],
     ['cam-shade', 'camShade', '%']
   ];
 
@@ -1961,7 +2040,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   function applyCamSettings() {
     camRanges.forEach(([id, key, unit]) => {
       $(id).value = settings[key];
-      $(id + '-out').textContent = settings[key] + unit;
+      $(id + '-out').textContent = key === 'phraseWords' ? phraseLabel() : settings[key] + unit;
     });
     prompterView.style.setProperty('--cam-area', settings.camArea + '%');
     prompterView.style.setProperty('--cam-width', settings.camWidth + '%');
@@ -1982,7 +2061,16 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   camRanges.forEach(([id, key]) => {
     $(id).addEventListener('input', () => {
       settings[key] = +$(id).value;
+      const place = scrollPos / maxScroll;
+      if (key === 'phraseWords') renderScript(scriptText.value);
       applyCamSettings();
+      if (key === 'phraseWords') {
+        // Stay at the same place in the script.
+        scrollPos = place * maxScroll;
+        applyScrollTransform();
+        $('phrase-range').value = settings.phraseWords;
+        $('phrase-label').textContent = phraseLabel();
+      }
     });
   });
 
