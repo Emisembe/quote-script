@@ -640,6 +640,8 @@ footer.hint {
 .chips button:disabled { opacity: 0.45; }
 .pick { padding: 6px 0; font-size: 0.9rem; }
 .pick small { opacity: 0.75; }
+#mic-level { height: 8px; margin: 2px 0 6px; border-radius: 4px; background: rgba(255,255,255,0.18); overflow: hidden; }
+#mic-level i { display: block; height: 100%; width: 100%; background: #4cd964; transform: scaleX(0); transform-origin: left; }
 #mic-status { display: block; opacity: 1; padding: 2px 0 6px; }
 .cam-panel label.check { grid-template-columns: auto 1fr; }
 .cam-panel label.check input { width: 22px; height: 22px; }
@@ -941,7 +943,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <label class="check"><input type="checkbox" id="mark-pauses"> Mark my pauses in the video</label>
       <div class="pick" id="quality-pick"><span>Video quality</span><div class="chips"><button type="button" id="q-hd">Full HD</button><button type="button" id="q-4k">4K</button></div><small id="quality-note"></small></div>
       <div class="pick" id="cam-pick" hidden><span>Camera</span><div class="chips" id="cam-choices"></div></div>
-      <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><small id="mic-status" role="status" hidden></small><small id="mic-note">Connect another microphone and it appears here to choose. Not there after a few seconds? Check that the phone itself is connected to it, then tap Look again.</small><div class="chips" id="mic-again" hidden><button type="button">Look again</button></div><div class="chips" id="bt-ask" hidden><button type="button">Use a Bluetooth microphone</button></div></div>
+      <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><div id="mic-level" hidden aria-hidden="true"><i></i></div><small id="mic-status" role="status" hidden></small><small id="mic-note">Connect another microphone and it appears here to choose. Not there after a few seconds? Check that the phone itself is connected to it, then tap Look again.</small><div class="chips" id="mic-again" hidden><button type="button">Look again</button></div><div class="chips" id="bt-ask" hidden><button type="button">Use a Bluetooth microphone</button></div></div>
       <div class="pick"><span>Remote control</span><div class="chips"><button type="button" id="cam-remote">Connect another phone or tablet</button><button type="button" id="learn-remote">Set up a clicker or button</button></div><small id="learn-note"></small></div>
       <label>Darken <input type="range" id="cam-shade" min="0" max="80"><output id="cam-shade-out"></output></label>
     </div>
@@ -1442,7 +1444,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // Inside the Android and iPhone apps the page hands files to the app in
   // pieces, and the app saves them and opens the phone's share menu.
-  async function nativeSave(file, onProgress = () => {}) {
+  async function nativeSave(file, onProgress = () => {}, soundDelay = 0) {
     const app = window.TeleprompterNative;
     const STEP = 768 * 1024; // a multiple of 3, so the base64 pieces join up
     const check = (ok) => { if (ok === false) throw new Error('The phone could not save the file. Is storage full?'); };
@@ -1458,7 +1460,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       onProgress(Math.min(100, Math.round((at + STEP) / file.size * 100)));
       await new Promise(resolve => setTimeout(resolve)); // let the screen update
     }
-    check(app.end());
+    check(app.mic ? app.end(soundDelay) : app.end());
   }
 
   // The iPhone app calls this when the share menu was closed without saving.
@@ -2000,6 +2002,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     { pause: 1000 },
     { pause: 1000, alone: true, extra: { echoCancellation: false } }
   ];
+  // The iPhone app can open a microphone itself, which the browser part cannot do reliably.
+  const APP_WAY = 'app';
+  const appHasMic = (name) => !!window.TeleprompterNative?.mic && !/^(iphone|ipad)/i.test(name);
   let micJob = 0; // a newer choice, or closing the camera, ends an older attempt
   let micBusy = false;
   let micRescues = 0;
@@ -2023,6 +2028,142 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const noAnswer = new Promise((_, no) => setTimeout(() => { late = true; no(new Error('no answer')); }, 6000));
     return (await Promise.race([asked, noAnswer])).getAudioTracks()[0];
   }
+  // ---- Sound from the iPhone app. It arrives in pieces about ten times a second;
+  // a small player joins them into a track that is used like any other microphone.
+  let appMic = null;
+  window.teleprompterMic = {
+    state: (ok, text) => appMic?.state(ok, text),
+    sound: (text, rate, latency) => appMic?.sound(text, rate, latency)
+  };
+  const APP_PLAYER = `registerProcessor('app-mic', class extends AudioWorkletProcessor {
+    constructor() {
+      super();
+      this.ring = new Float32Array(1 << 17); this.end = 0; this.at = 0; this.rate = 48000; this.on = false;
+      this.port.onmessage = ({ data }) => {
+        if (data.rate !== this.rate) { this.rate = data.rate; this.at = this.end; this.on = false; }
+        for (const v of data.sound) this.ring[this.end++ % this.ring.length] = v;
+        let left = (this.end - this.at) / this.rate;
+        if (left > 0.6) { this.at = this.end - Math.round(0.2 * this.rate); left = 0.2; }
+        if (!this.on && left >= 0.15) this.on = true;
+        this.port.postMessage(left);
+      };
+    }
+    process(_, [[out]]) {
+      const step = this.rate / sampleRate, n = this.ring.length;
+      for (let i = 0; this.on && i < out.length; i++) {
+        const k = Math.floor(this.at);
+        if (k + 1 >= this.end) { this.on = false; break; }
+        const a = this.ring[k % n];
+        out[i] = a + (this.ring[(k + 1) % n] - a) * (this.at - k);
+        this.at += step;
+      }
+      return true;
+    }
+  });`;
+  async function openAppMic(id, name) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const mine = { level: 0, delay: 0, sound() {}, state() {} };
+    let watchdog = 0;
+    const close = () => {
+      clearInterval(watchdog);
+      if (appMic === mine) {
+        appMic = null;
+        window.TeleprompterNative.mic('');
+      }
+      ctx.close().catch(() => {});
+    };
+    try {
+      const code = URL.createObjectURL(new Blob([APP_PLAYER], { type: 'text/javascript' }));
+      await ctx.audioWorklet.addModule(code);
+      URL.revokeObjectURL(code);
+      await Promise.race([ctx.resume(), pauseFor(2000)]);
+      if (ctx.state !== 'running') throw new Error('sound is blocked');
+      const player = new AudioWorkletNode(ctx, 'app-mic', { numberOfInputs: 0, outputChannelCount: [1] });
+      const out = ctx.createMediaStreamDestination();
+      player.connect(out);
+      const track = out.stream.getAudioTracks()[0];
+      const call = (label) => Object.defineProperty(track, 'label', { configurable: true, value: label });
+      call(name);
+      track.getSettings = () => ({ deviceId: track.label === name ? id : '' });
+      const end = track.stop.bind(track);
+      track.stop = () => { end(); close(); };
+      let last = 0, latency = 0;
+      player.port.onmessage = ({ data }) => {
+        const now = data + latency;
+        mine.delay = mine.delay ? mine.delay * 0.95 + now * 0.05 : now;
+      };
+      appMic?.close();
+      appMic = mine;
+      mine.close = close;
+      await new Promise((resolve, reject) => {
+        const tooLong = setTimeout(() => reject(new Error('no sound came')), 9000);
+        mine.state = (ok, text) => {
+          if (ok) { call(text); return; }
+          call(`nothing (${text})`);
+          clearTimeout(tooLong);
+          reject(new Error(text));
+        };
+        mine.sound = (text, rate, wait) => {
+          const raw = atob(text);
+          const bytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          const sound = Float32Array.from(new Int16Array(bytes.buffer), v => v / 32768);
+          let peak = 0;
+          for (const v of sound) if (Math.abs(v) > peak) peak = Math.abs(v);
+          mine.level = peak;
+          latency = wait || 0;
+          player.port.postMessage({ sound, rate }, [sound.buffer]);
+          if (!last || track.label !== name) call(name);
+          last = Date.now();
+          clearTimeout(tooLong);
+          resolve();
+        };
+        window.TeleprompterNative.mic(name);
+      });
+      watchdog = setInterval(() => { if (Date.now() - last > 2500 && track.label === name) call('nothing (the sound stopped)'); }, 500);
+      return track;
+    } catch (err) {
+      close();
+      throw err;
+    }
+  }
+
+  // A bar that moves with the sound, so it is clear which microphone hears you.
+  let meter = null;
+  let micDoubt = false; // the phone may be naming the wrong microphone
+  function showLevel() {
+    const t = micTrack();
+    const open = camMode && $('cam-panel').classList.contains('show') && !micBusy && !recorder && t;
+    const wanted = open && (appMic || !sharedMic || micDoubt);
+    $('mic-level').hidden = !wanted;
+    if (meter && (!wanted || appMic || meter.track !== t)) {
+      meter.ctx.close().catch(() => {});
+      meter = null;
+    }
+    if (!wanted) return;
+    let level = 0;
+    if (appMic) {
+      level = appMic.level;
+    } else {
+      if (!meter) {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          ctx.resume().catch(() => {});
+          const look = ctx.createAnalyser();
+          look.fftSize = 2048;
+          ctx.createMediaStreamSource(new MediaStream([t])).connect(look);
+          meter = { ctx, look, track: t, data: new Float32Array(2048) };
+        } catch { return; }
+      }
+      meter.look.getFloatTimeDomainData(meter.data);
+      for (const v of meter.data) if (Math.abs(v) > level) level = Math.abs(v);
+    }
+    // In decibels, so that quiet speech shows too.
+    const share = level > 0 ? Math.max(0, Math.min(1, 1 + 20 * Math.log10(level) / 60)) : 0;
+    $('mic-level').firstElementChild.style.transform = `scaleX(${share.toFixed(3)})`;
+  }
+  setInterval(showLevel, 100);
+
   // '' when the microphone stays on, otherwise what happened to it.
   async function micStays(track, id, name, over) {
     if (!sharedMic) return isMic(track, id, name) ? '' : `became ${track.label || 'another one'}`;
@@ -2065,14 +2206,16 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       return;
     }
     micBusy = true;
+    micDoubt = false;
     updateCamButtons();
     holdSoundSession(false);
     const first = settings.micWay < micWays.length ? settings.micWay : 0;
     const order = [first, ...micWays.keys()].filter((w, i, all) => all.indexOf(w) === i);
+    if (appHasMic(name)) order.unshift(APP_WAY);
     let done = false, listed = false;
     const report = [];
     for (const [n, w] of order.entries()) {
-      const { pause = 0, alone, hold, detour, extra } = micWays[w];
+      const { pause = 0, alone, hold, detour, extra } = w === APP_WAY ? { pause: 600, alone: true } : micWays[w];
       micStatus(`Opening ${name}…${n ? ` Try ${n + 1} of ${order.length}.` : ''}`);
       let mics = [];
       try { mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch { /* go on with what we know */ }
@@ -2100,7 +2243,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           between = await openMic({ deviceId: { exact: other.deviceId } });
           await pauseFor(400);
         }
-        if (!over()) track = await openMic({ deviceId: { exact: id }, ...extra });
+        if (!over()) track = await (w === APP_WAY ? openAppMic(id, name) : openMic({ deviceId: { exact: id }, ...extra }));
       } catch (err) {
         why = err.name && err.name !== 'Error' ? err.name : err.message;
       }
@@ -2116,11 +2259,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         if (over()) return;
         if (!why) {
           done = true;
-          settings.micWay = w;
+          if (w !== APP_WAY) settings.micWay = w;
           break;
         }
       }
-      report.push(`${w + 1}: ${why}`);
+      report.push(`${w === APP_WAY ? 'app' : w + 1}: ${why}`);
       if (why === 'NotAllowedError') break;
     }
     if (done) {
@@ -2130,7 +2273,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     } else {
       holdSoundSession(false);
       const now = stream.getAudioTracks()[0];
-      if (!now || now.readyState !== 'live' || listed) {
+      // An iPhone may name the wrong microphone. Then keep it, and let the bar tell.
+      micDoubt = sharedMic && listed && !!now && now.readyState === 'live';
+      if (!now || now.readyState !== 'live' || (listed && !micDoubt)) {
         // Never leave the camera without sound.
         const usual = await openMic(true).catch(() => null);
         if (over()) {
@@ -2143,7 +2288,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const instead = using ? `Using ${using.label || 'the usual microphone'} for now.` : 'There is no sound now: close the camera and open it again.';
       if (listed) {
         settings.micId = settings.micName = '';
-        micStatus(`${name} did not stay on. ${instead} Close other apps that use it, check that it is connected to this phone, then tap it again. (${report.join('; ')})`);
+        micStatus(micDoubt
+          ? `The iPhone says it is using ${using.label || 'another microphone'}, not ${name}. To be sure, tap on ${name} with your finger: if the bar jumps, it is on. (${report.join('; ')})`
+          : `${name} did not stay on. ${instead} Close other apps that use it, check that it is connected to this phone, then tap it again. (${report.join('; ')})`);
       } else {
         // Kept, so it is used again once it is back.
         micStatus(`${name} is not connected. ${instead}`);
@@ -2151,6 +2298,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     saveSettings();
     micBusy = false;
+    paintCalmAt = performance.now() + 1500;
     updateCamButtons();
     refreshDevices();
   }
@@ -2507,6 +2655,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   const PAINT_SIZES = [960, 1280, 1920];
   let paintSize = matchMedia('(pointer: coarse)').matches ? 1 : 2;
   let paintLimit = 2;
+  let paintRetry = 0, paintRetries = 0;
+  let paintCalmAt = 0; // opening a microphone keeps the phone busy, which says nothing about the look
   let trialSince = 0;
 
   function createPainter() {
@@ -2622,7 +2772,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (on && !painting) {
       painting = true;
       // Paint once per new camera picture, not once per screen refresh.
-      let fresh = true, nextPaint = 0, lastPaint = 0, lastTick = 0, count = 0, cost = 0, warmUp = 5;
+      let fresh = true, nextPaint = 0, lastPaint = 0, lastTick = 0, count = 0, costs = [], refresh = 17, warmUp = 5;
       // Remembered until the look has proved it runs. If the page freezes and
       // has to be closed, the next visit goes back to Original.
       trialSince = Date.now();
@@ -2641,7 +2791,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         const start = performance.now();
         // A long gap since the last screen refresh means the graphics chip is
         // behind. Over a second is just the app having been in the background.
-        const gap = start - lastTick < 1000 ? start - lastTick - 20 : 0;
+        // Some phones refresh only 30 times a second to save power; that is not being behind.
+        const since = start - lastTick;
+        refresh = Math.min(34, since < refresh ? Math.max(6, since) : refresh + (since - refresh) * 0.02);
+        const gap = since < 1000 ? since - 1.6 * refresh : 0;
         lastTick = start;
         if (start >= nextPaint && (fresh || start - lastPaint > 66)) {
           fresh = false;
@@ -2654,21 +2807,29 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           // Rest at least as long as the painting took, so taps always get through.
           nextPaint = start + took + Math.min(took, 300);
           // The first pictures are slow on any phone, and say nothing about the rest.
-          if (warmUp > 0) {
-            warmUp--;
+          if (warmUp > 0 || micBusy || start < paintCalmAt) {
+            if (warmUp > 0) warmUp--;
+            costs = [];
             requestAnimationFrame(loop);
             return;
           }
           count++;
-          cost += took;
-          if (count % 10 === 0) {
+          costs.push(took);
+          if (costs.length === 10) {
             const before = paintSize;
-            const average = cost / 10;
-            cost = 0;
-            if (count === 30) try { localStorage.removeItem(LOOK_TRIAL_KEY); } catch {}
+            const average = costs.sort((a, b) => a - b)[5]; // the middle one, so a single hiccup does not count
+            costs = [];
+            if (paintLimit < 2 && start > paintRetry && paintRetries < 3) {
+              paintRetries++;
+              paintLimit = 2;
+            }
+            if (count >= 30) try { localStorage.removeItem(LOOK_TRIAL_KEY); } catch {}
             if (average < 10 && !recorder && count >= 20 && paintSize < paintLimit) paintSize++;
-            else if (average > 25 && !recorder) {
-              if (paintSize > 0) paintLimit = --paintSize; // and don't try the bigger one again
+            else if (average > (paintSize === 1 ? 40 : 25) && !recorder) {
+              if (paintSize > 0) {
+                paintLimit = --paintSize; // try the bigger one again only later
+                paintRetry = start + 10000;
+              }
               else if (average > 400 && lookIsOn()) {
                 settings.look = { ...LOOKS.Original };
                 applyLookSettings();
@@ -2744,6 +2905,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // Where the reader stopped or went back, so those parts are easy to find and cut.
   let marks = []; // { from, to } in seconds
+  let takeDelay = 0; // how far the app's sound runs behind the picture, in seconds
   let takeMics = []; // the microphones this take was really recorded with
   let takeStart = 0;
   function markPause(what) {
@@ -2837,6 +2999,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       }
     }, 10000); // Chrome's first piece can take 5 seconds
     marks = [];
+    takeDelay = 0;
     takeMics = [micTrack()?.label || ''];
     camTimer.textContent = '0:00';
     recordTimer = setInterval(() => {
@@ -2859,6 +3022,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     // Normally the browser answers within a moment. If not, switch the camera
     // off, which also ends a recording, and at last finish with what has arrived.
     const finish = finishTake;
+    takeDelay = appMic ? appMic.delay : 0;
     const stream = recorder.stream;
     const since = Date.now();
     let forced = false;
@@ -2900,7 +3064,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const pad = (n) => String(n).padStart(2, '0');
     const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     const file = new File(chunks, `teleprompter-${stamp}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type });
-    clip = { file, url: URL.createObjectURL(file), saved: false };
+    clip = { file, url: URL.createObjectURL(file), saved: false, soundDelay: takeDelay };
     $('cam-size').textContent = '';
     showMarks();
     camPlayback.src = clip.url;
@@ -2951,7 +3115,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       saveBtn.disabled = true;
       saveBtn.textContent = 'Saving…';
       try {
-        await nativeSave(file, (pct) => { saveBtn.textContent = `Saving ${pct}%`; });
+        await nativeSave(file, (pct) => { saveBtn.textContent = `Saving ${pct}%`; }, clip.soundDelay);
         if (clip) clip.saved = true;
       } catch (err) {
         alert(err.message);

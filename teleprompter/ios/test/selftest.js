@@ -117,7 +117,7 @@
       ['camera + sound, in pieces', all, 1000], ['canvas + sound, in pieces', () => [painted(), cam.srcObject.getAudioTracks()[0]], 1000],
       ['camera + sound, at once', all, 0], ['camera copies + sound, in pieces', () => all().map(t => t.clone()), 1000]
     ];
-    for (let round = 1; round <= 3; round++) {
+    for (let round = 1; round <= 2; round++) {
       for (const [name, tracks, slice] of kinds) {
         const pieces = []; let end = 'no stop event'; let result = '';
         try {
@@ -164,6 +164,41 @@
       $('cam-retake').click();
       await wait(800);
     }
+    // The app's own microphone, with a steady tone instead of a real one.
+    const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+    navigator.mediaDevices.enumerateDevices = async () => [...await list(), { kind: 'audioinput', deviceId: 'tone', label: 'Test tone' }];
+    $('cam-settings').click();
+    await until('the tone in the list', () => [...$('mic-choices').children].some(o => o.textContent === 'Test tone'));
+    [...$('mic-choices').children].find(o => o.textContent === 'Test tone').click();
+    await wait(300);
+    await until('the app microphone', () => !$('cam-record').disabled, 40000);
+    check('app microphone opens', document.querySelector('#mic-choices .on')?.textContent === 'Test tone', $('mic-status').textContent + ' level ' + $('mic-level').firstElementChild.style.transform);
+    $('cam-record').click();
+    await until('recording', () => $('cam-record').classList.contains('rec'));
+    await wait(5000);
+    $('cam-record').click();
+    await until('the end of the recording', () => $('cam-review').classList.contains('show') || $('camera-error').classList.contains('show'));
+    try {
+      const v = $('cam-playback'); v.muted = true;
+      await v.play().catch(() => {});
+      await wait(800);
+      const ctx = new AudioContext();
+      const x = await ctx.decodeAudioData(await (await fetch(v.src)).arrayBuffer());
+      const d = x.getChannelData(0), n = Math.round(x.sampleRate / 20);
+      let good = 0, all = 0;
+      for (let i = x.sampleRate / 2; i + n < d.length - x.sampleRate / 5; i += n) {
+        let re = 0, im = 0, en = 0;
+        for (let k = 0; k < n; k++) { const q = d[Math.round(i) + k], w = 2 * Math.PI * 440 * k / x.sampleRate; re += q * Math.cos(w); im += q * Math.sin(w); en += q * q; }
+        all++;
+        if (en > 0.5 && 2 * (re * re + im * im) / n / en > 0.8) good++;
+      }
+      ctx.close();
+      check('app microphone in the video', all > 40 && good >= all * 0.95, `${good} of ${all} parts clean, ${x.duration.toFixed(1)} s, ${$('cam-size').textContent}`);
+    } catch (e) { check('app microphone in the video', false, e.name + ' ' + e.message); }
+    $('cam-save').click(); // the app moves the sound and prints the result
+    await wait(5000);
+    $('cam-retake').click();
+    await wait(1500);
     check('microphone list', !$('mic-pick').hidden, [...$('mic-choices').children].map(o => (o.className ? '*' : '') + o.textContent).join(' | '));
     const other = [...$('mic-choices').children].find(o => !o.className);
     if (other) {

@@ -23,12 +23,14 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private static let path = "/quote-script/teleprompter/"
     private static let home = URL(string: "https://\(host)\(path)")!
 
-    // The page calls these three to save a file, piece by piece.
+    // The page calls the first three to save a file, piece by piece. `mic` opens a
+    // microphone by name in the app itself, or closes it when the name is empty.
     private static let bridge = """
     window.TeleprompterNative = {
       begin: (name, type) => { webkit.messageHandlers.save.postMessage({ step: 'begin', name, type }); },
       chunk: (data) => { webkit.messageHandlers.save.postMessage({ step: 'chunk', data }); },
-      end: () => { webkit.messageHandlers.save.postMessage({ step: 'end' }); },
+      end: (soundDelay) => { webkit.messageHandlers.save.postMessage({ step: 'end', soundDelay: soundDelay || 0 }); },
+      mic: (name) => { webkit.messageHandlers.save.postMessage({ step: 'mic', name }); },
       remoteButtons: (on) => { webkit.messageHandlers.save.postMessage({ step: 'remote', on }); }
     };
     """
@@ -105,6 +107,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        microphone.stop()
         webView.reload()
     }
 
@@ -169,20 +172,39 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 present(alert, animated: true)
                 return
             }
-            let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-            share.popoverPresentationController?.sourceView = view
-            share.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 80, width: 1, height: 1)
-            share.completionWithItemsHandler = { [weak self] activity, done, _, _ in
-                // Closed without choosing: warn again before the video is deleted.
-                if !done { self?.web.evaluateJavaScript("window.teleprompterNotSaved && window.teleprompterNotSaved()") }
-                if done || activity == nil { self?.discardFile() }
+            // Sound from the app's own microphone arrives a little after the picture.
+            let delay = (body["soundDelay"] as? Double) ?? 0
+            if delay > 0.02, delay < 2 {
+                SoundShift.apply(to: url, by: delay) { [weak self] in self?.share(url) }
+            } else {
+                share(url)
             }
-            present(share, animated: true)
+        case "mic":
+            let name = (body["name"] as? String) ?? ""
+            if name.isEmpty { microphone.stop() } else { microphone.start(name) }
         case "remote":
             setRemoteButtons((body["on"] as? Bool) ?? false)
         default:
             break
         }
+    }
+
+    private func share(_ url: URL) {
+        let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        share.popoverPresentationController?.sourceView = view
+        share.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 80, width: 1, height: 1)
+        share.completionWithItemsHandler = { [weak self] activity, done, _, _ in
+            // Closed without choosing: warn again before the video is deleted.
+            if !done { self?.web.evaluateJavaScript("window.teleprompterNotSaved && window.teleprompterNotSaved()") }
+            if done || activity == nil { self?.discardFile() }
+        }
+        present(share, animated: true)
+    }
+
+    // MARK: Microphone
+
+    private lazy var microphone = Microphone { [weak self] script in
+        self?.web.evaluateJavaScript("window.teleprompterMic && teleprompterMic.\(script)")
     }
 
     // MARK: Bluetooth buttons
@@ -224,5 +246,194 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         file = nil
         if let url = fileURL { try? FileManager.default.removeItem(at: url) }
         fileURL = nil
+    }
+}
+
+/// Records from a chosen microphone and hands the sound to the page. The browser
+/// part of iOS lists Bluetooth microphones but may return to the iPhone's own one.
+final class Microphone {
+    private let tell: (String) -> Void // runs a call on the page's `teleprompterMic`
+    private var engine: AVAudioEngine?
+    private var name = ""
+    private var run = 0 // a newer start or stop ends an older one
+    private var observers: [NSObjectProtocol] = []
+    private var session: AVAudioSession { AVAudioSession.sharedInstance() }
+
+    init(tell: @escaping (String) -> Void) { self.tell = tell }
+
+    func start(_ wanted: String) {
+        stop()
+        name = wanted
+        let current = run
+        #if DEBUG
+        if wanted == "Test tone" { testTone(current); return }
+        #endif
+        session.requestRecordPermission { [weak self] allowed in
+            DispatchQueue.main.async {
+                guard let self = self, self.run == current else { return }
+                if allowed { self.open(current) } else { self.fail("not allowed") }
+            }
+        }
+    }
+
+    func stop() {
+        run += 1
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
+        guard engine != nil || !name.isEmpty else { return }
+        name = ""
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop()
+        engine = nil
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func open(_ current: Int) {
+        do {
+            // Only what recording needs. Nothing that prefers the loudspeaker or
+            // music quality, because those keep a Bluetooth microphone closed.
+            try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth, .mixWithOthers])
+            try choose()
+            try session.setActive(true)
+            try choose() // some routes accept the choice only once active
+        } catch {
+            fail(error.localizedDescription)
+            return
+        }
+        waitForRoute(current, tries: 0)
+    }
+
+    private func choose() throws {
+        guard let port = session.availableInputs?.first(where: { $0.portName == name }) else { return }
+        try session.setPreferredInput(port)
+    }
+
+    private var inUse: String { session.currentRoute.inputs.first?.portName ?? "" }
+
+    /// A Bluetooth microphone needs a moment before it is really the one in use.
+    private func waitForRoute(_ current: Int, tries: Int) {
+        guard run == current else { return }
+        if inUse == name {
+            listen(current)
+        } else if tries < 20 {
+            if tries % 5 == 4 { try? choose() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.waitForRoute(current, tries: tries + 1)
+            }
+        } else {
+            let all = (session.availableInputs ?? []).map { $0.portName }.joined(separator: ", ")
+            fail("the iPhone stayed on \(inUse.isEmpty ? "none" : inUse), it offers: \(all)")
+        }
+    }
+
+    private func listen(_ current: Int) {
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            fail("it gives no sound")
+            return
+        }
+        let latency = session.inputLatency
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+            guard let samples = buffer.floatChannelData?[0] else { return }
+            let sound = (0..<Int(buffer.frameLength)).map { Int16(max(-1, min(1, samples[$0])) * 32767) }
+            let text = sound.withUnsafeBytes { Data($0) }.base64EncodedString()
+            DispatchQueue.main.async {
+                guard let self = self, self.run == current else { return }
+                self.tell("sound('\(text)', \(format.sampleRate), \(latency))")
+            }
+        }
+        do {
+            engine.prepare()
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            fail(error.localizedDescription)
+            return
+        }
+        self.engine = engine
+        report()
+        watch(engine, current)
+    }
+
+    /// Starts again after a call, an unplugged cable or another change.
+    private func watch(_ engine: AVAudioEngine, _ current: Int) {
+        let restart: (Notification) -> Void = { [weak self] note in
+            guard let self = self, self.run == current else { return }
+            if note.name == AVAudioSession.interruptionNotification,
+               note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue { return }
+            if note.name == AVAudioSession.routeChangeNotification, self.inUse == self.name, engine.isRunning { return }
+            self.observers.forEach { NotificationCenter.default.removeObserver($0) }
+            self.observers = []
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            self.engine = nil
+            self.open(current)
+        }
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main, using: restart),
+            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main, using: restart),
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main, using: restart)
+        ]
+    }
+
+    private func report() { tell("state(true, \(quoted(name)))") }
+
+    private func fail(_ why: String) {
+        stop()
+        tell("state(false, \(quoted(why)))")
+    }
+
+    private func quoted(_ text: String) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: [text])) ?? Data("[\"\"]".utf8)
+        return "..." + String(decoding: data, as: UTF8.self) // spread, so the text is safely quoted
+    }
+
+    #if DEBUG
+    /// For the automatic test only: a steady tone, sent the way a microphone would be.
+    private func testTone(_ current: Int, at start: Int = 0) {
+        guard run == current else { return }
+        if start == 0 { report() }
+        let sound = (0..<1600).map { Int16(sin(Double(start + $0) * 2 * .pi * 440 / 16000) * 12000) }
+        tell("sound('\(sound.withUnsafeBytes { Data($0) }.base64EncodedString())', 16000, 0)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.testTone(current, at: start + 1600) }
+    }
+    #endif
+}
+
+/// Moves the sound of a finished video earlier, without touching its quality.
+enum SoundShift {
+    static func apply(to url: URL, by seconds: Double, done: @escaping () -> Void) {
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let whole = AVMutableComposition()
+        let finish = { DispatchQueue.main.async(execute: done) }
+        guard let video = asset.tracks(withMediaType: .video).first, let audio = asset.tracks(withMediaType: .audio).first,
+              let newVideo = whole.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+              let newAudio = whole.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return finish() }
+        let shift = CMTime(seconds: seconds, preferredTimescale: 48000)
+        let from = audio.timeRange.start + shift
+        guard audio.timeRange.duration > shift else { return finish() }
+        do {
+            try newVideo.insertTimeRange(video.timeRange, of: video, at: video.timeRange.start)
+            newVideo.preferredTransform = video.preferredTransform
+            try newAudio.insertTimeRange(CMTimeRange(start: from, end: audio.timeRange.end), of: audio, at: audio.timeRange.start)
+        } catch { return finish() }
+        let output = url.deletingLastPathComponent().appendingPathComponent("shifted-" + url.lastPathComponent)
+        try? FileManager.default.removeItem(at: output)
+        guard let export = AVAssetExportSession(asset: whole, presetName: AVAssetExportPresetPassthrough) else { return finish() }
+        export.outputURL = output
+        export.outputFileType = url.pathExtension.lowercased() == "mov" ? .mov : .mp4
+        export.exportAsynchronously {
+            // If anything goes wrong, the video is shared as it was recorded.
+            #if DEBUG
+            print("TEST", export.status == .completed ? "PASS" : "FAIL", "sound moved by", seconds, export.error?.localizedDescription ?? "", AVURLAsset(url: output).tracks.map { "\($0.mediaType.rawValue) \($0.timeRange.duration.seconds)" })
+            fflush(stdout)
+            #endif
+            if export.status == .completed { _ = try? FileManager.default.replaceItemAt(url, withItemAt: output) }
+            try? FileManager.default.removeItem(at: output)
+            finish()
+        }
     }
 }
