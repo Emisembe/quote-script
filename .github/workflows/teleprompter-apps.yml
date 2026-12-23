@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# A newer push replaces a build that is still waiting or running.
+concurrency:
+  group: teleprompter-apps-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   VERSION: '1.0'
 
@@ -48,12 +53,22 @@ jobs:
           script: |
             adb install Teleprompter-Android.apk
             cd teleprompter/android/test && npm i --no-save --no-package-lock playwright-core@1.56.1 && { node e2e.js; R=$?; mkdir -p shots; adb logcat -d > shots/logcat.txt; exit $R; }
+      - name: Small screenshots in the log
+        if: always()
+        working-directory: teleprompter/android/test/shots
+        run: |
+          python3 -m pip install -q pillow
+          for f in *.png; do python3 -c "
+          import base64,io,sys
+          from PIL import Image
+          i=Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((360,800)); b=io.BytesIO(); i.save(b,'JPEG',quality=55)
+          print('SHOT',sys.argv[1],base64.b64encode(b.getvalue()).decode())" "$f"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: android-screens, path: teleprompter/android/test/shots }
 
   ios:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -78,7 +93,9 @@ jobs:
           xcrun simctl launch "$ID" io.github.emisembe.teleprompter -bundled
           sleep 20
           xcrun simctl io "$ID" screenshot shots/iphone.png
-          xcrun simctl spawn "$ID" launchctl list | grep -q io.github.emisembe.teleprompter
+          sips -Z 800 -s format jpeg -s formatOptions 55 shots/iphone.png --out shots/iphone.jpg >/dev/null
+          echo "SHOT iphone.png $(base64 -i shots/iphone.jpg | tr -d '\n')"
+          xcrun simctl spawn "$ID" launchctl list | grep io.github.emisembe.teleprompter
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: iphone-screens, path: teleprompter/ios/shots }
