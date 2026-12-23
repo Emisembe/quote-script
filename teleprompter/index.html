@@ -504,6 +504,12 @@ footer.hint {
   #editor-view { padding: 12px; }
 }
 
+/* As an installed iPhone app the page reaches under the clock and the home bar. */
+#editor-view { padding-top: calc(env(safe-area-inset-top, 0px) + 14px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
+#progress-bar { top: env(safe-area-inset-top, 0px); }
+#time-readout, #quick-font-controls { top: calc(env(safe-area-inset-top, 0px) + 8px); }
+#prompter-controls { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
+
 /* ---------- Camera mode: clear text over the camera, with recording ---------- */
 #start-camera-btn { width: 100%; padding: 16px; font-size: 1.1rem; margin-top: 10px; }
 
@@ -655,7 +661,7 @@ footer.hint {
 /* ---------- Remote-control app (second device) ----------
    Scoped under #remote-app so its generic class names (.btn, .panel, …)
    never bleed into the teleprompter app sharing this same file/stylesheet. */
-#remote-app .screen { display: none; padding: 16px; max-width: 480px; margin: 0 auto; }
+#remote-app .screen { display: none; padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px 16px; max-width: 480px; margin: 0 auto; }
 #remote-app .screen.active { display: block; }
 #remote-app h1 { font-size: 1.3rem; margin: 6px 0 2px; }
 #remote-app .subtitle { opacity: 0.7; font-size: 0.9rem; margin: 0 0 10px; }
