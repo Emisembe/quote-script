@@ -24,7 +24,7 @@ An iPhone web page can't draw over Apple's own Camera app, which is why recordin
 
 For a second screen or a beamsplitter rig: large scrolling text, mirroring, black or green backdrop, reading guide arrows, paragraph jumps, optional camera background.
 
-Keys: `Space`/`Enter` play or pause, `↑`/`↓` speed, `Page Up`/`Page Down` paragraph, `+`/`-` text size, `M` mirror, `C` camera, `F` fullscreen, `R` record (camera mode), `Esc` back.
+Keys: `Space`/`Enter` play or pause, `↑`/`↓` speed, `←`/`→` sentence, `Page Up`/`Page Down` paragraph, `+`/`-` text size, `M` mirror, `C` camera, `F` fullscreen, `R` record (camera mode), `Esc` back. In camera mode `→` or `Page Down` pauses and continues, and `←` or `Page Up` goes back to the start of the sentence, which is what presentation clickers send.
 
 ## Remote control
 

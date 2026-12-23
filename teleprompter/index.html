@@ -766,6 +766,13 @@ footer.hint {
 }
 #remote-app .tile.danger { background: #3a1414; border-color: #7a2e2e; color: #ff8a8a; grid-column: 3; }
 
+/* Without this, any display rule above would show a hidden element. */
+[hidden] { display: none !important; }
+#remote-app #r-back-btn, #remote-app #r-record-btn { margin-top: 10px; background: #2c2c2c; color: #fff; }
+#remote-app #r-record-btn { background: #7a1616; }
+#remote-app #r-record-btn.on { background: #e02020; }
+#remote-app button:disabled { opacity: 0.4; }
+
 /* ---------- Touch: every control at least 44px, with instant feedback ---------- */
 button, a, select, summary, label, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button, summary, .cam-panel { -webkit-user-select: none; user-select: none; }
@@ -924,7 +931,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <label>Text height <input type="range" id="cam-area" min="15" max="70"><output id="cam-area-out"></output></label>
       <div class="pick" id="quality-pick"><span>Video quality</span><div class="chips"><button type="button" id="q-hd">Full HD</button><button type="button" id="q-4k">4K</button></div><small id="quality-note"></small></div>
       <div class="pick" id="cam-pick" hidden><span>Camera</span><div class="chips" id="cam-choices"></div></div>
-      <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><small id="mic-note">This is the only microphone this device is offering. Connect another one and it will appear here.</small><div class="chips" id="bt-ask" hidden><button type="button">Use a Bluetooth microphone</button></div></div>
+      <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><small id="mic-note">Connect another microphone and it appears here to choose. Not there after a few seconds? Check that the phone itself is connected to it, then tap Look again.</small><div class="chips" id="mic-again" hidden><button type="button">Look again</button></div><div class="chips" id="bt-ask" hidden><button type="button">Use a Bluetooth microphone</button></div></div>
+      <div class="pick"><span>Remote control</span><div class="chips"><button type="button" id="cam-remote">Connect another phone or tablet</button></div><small>A Bluetooth clicker or keyboard works too: next = pause or continue, back = start of the sentence.</small></div>
       <label>Darken <input type="range" id="cam-shade" min="0" max="80"><output id="cam-shade-out"></output></label>
     </div>
     <div id="look-panel" class="cam-panel">
@@ -1000,7 +1008,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   <div id="remote-modal" class="modal-overlay">
     <div class="modal-box">
       <h2>Pair a remote control</h2>
-      <p>On your other phone or laptop, open this same page and tap "🔗 Use this device as the remote control", then follow the two steps below — they only happen once per session.</p>
+      <p>On your other phone, tablet or laptop, open Teleprompter, scroll to the bottom and tap "Use this phone as a remote control", then "Open the remote control". Then follow the two steps below. Both devices should be on the same Wi-Fi.</p>
       <p id="remote-status" class="remote-status">Not connected</p>
 
       <label class="field-label">Step 1 — generate a code and copy it to the other device</label>
@@ -1053,6 +1061,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     <div id="r-progress-bar"><div id="r-progress-fill"></div></div>
 
     <button id="r-toggle-btn" class="big-btn play">▶ Play</button>
+    <button id="r-back-btn" class="big-btn">↶ Back a sentence</button>
+    <button id="r-record-btn" class="big-btn" hidden>● Record</button>
+    <p id="r-note" class="hint"></p>
 
     <div class="grid">
       <button class="tile" id="r-prev-btn">⏮<br>Prev ¶</button>
@@ -1665,6 +1676,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     document.documentElement.classList.remove('prompter-active');
     prompterView.classList.remove('active');
     editorView.classList.add('active');
+    sendStateNow();
   }
 
   // ---------- Scrolling engine ----------
@@ -1828,6 +1840,22 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     updateProgressUI();
   }
 
+  // Moves to the start of the sentence being read, or to the one before it when
+  // already there. Playing or paused stays as it was.
+  function goSentence(step) {
+    const line = readLineOffset();
+    const starts = [...scriptTrack.querySelectorAll('.sentence')].map(el => Math.max(0, el.offsetTop - line));
+    const small = cur('fontSize') * 0.8;
+    let target;
+    if (!starts.length) target = scrollPos + step * cur('fontSize') * 4; // script shown as written
+    else if (step < 0) target = starts.filter(y => y < scrollPos - small).pop() ?? 0;
+    else target = starts.find(y => y > scrollPos + small) ?? maxScroll;
+    scrollPos = Math.max(0, Math.min(maxScroll, target));
+    lastTs = null;
+    applyScrollTransform();
+    updateProgressUI();
+  }
+
   prevParaBtn.addEventListener('click', () => jumpToParagraph(currentParaIndex() - 1));
   nextParaBtn.addEventListener('click', () => jumpToParagraph(currentParaIndex() + 1));
 
@@ -1984,7 +2012,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('cam-pick').hidden = cams.length < 2;
     $('p-cam-select').style.display = cams.length > 1 ? 'inline-block' : 'none';
     $('mic-pick').hidden = !mics.length;
-    $('mic-note').hidden = mics.length !== 1;
+    $('mic-note').hidden = $('mic-again').hidden = mics.length !== 1;
     $('bt-ask').hidden = !window.TeleprompterNative?.needsBluetooth?.();
   }
 
@@ -2076,6 +2104,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     stopCamera();
     startCamera();
   }
+  // Opening the microphone afresh makes the phone search for new ones.
+  $('mic-again').addEventListener('click', () => {
+    stopCamera();
+    startCamera();
+  });
   $('bt-ask').addEventListener('click', () => window.TeleprompterNative.allowBluetooth());
   $('p-cam-select').addEventListener('change', (e) => chooseDevice('camera', e.target.value, e.target.selectedOptions[0].textContent));
   // iPhones only show a button as pressed when the page listens for touches.
@@ -2438,6 +2471,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     camRecordBtn.classList.toggle('rec', !!recorder);
     camRecordBtn.setAttribute('aria-label', recorder ? 'Stop recording' : 'Start recording');
     camTimer.classList.toggle('rec', !!recorder);
+    sendStateNow();
   }
 
   function pickRecordingType() {
@@ -2543,6 +2577,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('cam-size').textContent = '';
     camPlayback.src = clip.url;
     camReview.classList.add('show');
+    sendStateNow();
   }
 
   function discardClip() {
@@ -2554,6 +2589,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     URL.revokeObjectURL(clip.url);
     clip = null;
     camReview.classList.remove('show');
+    sendStateNow();
     return true;
   }
 
@@ -2772,8 +2808,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     rtcDc.onmessage = (e) => {
       let msg;
       try { msg = JSON.parse(e.data); } catch { return; }
+      // While a finished video is being looked at, only the phone itself decides.
+      if (clip || !prompterView.classList.contains('active')) { sendStateNow(); return; }
       switch (msg.type) {
         case 'toggle': playBtn.click(); break;
+        case 'back': goSentence(-1); break;
+        case 'record': if (camMode && !camRecordBtn.disabled) camRecordBtn.click(); break;
         case 'reset': resetBtn.click(); break;
         case 'speedUp': setSpeed(Math.min(150, cur('speed') + 5)); break;
         case 'speedDown': setSpeed(Math.max(5, cur('speed') - 5)); break;
@@ -2781,8 +2821,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         case 'fontDown': setFontSize(Math.max(20, cur('fontSize') - 4)); break;
         case 'nextPara': jumpToParagraph(currentParaIndex() + 1); break;
         case 'prevPara': jumpToParagraph(currentParaIndex() - 1); break;
-        case 'mirror': mirrorBtn.click(); break;
-        case 'guide': centerlineBtn.click(); break;
+        case 'mirror': if (!camMode) mirrorBtn.click(); break;
+        case 'guide': if (!camMode) centerlineBtn.click(); break;
       }
       sendStateNow();
     };
@@ -2794,6 +2834,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     rtcDc.send(JSON.stringify({
       type: 'state',
       playing,
+      camera: camMode,
+      recording: !!recorder,
+      review: !!clip,
+      open: prompterView.classList.contains('active'),
       speed: cur('speed'),
       fontSize: cur('fontSize'),
       time: timeReadout.textContent,
@@ -2808,6 +2852,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
 
   remoteBtn.addEventListener('click', () => remoteModal.classList.add('show'));
+  $('cam-remote').addEventListener('click', () => {
+    camPanel.classList.remove('show');
+    remoteModal.classList.add('show');
+  });
   closeRemoteModalBtn.addEventListener('click', () => remoteModal.classList.remove('show'));
 
   genOfferBtn.addEventListener('click', async () => {
@@ -2818,9 +2866,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       rtcPc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       wireHostDataChannel(rtcPc.createDataChannel('control'));
       rtcPc.onconnectionstatechange = () => {
-        if (rtcPc.connectionState === 'failed' || rtcPc.connectionState === 'disconnected') {
-          setRemoteStatus('Disconnected', false);
-        }
+        if (!rtcPc) return;
+        // "disconnected" is often just a short gap in the Wi-Fi.
+        if (rtcPc.connectionState === 'failed') setRemoteStatus('Disconnected', false);
+        else if (rtcPc.connectionState === 'disconnected') setRemoteStatus('Reconnecting…', false);
+        else if (rtcPc.connectionState === 'connected' && rtcDc?.readyState === 'open') setRemoteStatus('🟢 Remote connected', true);
       };
       const offer = await rtcPc.createOffer();
       await rtcPc.setLocalDescription(offer);
@@ -2867,12 +2917,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   // ---------- Keyboard shortcuts ----------
   document.addEventListener('keydown', (e) => {
     if (!prompterView.classList.contains('active')) return;
+    if (remoteModal.classList.contains('show') || e.target.matches?.('textarea, input[type="text"]')) return;
     if (camMode && (clip || 'mMcC'.includes(e.key))) return;
     switch (e.key) {
       case ' ':
       case 'Enter':
         e.preventDefault();
-        playBtn.click();
+        if (!e.repeat) playBtn.click();
         break;
       case 'ArrowUp':
         e.preventDefault();
@@ -2882,13 +2933,23 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         e.preventDefault();
         setSpeed(Math.max(5, cur('speed') - 5));
         break;
+      case 'ArrowLeft':
+        e.preventDefault();
+        goSentence(-1);
+        break;
+      case 'ArrowRight':
+        e.preventDefault();
+        if (camMode) { if (!e.repeat) playBtn.click(); } else goSentence(1);
+        break;
+      // Presentation clickers send these two for "next" and "back".
       case 'PageDown':
         e.preventDefault();
-        jumpToParagraph(currentParaIndex() + 1);
+        if (camMode) { if (!e.repeat) playBtn.click(); } else jumpToParagraph(currentParaIndex() + 1);
         break;
       case 'PageUp':
         e.preventDefault();
-        jumpToParagraph(currentParaIndex() - 1);
+        if (camMode) goSentence(-1);
+        else jumpToParagraph(currentParaIndex() - 1);
         break;
       case '+':
       case '=':
@@ -2937,6 +2998,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   const pairingScreen = document.getElementById('r-pairing-screen');
   const controlScreen = document.getElementById('r-control-screen');
   const statusEl = document.getElementById('r-status');
+  const controlStatus = document.getElementById('r-control-status');
+  const backBtn = document.getElementById('r-back-btn');
+  const recordBtn = document.getElementById('r-record-btn');
 
   const offerInput = document.getElementById('r-offer-input');
   const genAnswerBtn = document.getElementById('r-gen-answer-btn');
@@ -3011,9 +3075,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       pc.ondatachannel = (e) => wireDataChannel(e.channel);
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-          showPairingScreen();
-        }
+        if (!pc) return;
+        if (pc.connectionState === 'failed') showPairingScreen();
+        controlStatus.textContent = pc.connectionState === 'disconnected' ? 'Reconnecting…' : '🟢 Connected';
       };
       await pc.setRemoteDescription(offer);
       const answer = await pc.createAnswer();
@@ -3042,6 +3106,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       statusEl.textContent = '🟢 Connected';
       statusEl.classList.add('connected');
       showControlScreen();
+      navigator.wakeLock?.request('screen').catch(() => {});
     };
     dc.onclose = () => showPairingScreen();
     dc.onerror = () => showPairingScreen();
@@ -3051,6 +3116,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       if (msg.type !== 'state') return;
       toggleBtn.textContent = msg.playing ? '⏸ Pause' : '▶ Play';
       toggleBtn.classList.toggle('playing', msg.playing);
+      recordBtn.hidden = !msg.camera;
+      recordBtn.textContent = msg.recording ? '■ Stop recording' : '● Record';
+      recordBtn.classList.toggle('on', !!msg.recording);
+      [recordBtn, toggleBtn, backBtn].forEach(b => { b.disabled = !!msg.review || msg.open === false; });
+      document.getElementById('r-note').textContent = msg.open === false ? 'Open your script on the other device first.'
+        : msg.review ? 'Your video is ready on the other device. Save it there.' : '';
       speedReadout.textContent = msg.speed;
       fontReadout.textContent = msg.fontSize + 'px';
       timeReadout.textContent = msg.time;
@@ -3059,6 +3130,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
 
   toggleBtn.addEventListener('click', () => send('toggle'));
+  backBtn.addEventListener('click', () => send('back'));
+  recordBtn.addEventListener('click', () => send('record'));
   prevBtn.addEventListener('click', () => send('prevPara'));
   nextBtn.addEventListener('click', () => send('nextPara'));
   resetBtn.addEventListener('click', () => send('reset'));
