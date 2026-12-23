@@ -1197,6 +1197,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     cameraName: '',
     micId: '',
     micName: '',
+    micWay: 0, // which way of opening it worked, see micWays
     look: { lift: 0, haze: 0, warm: 0, rich: 0, soft: 0 }
   };
 
@@ -1981,14 +1982,39 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
   }
 
-  // Switching the microphone leaves the camera on. iPhones only offer a Bluetooth
-  // microphone while some microphone is open, and it can need a moment to answer.
-  // So the old one stays open at first, and there is more than one try.
+  // Switching the microphone leaves the camera on.
+  //
+  // On iPhones all microphones share one engine, and the phone may go back to its
+  // own microphone a moment after a Bluetooth one was opened. The open track is then
+  // simply renamed. Asking for the same one again does nothing, because the engine
+  // believes it is on it already. So: open it, watch whether it stays, and if not,
+  // open it another way.
+  const sharedMic = !!navigator.audioSession;
+  const micWays = sharedMic ? [
+    {},                                                                        // next to the old one, which closes after
+    { pause: 1200, alone: true, hold: true, extra: { echoCancellation: false } }, // sound session held open, plain recording
+    { pause: 1500, alone: true },                                              // everything closed first
+    { pause: 1200, alone: true, detour: true, extra: { echoCancellation: false } } // by way of another microphone
+  ] : [
+    {},
+    { pause: 1000 },
+    { pause: 1000, alone: true, extra: { echoCancellation: false } }
+  ];
   let micJob = 0; // a newer choice, or closing the camera, ends an older attempt
   let micBusy = false;
+  let micRescues = 0;
+  const pauseFor = (ms) => new Promise(r => setTimeout(r, ms));
+  const isMic = (t, id, name) => !!t && t.readyState === 'live' && (t.getSettings().deviceId === id || t.label === name);
+  const micTrack = () => cameraStream && cameraStream.getAudioTracks()[0];
   function micStatus(text) {
     $('mic-status').textContent = text;
     $('mic-status').hidden = !text;
+  }
+  let soundHeld = false;
+  function holdSoundSession(on) {
+    if (!sharedMic || on === soundHeld) return;
+    soundHeld = on;
+    try { navigator.audioSession.type = on ? 'play-and-record' : 'auto'; } catch { /* not offered here */ }
   }
   async function openMic(audio) {
     let late = false;
@@ -1997,10 +2023,30 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const noAnswer = new Promise((_, no) => setTimeout(() => { late = true; no(new Error('no answer')); }, 6000));
     return (await Promise.race([asked, noAnswer])).getAudioTracks()[0];
   }
+  // '' when the microphone stays on, otherwise what happened to it.
+  async function micStays(track, id, name, over) {
+    if (!sharedMic) return isMic(track, id, name) ? '' : `became ${track.label || 'another one'}`;
+    const began = Date.now();
+    let good = 0, bad = 0, lostAt = 0;
+    while (!over()) {
+      if (track.readyState !== 'live') return 'was closed by the phone';
+      if (isMic(track, id, name)) {
+        good += 250;
+        bad = 0;
+        if (good > 2500) return '';
+      } else {
+        if (!bad) lostAt = Date.now() - began;
+        bad += 250;
+        good = 0;
+        if (bad > 1500 || Date.now() - began > 7000) return `became ${track.label || 'another one'} after ${(lostAt / 1000).toFixed(1)} s`;
+      }
+      await pauseFor(250);
+    }
+    return 'stopped';
+  }
   async function useMic(id, name) {
     const stream = cameraStream;
     if (!stream || recorder) return;
-    const isIt = (t) => t && t.readyState === 'live' && (t.getSettings().deviceId === id || t.label === name);
     const job = ++micJob;
     const over = () => job !== micJob || cameraStream !== stream;
     const letGo = () => stream.getAudioTracks().forEach(t => { t.stop(); stream.removeTrack(t); });
@@ -2010,52 +2056,81 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       t.addEventListener('ended', () => { if (cameraStream === stream && stream.getAudioTracks()[0] === t) stopRecording(); });
     };
     micBusy = false;
-    if (isIt(stream.getAudioTracks()[0])) { micStatus(''); updateCamButtons(); return; }
+    if (isMic(stream.getAudioTracks()[0], id, name)) {
+      settings.micId = id;
+      settings.micName = name;
+      saveSettings();
+      micStatus('');
+      updateCamButtons();
+      return;
+    }
     micBusy = true;
     updateCamButtons();
-    micStatus(`Opening ${name}…`);
-    const session = navigator.audioSession; // iPhone: keeps Bluetooth microphones available
-    try { if (session) session.type = 'play-and-record'; } catch { /* not offered here */ }
-    let track = null, listed = false, why = '';
-    const tries = [
-      { pause: 0 },
-      { pause: 1000 },
-      { pause: 1000, alone: true, extra: { echoCancellation: false } }
-    ];
-    for (const { pause, alone, extra } of tries) {
-      if (pause) await new Promise(r => setTimeout(r, pause));
-      if (over()) break;
+    holdSoundSession(false);
+    const first = settings.micWay < micWays.length ? settings.micWay : 0;
+    const order = [first, ...micWays.keys()].filter((w, i, all) => all.indexOf(w) === i);
+    let done = false, listed = false;
+    const report = [];
+    for (const [n, w] of order.entries()) {
+      const { pause = 0, alone, hold, detour, extra } = micWays[w];
+      micStatus(`Opening ${name}…${n ? ` Try ${n + 1} of ${order.length}.` : ''}`);
       let mics = [];
-      try { mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch { /* try again */ }
-      if (over()) break;
-      const found = mics.find(d => d.deviceId === id) || mics.find(d => d.label && d.label === name);
-      if (!found) continue;
+      try { mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch { /* go on with what we know */ }
+      if (over()) return;
+      let found = mics.find(d => d.deviceId === id) || mics.find(d => d.label && d.label === name);
+      if (!found && !pause) continue;
+      holdSoundSession(!!hold);
+      if (alone && found) letGo();
+      if (pause) {
+        await pauseFor(pause);
+        if (over()) return;
+        if (!found) {
+          try { found = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && (d.deviceId === id || (d.label && d.label === name))); } catch { /* not there */ }
+          if (over()) return;
+          if (!found) continue;
+          if (alone) letGo();
+        }
+      }
       listed = true;
       id = found.deviceId;
-      if (alone) letGo();
+      let between = null, track = null, why = '';
       try {
-        track = await openMic({ deviceId: { exact: id }, ...extra });
-        if (isIt(track)) break;
-        why = `the phone gave ${track.label || 'another one'}`;
-        track.stop();
+        const other = detour && mics.find(d => d.deviceId && d.deviceId !== id);
+        if (other) {
+          between = await openMic({ deviceId: { exact: other.deviceId } });
+          await pauseFor(400);
+        }
+        if (!over()) track = await openMic({ deviceId: { exact: id }, ...extra });
       } catch (err) {
         why = err.name && err.name !== 'Error' ? err.name : err.message;
       }
-      track = null;
+      if (between) between.stop();
+      if (over()) {
+        if (track) track.stop();
+        return;
+      }
+      if (track) {
+        take(track);
+        refreshDevices();
+        why = await micStays(track, id, name, over);
+        if (over()) return;
+        if (!why) {
+          done = true;
+          settings.micWay = w;
+          break;
+        }
+      }
+      report.push(`${w + 1}: ${why}`);
       if (why === 'NotAllowedError') break;
     }
-    if (over()) {
-      if (track) track.stop();
-      return;
-    }
-    if (track) {
-      take(track);
+    if (done) {
       settings.micId = id;
       settings.micName = name;
       micStatus(`${name} is on.`);
     } else {
+      holdSoundSession(false);
       const now = stream.getAudioTracks()[0];
-      if (!now || now.readyState !== 'live') {
+      if (!now || now.readyState !== 'live' || listed) {
         // Never leave the camera without sound.
         const usual = await openMic(true).catch(() => null);
         if (over()) {
@@ -2068,18 +2143,29 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const instead = using ? `Using ${using.label || 'the usual microphone'} for now.` : 'There is no sound now: close the camera and open it again.';
       if (listed) {
         settings.micId = settings.micName = '';
-        micStatus(`${name} did not open (${why}). ${instead} Close other apps that use it, check that it is connected to this phone, then tap it again.`);
+        micStatus(`${name} did not stay on. ${instead} Close other apps that use it, check that it is connected to this phone, then tap it again. (${report.join('; ')})`);
       } else {
         // Kept, so it is used again once it is back.
         micStatus(`${name} is not connected. ${instead}`);
       }
     }
     saveSettings();
-    try { if (session) session.type = 'auto'; } catch { /* not offered here */ }
     micBusy = false;
     updateCamButtons();
     refreshDevices();
   }
+  // The phone can also change microphones later, by itself.
+  function watchMic() {
+    const t = micTrack();
+    if (!camMode || !t || micBusy || !settings.micId || isMic(t, settings.micId, settings.micName)) return;
+    if (recorder) {
+      if (takeMics[takeMics.length - 1] !== t.label) takeMics.push(t.label);
+      return;
+    }
+    if (micRescues++ < 2) useMic(settings.micId, settings.micName);
+    else micStatus(`The phone changed to ${t.label || 'another microphone'}. Tap ${settings.micName} to use it again.`);
+  }
+  setInterval(watchMic, 1000);
 
   // What this camera can do, and the size a recording would have right now.
   function showQuality() {
@@ -2172,6 +2258,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           if (cameraStream === stream && stream.getTracks().includes(t)) stopRecording();
         }));
         micStatus('');
+        micRescues = 0;
         if (settings.micId) useMic(settings.micId, settings.micName);
       } else if (opacityBeforeCamera === null) {
         // A solid backdrop would hide the camera picture, so clear it.
@@ -2188,10 +2275,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   function stopCamera() {
     cameraRequest++;
     micJob++;
-    if (micBusy) {
-      micBusy = false;
-      try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { /* not offered here */ }
-    }
+    micBusy = false;
+    holdSoundSession(false);
     if (camMode) cancelCountdown();
     if (cameraStream) {
       cameraStream.getTracks().forEach(t => t.stop());
@@ -2240,6 +2325,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     settings[kind + 'Name'] = name;
     saveSettings();
     if (kind === 'mic' && cameraStream) {
+      micRescues = 0;
       useMic(id, name);
       return;
     }
@@ -2279,7 +2365,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (clip) $('cam-size').textContent = 'This video cannot be played on this phone. Please record it again.';
   });
   camPlayback.addEventListener('loadedmetadata', () => {
-    if (clip) $('cam-size').textContent = `${camPlayback.videoWidth} × ${camPlayback.videoHeight}, ${Math.max(1, Math.round(clip.file.size / 1e6))} MB`;
+    if (clip) $('cam-size').textContent = `${camPlayback.videoWidth} × ${camPlayback.videoHeight}, ${Math.max(1, Math.round(clip.file.size / 1e6))} MB${takeMics[0] ? `. Sound: ${takeMics.join(', then ')}` : ''}`;
   });
 
   let recorder = null;
@@ -2658,6 +2744,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // Where the reader stopped or went back, so those parts are easy to find and cut.
   let marks = []; // { from, to } in seconds
+  let takeMics = []; // the microphones this take was really recorded with
   let takeStart = 0;
   function markPause(what) {
     if (!settings.markPauses || !recorder || stopTimer) return;
@@ -2750,6 +2837,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       }
     }, 10000); // Chrome's first piece can take 5 seconds
     marks = [];
+    takeMics = [micTrack()?.label || ''];
     camTimer.textContent = '0:00';
     recordTimer = setInterval(() => {
       camTimer.textContent = fmtTime(Math.floor((Date.now() - startedAt) / 1000));

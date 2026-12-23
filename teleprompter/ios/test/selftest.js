@@ -169,7 +169,9 @@
     if (other) {
       const name = other.textContent;
       other.click();
-      await wait(2500);
+      await wait(500);
+      await until('the microphone', () => !$('cam-record').disabled);
+      say('microphone: ' + $('mic-status').textContent);
       check('switch microphone', cam.srcObject && cam.srcObject.getAudioTracks()[0].label === name && document.querySelector('#mic-choices .on')?.textContent === name, name);
     }
   } catch (e) {
