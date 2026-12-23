@@ -3,7 +3,7 @@
 This repo has two unrelated tools in it:
 
 - `quote.js`: a price-quote calculator, the original purpose of this repo.
-- `teleprompter.html`: the whole teleprompter app in one file, described below.
+- `teleprompter.html`: the whole teleprompter in one file, described below.
 
 ## Teleprompter
 
@@ -15,7 +15,9 @@ Shows the front camera full screen with the script floating over it, close to th
 
 - **Red button**: 3-2-1 countdown, then recording and scrolling start together. Tap again to stop, watch the take and save it.
 - **Tap the text** to pause or continue scrolling. **Drag it** to move through the script. Recording carries on either way.
-- **Aa**: text size, speed, height of the text area, and an optional darkening of the picture.
+- **Aa**: text size, speed, width and height of the text, and an optional darkening of the picture.
+- **Look**: picture presets (Deep skin, Golden, Studio, Low light) with sliders, recorded into the video. Brightening scales the colours together, so skin keeps its own tone. **Screen light** turns the edges of the screen into a warm lamp.
+- **Save or send**: opens the phone's share menu (Photos, Google Drive, WhatsApp and so on).
 - **Top**: back to the start. **Scroll**: practise without recording. **Flip**: front or back camera.
 
 The camera needs an `https://` page (or `localhost`). It does not work from a saved file.
@@ -32,9 +34,12 @@ Keys: `Space`/`Enter` play or pause, `↑`/`↓` speed, `Page Up`/`Page Down` pa
 
 Open the same page on a second device and tap "Use this device as the remote control instead". Pair by copying one code each way (Remote → Generate pairing code in the text-only screen). The devices talk directly over WebRTC; a public Google STUN server helps them find each other, and no script text is sent.
 
-### iPhone
+### Installing as an app
 
-Open the hosted link in Safari. Share → **Add to Home Screen** gives a full-screen icon. If recording misbehaves from the icon, use the link in Safari itself.
+- **iPhone**: open the link in Safari, Share → **Add to Home Screen**. If recording misbehaves from the icon, use the link in Safari itself.
+- **Android**: open the link in Chrome and tap **Install** on the page.
+
+`manifest.webmanifest`, `sw.js` and the icons exist only for this. Once installed it opens without internet.
 
 ## Hosting
 

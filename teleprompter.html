@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Teleprompter</title>
 
-<!-- Add-to-Home-Screen support (iPhone/Android): launches without browser chrome.
-     Manifest and icon are inlined as data: URIs so this stays one file. -->
-<link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjogIlRlbGVwcm9tcHRlciIsICJzaG9ydF9uYW1lIjogIlByb21wdGVyIiwgInN0YXJ0X3VybCI6ICIuIiwgInNjb3BlIjogIi4iLCAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwgIm9yaWVudGF0aW9uIjogImFueSIsICJiYWNrZ3JvdW5kX2NvbG9yIjogIiMwYjBiMGIiLCAidGhlbWVfY29sb3IiOiAiIzBiMGIwYiIsICJpY29ucyI6IFt7InNyYyI6ICJkYXRhOmltYWdlL3BuZztiYXNlNjQsaVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUxRQUFBQzBDQVlBQUFBOXpRWXlBQUFDSzBsRVFWUjQydTNjd1FuQ1VBQUZRU3RJZ2ZaZlFEcUlZQUdDb0tENzVyRG5EeTlETGova2RoekhKVlc2R1VGQVMwQkxRRXRBQzJnSmFBbG9DV2dKYUFFdEFTMEJMUUV0QVMyZ0phQWxvQ1dnSmFBRnRBUzBCTFFFdEFTMGdKYUFsb0NXZ0phQUZ0QVMwQkxRRXRBUzBBSmFBbG9DV2dKYVFCdENRRXRBUzBCTFFBdG9DV2dKYUFsb0NXZ0JMUUV0QVMwQkxRRXRvQ1dnSTUzbitjd1dRS2RBZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEVqVFlRQ2RCZ3cxMEV2UXliS0REb0JkaEF6MEFlZ2syME43UVFBTU5NdEJBZ3d3MDBDQUQ3YVlRYVBtV0l3TDZ1dCt2VC9UT29iOSs1ajlEWG4rZVFQOFI2TUsyUUFPZDJoYm9ZZERGYllFZUJGM2VGdWdoMEF2YkFqMEFlbWxib01PZ0Y3Y0ZPZ2g2ZWR1dmczYTc1UC9RcnI2QkJobm9QZEMyQkRvQjJvWkFKMERiRHVnRWFKc0JuUUJ0SzZBVG9HMEVkQUswYllCT2dMWUowQW5RdGdCYUFsb0NXZ0phUUV0QVMwQkxRRXRBQzJnSmFBbG9DV2dKYUFFdEFTMEJMUUV0b0kwZ29DV2dKYUFsb0FXMEJMUUV0QVMwQkxTQWxvQ1dnSmFBbG9BVzBCTFFFdEFTMEJMUUFsb0NXZ0phQWxvQ1drQkxRRXRBUzBCTFFBdG9DV2dKYUFsb0NXZ0JMUUV0QVMwQkxhQWxvQ1dnSmFBbG9BVzBCTFFFdEFTMEJMU0Fsb0NXZ0phQWxsNzBBSDdkQW1uQU9TV3NBQUFBQUVsRlRrU3VRbUNDIiwgInNpemVzIjogIjE4MHgxODAiLCAidHlwZSI6ICJpbWFnZS9wbmciLCAicHVycG9zZSI6ICJhbnkifV19">
-<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAACK0lEQVR42u3cwQnCUAAFQStIgfZfQDqIYAGCoKD75rDnDy9DLj/kdhzHJVW6GUFAS0BLQEtAC2gJaAloCWgJaAEtAS0BLQEtAS2gJaAloCWgJaAFtAS0BLQEtAS0gJaAloCWgJaAFtAS0BLQEtAS0AJaAloCWgJaQBtCQEtAS0BLQAtoCWgJaAloCWgBLQEtAS0BLQEtoCWgI53n+cwWQKdAgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EvQybKDDoBdhAz0Aegk20N7QQAMNMtBAgww00CAD7aYQaPmWIwL6ut+vT/TOob9+5j9DXn+eQP8R6MK2QAOd2hboYdDFbYEeBF3eFugh0AvbAj0AemlboMOgF7cFOgh6eduvg3a75P/Qrr6BBhnoPdC2BDoB2oZAJ0DbDugEaJsBnQBtK6AToG0EdAK0bYBOgLYJ0AnQtgBaAloCWgJaQEtAS0BLQEtAC2gJaAloCWgJaAEtAS0BLQEtoI0goCWgJaAloAW0BLQEtAS0BLSAloCWgJaAloAW0BLQEtAS0BLQAloCWgJaAloCWkBLQEtAS0BLQAtoCWgJaAloCWgBLQEtAS0BLaAloCWgJaAloAW0BLQEtAS0BLSAloCWgJaAll70AH7dAmnAOSWsAAAAAElFTkSuQmCC">
-<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAACK0lEQVR42u3cwQnCUAAFQStIgfZfQDqIYAGCoKD75rDnDy9DLj/kdhzHJVW6GUFAS0BLQEtAC2gJaAloCWgJaAEtAS0BLQEtAS2gJaAloCWgJaAFtAS0BLQEtAS0gJaAloCWgJaAFtAS0BLQEtAS0AJaAloCWgJaQBtCQEtAS0BLQAtoCWgJaAloCWgBLQEtAS0BLQEtoCWgI53n+cwWQKdAgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EjTYQCdBgw10EvQybKDDoBdhAz0Aegk20N7QQAMNMtBAgww00CAD7aYQaPmWIwL6ut+vT/TOob9+5j9DXn+eQP8R6MK2QAOd2hboYdDFbYEeBF3eFugh0AvbAj0AemlboMOgF7cFOgh6eduvg3a75P/Qrr6BBhnoPdC2BDoB2oZAJ0DbDugEaJsBnQBtK6AToG0EdAK0bYBOgLYJ0AnQtgBaAloCWgJaQEtAS0BLQEtAC2gJaAloCWgJaAEtAS0BLQEtoI0goCWgJaAloAW0BLQEtAS0BLSAloCWgJaAloAW0BLQEtAS0BLQAloCWgJaAloCWkBLQEtAS0BLQAtoCWgJaAloCWgBLQEtAS0BLaAloCWgJaAloAW0BLQEtAS0BLSAloCWgJaAll70AH7dAmnAOSWsAAAAAElFTkSuQmCC">
+<!-- Installing as an app uses these files beside the page. The page itself
+     still works alone if they are missing. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Prompter">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -519,7 +520,8 @@ footer.hint {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(env(safe-area-inset-top, 0px) + 50px);
+  /* right under the lens, so the eyes barely leave it */
+  top: calc(env(safe-area-inset-top, 0px) + 4px);
   height: var(--cam-area, 40%);
   flex: none;
   touch-action: none;
@@ -528,13 +530,13 @@ footer.hint {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 78%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 78%, transparent 100%);
 }
-.cam-mode #script-track { padding-left: 24px; padding-right: 24px; line-height: 1.3; font-weight: 600; color: #fff; }
+.cam-mode #script-track { width: var(--cam-width, 74%); padding-left: 0; padding-right: 0; line-height: 1.3; font-weight: 600; color: #fff; }
 .cam-mode #script-track .para { margin-bottom: 0.7em; }
-.cam-mode #center-line { top: var(--read-line, 40px); display: block; }
+.cam-mode #center-line { top: var(--read-line, 40px); left: calc((100% - var(--cam-width, 74%)) / 2 - 22px); right: calc((100% - var(--cam-width, 74%)) / 2 - 22px); display: block; }
 
 #cam-top {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 100px);
   left: 12px;
   right: 12px;
   display: flex;
@@ -573,7 +575,8 @@ footer.hint {
 }
 .cam-btn:disabled { opacity: 0.35; }
 .cam-btn.on { background: #fff; color: #000; }
-#cam-close { width: 40px; height: 40px; font-size: 1.1rem; }
+#cam-top .cam-btn { width: 44px; height: 44px; margin-left: 6px; }
+#cam-close { font-size: 1.1rem; }
 #cam-record {
   width: 76px;
   height: 76px;
@@ -589,12 +592,12 @@ footer.hint {
 #cam-record.rec i { width: 30px; height: 30px; border-radius: 6px; }
 #cam-record:disabled { opacity: 0.4; }
 
-#cam-panel {
+.cam-panel {
   display: none;
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 152px);
   max-width: 460px;
   margin: 0 auto;
   background: rgba(15,15,15,0.82);
@@ -602,9 +605,9 @@ footer.hint {
   padding: 8px 14px;
   z-index: 8;
 }
-#cam-panel.show { display: block; }
-#cam-panel label { display: grid; grid-template-columns: 84px 1fr 48px; align-items: center; gap: 10px; min-height: 40px; font-size: 0.9rem; }
-#cam-panel output { text-align: right; font-variant-numeric: tabular-nums; }
+.cam-panel.show { display: block; }
+.cam-panel label { display: grid; grid-template-columns: 84px 1fr 48px; align-items: center; gap: 10px; min-height: 40px; font-size: 0.9rem; }
+.cam-panel output { text-align: right; font-variant-numeric: tabular-nums; }
 
 #cam-review {
   display: none;
@@ -619,6 +622,30 @@ footer.hint {
 #cam-review video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 #cam-review .row { padding: 12px; justify-content: center; }
 #cam-review p { margin: 0; padding: 0 16px; text-align: center; font-size: 0.85rem; opacity: 0.8; }
+
+#look-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
+#look-chips button { flex: 1 1 auto; min-height: 40px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.25); background: none; color: #fff; font-size: 0.85rem; padding: 0 12px; }
+#look-chips button.on { background: #fff; color: #000; }
+.cam-panel label.check { grid-template-columns: auto 1fr; }
+.cam-panel label.check input { width: 22px; height: 22px; }
+
+/* The picture with a look applied. This canvas is also what gets recorded. */
+#cam-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+#cam-canvas.on { display: block; }
+#cam-canvas.selfie { transform: scaleX(-1); }
+
+/* Screen light: a bright warm frame that lights the face like a small lamp. */
+#cam-light {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: solid #fff1de;
+  border-width: 0 30px calc(env(safe-area-inset-bottom, 0px) + 150px);
+  pointer-events: none;
+}
+.cam-lit #cam-light { display: block; }
+.cam-lit #cam-record { border-color: #222; }
 
 .cam-mode #camera-error { top: 45%; z-index: 9; font-size: 1rem; padding: 14px 18px; width: 86%; }
 
@@ -796,15 +823,34 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     </div>
   </div>
 
+  <div class="panel" id="install-panel" hidden>
+    <b>Install as an app</b>
+    <p id="install-text" style="margin:6px 0 0; opacity:.8; font-size:.9rem;"></p>
+    <button class="btn primary" id="install-btn" style="margin-top:10px;" hidden>Install</button>
+  </div>
+
+  <details class="panel">
+    <summary>How to read without people noticing</summary>
+    <ul style="margin:10px 0 0; padding-left:20px; line-height:1.5; font-size:.92rem;">
+      <li>Put the phone 60 to 90 cm away, about an arm's length or a little more. Further is better, as long as you can still read easily.</li>
+      <li>Raise it so the lens is level with your eyes or just above.</li>
+      <li>Keep the text narrow (Aa, Text width). Eyes moving side to side is what people notice first.</li>
+      <li>Read the line between the red arrows. It sits right under the lens.</li>
+      <li>Set the speed a little slower than you talk, and look away now and then as you would in a real chat.</li>
+    </ul>
+  </details>
+
   <footer class="hint">
-    The camera only works when this page is opened from its https:// link, not from a saved file. On iPhone, use Share → "Add to Home Screen" to run this full-screen without Safari's address bar.
+    The camera only works when this page is opened from its https:// link, not from a saved file.
   </footer>
 </div>
 
 <!-- ---- PROMPTER VIEW ---- -->
 <div id="prompter-view" class="view">
   <video id="camera-bg" autoplay playsinline muted></video>
+  <canvas id="cam-canvas"></canvas>
   <div id="scrim"></div>
+  <div id="cam-light"></div>
   <div id="camera-error"></div>
 
   <div id="progress-bar"><div id="progress-fill"></div></div>
@@ -828,28 +874,39 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   <div id="cam-ui">
     <div id="cam-top">
       <span id="cam-timer">0:00</span>
-      <button class="cam-btn" id="cam-close" aria-label="Close camera mode">✕</button>
+      <span>
+        <button class="cam-btn" id="cam-flip" aria-label="Switch front or back camera">Flip</button><button class="cam-btn" id="cam-close" aria-label="Close camera mode">✕</button>
+      </span>
     </div>
-    <div id="cam-panel">
+    <div id="cam-panel" class="cam-panel">
       <label>Text size <input type="range" id="cam-font" min="18" max="80"><output id="cam-font-out"></output></label>
       <label>Speed <input type="range" id="cam-speed" min="5" max="150"><output id="cam-speed-out"></output></label>
-      <label>Text area <input type="range" id="cam-area" min="20" max="70"><output id="cam-area-out"></output></label>
+      <label>Text width <input type="range" id="cam-width" min="40" max="86"><output id="cam-width-out"></output></label>
+      <label>Text height <input type="range" id="cam-area" min="15" max="70"><output id="cam-area-out"></output></label>
       <label>Darken <input type="range" id="cam-shade" min="0" max="80"><output id="cam-shade-out"></output></label>
+    </div>
+    <div id="look-panel" class="cam-panel">
+      <div id="look-chips"></div>
+      <label>Brighten <input type="range" id="look-lift" min="0" max="100"><output id="look-lift-out"></output></label>
+      <label>Warmth <input type="range" id="look-warm" min="-50" max="50"><output id="look-warm-out"></output></label>
+      <label>Rich colour <input type="range" id="look-rich" min="-50" max="50"><output id="look-rich-out"></output></label>
+      <label>Soft skin <input type="range" id="look-soft" min="0" max="100"><output id="look-soft-out"></output></label>
+      <label class="check"><input type="checkbox" id="cam-light-toggle"> Screen light (turn phone brightness up)</label>
     </div>
     <div id="cam-bottom">
       <button class="cam-btn" id="cam-settings" aria-label="Text settings">Aa</button>
-      <button class="cam-btn" id="cam-restart" aria-label="Back to the start of the script">Top</button>
+      <button class="cam-btn" id="cam-look" aria-label="Picture looks and light">Look</button>
       <button id="cam-record" aria-label="Start recording"><i></i></button>
+      <button class="cam-btn" id="cam-restart" aria-label="Back to the start of the script">Top</button>
       <button class="cam-btn" id="cam-scroll" aria-label="Practise without recording">Scroll</button>
-      <button class="cam-btn" id="cam-flip" aria-label="Switch front or back camera">Flip</button>
     </div>
     <div id="cam-review">
       <video id="cam-playback" controls playsinline></video>
       <div class="row">
         <button class="btn" id="cam-retake">Record again</button>
-        <button class="btn primary" id="cam-save">Save video</button>
+        <button class="btn primary" id="cam-save">Save or send</button>
       </div>
-      <p id="cam-save-note">On iPhone, tap Save video, then choose "Save Video" to put it in Photos.</p>
+      <p id="cam-save-note">Tap Save or send, then pick "Save Video" for your phone, or Google Drive to send it there (needs the Google Drive app).</p>
     </div>
   </div>
 
@@ -992,6 +1049,36 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 </script>
 
 <script>
+// Installing as an app, and working offline once installed.
+(() => {
+  'use strict';
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  const panel = document.getElementById('install-panel');
+  const text = document.getElementById('install-text');
+  const btn = document.getElementById('install-btn');
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (installed) return;
+
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    text.textContent = 'In Safari, tap Share, then "Add to Home Screen".';
+    panel.hidden = false;
+  }
+  // Android and desktop Chrome offer a real install button.
+  let offer = null;
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    offer = e;
+    text.textContent = 'Get an icon on this device and use it without internet.';
+    btn.hidden = panel.hidden = false;
+  });
+  btn.addEventListener('click', () => { if (offer) offer.prompt(); });
+  addEventListener('appinstalled', () => { panel.hidden = true; });
+})();
+</script>
+
+<script>
 // ============================================================
 // Teleprompter app logic. Nothing here touches the network or the camera
 // until the user presses a button.
@@ -1016,7 +1103,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     camFontSize: 32,
     camSpeed: 30,
     camArea: 40,
-    camShade: 0
+    camShade: 0,
+    camWidth: 74,
+    camLight: false,
+    look: { lift: 0, warm: 0, rich: 0, soft: 0 }
   };
 
   let camMode = false;
@@ -1668,6 +1758,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   const camRanges = [
     ['cam-font', 'camFontSize', 'px'],
     ['cam-speed', 'camSpeed', ''],
+    ['cam-width', 'camWidth', '%'],
     ['cam-area', 'camArea', '%'],
     ['cam-shade', 'camShade', '%']
   ];
@@ -1678,7 +1769,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // The line being read sits close to the lens at the top of the phone.
   function camReadLine() {
-    return Math.round(Math.max(16, prompterStage.clientHeight * 0.12));
+    return Math.round(Math.max(14, prompterStage.clientHeight * 0.08));
   }
 
   function applyCamSettings() {
@@ -1687,6 +1778,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       $(id + '-out').textContent = settings[key] + unit;
     });
     prompterView.style.setProperty('--cam-area', settings.camArea + '%');
+    prompterView.style.setProperty('--cam-width', settings.camWidth + '%');
     scriptTrack.style.fontSize = settings.camFontSize + 'px';
     scrim.style.background = '#000';
     scrim.style.opacity = settings.camShade / 100;
@@ -1726,6 +1818,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     editorView.classList.remove('active');
     setPlaying(false);
     applyCamSettings();
+    applyLookSettings();
+    lookPanel.classList.remove('show');
     requestWakeLock();
     startCamera();
   });
@@ -1738,14 +1832,184 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     if (!discardClip()) return false;
     camMode = false;
-    prompterView.classList.remove('cam-mode');
+    prompterView.classList.remove('cam-mode', 'cam-lit');
+    camCanvas.classList.remove('on');
     cameraError.classList.remove('show');
     scriptTrack.style.paddingTop = '';
     scriptTrack.style.paddingBottom = '';
     return true;
   }
 
+  // ---------- Looks: brighten and grade the picture without washing out skin ----------
+  // Brightening scales all three colours together and leaves highlights where
+  // they are, so dark skin gains detail and keeps its own colour.
+  const LOOKS = {
+    Original: { lift: 0, warm: 0, rich: 0, soft: 0 },
+    'Deep skin': { lift: 18, warm: 12, rich: 15, soft: 0 },
+    Golden: { lift: 22, warm: 35, rich: 25, soft: 15 },
+    Studio: { lift: 20, warm: 4, rich: 8, soft: 35 },
+    'Low light': { lift: 65, warm: 8, rich: 8, soft: 25 }
+  };
+  const LOOK_KEYS = ['lift', 'warm', 'rich', 'soft'];
+  const camCanvas = $('cam-canvas');
+  const lookPanel = $('look-panel');
+  const camLookBtn = $('cam-look');
+  let painter = null;
+  let painting = false;
+
+  function createPainter() {
+    const gl = camCanvas.getContext('webgl', { alpha: false, antialias: false });
+    if (!gl) return null;
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, `
+      attribute vec2 p; varying vec2 uv;
+      void main() { uv = vec2(p.x + 1.0, 1.0 - p.y) * 0.5; gl_Position = vec4(p, 0.0, 1.0); }`));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, `
+      precision highp float;
+      varying vec2 uv;
+      uniform sampler2D img; uniform vec2 px;
+      uniform float lift, warm, rich, soft;
+      const vec3 W = vec3(0.2126, 0.7152, 0.0722);
+      void main() {
+        vec3 c = texture2D(img, uv).rgb;
+        if (soft > 0.0) {
+          // Average only with similar neighbours: smooths skin, keeps edges.
+          vec3 sum = c; float total = 1.0;
+          for (int i = 0; i < 16; i++) {
+            float f = float(i);
+            float a = f * 2.39996;
+            vec3 n = texture2D(img, uv + vec2(cos(a), sin(a)) * sqrt(f + 1.0) * 2.0 * px).rgb;
+            vec3 d = n - c;
+            float w = exp(-dot(d, d) * 180.0);
+            sum += n * w; total += w;
+          }
+          c = mix(c, sum / total, soft);
+        }
+        float l = max(dot(c, W), 0.001);
+        float k = 2.0 * lift;
+        c *= (1.0 + k) / (1.0 + k * l);
+        float before = dot(c, W);
+        c *= vec3(1.0 + 0.14 * warm, 1.0, 1.0 - 0.22 * warm);
+        c *= before / max(dot(c, W), 0.001);
+        c = mix(vec3(before), c, 1.0 + 0.6 * rich);
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+      }`));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link failed');
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(gl.getAttribLocation(prog, 'p'), 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+     [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]
+      .forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+    const loc = {};
+    [...LOOK_KEYS, 'px'].forEach(n => { loc[n] = gl.getUniformLocation(prog, n); });
+
+    return () => {
+      const w = cameraBg.videoWidth, h = cameraBg.videoHeight;
+      if (!w || cameraBg.readyState < 2) return;
+      // Keep the size fixed during a recording, even if the phone is turned.
+      if (!recorder && (camCanvas.width !== w || camCanvas.height !== h)) {
+        camCanvas.width = w;
+        camCanvas.height = h;
+      }
+      const fit = Math.min(camCanvas.width / w, camCanvas.height / h);
+      const vw = Math.round(w * fit), vh = Math.round(h * fit);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.viewport((camCanvas.width - vw) >> 1, (camCanvas.height - vh) >> 1, vw, vh);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cameraBg);
+      LOOK_KEYS.forEach(k => gl.uniform1f(loc[k], settings.look[k] / 100));
+      gl.uniform2f(loc.px, 1 / w, 1 / h);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+  }
+
+  camCanvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    stopRecording();
+    painter = null;
+  });
+  camCanvas.addEventListener('webglcontextrestored', updateLook);
+
+  const lookIsOn = () => LOOK_KEYS.some(k => settings.look[k] !== 0);
+
+  // Newer iPhones can record the front camera sideways: the track says
+  // landscape while the picture is portrait. Recording the canvas avoids it.
+  function recordsSideways() {
+    const t = cameraStream && cameraStream.getVideoTracks()[0];
+    const st = t && t.getSettings ? t.getSettings() : {};
+    if (!st.width || !st.height || !cameraBg.videoWidth) return false;
+    return (st.width > st.height) !== (cameraBg.videoWidth > cameraBg.videoHeight);
+  }
+
+  function updateLook() {
+    const wanted = camMode && !!cameraStream && (lookIsOn() || recordsSideways());
+    if (wanted && !painter) {
+      try { painter = createPainter(); } catch { painter = null; }
+      if (!painter && lookIsOn()) showCameraError('Looks are not available in this browser.');
+    }
+    const on = wanted && !!painter;
+    camCanvas.classList.toggle('on', on);
+    camCanvas.classList.toggle('selfie', facingMode === 'user');
+    if (on && !painting) {
+      painting = true;
+      const loop = () => {
+        if (!painter || !camCanvas.classList.contains('on')) { painting = false; return; }
+        painter();
+        requestAnimationFrame(loop);
+      };
+      loop();
+    }
+    return on;
+  }
+
+  function applyLookSettings() {
+    LOOK_KEYS.forEach(k => {
+      $('look-' + k).value = settings.look[k];
+      $('look-' + k + '-out').textContent = settings.look[k];
+    });
+    document.querySelectorAll('#look-chips button').forEach(b => {
+      b.classList.toggle('on', LOOK_KEYS.every(k => LOOKS[b.textContent][k] === settings.look[k]));
+    });
+    $('cam-light-toggle').checked = settings.camLight;
+    prompterView.classList.toggle('cam-lit', camMode && settings.camLight);
+    updateLook();
+    saveSettings();
+  }
+
+  Object.keys(LOOKS).forEach(name => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.addEventListener('click', () => {
+      settings.look = { ...LOOKS[name] };
+      applyLookSettings();
+    });
+    $('look-chips').appendChild(b);
+  });
+  LOOK_KEYS.forEach(k => $('look-' + k).addEventListener('input', () => {
+    settings.look = { ...settings.look, [k]: +$('look-' + k).value };
+    applyLookSettings();
+  }));
+  $('cam-light-toggle').addEventListener('change', () => {
+    settings.camLight = $('cam-light-toggle').checked;
+    applyLookSettings();
+  });
+  // Fires once the picture's real size is known, and again if it is rotated.
+  cameraBg.addEventListener('resize', () => { if (camMode) updateLook(); });
+  cameraBg.addEventListener('playing', () => { if (camMode) updateLook(); });
+
   function updateCamButtons() {
+    camLookBtn.disabled = !!recorder;
     camRecordBtn.disabled = !cameraStream;
     camFlipBtn.disabled = !!recorder;
     camRecordBtn.classList.toggle('rec', !!recorder);
@@ -1763,11 +2027,20 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (!cameraStream || recorder) return;
     const chunks = [];
     let rec;
+    let canvasTrack = null;
     try {
       const mimeType = pickRecordingType();
-      rec = new MediaRecorder(cameraStream, { ...(mimeType && { mimeType }), videoBitsPerSecond: 8000000 });
+      let stream = cameraStream;
+      if (updateLook()) {
+        canvasTrack = camCanvas.captureStream(30).getVideoTracks()[0];
+        stream = new MediaStream([canvasTrack, ...cameraStream.getAudioTracks()]);
+      }
+      rec = new MediaRecorder(stream, { ...(mimeType && { mimeType }), videoBitsPerSecond: 8000000 });
       rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-      rec.onstop = () => finishRecording(rec, chunks);
+      rec.onstop = () => {
+        if (canvasTrack) canvasTrack.stop();
+        finishRecording(rec, chunks);
+      };
       rec.onerror = () => stopRecording();
       rec.start(1000);
     } catch (err) {
@@ -1781,6 +2054,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       camTimer.textContent = fmtTime(Math.floor((Date.now() - startedAt) / 1000));
     }, 250);
     camPanel.classList.remove('show');
+    lookPanel.classList.remove('show');
     updateCamButtons();
     setPlaying(true);
   }
@@ -1866,7 +2140,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   const camScrollBtn = $('cam-scroll');
   camScrollBtn.addEventListener('click', () => playBtn.click());
   $('cam-restart').addEventListener('click', () => resetBtn.click());
-  $('cam-settings').addEventListener('click', () => camPanel.classList.toggle('show'));
+  $('cam-settings').addEventListener('click', () => {
+    lookPanel.classList.remove('show');
+    camPanel.classList.toggle('show');
+  });
+  camLookBtn.addEventListener('click', () => {
+    camPanel.classList.remove('show');
+    lookPanel.classList.toggle('show');
+  });
   $('cam-close').addEventListener('click', exitToEditor);
   camFlipBtn.addEventListener('click', flipCamera);
 
