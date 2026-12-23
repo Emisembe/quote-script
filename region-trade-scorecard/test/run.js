@@ -24,7 +24,7 @@ function section(t) { console.log('\n== ' + t); }
 function load(env, code, isNew) {
   const ctx = vm.createContext(Object.assign({}, env.globals));
   const expose = isNew
-    ? '\nthis.__T = { REGIONS, APP, L, CRITERIA, VA_CRITERIA, HS2, TAB_HELP, NEED_LABELS, DEFAULT_INDICATORS, BASE_ABBREVIATIONS, ECO_INDICATORS, AI_INDICATORS, AI_HEAD };'
+    ? '\nthis.__T = { REGIONS, APP, L, CRITERIA, VA_CRITERIA, HS2, TAB_HELP, NEED_LABELS, DEFAULT_INDICATORS, BASE_ABBREVIATIONS, ECO_INDICATORS, AI_INDICATORS, AI_HEAD, histYears_ };'
     : '\nthis.__T = { APP, L, CRITERIA };';
   vm.runInContext(code + expose, ctx, { filename: isNew ? 'Code.gs' : 'old-Code.gs' });
   return ctx;
@@ -96,6 +96,19 @@ function fakeNetwork(env, mode) {
       if (part === 'all' && mode === 'firewall' && codes.some(c => hash(c) % 2 === 0)) return { code: 502, body: firewall };
       const isoList = part === 'all' ? WORLD.map(w => w[0]).concat(['WLD', 'EUU']) : [part];
       const rows = [];
+      const range = url.match(/[?&]date=(\d{4}):(\d{4})/);
+      if (range) {
+        // A year range (newest first, as the World Bank sends it), with gaps: some years are not published.
+        codes.forEach(ind => isoList.filter(iso => hash(iso + ind) % 11 !== 0).forEach(iso => {
+          const last = 2019 + hash(iso) % 5;
+          for (let y = Number(range[2]); y >= Number(range[1]); y--) {
+            if (y > last || (y !== last && hash(iso + ind + y) % 4 === 0)) continue;
+            rows.push({ indicator: { id: ind }, countryiso3code: iso, date: String(y),
+              value: y === last ? (hash(iso + ind) % 900) / 10 + 0.5 : (hash(iso + ind + y) % 900) / 10 + 0.5 });
+          }
+        }));
+        return { code: 200, body: JSON.stringify([{ page: 1 }, rows]) };
+      }
       codes.forEach(ind => isoList.filter(iso => hash(iso + ind) % 11 !== 0).forEach(iso => rows.push({
         indicator: { id: ind }, countryiso3code: iso,
         value: ind === 'SP.POP.TOTL' ? 1e5 + hash(iso) % 9e7 : (hash(iso + ind) % 900) / 10 + 0.5, date: String(2019 + hash(iso) % 5) })));
@@ -121,14 +134,25 @@ function fakeNetwork(env, mode) {
       });
       return { code: 200, body: JSON.stringify({ values: { [code]: vals } }) };
     }
+    if (url.indexOf('hdr.undp.org/data-center/documentation-and-downloads') >= 0) {
+      // The UNDP downloads page links each report's file (relative links, as on the real page).
+      if (mode === 'hdrpagedown') return { code: 503, body: 'down' };
+      const reps = ['2025_HDR/HDR25', '2026_HDR/HDR26'].concat(env.state.hdr27 ? ['2027_HDR/HDR27'] : []);
+      return { code: 200, body: '<html><body>' + reps.map(r => `<a href="/sites/default/files/${r}_Composite_indices_complete_time_series.csv">CSV</a>`).join(' ') + '</body></html>' };
+    }
     if (url.indexOf('hdr.undp.org') >= 0) {
-      const lines = ['iso3,country,hdicode,region,hdi_rank_2023,hdi_2021,hdi_2022,hdi_2023,hdi_f_2023'];
+      const m = url.match(/(\d{4})_HDR\/HDR\d{2}_Composite/);
+      const rep = m ? Number(m[1]) : 0;
+      if (!rep || (rep === 2027 && !env.state.hdr27)) return { code: 404, body: 'Not found' };
+      const last = rep - 2; // each report ends two years before its own year (HDR26: data to 2024)
+      const ys = []; for (let y = 2014; y <= last + (rep >= 2026 ? 1 : 0); y++) ys.push(y);
+      const lines = ['iso3,country,hdicode,region,hdi_rank_' + last + ',' + ys.map(y => 'hdi_' + y).join(',') + ',hdi_f_' + last];
       WORLD.forEach(([iso, name]) => {
         if (hash(iso + 'hdi') % 9 === 0) return;
         const v = 0.4 + (hash(iso) % 550) / 1000;
-        lines.push(`${iso},"${name}",High,X,1,${v - 0.01},${v},${hash(iso) % 5 === 0 ? '' : v + 0.002},0.5`);
+        lines.push(`${iso},"${name}",High,X,1,` + ys.map(y => (y === last && hash(iso) % 5 === 0 ? '' : (v + (y - 2020) * 0.002).toFixed(3))).join(',') + ',0.5');
       });
-      lines.push('ZZK.WORLD,World,,,,0.74,0.75,0.756,');
+      lines.push('ZZK.WORLD,World,,,,' + ys.map(() => '0.75').join(',') + ',');
       return { code: 200, body: lines.join('\n') };
     }
     if (url.indexOf('rplumber.ilo.org') >= 0) {
@@ -250,7 +274,7 @@ function checkTexts(env, label, regionName) {
   const texts = allTexts(env);
   // Governance_Data covers every country in the world on purpose, so its country and region names are left out
   // of the "no Africa wording" check (they are data, not wording).
-  const wording = allTexts(env, ['Governance_Data', 'Governance', 'Governance_Compare', 'Quality_Safety_Data', 'Quality_Safety', 'Economy_Data', 'Economy', 'AI_Jobs_Data', 'AI_and_Jobs'])
+  const wording = allTexts(env, ['Governance_Data', 'Governance', 'Governance_Compare', 'Quality_Safety_Data', 'Quality_Safety', 'Economy_Data', 'Economy', 'AI_Jobs_Data', 'AI_and_Jobs', 'Economy_History', 'AI_Jobs_History'])
       .concat(env.state.texts.filter(x => ['Governance', 'Governance_Compare', 'Quality_Safety', 'Economy'].indexOf(x.sheet) >= 0 &&
         !/Sub-Saharan Africa|Middle East & North Africa|Nigeria/.test(x.t)).map(x => x.t));
   const emoji = texts.filter(t => /\p{Extended_Pictographic}/u.test(t.replace(/[→−–—·×÷≥≤…Σ½]/g, '')));
@@ -444,7 +468,7 @@ function checkCharts(env, label) {
       if (!ax.gridlines || ax.gridlines.count === 0 || String(ax.gridlines.color).toUpperCase() !== '#FFFFFF') fail('value-axis gridlines are not white, or have count 0');
       if (o.isStacked) fail('stacked bars (not used: they are not proven to draw in Sheets)');
       // 5. Sorting: largest first, except natural orders (score bands, indicator profiles and comparisons).
-      const natural = /score band|vs median|compared|governance indicators|Points per criterion|Weight of each|enablers vs|exposure groups|women vs men/.test(o.title);
+      const natural = /score band|vs median|compared|governance indicators|Points per criterion|Weight of each|enablers vs|exposure groups|women vs men|by year \d{4}–\d{4}/.test(o.title);
       // Lower-is-better rankings (work injuries) list the best, lowest value first.
       const lowerBetter = (/injuries|lowest first/i.test(o.title)) && !/vs medians/.test(o.title);
       if (!natural && cats.length > 1) {
@@ -1003,7 +1027,7 @@ function economyFlows() {
   txt = pageText();
   check(/SAMPLE data: these are synthetic numbers/.test(txt), 'the situation warns about SAMPLE data');
   check(/^SAMPLE data: synthetic numbers for testing/m.test(txt), 'the facts warn not to post SAMPLE numbers');
-  check(/3\. Profile of /.test(txt), 'the country profile is drawn');
+  check(/4\. Profile of /.test(txt), 'the country profile is drawn');
   const pick = (label, country, scope) => {
     ec.getRange(eT, 2, 3, 1).setValues([[label], [country], [scope]]);
     g.onEdit({ range: ec.getRange(eT, 2), source: env.ss });
@@ -1034,6 +1058,7 @@ function economyFlows() {
   txt = pick(IND.find(i => i.key === 'inflation').label, 'Poland', 'Europe');
   check(/Neither higher nor lower is simply better/.test(txt) && /no "better" direction/.test(txt), 'inflation explains that neither direction is simply better');
   check(/Example: if inflation is 5%, the general price level is about 5% higher/.test(txt), 'the inflation example is shown');
+  check(/SAMPLE data has one made-up value per country and no history/.test(txt), 'with SAMPLE data the ten-year section says there is no history (none is invented)');
   checkCharts(env, 'ECONOMY sample data');
 
   // Real downloads.
@@ -1073,6 +1098,42 @@ function economyFlows() {
   const reading = ec.getRange(1, 7, ec.getLastRow(), 1).getValues().map(r => String(r[0]));
   check(reading.some(t => t === 'no value for this country') && reading.some(t => /median: (better|weaker)|neither better nor worse/.test(t)),
     'the profile reads each value against the median and says "no value for this country" where one is missing');
+  // Ten years of history next to the latest values.
+  const HY = T.histYears_();
+  const hist = values(env, 'Economy_History', L.ecoHistFirst, 15);
+  const hHead = env.sheet('Economy_History').getRange(L.ecoHistHead, 1, 1, 15).getValues()[0].map(String);
+  check(hHead.slice(5).join(',') === HY.map(String).join(',') && HY.length === 10 && HY[9] === new Date().getFullYear() - 1,
+    `Economy_History has one column for each of the last 10 years up to last year (${hHead.slice(5).join(' ')})`);
+  check(hist.length > 1000, `Economy_History holds a row per country and indicator (${hist.length} rows)`);
+  check(!hist.some(r => r.slice(5).some(v => v === 9999 || v === 8888)), 'forecast years are never stored in the history');
+  const hRow = (iso, key) => hist.find(r => r[0] === iso && r[2] === key);
+  const multi = key => hist.filter(r => r[2] === key && r.slice(5).filter(v => typeof v === 'number').length >= 2).length;
+  check(multi('growth') > 60 && multi('gnipc') > 60 && multi('unemp') > 60 && multi('hdi') > 60,
+    `IMF, World Bank, ILO and UNDP each give several years per country (growth ${multi('growth')}, GNI ${multi('gnipc')}, unemployment ${multi('unemp')}, HDI ${multi('hdi')})`);
+  const latestOk = rows.filter(r => typeof r[col('gnipc')] === 'number').every(r => {
+    const h = hRow(r[0], 'gnipc');
+    return h && h[5 + HY.indexOf(Number(r[col('gnipc') + 1]))] === r[col('gnipc')];
+  });
+  check(latestOk, 'the latest value on Economy_Data is the same as its year in the history');
+  const tbh = hist.find(r => r[2] === 'tradebal');
+  check(tbh && HY.every((y, i) => { const ex = hRow(tbh[0], 'exports'), im = hRow(tbh[0], 'imports');
+    return tbh[5 + i] === '' || Math.abs(tbh[5 + i] - Math.round((ex[5 + i] - im[5 + i]) * 10) / 10) < 1e-9; }), 'the trade balance history is exports minus imports of the same year');
+  const ctyRow = rows.find(r => /Europe/.test(String(r[2])) && hRow(r[0], 'gnipc') && hRow(r[0], 'gnipc').slice(5).filter(v => typeof v === 'number').length >= 3);
+  const cty = ctyRow[1], ctyIso = ctyRow[0];
+  txt = pick(IND.find(i => i.key === 'gnipc').label, cty, 'Europe');
+  check(txt.indexOf(`3. ${cty}: GNI per person over the last 10 years (${HY[0]}–${HY[9]})`) >= 0, `section 3 shows the last 10 years for the chosen country (${cty})`);
+  const trendChart = ec.getCharts().find(c => /by year \d{4}–\d{4}/.test(String(c.__spec.options.title)));
+  check(!!trendChart, 'a column chart shows the chosen country year by year');
+  check(/How to read it: one bar per year, oldest on the left\. From .* in \d{4} to .* in \d{4}: (up|down|no change)/.test(txt), 'the change over the period is written out in words');
+  const de = hRow(ctyIso, 'gnipc');
+  const gaps = de ? HY.filter((y, i) => de[5 + i] === '' && HY.slice(0, i).some((_, j) => de[5 + j] !== '') && HY.slice(i).some((_, j) => de[5 + i + j] !== '')) : [];
+  check(!gaps.length || new RegExp(`No value for ${gaps.join(', ')}: .*a gap, not a zero`).test(txt), `missing years are named as gaps, not zeros (${gaps.join(', ') || 'none'})`);
+  const lastDe = de ? Math.max.apply(null, HY.filter((y, i) => de[5 + i] !== '')) : 0;
+  check(lastDe === HY[9] || new RegExp(`The latest year with a value is ${lastDe}: ${HY[9]} figures are not published yet`).test(txt), `a latest year before ${HY[9]} is explained (${cty}: ${lastDe})`);
+  check(new RegExp(`${cty.replace(/[()]/g, '.')}, GNI per person: .* in \\d{4}, .* in \\d{4} \\((up|down|no change)`).test(txt), 'the facts for a post give the change over the period');
+  const noH = rows.find(r => /Europe/.test(String(r[2])) && !hRow(r[0], 'gnipc') && r[col('gnipc')] === '');
+  txt = pick(IND.find(i => i.key === 'gnipc').label, noH[1], 'Europe');
+  check(txt.indexOf(`No yearly values for ${noH[1]} between ${HY[0]} and ${HY[9]}: the source does not publish this indicator`) >= 0, `a country without the indicator says so in section 3 (${noH[1]})`);
   checkCharts(env, 'ECONOMY after downloads');
   // A source that fails is named in the status and flagged on Health_Check.
   fakeNetwork(env, 'imfdown');
@@ -1086,6 +1147,28 @@ function economyFlows() {
   g.fetchEconomyData();
   drain(env, g);
   check(!/Failed/.test(String(env.sheet('Settings').getRange(env.state.named.P_ECO_STATUS.r, 2).getValue())), 'a later successful download clears the failure');
+  check(multiAfter(), 'a failed IMF download keeps the IMF history that was already stored');
+  function multiAfter() { return values(env, 'Economy_History', L.ecoHistFirst, 15).filter(r => r[2] === 'growth').length > 60; }
+
+  // The newest UNDP report is found by itself: an old link on Settings is replaced by the newest one on the UNDP page.
+  const hdiCell = () => String(env.sheet('Settings').getRange(env.state.named.P_HDI_URL.r, 2).getValue());
+  check(/2026_HDR\/HDR26_/.test(hdiCell()), 'the default UNDP link is the 2026 report');
+  env.sheet('Settings').getRange(env.state.named.P_HDI_URL.r, 2).setValue('https://hdr.undp.org/sites/default/files/2025_HDR/HDR25_Composite_indices_complete_time_series.csv');
+  env.state.hdr27 = true;
+  g.fetchEconomyData();
+  drain(env, g);
+  const st3 = String(env.sheet('Settings').getRange(env.state.named.P_ECO_STATUS.r, 2).getValue());
+  check(/2027_HDR\/HDR27_/.test(hdiCell()) && /UNDP: used the newest report found \(2027\)/.test(st3), 'a newer UNDP report is found, used and written to Settings: ' + st3.slice(-110));
+  const hdiH = values(env, 'Economy_History', L.ecoHistFirst, 15).filter(r => r[2] === 'hdi');
+  check(hdiH.some(r => typeof r[14] === 'number'), 'the newer report brings the latest HDI year into the history');
+  // The UNDP page cannot be read and the Settings link is dead: the usual address pattern is tried.
+  env.sheet('Settings').getRange(env.state.named.P_HDI_URL.r, 2).setValue('https://hdr.undp.org/sites/default/files/2020_HDR/broken.csv');
+  fakeNetwork(env, 'hdrpagedown');
+  g.fetchEconomyData();
+  drain(env, g);
+  const st4 = String(env.sheet('Settings').getRange(env.state.named.P_ECO_STATUS.r, 2).getValue());
+  check(!/Failed: .*UNDP/.test(st4) && /HDR2\d_/.test(hdiCell()), 'with the UNDP page down, the usual address pattern still finds a report: ' + hdiCell().slice(-60));
+  env.state.hdr27 = false;
 }
 
 function aiFlows() {
@@ -1154,11 +1237,17 @@ function aiFlows() {
   check(!/SAMPLE data: these are synthetic/.test(txt), 'no SAMPLE warning once real data is loaded');
   txt = pick(IND.find(i => i.key === 'g34').label, withIlo[0][1], 'World (all countries)');
   check(/Reading \(interpretation, not data\)/.test(txt), 'the exposure-vs-preparedness reading is labelled as interpretation, not data');
+  const aiH = values(env, 'AI_Jobs_History', L.aiHistFirst, 15);
+  check(aiH.filter(r => r[2] === 'g4' && typeof r[11] === 'number' && typeof r[13] === 'number').length > 40, 'AI_Jobs_History keeps every ILO survey year (2022 and 2024)');
+  check(/3\. .*: Exposure groups 3–4 over the last 10 years/.test(txt) && /From .* in 2022 to .* in 2024/.test(txt), 'section 3 shows exposure groups 3–4 for each survey year');
+  check(/No value for 2023: .*a gap, not a zero/.test(txt), 'a year between two surveys is named as a gap');
+  check(ai.getCharts().length === 6, `AI_and_Jobs has 6 charts with real data, including the year-by-year chart (${ai.getCharts().length})`);
   check(!/AI Preparedness Index of/.test(txt) || /AI Preparedness Index of \d\.\d\d\. Medians of the \d+ countries in World \(all countries\) that have both figures/.test(txt),
     'the preparedness index is shown with two decimals and the scatter medians say which countries they cover');
   const pts = rows.filter(r => typeof r[cP] === 'number');
   txt = pick(IND.find(i => i.key === 'aipi').label, pts[0][1], 'World (all countries)');
   check(new RegExp(`${pts[0][1].replace(/[()]/g, '.')}: \\d\\.\\d\\d \\(scale 0–1\\)`).test(txt), 'the AI Preparedness Index keeps two decimals in the text, as in the table');
+  check(/Only one year is available \(2023: .*\), so there is no change over time to show\. The IMF has published this index for 2023 only\./.test(txt), 'the one-year AI Preparedness Index says there is no trend');
   checkCharts(env, 'AI AND JOBS after downloads');
 }
 
@@ -1223,6 +1312,10 @@ function timingFlows() {
   fakeNetwork(env, 'firewall');
   run('Economic indicators download (2h, World Bank firewall fallback)', () => g.fetchEconomyData());
   run('AI and jobs download (2i)', () => g.fetchAiData());
+  // With real data the tabs also draw the year-by-year chart (one chart more than with SAMPLE data).
+  edit('Economy picker, real data with 10-year history (3 charts)', 'Economy', g.top_('economy') + 1, 'Germany');
+  edit('AI_and_Jobs picker, real data (6 charts)', 'AI_and_Jobs', g.top_('ai') + 1, 'Germany');
+  edit('AI_and_Jobs region change, real data (6 charts)', 'AI_and_Jobs', g.top_('ai') + 2, 'Europe & Central Asia');
   env.state.promptAnswer = 'AFRICA';
   run('Switch region', () => g.switchRegion());
   check(env.state.props.REGION === 'AFRICA' && values(env, 'Countries', T.L.ctryFirst, 10).length === 54, 'Switch region finished (54 countries)');

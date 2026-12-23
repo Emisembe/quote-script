@@ -26,7 +26,7 @@ const REAL = {
     'getA1Notation', 'activate', 'getRow', 'getColumn', 'getNumRows', 'getNumColumns', 'getSheet',
     'setRichTextValues', 'setBackgrounds', 'mergeAcross', 'setNumberFormats'],
   RowGroup: ['remove'],
-  RangeList: ['setFontWeight', 'setFontSize', 'setFontColor', 'setFontStyle', 'getRanges'],
+  RangeList: ['setFontWeight', 'setFontSize', 'setFontColor', 'setFontStyle', 'setBackground', 'setVerticalAlignment', 'getRanges'],
   Ui: ['createMenu', 'alert', 'prompt', 'ButtonSet', 'Button'],
   Menu: ['addItem', 'addSeparator', 'addToUi'],
   PromptResponse: ['getResponseText', 'getSelectedButton'],
@@ -213,8 +213,18 @@ function createEnv(opts) {
     api.insertRowsAfter = (after, n) => { if (after !== sh.maxRows) throw new Error('insertRowsAfter only at the end in the mock'); sh.maxRows += n; return proxy_sheet; };
     api.insertColumnsAfter = (after, n) => { if (after !== sh.maxCols) throw new Error('insertColumnsAfter only at the end in the mock'); sh.maxCols += n; return proxy_sheet; };
     api.getRangeList = a1s => {
-      const ranges = a1s.map(a => { const m = /^([A-Z]+)(\d+)$/.exec(a); if (!m) throw new Error('getRangeList: only single cells in the mock: ' + a); let c = 0; for (const ch of m[1]) c = c * 26 + ch.charCodeAt(0) - 64; return api.getRange(Number(m[2]), c); });
-      const RL = {}; ['setFontWeight', 'setFontSize', 'setFontColor', 'setFontStyle'].forEach(k => { RL[k] = () => proxyRL; }); RL.getRanges = () => ranges;
+      const col = l => { let c = 0; for (const ch of l) c = c * 26 + ch.charCodeAt(0) - 64; return c; };
+      const ranges = a1s.map(a => {
+        const m = /^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(a);
+        if (!m) throw new Error('getRangeList: A1 cells or ranges only in the mock: ' + a);
+        const r1 = Number(m[2]), c1 = col(m[1]), r2 = m[3] ? Number(m[4]) : r1, c2 = m[3] ? col(m[3]) : c1;
+        if (r2 < r1 || c2 < c1) throw new Error('getRangeList: reversed range ' + a);
+        return api.getRange(r1, c1, r2 - r1 + 1, c2 - c1 + 1);
+      });
+      // Styles are applied to every range, without billing each range as a separate call (one RangeList call in Apps Script).
+      const RL = {}; ['setFontWeight', 'setFontSize', 'setFontColor', 'setFontStyle', 'setBackground', 'setVerticalAlignment'].forEach(k => {
+        RL[k] = v => { ranges.forEach(r => { if (typeof r.__raw[k] === 'function') r.__raw[k](v); }); return proxyRL; };
+      }); RL.getRanges = () => ranges;
       const proxyRL = strict('RangeList', RL); return proxyRL;
     };
     ['setColumnWidth', 'setRowHeight', 'setRowHeights', 'setFrozenColumns', 'setHiddenGridlines', 'setTabColor',

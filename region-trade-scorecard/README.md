@@ -80,6 +80,38 @@ in one run went past that limit. These menu actions now run as a list of steps:
 
 **What you do:** click the menu item once, then wait until the status on Settings says Done (about 5 to 12 minutes for Quick start or Update). Don't edit the tabs meanwhile.
 
+## Version 4.6: ten years of history, and the newest data found automatically
+
+**Every download now keeps the last 10 years, not only the latest year.**
+- Menus **2h** (Economy) and **2i** (AI and jobs) store, for every country and indicator, one value for each year from 10 years ago up to last year. In 2026 that is 2016 to 2025.
+- Two new data tabs hold them: **Economy_History** and **AI_Jobs_History** (one row per country and indicator, one column per year; an empty cell means the source has no value for that year).
+- Economy_Data and AI_Jobs_Data still hold the latest value per country, and it is always the same as the latest year in the history.
+- Forecasts are never stored: the current year is not finished, so 2026 figures (for example the IMF's) would be forecasts.
+
+**New section 3 on the Economy and AI_and_Jobs tabs: the chosen country year by year.** A column chart with one bar per year, and plain lines that say:
+- the change from the first to the last year, in words ("up 1.2 percentage points, an improvement")
+- the highest and lowest year
+- which years have no value ("a gap, not a zero")
+- when the latest year is older than last year: "2025 figures are not published yet for this country; the next download picks them up"
+- when only one year exists (the AI Preparedness Index: 2023 only): "there is no change over time to show"
+- that sources revise past years, and that recent IMF years can be estimates
+
+The facts for a post also give the change over the period. With SAMPLE data the section says there is no history, rather than inventing one.
+
+**Checked against the real services** (23 December 2026): menus 2h and 2i ran against the live IMF, World Bank, ILOSTAT and UNDP services in about 20 seconds. History kept for 217 countries (5,362 economy rows, 1,343 AI rows). Starting from the old 2025 UNDP link on Settings, the code found the 2026 report by itself and wrote its link to Settings.
+- **Germany, unemployment 2016–2025:** 4.1, 3.8, 3.4, 3.2, 3.9, 3.5, 3.1, 3.0, 3.4, 3.8 (%).
+- **Germany, inflation 2016–2025:** 0.4, 1.7, 1.9, 1.4, 0.4, 3.2, 8.7, 6.0, 2.5, 2.3 (%).
+- **Nigeria, Human Development Index 2016–2025:** 0.532 to 0.568.
+- **Brazil, workers in generative AI exposure groups 3–4:** 8.7% (2016) to 10.1% (2025). Germany has ILO exposure figures for 2020–2024 only.
+- **Nigeria, exports share of GDP:** no World Bank value at all between 2016 and 2025; the tab says so.
+
+**Please verify:** the 2026 UNDP report includes 2025 Human Development Index values. Check in the UNDP's technical notes whether 2025 is a final figure or an estimate before quoting it.
+
+**The newest data is taken automatically.**
+- IMF, World Bank and ILO: each download takes every year the source has published up to last year, so new years appear as soon as the source adds them.
+- UNDP (Human Development Index): the link changes with each yearly report. Menu 2h now reads the UNDP downloads page, finds the newest report and uses it. If it is newer than the link on Settings, the link on Settings is replaced and the status line says so. If the page cannot be read, it tries the usual address for this year's and next year's report, then the link on Settings.
+- The default link is now the 2026 report (data up to 2025).
+
 ## Version 4.5: AI and jobs tab (generative AI exposure, AI preparedness, unemployment)
 
 **The question this tab answers.** There is no official statistic of jobs lost to AI (artificial intelligence) in any country. So the tab does not claim one. It answers the question the data can answer: *how many workers are in jobs that generative AI could change, and how ready is the country to handle it?* Unemployment is shown next to it for context only, never as an effect of AI.
@@ -326,11 +358,11 @@ No other code needs to change.
 ## How it was tested
 
 `node --check` passes. A static check confirms that `Code.gs` is self-contained:
-- 263 functions, none defined twice
+- 276 functions, none defined twice
 - every helper and every menu item points to a function in the same file
 - no libraries, HTML files or other services beyond Sheets, Properties, Triggers, UrlFetch and Utilities
 
-The suite `test/run.js` runs **2,102 checks, all passing**:
+The suite `test/run.js` runs **2,129 checks, all passing**:
 
 ```
 node region-trade-scorecard/test/run.js path/to/africa-trade-scorecard/Code.gs
@@ -356,6 +388,8 @@ The optional path is the old Africa v3.2 `Code.gs`. It enables the comparison an
 - World Bank downloads through a fake firewall that refuses multi-country requests, with the one-country-at-a-time fallback
 - ILOSTAT safety download, the ISO and WGI paste-in imports, and a refused governance download that keeps the old data
 - Economy: every one of the 30 indicators drawn with its own explanation; no-data, SAMPLE, missing-value, mixed-years and IMF-estimate situations; the 2h download (IMF, World Bank through the firewall, ILOSTAT, UNDP), forecasts and aggregates ignored, Kosovo matched, a failed IMF download named in the status while old values are kept
+- History: Economy_History and AI_Jobs_History hold one column per year for the last 10 years up to last year; IMF, World Bank, ILO and UNDP each give several years; forecasts never stored; the latest value equals its year in the history; section 3 names gaps, a latest year older than last year and a one-year series; SAMPLE data gets no invented history; a failed download keeps the stored history
+- UNDP: an old link on Settings is replaced by the newest report on the UNDP page; with the page down, the usual address pattern still finds a report
 - AI and jobs: every measure drawn with its own explanation and five charts; the six exposure groups add up to 100%; forecast years ignored; Kosovo matched; unreliable ILO years noted; a country with no ILO data explained; the wording never says "not exposed" or "jobs lost" as a fact
 - World Bank governance download for every country, with aggregates such as "World" and "European Union" left out
 - Picker changes: the live value-lost charts, the Governance charts and the comparison chart redraw and name the new choice
@@ -365,15 +399,15 @@ The optional path is the old Africa v3.2 `Code.gs`. It enables the comparison an
 
 | Action | Runs | Longest run |
 |---|---|---|
-| Quick start | 5 | 145 s |
-| Update workbook | 5 | 145 s |
-| Compute | 2 | 163 s |
-| Switch region | 2 | 146 s |
-| Economic indicators download (2h) | 2 | 211 s |
-| AI and jobs download (2i) | 1 | 96 s |
+| Quick start | 5 | 146 s |
+| Update workbook | 5 | 151 s |
+| Compute | 2 | 161 s |
+| Switch region | 2 | 153 s |
+| Economic indicators download (2h, with 10-year history) | 2 | 220 s |
+| AI and jobs download (2i, with 10-year history) | 1 | 102 s |
 | Update from Africa v3.2 | 4 | under 5 minutes |
 
-The picker redraws take 3–22 s (Economy 8 s, AI and jobs 17 s, or 22 s when the comparison region changes) and the credit update 12 s. A chart whose title, ranges and options have not changed is not redrawn (Sheets refreshes its numbers by itself). Since version 4.5 the mock no longer charges for its own internal sheet look-ups, so all times are a little lower than before, all under the 30-second simple-trigger limit. The test fails if any run passes 5 minutes, or any redraw passes 25 seconds. These are estimates: only a real sheet gives exact times.
+The picker redraws take 3–24 s (Economy 6–8 s; AI and jobs 9–15 s, or 20–24 s when the comparison region changes, the slowest because up to six charts move) and the credit update 12 s. A chart whose title, ranges and options have not changed is not redrawn (Sheets refreshes its numbers by itself). Since version 4.5 the mock no longer charges for its own internal sheet look-ups, so all times are a little lower than before, all under the 30-second simple-trigger limit. The test fails if any run passes 5 minutes, or any redraw passes 25 seconds. These are estimates: only a real sheet gives exact times.
 
 **Chart rules:** every one of the 42 charts is read back and checked against all five rules, in Europe, in Africa, with real-shaped data and after picker changes:
 - title with year and unit, and no template text
