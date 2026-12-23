@@ -626,6 +626,9 @@ footer.hint {
 #look-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
 #look-chips button { flex: 1 1 auto; min-height: 40px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.25); background: none; color: #fff; font-size: 0.85rem; padding: 0 12px; }
 #look-chips button.on { background: #fff; color: #000; }
+.cam-panel label.pick { grid-template-columns: 84px 1fr; }
+.cam-panel label[hidden] { display: none; }
+.cam-panel select { width: 100%; min-height: 36px; }
 .cam-panel label.check { grid-template-columns: auto 1fr; }
 .cam-panel label.check input { width: 22px; height: 22px; }
 
@@ -883,11 +886,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <label>Speed <input type="range" id="cam-speed" min="5" max="150"><output id="cam-speed-out"></output></label>
       <label>Text width <input type="range" id="cam-width" min="40" max="86"><output id="cam-width-out"></output></label>
       <label>Text height <input type="range" id="cam-area" min="15" max="70"><output id="cam-area-out"></output></label>
+      <label class="pick" id="cam-pick" hidden>Camera <select class="select-native" id="cam-select"></select></label>
+      <label class="pick" id="mic-pick" hidden>Microphone <select class="select-native" id="mic-select"></select></label>
       <label>Darken <input type="range" id="cam-shade" min="0" max="80"><output id="cam-shade-out"></output></label>
     </div>
     <div id="look-panel" class="cam-panel">
       <div id="look-chips"></div>
       <label>Brighten <input type="range" id="look-lift" min="0" max="100"><output id="look-lift-out"></output></label>
+      <label>Clear haze <input type="range" id="look-haze" min="0" max="100"><output id="look-haze-out"></output></label>
       <label>Warmth <input type="range" id="look-warm" min="-50" max="50"><output id="look-warm-out"></output></label>
       <label>Rich colour <input type="range" id="look-rich" min="-50" max="50"><output id="look-rich-out"></output></label>
       <label>Soft skin <input type="range" id="look-soft" min="0" max="100"><output id="look-soft-out"></output></label>
@@ -945,6 +951,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <button class="icon-btn" id="mirror-btn" title="Mirror for beamsplitter glass (M)">🪞 Mirror</button>
       <button class="icon-btn" id="camera-btn" title="Toggle camera see-through background (C)">📷 Camera</button>
       <button class="icon-btn" id="flip-cam-btn" title="Switch front/back camera" style="display:none;">🔄 Flip cam</button>
+      <select class="select-native" id="p-cam-select" aria-label="Choose camera" style="display:none; max-width:220px;"></select>
       <button class="icon-btn" id="centerline-btn" title="Toggle reading guide">➖ Guide</button>
       <button class="icon-btn" id="fullscreen-btn" title="Fullscreen (F) — limited on iPhone, use Add to Home Screen instead">⛶ Fullscreen</button>
       <button class="icon-btn" id="remote-btn" title="Pair a wireless remote control">🔗 Remote</button>
@@ -1115,13 +1122,20 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     camShade: 0,
     camWidth: 74,
     camLight: false,
-    look: { lift: 0, warm: 0, rich: 0, soft: 0 }
+    // Chosen camera and microphone ('' = the usual one). Browsers may change the
+    // id between visits, so the name is kept to find it again.
+    cameraId: '',
+    cameraName: '',
+    micId: '',
+    micName: '',
+    look: { lift: 0, haze: 0, warm: 0, rich: 0, soft: 0 }
   };
 
   let camMode = false;
   const cur = (key) => camMode ? settings[key === 'speed' ? 'camSpeed' : 'camFontSize'] : settings[key];
 
   let settings = loadSettings();
+  const $ = (id) => document.getElementById(id);
 
   // ---------- DOM refs ----------
   const editorView = document.getElementById('editor-view');
@@ -1719,16 +1733,61 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
   }
 
+  function requestCamera() {
+    const size = camMode ? { width: { ideal: 1920 }, height: { ideal: 1080 } } : {};
+    return navigator.mediaDevices.getUserMedia({
+      video: settings.cameraId ? { ...size, deviceId: { exact: settings.cameraId } } : { ...size, facingMode },
+      audio: camMode && (settings.micId ? { deviceId: { exact: settings.micId } } : true)
+    });
+  }
+
+  async function openCamera() {
+    try {
+      return await requestCamera();
+    } catch (err) {
+      const chosen = settings.cameraId || (camMode && settings.micId);
+      if (!chosen || !['OverconstrainedError', 'NotFoundError'].includes(err.name)) throw err;
+    }
+    // The saved id is gone. Open the usual camera, which also lets us read the
+    // names, then look for the chosen one. If it is unplugged, stay on the usual.
+    settings.cameraId = settings.micId = '';
+    const usual = await requestCamera();
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const idOf = (kind, name) => (name && devices.find(d => d.kind === kind && d.label === name) || {}).deviceId || '';
+    settings.cameraId = idOf('videoinput', settings.cameraName);
+    settings.micId = idOf('audioinput', settings.micName);
+    saveSettings();
+    if (!settings.cameraId && !settings.micId) return usual;
+    usual.getTracks().forEach(t => t.stop());
+    return requestCamera();
+  }
+
+  // Lists the cameras and microphones on this device, so one can be chosen.
+  // Their names are only known once the camera has been allowed.
+  async function refreshDevices() {
+    if (!cameraStream) return;
+    let devices = [];
+    try { devices = await navigator.mediaDevices.enumerateDevices(); } catch { return; }
+    if (!cameraStream) return;
+    const fill = (select, kind, word) => {
+      const list = devices.filter(d => d.kind === kind && d.deviceId);
+      const track = cameraStream.getTracks().find(t => t.kind === (kind === 'videoinput' ? 'video' : 'audio'));
+      const inUse = track && track.getSettings().deviceId;
+      select.replaceChildren(...list.map((d, i) => new Option(d.label || `${word} ${i + 1}`, d.deviceId, false, d.deviceId === inUse)));
+      return list.length > 1;
+    };
+    const cams = fill($('cam-select'), 'videoinput', 'Camera');
+    fill($('p-cam-select'), 'videoinput', 'Camera');
+    $('cam-pick').hidden = !cams;
+    $('p-cam-select').style.display = cams ? 'inline-block' : 'none';
+    $('mic-pick').hidden = !fill($('mic-select'), 'audioinput', 'Microphone');
+  }
+
   async function startCamera() {
     const request = ++cameraRequest;
     try {
       cameraError.classList.remove('show');
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: camMode
-          ? { facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } }
-          : { facingMode },
-        audio: camMode
-      });
+      const stream = await openCamera();
       // The user may have closed or flipped the camera while we waited.
       if (request !== cameraRequest) {
         stream.getTracks().forEach(t => t.stop());
@@ -1738,6 +1797,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       cameraBg.srcObject = stream;
       cameraBg.play().catch(() => {});
       cameraBg.classList.add('on');
+      const facing = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+      if (settings.cameraId && facing) facingMode = facing;
       cameraBg.classList.toggle('selfie', facingMode === 'user');
       prompterView.classList.add('camera-on');
       cameraBtn.classList.add('active');
@@ -1755,6 +1816,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       if (request === cameraRequest) showCameraError(cameraErrorText(err));
     }
     updateCamButtons();
+    refreshDevices();
   }
 
   function stopCamera() {
@@ -1767,6 +1829,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     cameraBg.classList.remove('on');
     prompterView.classList.remove('camera-on');
     cameraBtn.classList.remove('active');
+    $('p-cam-select').style.display = 'none';
     flipCamBtn.style.display = 'none';
     if (opacityBeforeCamera !== null) {
       setOpacity(opacityBeforeCamera);
@@ -1786,6 +1849,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function flipCamera() {
     facingMode = facingMode === 'user' ? 'environment' : 'user';
+    settings.cameraId = settings.cameraName = '';
+    saveSettings();
     stopCamera();
     startCamera();
   }
@@ -1797,8 +1862,19 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   flipCamBtn.addEventListener('click', flipCamera);
 
+  function chooseDevice(kind, select) {
+    settings[kind + 'Id'] = select.value;
+    settings[kind + 'Name'] = select.selectedOptions[0].textContent;
+    saveSettings();
+    stopCamera();
+    startCamera();
+  }
+  $('cam-select').addEventListener('change', (e) => chooseDevice('camera', e.target));
+  $('p-cam-select').addEventListener('change', (e) => chooseDevice('camera', e.target));
+  $('mic-select').addEventListener('change', (e) => chooseDevice('mic', e.target));
+  navigator.mediaDevices?.addEventListener?.('devicechange', refreshDevices);
+
   // ---------- Camera mode: clear text over the camera, with recording ----------
-  const $ = (id) => document.getElementById(id);
   const camRecordBtn = $('cam-record');
   const camFlipBtn = $('cam-flip');
   const camTimer = $('cam-timer');
@@ -1894,13 +1970,17 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   // Brightening scales all three colours together and leaves highlights where
   // they are, so dark skin gains detail and keeps its own colour.
   const LOOKS = {
-    Original: { lift: 0, warm: 0, rich: 0, soft: 0 },
-    'Deep skin': { lift: 18, warm: 12, rich: 15, soft: 0 },
-    Golden: { lift: 22, warm: 35, rich: 25, soft: 15 },
-    Studio: { lift: 20, warm: 4, rich: 8, soft: 35 },
-    'Low light': { lift: 65, warm: 8, rich: 8, soft: 25 }
+    Original: { lift: 0, haze: 0, warm: 0, rich: 0, soft: 0 },
+    'Deep skin': { lift: 18, haze: 0, warm: 12, rich: 15, soft: 0 },
+    // Clears the stray light that turns dark skin grey, then brightens gently
+    // and leans into red-brown.
+    Chocolate: { lift: 26, haze: 30, warm: 14, rich: 8, soft: 12 },
+    Golden: { lift: 22, haze: 0, warm: 35, rich: 25, soft: 15 },
+    Studio: { lift: 20, haze: 0, warm: 4, rich: 8, soft: 35 },
+    'Low light': { lift: 65, haze: 0, warm: 8, rich: 8, soft: 25 }
   };
-  const LOOK_KEYS = ['lift', 'warm', 'rich', 'soft'];
+  const LOOK_KEYS = ['lift', 'haze', 'warm', 'rich', 'soft'];
+  settings.look = { ...LOOKS.Original, ...settings.look };
   const camCanvas = $('cam-canvas');
   const lookPanel = $('look-panel');
   const camLookBtn = $('cam-look');
@@ -1925,7 +2005,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       precision highp float;
       varying vec2 uv;
       uniform sampler2D img; uniform vec2 px;
-      uniform float lift, warm, rich, soft;
+      uniform float lift, haze, warm, rich, soft;
       const vec3 W = vec3(0.2126, 0.7152, 0.0722);
       void main() {
         vec3 c = texture2D(img, uv).rgb;
@@ -1942,6 +2022,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           }
           c = mix(c, sum / total, soft);
         }
+        float veil = 0.12 * haze;
+        c = max(c - veil, 0.0) / (1.0 - veil);
         float l = max(dot(c, W), 0.001);
         float k = 2.0 * lift;
         c *= (1.0 + k) / (1.0 + k * l);
@@ -2060,6 +2142,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function updateCamButtons() {
     camLookBtn.disabled = !!recorder;
+    $('cam-select').disabled = $('mic-select').disabled = !!recorder;
     camRecordBtn.disabled = !cameraStream;
     camFlipBtn.disabled = !!recorder;
     camRecordBtn.classList.toggle('rec', !!recorder);

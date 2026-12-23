@@ -11,6 +11,8 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   await sh(`pm grant ${PKG} android.permission.CAMERA`);
   await sh(`pm grant ${PKG} android.permission.RECORD_AUDIO`);
   await sh(`am start -n ${PKG}/.MainActivity --ez bundled true`);
+  await new Promise(r => setTimeout(r, 12000)); // first start is slow; attach once the page has settled
+  await shot('0-start');
   const page = await (await device.webView({ pkg: PKG }, { timeout: 60000 })).page();
   await page.waitForSelector('#start-camera-btn', { timeout: 30000 });
   await page.waitForTimeout(1500);

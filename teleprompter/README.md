@@ -11,7 +11,8 @@ Shows the front camera full screen with the script floating over it, close to th
 - **Red button**: 3-2-1 countdown, then recording and scrolling start together. Tap again to stop, watch the take and save it.
 - **Tap the text** to pause or continue scrolling. **Drag it** to move through the script. Recording carries on either way.
 - **Aa**: text size, speed, width and height of the text, and an optional darkening of the picture.
-- **Look**: picture presets (Deep skin, Golden, Studio, Low light) with sliders, recorded into the video. Brightening scales the colours together, so skin keeps its own tone. **Screen light** turns the edges of the screen into a warm lamp.
+- **Look**: picture presets (Deep skin, Chocolate, Golden, Studio, Low light) with sliders, recorded into the video. Brightening scales the colours together, so skin keeps its own tone. **Screen light** turns the edges of the screen into a warm lamp.
+- **Aa → Camera / Microphone**: choose which one to use when there is more than one, for example a USB webcam. The choice is remembered.
 - **Save or send**: opens the phone's share menu (Photos, Google Drive, WhatsApp and so on).
 - **Top**: back to the start. **Scroll**: practise without recording. **Flip**: front or back camera.
 
