@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import CallKit
 import UIKit
 import WebKit
 
@@ -31,6 +32,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
       chunk: (data) => { webkit.messageHandlers.save.postMessage({ step: 'chunk', data }); },
       end: (soundDelay) => { webkit.messageHandlers.save.postMessage({ step: 'end', soundDelay: soundDelay || 0 }); },
       mic: (name) => { webkit.messageHandlers.save.postMessage({ step: 'mic', name }); },
+      micShare: () => { webkit.messageHandlers.save.postMessage({ step: 'micShare' }); },
       remoteButtons: (on) => { webkit.messageHandlers.save.postMessage({ step: 'remote', on }); }
     };
     """
@@ -182,6 +184,8 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         case "mic":
             let name = (body["name"] as? String) ?? ""
             if name.isEmpty { microphone.stop() } else { microphone.start(name) }
+        case "micShare":
+            microphone.share()
         case "remote":
             setRemoteButtons((body["on"] as? Bool) ?? false)
         default:
@@ -263,6 +267,7 @@ final class Microphone {
 
     func start(_ wanted: String) {
         stop()
+        shared = false
         name = wanted
         let current = run
         #if DEBUG
@@ -280,6 +285,7 @@ final class Microphone {
         run += 1
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
+        coolDown()
         guard engine != nil || !name.isEmpty else { return }
         name = ""
         engine?.inputNode.removeTap(onBus: 0)
@@ -288,19 +294,91 @@ final class Microphone {
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    /// The ways to ask the iPhone for a microphone, best first. Sharing the sound
+    /// with others comes last: a sharing app may not decide which microphone is used.
+    private struct Way {
+        let label: String
+        var mode = AVAudioSession.Mode.default
+        var options: AVAudioSession.CategoryOptions = [.allowBluetooth]
+        var detour = false // go to another microphone first, so the change is a real one
+        var patience = 10 // quarters of a second
+    }
+    private static let ways = [
+        Way(label: "alone", patience: 16),
+        Way(label: "as a call", mode: .voiceChat),
+        Way(label: "by a detour", detour: true),
+        Way(label: "shared", options: [.allowBluetooth, .mixWithOthers])
+    ]
+    private var bestWay = 0
+    private var shared = false // the page needs to play sound beside it
+    private var warmUp: AVAudioEngine?
+    private let calls = CXCallObserver()
+
     private func open(_ current: Int) {
-        do {
-            // Only what recording needs. Nothing that prefers the loudspeaker or
-            // music quality, because those keep a Bluetooth microphone closed.
-            try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth, .mixWithOthers])
-            try choose()
-            try session.setActive(true)
-            try choose() // some routes accept the choice only once active
-        } catch {
-            fail(error.localizedDescription)
-            return
+        attempt(current, order: [bestWay] + Self.ways.indices.filter { $0 != bestWay }, notes: [])
+    }
+
+    private func attempt(_ current: Int, order: [Int], notes: [String]) {
+        guard run == current else { return }
+        guard let index = order.first else { giveUp(notes); return }
+        let way = Self.ways[index]
+        let options = shared ? way.options.union(.mixWithOthers) : way.options
+        var problem = ""
+        let step = { (what: String, work: () throws -> Void) in
+            do { try work() } catch { problem += " \(what) error \((error as NSError).code)" }
         }
-        waitForRoute(current, tries: 0)
+        coolDown()
+        try? session.setActive(false)
+        step("category") { try session.setCategory(.playAndRecord, mode: way.mode, options: options) }
+        if way.detour {
+            step("active") { try session.setActive(true) }
+            if let other = session.availableInputs?.first(where: { $0.portName != name }) {
+                try? session.setPreferredInput(other)
+            }
+        }
+        step("choice") { try choose() }
+        step("active") { try session.setActive(true) }
+        step("choice") { try choose() } // some routes accept the choice only once active
+        // Some Bluetooth microphones only connect once sound is really running.
+        let engine = AVAudioEngine()
+        if session.isInputAvailable, engine.inputNode.inputFormat(forBus: 0).sampleRate > 0 {
+            engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { _, _ in }
+            engine.prepare()
+            step("start") { try engine.start() }
+            warmUp = engine
+        }
+        waitForRoute(current, tries: 0, limit: way.patience) { [weak self] arrived in
+            guard let self = self else { return }
+            self.coolDown()
+            if arrived {
+                self.bestWay = index
+                self.listen(current)
+            } else {
+                let stayed = self.inUse.isEmpty ? "none" : self.inUse
+                self.attempt(current, order: Array(order.dropFirst()), notes: notes + ["\(way.label): \(stayed)\(problem)"])
+            }
+        }
+    }
+
+    private func coolDown() {
+        warmUp?.inputNode.removeTap(onBus: 0)
+        warmUp?.stop()
+        warmUp = nil
+    }
+
+    private func giveUp(_ notes: [String]) {
+        let ports = session.availableInputs ?? []
+        let kind = ports.first(where: { $0.portName == name })?.portType.rawValue ?? "not offered"
+        let onCall = calls.calls.contains { !$0.hasEnded }
+        fail("\(notes.joined(separator: ", ")); \(name) is \(kind); call: \(onCall ? "yes" : "no")", onCall ? "call" : "")
+    }
+
+    /// Lets the page play sound beside this microphone, when it could not otherwise.
+    func share() {
+        guard engine != nil, !shared else { return }
+        shared = true
+        try? session.setCategory(.playAndRecord, mode: session.mode, options: [.allowBluetooth, .mixWithOthers])
+        try? choose()
     }
 
     private func choose() throws {
@@ -311,37 +389,36 @@ final class Microphone {
     private var inUse: String { session.currentRoute.inputs.first?.portName ?? "" }
 
     /// A Bluetooth microphone needs a moment before it is really the one in use.
-    private func waitForRoute(_ current: Int, tries: Int) {
+    private func waitForRoute(_ current: Int, tries: Int, limit: Int, then: @escaping (Bool) -> Void) {
         guard run == current else { return }
-        if inUse == name {
-            listen(current)
-        } else if tries < 20 {
-            if tries % 5 == 4 { try? choose() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                self?.waitForRoute(current, tries: tries + 1)
-            }
-        } else {
-            let all = (session.availableInputs ?? []).map { $0.portName }.joined(separator: ", ")
-            fail("the iPhone stayed on \(inUse.isEmpty ? "none" : inUse), it offers: \(all)")
+        if inUse == name { then(true); return }
+        if tries >= limit { then(false); return }
+        if tries % 4 == 3 { try? choose() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            self?.waitForRoute(current, tries: tries + 1, limit: limit, then: then)
         }
     }
 
-    private func listen(_ current: Int) {
+    private func listen(_ current: Int, tries: Int = 0) {
+        guard run == current else { return }
         let engine = AVAudioEngine()
         let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else {
-            fail("it gives no sound")
+        let format = input.inputFormat(forBus: 0)
+        // Right after a change the old and the new microphone can be mixed up.
+        guard format.sampleRate > 0, format.channelCount > 0, abs(format.sampleRate - session.sampleRate) < 1 else {
+            if tries >= 8 { fail("it gives no sound (\(format.sampleRate), \(session.sampleRate))"); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.listen(current, tries: tries + 1) }
             return
         }
         let latency = session.inputLatency
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             guard let samples = buffer.floatChannelData?[0] else { return }
+            let rate = buffer.format.sampleRate
             let sound = (0..<Int(buffer.frameLength)).map { Int16(max(-1, min(1, samples[$0])) * 32767) }
             let text = sound.withUnsafeBytes { Data($0) }.base64EncodedString()
             DispatchQueue.main.async {
                 guard let self = self, self.run == current else { return }
-                self.tell("sound('\(text)', \(format.sampleRate), \(latency))")
+                self.tell("sound('\(text)', \(rate), \(latency))")
             }
         }
         do {
@@ -381,13 +458,13 @@ final class Microphone {
 
     private func report() { tell("state(true, \(quoted(name)))") }
 
-    private func fail(_ why: String) {
+    private func fail(_ why: String, _ reason: String = "") {
         stop()
-        tell("state(false, \(quoted(why)))")
+        tell("state(false, \(quoted(why, reason)))")
     }
 
-    private func quoted(_ text: String) -> String {
-        let data = (try? JSONSerialization.data(withJSONObject: [text])) ?? Data("[\"\"]".utf8)
+    private func quoted(_ texts: String...) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: texts)) ?? Data("[\"\"]".utf8)
         return "..." + String(decoding: data, as: UTF8.self) // spread, so the text is safely quoted
     }
 
@@ -395,7 +472,12 @@ final class Microphone {
     /// For the automatic test only: a steady tone, sent the way a microphone would be.
     private func testTone(_ current: Int, at start: Int = 0) {
         guard run == current else { return }
-        if start == 0 { report() }
+        if start == 0 {
+            // Holds the sound the way a real microphone does: the page must go on playing.
+            try? session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth])
+            try? session.setActive(true)
+            report()
+        }
         let sound = (0..<1600).map { Int16(sin(Double(start + $0) * 2 * .pi * 440 / 16000) * 12000) }
         tell("sound('\(sound.withUnsafeBytes { Data($0) }.base64EncodedString())', 16000, 0)")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.testTone(current, at: start + 1600) }

@@ -199,6 +199,27 @@
     await wait(5000);
     $('cam-retake').click();
     await wait(1500);
+    // The real way of opening a microphone: one that is not there, then the one in use.
+    const ask = (name) => new Promise((done) => {
+      const old = window.teleprompterMic, end = (x) => { window.teleprompterMic = old; clearTimeout(late); done(x); };
+      const late = setTimeout(() => end({ why: 'no answer' }), 25000);
+      let parts = 0;
+      window.teleprompterMic = {
+        state: (ok, why, reason) => { if (!ok) end({ why, reason }); },
+        sound: (text, rate) => { if (++parts === 20) end({ ok: true, why: `20 parts at ${rate}` }); }
+      };
+      TeleprompterNative.mic(name);
+    });
+    const none = await ask('Not there');
+    TeleprompterNative.mic('');
+    check('a missing microphone is refused with a reason', !none.ok && /alone:.*shared:/.test(none.why), JSON.stringify(none));
+    const real = (/alone: ([^,;]*)/.exec(none.why) || [])[1];
+    if (real && real !== 'none') {
+      const got = await ask(real);
+      TeleprompterNative.mic('');
+      check('the real microphone gives sound', got.ok, real + ': ' + JSON.stringify(got));
+    } else say('this Mac has no real microphone');
+    await wait(1000);
     check('microphone list', !$('mic-pick').hidden, [...$('mic-choices').children].map(o => (o.className ? '*' : '') + o.textContent).join(' | '));
     const other = [...$('mic-choices').children].find(o => !o.className);
     if (other) {

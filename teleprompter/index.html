@@ -2032,7 +2032,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   // a small player joins them into a track that is used like any other microphone.
   let appMic = null;
   window.teleprompterMic = {
-    state: (ok, text) => appMic?.state(ok, text),
+    state: (ok, text, reason) => appMic?.state(ok, text, reason),
     sound: (text, rate, latency) => appMic?.sound(text, rate, latency)
   };
   const APP_PLAYER = `registerProcessor('app-mic', class extends AudioWorkletProcessor {
@@ -2060,7 +2060,16 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       return true;
     }
   });`;
+  // The app takes the sound for itself. The page must then only mix in, or it is silenced.
+  function mixIn(on) {
+    if (!navigator.audioSession) return;
+    try {
+      if (on) navigator.audioSession.type = 'ambient';
+      else if (navigator.audioSession.type === 'ambient') navigator.audioSession.type = 'auto';
+    } catch { /* not offered here */ }
+  }
   async function openAppMic(id, name) {
+    if (window.TeleprompterNative.micShare) mixIn(true);
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const mine = { level: 0, delay: 0, sound() {}, state() {} };
     let watchdog = 0;
@@ -2069,6 +2078,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       if (appMic === mine) {
         appMic = null;
         window.TeleprompterNative.mic('');
+        mixIn(false);
       }
       ctx.close().catch(() => {});
     };
@@ -2087,7 +2097,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       track.getSettings = () => ({ deviceId: track.label === name ? id : '' });
       const end = track.stop.bind(track);
       track.stop = () => { end(); close(); };
-      let last = 0, latency = 0;
+      let last = 0, latency = 0, still = 0; // still: how long the page's own player stands still
       player.port.onmessage = ({ data }) => {
         const now = data + latency;
         mine.delay = mine.delay ? mine.delay * 0.95 + now * 0.05 : now;
@@ -2096,12 +2106,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       appMic = mine;
       mine.close = close;
       await new Promise((resolve, reject) => {
-        const tooLong = setTimeout(() => reject(new Error('no sound came')), 9000);
-        mine.state = (ok, text) => {
+        const tooLong = setTimeout(() => reject(new Error('no sound came')), 22000);
+        mine.state = (ok, text, reason) => {
           if (ok) { call(text); return; }
           call(`nothing (${text})`);
           clearTimeout(tooLong);
-          reject(new Error(text));
+          reject(Object.assign(new Error(text), { onCall: reason === 'call' }));
         };
         mine.sound = (text, rate, wait) => {
           const raw = atob(text);
@@ -2113,14 +2123,34 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           mine.level = peak;
           latency = wait || 0;
           player.port.postMessage({ sound, rate }, [sound.buffer]);
-          if (!last || track.label !== name) call(name);
+          if (still <= 4 && track.label !== name) call(name);
           last = Date.now();
           clearTimeout(tooLong);
           resolve();
         };
         window.TeleprompterNative.mic(name);
       });
-      watchdog = setInterval(() => { if (Date.now() - last > 2500 && track.label === name) call('nothing (the sound stopped)'); }, 500);
+      // The page has to be playing too, otherwise the video would be silent.
+      const plays = async () => {
+        for (let i = 0; i < 8; i++) {
+          const at = ctx.currentTime;
+          await pauseFor(250);
+          if (ctx.currentTime > at) return true;
+          ctx.resume().catch(() => {});
+        }
+        return false;
+      };
+      if (!await plays()) {
+        window.TeleprompterNative.micShare?.();
+        if (!await plays()) throw new Error('the page could not play its sound');
+      }
+      if (cameraBg.paused) cameraBg.play().catch(() => {});
+      let at = -1;
+      watchdog = setInterval(() => {
+        if (ctx.currentTime === at) { still++; ctx.resume().catch(() => {}); } else still = 0;
+        at = ctx.currentTime;
+        if ((Date.now() - last > 2500 || still > 4) && track.label === name) call('nothing (the sound stopped)');
+      }, 500);
       return track;
     } catch (err) {
       close();
@@ -2211,8 +2241,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     holdSoundSession(false);
     const first = settings.micWay < micWays.length ? settings.micWay : 0;
     const order = [first, ...micWays.keys()].filter((w, i, all) => all.indexOf(w) === i);
-    if (appHasMic(name)) order.unshift(APP_WAY);
-    let done = false, listed = false;
+    if (appHasMic(name)) {
+      // The browser part cannot hold these microphones, the newer app can.
+      if (window.TeleprompterNative.micShare) order.length = 0;
+      order.unshift(APP_WAY);
+    }
+    let done = false, listed = false, onCall = false;
     const report = [];
     for (const [n, w] of order.entries()) {
       const { pause = 0, alone, hold, detour, extra } = w === APP_WAY ? { pause: 600, alone: true } : micWays[w];
@@ -2246,6 +2280,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         if (!over()) track = await (w === APP_WAY ? openAppMic(id, name) : openMic({ deviceId: { exact: id }, ...extra }));
       } catch (err) {
         why = err.name && err.name !== 'Error' ? err.name : err.message;
+        onCall = onCall || !!err.onCall;
       }
       if (between) between.stop();
       if (over()) {
@@ -2288,8 +2323,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const instead = using ? `Using ${using.label || 'the usual microphone'} for now.` : 'There is no sound now: close the camera and open it again.';
       if (listed) {
         settings.micId = settings.micName = '';
-        micStatus(micDoubt
-          ? `The iPhone says it is using ${using.label || 'another microphone'}, not ${name}. To be sure, tap on ${name} with your finger: if the bar jumps, it is on. (${report.join('; ')})`
+        const light = /\bdji\b/i.test(name) ? ` Look at the small light on it: blue means it is linked to this phone, green means it is linked to its own receiver instead.` : '';
+        const app = order[0] === APP_WAY && order.length === 1;
+        micStatus(onCall
+          ? `A call is running on this iPhone, and a call keeps the microphone for itself. End the call, then tap ${name} again. ${instead} (${report.join('; ')})`
+          : app ? `The iPhone lists ${name} but will not use it. ${instead}${light} Then tap it again. (${report.join('; ')})`
+          : micDoubt
+          ? `The iPhone says it is using ${using.label || 'another microphone'}, not ${name}. To be sure, tap on ${name} with your finger: if the bar jumps, it is on.${light} (${report.join('; ')})`
           : `${name} did not stay on. ${instead} Close other apps that use it, check that it is connected to this phone, then tap it again. (${report.join('; ')})`);
       } else {
         // Kept, so it is used again once it is back.

@@ -36,6 +36,7 @@ jobs:
             SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build" -quiet
           wait; xcrun simctl bootstatus "$ID" -b | tail -2
           xcrun simctl install "$ID" build/Debug-iphonesimulator/Teleprompter.app
+          xcrun simctl privacy "$ID" grant microphone io.github.emisembe.teleprompter
           export SIMCTL_CHILD_SELFTEST="$(cat test/selftest.js)"
           xcrun simctl launch --console-pty "$ID" io.github.emisembe.teleprompter -bundled > test.log 2>&1 &
           for i in $(seq 1 220); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
