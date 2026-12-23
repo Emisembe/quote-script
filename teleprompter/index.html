@@ -2166,6 +2166,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     ['cam-shade', 'camShade', '%']
   ];
 
+  camPlayback.addEventListener('error', () => {
+    if (clip) $('cam-size').textContent = 'This video cannot be played on this phone. Please record it again.';
+  });
   camPlayback.addEventListener('loadedmetadata', () => {
     if (clip) $('cam-size').textContent = `${camPlayback.videoWidth} × ${camPlayback.videoHeight}, ${Math.max(1, Math.round(clip.file.size / 1e6))} MB`;
   });
@@ -2605,7 +2608,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         stream = new MediaStream([canvasTrack, ...cameraStream.getAudioTracks()]);
       }
       rec = new MediaRecorder(stream, { ...(mimeType && { mimeType }), videoBitsPerSecond: canvasTrack || Math.max(cameraBg.videoWidth, cameraBg.videoHeight) < 3000 ? 12000000 : 30000000 });
-      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      rec.ondataavailable = (e) => {
+        if (!e.data.size) return;
+        chunks.push(e.data);
+        if (recorder === rec && /^No picture/.test(cameraError.textContent)) cameraError.classList.remove('show');
+      };
       finishTake = () => {
         if (recorder !== rec) return; // already finished
         if (canvasTrack) canvasTrack.stop();
@@ -2623,6 +2630,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     recorder = rec;
     cameraError.classList.remove('show');
     const startedAt = takeStart = Date.now();
+    // Better to hear it now than after a long take.
+    setTimeout(() => {
+      if (recorder === rec && !stopTimer && !chunks.length) {
+        showCameraError('No picture is being recorded yet. If this message stays, press Stop and record again.');
+      }
+    }, 6000);
     marks = [];
     camTimer.textContent = '0:00';
     recordTimer = setInterval(() => {

@@ -85,23 +85,52 @@
     await wait(1500);
     say(`audio track ${cam.srcObject.getAudioTracks()[0]?.readyState}, muted ${cam.srcObject.getAudioTracks()[0]?.muted}; video muted ${cam.srcObject.getVideoTracks()[0].muted}`);
     const painted = () => $('cam-canvas').captureStream(30).getVideoTracks()[0];
-    const sound = () => cam.srcObject.getAudioTracks();
-    for (const [name, tracks] of [
-      ['camera + sound', () => cam.srcObject.getTracks()], ['camera only', () => cam.srcObject.getVideoTracks()],
-      ['canvas + sound', () => [painted(), ...sound()]], ['canvas only', () => [painted()]], ['sound only', sound]
-    ]) {
-      const sizes = []; let ended = 'no stop event';
-      try {
-        const rec = new MediaRecorder(new MediaStream(tracks()), name === 'sound only' ? {} : { mimeType: 'video/mp4', videoBitsPerSecond: 8000000 });
-        rec.ondataavailable = (e) => sizes.push(e.data.size);
-        rec.onerror = (e) => { sizes.push('error ' + (e.error?.name || '')); };
-        const stopped = new Promise(r => { rec.onstop = r; });
-        rec.start(1000);
-        await wait(3000);
-        const t = performance.now(); rec.stop();
-        await Promise.race([stopped.then(() => { ended = `stopped in ${Math.round(performance.now() - t)} ms`; }), wait(8000)]);
-      } catch (e) { ended = e.name + ' ' + e.message; }
-      say(`recorder, ${name}: pieces ${sizes.join(',') || 'none'}; ${ended}`);
+    const all = () => cam.srcObject.getTracks();
+    // Can the file be played? Reads it the way the review screen does.
+    const playable = async (blob) => {
+      const v = document.createElement('video');
+      v.muted = v.playsInline = true;
+      v.src = URL.createObjectURL(blob);
+      const out = await Promise.race([
+        new Promise(r => { v.onloadeddata = () => r(`${v.videoWidth}x${v.videoHeight} ${v.duration.toFixed(1)}s`); v.onerror = () => r('BROKEN ' + (v.error?.message || v.error?.code)); }),
+        wait(4000).then(() => 'BROKEN does not load')
+      ]);
+      URL.revokeObjectURL(v.src);
+      return out;
+    };
+    const boxes = async (blob) => {
+      const b = new DataView(await blob.arrayBuffer()); const names = [];
+      for (let at = 0; at + 8 <= b.byteLength && names.length < 9;) {
+        const size = b.getUint32(at);
+        names.push(String.fromCharCode(...[4, 5, 6, 7].map(k => b.getUint8(at + k))) + size);
+        if (size < 8) break;
+        at += size;
+      }
+      return names.join(' ');
+    };
+    const kinds = [
+      ['camera + sound, in pieces', all, 1000], ['canvas + sound, in pieces', () => [painted(), cam.srcObject.getAudioTracks()[0]], 1000],
+      ['camera + sound, at once', all, 0], ['camera copies + sound, in pieces', () => all().map(t => t.clone()), 1000]
+    ];
+    for (let round = 1; round <= 5; round++) {
+      for (const [name, tracks, slice] of kinds) {
+        const pieces = []; let end = 'no stop event'; let result = '';
+        try {
+          const rec = new MediaRecorder(new MediaStream(tracks()), { mimeType: 'video/mp4', videoBitsPerSecond: 12000000 });
+          const began = performance.now(); const parts = [];
+          rec.ondataavailable = (e) => { parts.push(e.data); pieces.push(`${Math.round(e.data.size / 1024)}K@${((performance.now() - began) / 1000).toFixed(1)}`); };
+          rec.onerror = (e) => pieces.push('error ' + (e.error?.name || ''));
+          const stopped = new Promise(r => { rec.onstop = r; });
+          if (slice) rec.start(slice); else rec.start();
+          await wait(2500);
+          const t = performance.now(); rec.stop();
+          await Promise.race([stopped.then(() => { end = `${Math.round(performance.now() - t)} ms`; }), wait(5000)]);
+          const blob = new Blob(parts, { type: 'video/mp4' });
+          result = blob.size ? await playable(blob) : 'BROKEN empty';
+          if (result.startsWith('BROKEN') && blob.size) result += ' [' + await boxes(blob) + ']';
+        } catch (e) { result = 'BROKEN ' + e.name + ' ' + e.message; }
+        say(`take ${round}, ${name}: ${result}; pieces ${pieces.join(' ') || 'none'}; stop ${end}`);
+      }
     }
 
     for (const name of ['Golden', 'Original']) {

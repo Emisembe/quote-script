@@ -33,7 +33,7 @@ jobs:
           xcrun simctl install "$ID" build/Debug-iphonesimulator/Teleprompter.app
           export SIMCTL_CHILD_SELFTEST="$(cat test/selftest.js)"
           xcrun simctl launch --console-pty "$ID" io.github.emisembe.teleprompter -bundled > test.log 2>&1 &
-          for i in $(seq 1 130); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
+          for i in $(seq 1 220); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
           grep TEST test.log || tail -40 test.log
           xcrun simctl io "$ID" screenshot b.png
           for f in a b; do [ -f $f.png ] && sips -Z 700 -s format jpeg -s formatOptions 50 $f.png --out $f.jpg >/dev/null && echo "SHOT $f.png $(base64 -i $f.jpg | tr -d '\n')"; done
