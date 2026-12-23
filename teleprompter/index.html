@@ -920,6 +920,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <label>Text width <input type="range" id="cam-width" min="40" max="86"><output id="cam-width-out"></output></label>
       <label>Words per line <input type="range" id="cam-phrase" min="2" max="10"><output id="cam-phrase-out"></output></label>
       <label>Text height <input type="range" id="cam-area" min="15" max="70"><output id="cam-area-out"></output></label>
+      <div class="pick" id="quality-pick"><span>Video quality</span><div class="chips"><button type="button" id="q-hd">Full HD</button><button type="button" id="q-4k">4K</button></div><small id="quality-note"></small></div>
       <div class="pick" id="cam-pick" hidden><span>Camera</span><div class="chips" id="cam-choices"></div></div>
       <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><small id="mic-note">This is the only microphone this device is offering. Connect another one and it will appear here.</small><div class="chips" id="bt-ask" hidden><button type="button">Use a Bluetooth microphone</button></div></div>
       <label>Darken <input type="range" id="cam-shade" min="0" max="80"><output id="cam-shade-out"></output></label>
@@ -946,6 +947,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         <button class="btn" id="cam-retake">Record again</button>
         <button class="btn primary" id="cam-save">Save or send</button>
       </div>
+      <p id="cam-size"></p>
       <p id="cam-save-note">Tap Save or send, then pick "Save Video" for your phone, or Google Drive to send it there (needs the Google Drive app).</p>
     </div>
   </div>
@@ -1159,6 +1161,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     camLight: false,
     // Chosen camera and microphone ('' = the usual one). Browsers may change the
     // id between visits, so the name is kept to find it again.
+    fourK: false, // record in 4K where the camera can
     cameraId: '',
     cameraName: '',
     micId: '',
@@ -1844,7 +1847,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
 
   function requestCamera() {
-    const size = camMode ? { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } : {};
+    const size = camMode ? { width: { ideal: settings.fourK ? 3840 : 1920 }, height: { ideal: settings.fourK ? 2160 : 1080 }, frameRate: { ideal: 30 } } : {};
     return navigator.mediaDevices.getUserMedia({
       video: settings.cameraId ? { ...size, deviceId: { exact: settings.cameraId } } : { ...size, facingMode },
       audio: camMode && (settings.micId ? { deviceId: { exact: settings.micId } } : true)
@@ -1883,6 +1886,32 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       return requestCamera();
     }
   }
+
+  // What this camera can do, and the size a recording would have right now.
+  function showQuality() {
+    const track = cameraStream && cameraStream.getVideoTracks()[0];
+    if (!track || !camMode) return;
+    const most = track.getCapabilities ? track.getCapabilities() : {};
+    const best = Math.max(most.width?.max || 0, most.height?.max || 0);
+    const painted = camCanvas.classList.contains('on');
+    const w = painted ? camCanvas.width : cameraBg.videoWidth, h = painted ? camCanvas.height : cameraBg.videoHeight;
+    // Without a list of abilities, 4K can still be tried; the note shows what came of it.
+    const can4k = !best || best >= 3840;
+    $('q-4k').disabled = !!recorder || !can4k;
+    $('q-hd').classList.toggle('on', !settings.fourK || !can4k);
+    $('q-4k').classList.toggle('on', settings.fourK && can4k);
+    $('quality-note').textContent = !w ? '' : `Records at ${w} × ${h}.`
+      + (!can4k ? ' This camera has no 4K here.' : '')
+      + (settings.fourK && can4k && lookIsOn() ? ' Looks record in Full HD at most. For 4K, choose the Original look.' : '')
+      + (settings.fourK && can4k && !lookIsOn() ? ' 4K files are large, so keep takes short.' : '');
+  }
+  [['q-hd', false], ['q-4k', true]].forEach(([id, value]) => $(id).addEventListener('click', () => {
+    if (settings.fourK === value) return;
+    settings.fourK = value;
+    saveSettings();
+    stopCamera();
+    startCamera();
+  }));
 
   let shownDevices = '';
   // Lists the cameras and microphones on this device, so one can be chosen.
@@ -2017,7 +2046,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   document.addEventListener('touchstart', () => {}, { passive: true });
   navigator.mediaDevices?.addEventListener?.('devicechange', refreshDevices);
   // Phones don't always announce a newly connected microphone, so look while the panel is open.
-  setInterval(() => { if (cameraStream && $('cam-panel').classList.contains('show')) refreshDevices(); }, 2000);
+  setInterval(() => { if (cameraStream && $('cam-panel').classList.contains('show')) { refreshDevices(); showQuality(); } }, 2000);
 
   // ---------- Camera mode: clear text over the camera, with recording ----------
   const camRecordBtn = $('cam-record');
@@ -2034,6 +2063,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     ['cam-phrase', 'phraseWords', ''],
     ['cam-shade', 'camShade', '%']
   ];
+
+  camPlayback.addEventListener('loadedmetadata', () => {
+    if (clip) $('cam-size').textContent = `${camPlayback.videoWidth} × ${camPlayback.videoHeight}, ${Math.max(1, Math.round(clip.file.size / 1e6))} MB`;
+  });
 
   let recorder = null;
   let recordTimer = null;
@@ -2152,8 +2185,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   const camLookBtn = $('cam-look');
   let painter = null;
   let painting = false;
-  // Phones start at two thirds size (1280 x 720), which leaves room to spare.
-  let paintScale = matchMedia('(pointer: coarse)').matches ? 2 / 3 : 1;
+  // Longest side of the painted picture. Phones start small and grow to Full HD
+  // once they have shown they can keep up.
+  const PAINT_SIZES = [960, 1280, 1920];
+  let paintSize = matchMedia('(pointer: coarse)').matches ? 1 : 2;
+  let paintLimit = 2;
 
   function createPainter() {
     const gl = camCanvas.getContext('webgl', { alpha: false, antialias: false });
@@ -2219,7 +2255,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const w = cameraBg.videoWidth, h = cameraBg.videoHeight;
       if (!w || cameraBg.readyState < 2) return;
       // Keep the size fixed during a recording, even if the phone is turned.
-      const cw = Math.round(w * paintScale / 2) * 2, ch = Math.round(h * paintScale / 2) * 2;
+      const scale = Math.min(1, PAINT_SIZES[paintSize] / Math.max(w, h));
+      const cw = Math.round(w * scale / 2) * 2, ch = Math.round(h * scale / 2) * 2;
       if (!recorder && (camCanvas.width !== cw || camCanvas.height !== ch)) {
         camCanvas.width = cw;
         camCanvas.height = ch;
@@ -2300,8 +2337,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
             const average = cost / 10;
             cost = 0;
             if (count === 30) try { localStorage.removeItem(LOOK_TRIAL_KEY); } catch {}
-            if (average > 25 && !recorder) {
-              if (paintScale > 0.5) paintScale = 0.5;
+            if (average < 10 && !recorder && count >= 20 && paintSize < paintLimit) paintSize++;
+            else if (average > 25 && !recorder) {
+              if (paintSize > 0) paintLimit = --paintSize; // and don't try the bigger one again
               else if (average > 400 && lookIsOn()) {
                 settings.look = { ...LOOKS.Original };
                 applyLookSettings();
@@ -2315,6 +2353,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       };
       requestAnimationFrame(loop);
     }
+    // The painted picture gets its size with the first paint, so look a moment later too.
+    showQuality();
+    setTimeout(showQuality, 400);
     return on;
   }
 
@@ -2356,6 +2397,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   function updateCamButtons() {
     camLookBtn.disabled = !!recorder;
     document.querySelectorAll('.chips button').forEach(b => { b.disabled = !!recorder; });
+    showQuality();
     camRecordBtn.disabled = !cameraStream || !!stopTimer;
     camFlipBtn.disabled = !!recorder;
     camRecordBtn.classList.toggle('rec', !!recorder);
@@ -2381,7 +2423,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         canvasTrack = camCanvas.captureStream(30).getVideoTracks()[0];
         stream = new MediaStream([canvasTrack, ...cameraStream.getAudioTracks()]);
       }
-      rec = new MediaRecorder(stream, { ...(mimeType && { mimeType }), videoBitsPerSecond: 8000000 });
+      rec = new MediaRecorder(stream, { ...(mimeType && { mimeType }), videoBitsPerSecond: canvasTrack || Math.max(cameraBg.videoWidth, cameraBg.videoHeight) < 3000 ? 12000000 : 30000000 });
       rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       finishTake = () => {
         if (recorder !== rec) return; // already finished
@@ -2462,6 +2504,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     const file = new File(chunks, `teleprompter-${stamp}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type });
     clip = { file, url: URL.createObjectURL(file), saved: false };
+    $('cam-size').textContent = '';
     camPlayback.src = clip.url;
     camReview.classList.add('show');
   }
