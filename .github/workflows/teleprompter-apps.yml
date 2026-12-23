@@ -31,6 +31,7 @@ jobs:
       contents: read
     outputs:
       android: ${{ steps.look.outputs.android }}
+      ios: ${{ steps.look.outputs.ios }}
     steps:
       - id: look
         env:
@@ -38,6 +39,7 @@ jobs:
         run: |
           HAVE=$(gh release view "teleprompter-v$VERSION" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)
           if echo "$HAVE" | grep -qx "Teleprompter-Android.apk"; then echo "android=no"; else echo "android=yes"; fi | tee -a "$GITHUB_OUTPUT"
+          if echo "$HAVE" | grep -qx "Teleprompter-iPhone-unsigned.ipa"; then echo "ios=no"; else echo "ios=yes"; fi | tee -a "$GITHUB_OUTPUT"
 
   android:
     needs: todo
@@ -93,8 +95,16 @@ jobs:
         with: { name: android-screens, path: teleprompter/android/test/shots }
 
   ios:
-    # Intel Macs: the Apple-chip ones are often fully booked, and the job is then dropped.
-    runs-on: macos-15-intel
+    needs: todo
+    if: needs.todo.outputs.ios == 'yes'
+    # Macs are often fully booked, and the job is then dropped. Ask for several
+    # kinds; one is enough, so a try without a Mac is not a failure.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, macos-latest]
+    continue-on-error: true
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +116,7 @@ jobs:
           mkdir -p Payload && cp -R build/Release-iphoneos/Teleprompter.app Payload/
           zip -qry "$GITHUB_WORKSPACE/Teleprompter-iPhone-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
-        with: { name: iphone-app, path: Teleprompter-iPhone-unsigned.ipa }
+        with: { name: 'iphone-app-${{ matrix.os }}', path: Teleprompter-iPhone-unsigned.ipa }
 
   release-android:
     needs: android
@@ -133,19 +143,24 @@ jobs:
           gh release upload "$TAG" "Teleprompter-Android.apk"
 
   release-ios:
-    needs: ios
-    if: github.ref == 'refs/heads/main'
+    needs: [todo, ios]
+    if: always() && github.ref == 'refs/heads/main' && needs.todo.outputs.ios == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: iphone-app }
+        with: { pattern: 'iphone-app-*', path: builds }
       - name: Add to the downloads, once per version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          IPA=$(find builds -name '*.ipa' 2>/dev/null | head -1)
+          if [ -z "$IPA" ]; then
+            echo "::warning::No iPhone app this time. See the ios jobs: usually no Mac was free. Run this again later."; exit 0
+          fi
+          cp "$IPA" Teleprompter-iPhone-unsigned.ipa
           TAG="teleprompter-v$VERSION"
           cp teleprompter/index.html Teleprompter.html
           # Whichever app finishes first creates the page; the other adds its file.
