@@ -38,4 +38,4 @@ Open the hosted link in Safari. Share → **Add to Home Screen** gives a full-sc
 
 ## Hosting
 
-`.github/workflows/pages.yml` publishes the teleprompter to GitHub Pages when it changes on `main`.
+GitHub Pages publishes the `main` branch by itself (Settings → Pages → Deploy from a branch). `index.html` only forwards to `teleprompter.html`.
