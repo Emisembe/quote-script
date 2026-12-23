@@ -148,7 +148,7 @@ const checkCharts = (m, c, credit) => {
 { const m = fresh(), c = m.ctx; c.quickStart();
   const { charts, problems } = checkCharts(m, c, 'Murdock Emisembe');
   console.log('   charts checked against the standards:', charts.length, 'problems:', problems.length);
-  assert(charts.length === 42 && !problems.length, problems.join('\n'));
+  assert(charts.length === 47 && !problems.length, problems.join('\n'));
   // Picking a country redraws the live charts with its name; changing the credit updates every subtitle.
   const ss = c.SpreadsheetApp.getActive(), needs = m.sheets.find(x => x.name === 'Country_Needs'), T = c.top_('needs');
   needs.set(T, 2, 'Kenya'); needs.set(T + 1, 2, 'KEN');
@@ -176,6 +176,20 @@ const checkCharts = (m, c, credit) => {
     step('Minerals with rent data again', () => c.insertMineralCharts_());
     assert(mn.getCharts().length === 4 && mn.get(c.minLayout_().K + 26, 1) === '', 'chart C back and message cleared once rents exist');
   }
+  const cf = m.sheets.find(x => x.name === 'Capital_Flows'), TCF = c.top_('capital');
+  cf.set(TCF, 2, 'Ghana');
+  step('onEdit: country picked on Capital_Flows', () => c.onEdit({ range: cf.getRange(TCF, 2), source: ss }));
+  assert(cf.getCharts().length === 5 && [0, 1, 3].every(i => /Ghana/.test(cf.getCharts()[i].opts.title)), 'Capital_Flows titles name Ghana');
+  { // No capital-flow figures yet (2e not run since the update): no empty charts, a clear message instead; the audit accepts it.
+    const ec = m.sheets.find(x => x.name === 'Economy'), keep = [];
+    for (let r = c.L.ecFirst; r <= ec.getLastRow(); r++) if (/(_usd|debt_service)$/.test(String(ec.get(r, 4)))) { keep.push([r, ec.get(r, 4)]); ec.set(r, 4, 'x_' + ec.get(r, 4)); }
+    step('Capital_Flows without capital data', () => c.insertCapitalCharts_());
+    const msg = String(cf.get(c.capLayout_().K + 3, 1));
+    assert(cf.getCharts().length === 0 && /waiting for data/.test(msg) && /2e/.test(msg), 'Capital_Flows charts replaced by a waiting message');
+    keep.forEach(([r, k]) => ec.set(r, 4, k));
+    step('Capital_Flows with capital data again', () => c.insertCapitalCharts_());
+    assert(cf.getCharts().length === 5 && cf.get(c.capLayout_().K + 3, 1) === '', 'Capital_Flows charts back, message cleared');
+  }
   const vlc = m.sheets.find(x => x.name === 'Value_Lost_Charts'), VC = c.vlcLayout_().country;
   vlc.set(VC + 1, 2, 'Ghana');
   step('onEdit: country picked on Value_Lost_Charts', () => c.onEdit({ range: vlc.getRange(VC + 1, 2), source: ss }));
@@ -192,7 +206,7 @@ const checkCharts = (m, c, credit) => {
   step('menu: change the chart credit name', () => c.changeChartCredit());
   assert(c.getParam_('P_CREDIT') === 'EFIC Consultancy', 'credit set from the menu');
   const after = checkCharts(m, c, 'EFIC Consultancy');
-  assert(after.charts.length === 42 && !after.problems.length, after.problems.join('\n')); }
+  assert(after.charts.length === 47 && !after.problems.length, after.problems.join('\n')); }
 
 // Staged Update: data stays in place and identical, edits and settings are kept, layout shifts are handled.
 const vmK = (c, n) => require('vm').runInContext(n, c);

@@ -23,7 +23,7 @@
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '3.14.0',
+  version: '3.15.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -58,6 +58,7 @@ const APP = {
     access: 'Market_Access',
     buyers: 'Buyers',
     minerals: 'Minerals',
+    capital: 'Capital_Flows',
     production: 'Mineral_Production',
   },
   color: {
@@ -779,6 +780,17 @@ const TAB_HELP = {
     watch: ['Medians and ranks only use the countries with data. Unemployment looks low where many people work informally.',
       'Forecasts are the IMF\'s and change twice a year. With SAMPLE data every number is synthetic.'],
   },
+  capital: {
+    title: 'Capital_Flows — how much money comes in from abroad, and how big a gap is still left',
+    what: ['Pick a country. Section 1: money coming in (foreign investment, money sent home, aid, shares, new loans), its rank and share of Africa.',
+      'Section 2: the gap still left (current account, budget, government and external debt, debt service, reserves). Section 3: the financing gap in one line.',
+      'Sections 4–6: Africa as a whole, the 10 countries receiving most, and 10 years of Africa\'s totals. 5 charts.'],
+    read: ['USD = US dollars. Each figure is the latest year up to the analysis year (the Year column says which). Rank 1 = the African country receiving most.',
+      'Money sent home and aid are already inside the current account: the deficit left must be paid for by investment, loans or the reserves.'],
+    say: ['"This country received this much money from abroad, this much it did not have to repay, and this gap was still left to borrow."'],
+    watch: ['Debt figures (International Debt Statistics) cover only low- and middle-income countries. Some flows reach the World Bank a year or two late.',
+      'Money that leaves illegally (for example through mispriced exports) is not in these figures. With SAMPLE data every number is synthetic.'],
+  },
   minerals: {
     title: 'Minerals — the minerals each country exports, what they are worth, and what they mean to the economy',
     what: ['Pick a country (B) and a mineral (E). Section 1: resource rents and how much exports depend on minerals and fuels (World Bank).',
@@ -876,6 +888,8 @@ const ABBREVIATIONS = [
   ['GNI', 'Gross National Income — income earned by a country\'s residents and businesses, at home and abroad'],
   ['CPI', 'Consumer Price Index — the prices households pay; its yearly change is inflation'],
   ['FDI', 'Foreign Direct Investment — investment by foreign companies in local businesses and assets'],
+  ['ODA', 'Official Development Assistance — aid from foreign governments and agencies (grants and cheap loans)'],
+  ['IDS', 'International Debt Statistics — the World Bank\'s debt figures for low- and middle-income countries'],
   ['IMF', 'International Monetary Fund — publishes the World Economic Outlook (WEO) figures and forecasts'],
   ['WEO', 'World Economic Outlook — the IMF\'s twice-yearly report and database with forecasts'],
   ['PPP', 'Purchasing Power Parity — adjusts for price differences between countries'],
@@ -1145,6 +1159,7 @@ function onEdit(e) {
     else if (name === APP.sheets.country && r === top_('country') && c === 2) insertCountryViewCharts_(sh);
     else if (name === APP.sheets.econView && r === top_('econView') && c === 2) insertEconCharts_(sh);
     else if (name === APP.sheets.minerals && r === top_('minerals') && (c === 2 || c === 5)) insertMineralCharts_(sh);
+    else if (name === APP.sheets.capital && r === top_('capital') && c === 2) insertCapitalCharts_(sh);
     else if (name === APP.sheets.vaCharts && r === vlcLayout_().country + 1 && c === 2) insertVlcLiveCharts_(sh);
     else if (name === APP.sheets.market && r === top_('market') + 4 && c === 2) insertMarketLiveChart_(sh);
     else if (name === APP.sheets.settings) {
@@ -1163,6 +1178,7 @@ function redrawCharts() {
   insertCountryViewCharts_();
   insertEconCharts_();
   insertMineralCharts_();
+  insertCapitalCharts_();
   if (hs4Count_() > 0) { insertVlcLiveCharts_(); insertMarketLiveChart_(); }
   refreshChartCredits_();
   notify_('Charts redrawn. For the Africa-wide charts with new data, run 3. Compute.');
@@ -1329,6 +1345,7 @@ function buildSteps_(mode) {
   steps.push(['Top_Gaps, Country_View and Dashboard', ss => { buildTopGaps_(ss); buildCountryView_(ss); buildDashboard_(ss); }]);
   steps.push(['Economy and Economy_View', ss => { buildEconomy_(ss, keep); buildEconView_(ss); }]);
   steps.push(['Minerals and Mineral_Production', ss => { buildMineralProduction_(ss, keep); buildMinerals_(ss); }]);
+  steps.push(['Capital_Flows', ss => buildCapital_(ss)]);
   steps.push(['Charts and Explain_Score', ss => { buildCharts_(ss); buildExplainScore_(ss); }]);
   steps.push(['Explanation tabs', ss => { buildGuide_(ss); buildAbout_(ss); buildMethodology_(ss); buildGlossary_(ss); }]);
   steps.push(['Data_Sources, Refresh_&_Updates, FAQ and Health_Check', ss => {
@@ -1463,7 +1480,7 @@ const BACKUP_SHEET = '_Update_Backup';
 /** Creates the tabs that are missing and puts all tabs in order. */
 function arrangeTabs_(ss) {
   const s = APP.sheets;
-  const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.explain, s.score, s.settings,
+  const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.capital, s.explain, s.score, s.settings,
     s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore, s.method, s.glossary, s.sources, s.updates, s.faq,
     s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access, s.production, s.enablers, s.economy, s.buyers, s.raw, s.rawHs4];
   order.forEach((name, i) => {
@@ -2201,7 +2218,7 @@ function colourTabs_(ss) {
   const s = APP.sheets;
   const groups = [
     ['#4a86e8', [s.guide, s.about, s.method, s.glossary, s.sources, s.updates, s.faq]],
-    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.explain, s.score, s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore]],
+    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.capital, s.explain, s.score, s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore]],
     ['#e8a33d', [s.settings, s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access, s.production]],
     ['#999999', [s.raw, s.enablers, s.economy, s.buyers, s.rawHs4]],
   ];
@@ -2304,6 +2321,7 @@ function buildGuide_(ss) {
       [s.top, 'Results', 'Ranked list of the best trade opportunities. Filter by exporter, importer and sector.'],
       [s.country, 'Results', 'Pick one country: top exports and imports, African buyers and suppliers, best opportunities.'],
       [s.econView, 'Results', 'Pick one country: about 40 economic indicators (growth, jobs, prices, money, government, trade, activity, living standards) vs the African and EU medians, with 6 charts.'],
+      [s.capital, 'Results', 'Pick a country: money coming in from abroad (investment, money sent home, aid, shares, loans), the gap still left, its debt burden, Africa as a whole and 10 years of trend; 5 charts.'],
       [s.minerals, 'Results', 'Pick a country and a mineral: exports of 32 minerals and metals with rank and share of Africa, resource rents, production and reserves, the largest African exporters; 4 charts.'],
       [s.explain, 'Results', 'Pick one opportunity and see exactly how its score was built, criterion by criterion.'],
       [s.score, 'Results', 'The full composite index: raw inputs, 7 sub-scores (0–1) and the composite score (0–100).'],
@@ -2535,6 +2553,10 @@ function buildGlossary_(ss) {
       ['Enabler', 'A condition that makes processing possible: electricity, industrial base, logistics, skills, finance, digital connectivity, standards.'],
       ['Readiness', 'Average of the enabler indicators a value chain needs, scaled 0–1 across African countries.'],
       ['African median', 'The middle value of all African countries for an indicator: half are above, half below. Below it = a GAP flag.'],
+      ['Remittances', 'Money that people working abroad send home to their families. Counted in the current account.'],
+      ['Portfolio equity', 'Shares of local companies bought by foreign investors, minus those they sold. Can move in and out quickly.'],
+      ['Financing gap', 'The part of the current-account deficit that foreign investment did not cover: it has to be paid for with loans or the reserves.'],
+      ['Debt service', 'The loan repayments plus interest a country pays in a year, here as a share of its export earnings.'],
       ['Resource rent', 'The value of a natural resource extracted (oil, gas, coal, minerals, timber) minus the cost of extracting it, as a % of GDP: what the country earns from its resources.'],
       ['Mineral production and reserves', 'Production = how much is mined in a year. Reserves = how much can still be mined economically with today\'s technology. Both come from the USGS Mineral Commodity Summaries.'],
       ['Access route', 'How the goods can enter another African country: same customs union (no tariffs, shared outside tariff), same REC (regional free trade area), AfCFTA only (tariffs being cut step by step) or other (normal tariff). Shown on Country_Needs section 9.'],
@@ -2592,6 +2614,11 @@ function buildDataSources_(ss) {
     ['p', 'plus bilateral rows between African countries for the analysis year. Values in US dollars (USD).'],
     ['p', 'Raw_HS4 uses the same six columns with 4-digit codes, world partner (WLD) only, for the analysis year — codes listed on the Value_Chains tab.'],
     ['p', 'UN Comtrade (2b) fills both Raw_Trade and Raw_HS4 automatically and then downloads the World Bank enablers and the economic indicators.'],
+    ['gap'],
+    ['h', 'Capital flows (Capital_Flows tab)'],
+    ['p', '• Foreign investment, money sent home, aid, shares, the current account: World Bank WDI (World Development Indicators), downloaded with 2e.'],
+    ['p', '• New loans, external debt and debt service: World Bank IDS (International Debt Statistics, low- and middle-income countries only), also with 2e.'],
+    ['p', '• Africa\'s yearly totals (section 6) are added up by this tool from the same download.'],
     ['gap'],
     ['h', 'Minerals (Minerals and Mineral_Production tabs)'],
     ['p', '• Exports of 32 named minerals and metals: UN Comtrade at HS4 (4-digit) level, downloaded with 2b together with the value chains.'],
@@ -2691,6 +2718,8 @@ function buildFaq_(ss) {
       ['Why does a country have no value-addition rows?', 'It exports little of the raw materials in the 25 chains, or its HS4 data is missing for that year.'],
       ['Can I add a value chain?', 'Yes: add a row on the Value_Chains tab (codes, multiplier, needs), download data again with Refresh, then run step 3.'],
       ['What does "GAP" mean on Country_Needs?', 'The country is below the African median on that enabler. It is a flag to investigate, not a verdict.'],
+      ['Does Capital_Flows show all the money leaving Africa?', 'No. It shows recorded flows from the World Bank. Money that leaves illegally, for example through mispriced exports or hidden profits, is not in these figures, so the real gap can be larger.'],
+      ['Why is the total of money in not the same as the current-account gap?', 'Money sent home and aid are already part of the current account. The deficit that is left is paid for by foreign investment, loans or the reserves: section 3 of Capital_Flows shows that step by step.'],
       ['Why does a big mining country show small mineral exports?', 'Exports may be reported late or not at all to UN Comtrade, sold as refined metal under a different code (for example refined copper is HS 7403, not ore 2603: the Minerals tab lists both), or leave informally. Check the Year column and the country\'s reporting status on Settings.'],
       ['Where do mine production and reserves come from?', 'From the USGS (US Geological Survey) Mineral Commodity Summaries, free each January. They are not downloaded automatically: copy the rows into the Mineral_Production tab.'],
       ['Is the market-access information (trade schemes, tariffs) up to date?', 'It is a starting point written in 2026 and it changes: for example the US AGOA scheme expired in September 2025. Check each row before use (links on the Market_Access tab), update it there and write the date you checked it.'],
@@ -3534,6 +3563,11 @@ function trimColumns_(sh, n) {
   if (max > n) sh.deleteColumns(n + 1, max - n);
 }
 
+function ensureCols_(sh, n) {
+  const max = sh.getMaxColumns();
+  if (n > max) sh.insertColumnsAfter(max, n - max);
+}
+
 function ensureRows_(sh, n) {
   const max = sh.getMaxRows();
   if (n > max) sh.insertRowsAfter(max, n - max);
@@ -4192,6 +4226,7 @@ function computeValueAddition_() {
   insertNeedsCharts_();
   insertEconCharts_();
   insertMineralCharts_();
+  insertCapitalCharts_();
 }
 
 function writeVaScorecard_(rows) {
@@ -4520,7 +4555,7 @@ function fillMissingValueAddition_() {
   }
   if (econCount_() > 0 && /SAMPLE/.test(String(getParam_('P_ECON_STATUS')))) {
     const keys = sheet_(APP.sheets.economy).getRange(L.ecFirst, 4, econCount_(), 1).getValues();
-    if (!keys.some(r => r[0] === 'rents_total')) loadSampleEconomy_();
+    if (!keys.some(r => r[0] === 'rents_total') || !keys.some(r => r[0] === 'fdi_usd')) loadSampleEconomy_();
   }
   if (econCount_() === 0 && SpreadsheetApp.getActive().getSheetByName(APP.sheets.economy)) {
     if (/SAMPLE/.test(String(getParam_('P_WB_STATUS')))) loadSampleEconomy_();
@@ -4621,6 +4656,9 @@ function healthChecks_() {
       'Run menu 3 (Compute) to fill the Buyers tab used by Country_Needs section 9.', 'Buyers'],
     ['Market_Access rows filled', `=COUNTA(Market_Access!$B$${L.acFirst}:$B$${L.acFirst + 14})`, '=IF({B}>0,"OK","CHECK")',
       'The Market_Access tab should describe each outside market. Run Update workbook to restore the default rows.', 'Market_Access'],
+    ['Capital-flow rows (Economy)', `=COUNTIFS(Economy!$D$${L.ecFirst}:$D,"fdi_usd")+COUNTIFS(Economy!$D$${L.ecFirst}:$D,"current_usd")`,
+      `=IF(OR({B}>0,COUNTA(Economy!$A$${L.ecFirst}:$A)=0),"OK","CHECK")`,
+      'Run 2e (World Bank + IMF) again to download the capital-flow figures for the Capital_Flows tab.', 'Economy'],
     ['Named mineral export rows (Raw_HS4)', `=COUNTIFS(Raw_HS4!$E$${L.hs4First}:$E,2701)+COUNTIFS(Raw_HS4!$E$${L.hs4First}:$E,2615)+COUNTIFS(Raw_HS4!$E$${L.hs4First}:$E,7110)`,
       `=IF(OR({B}>0,COUNTA(Raw_HS4!$A$${L.hs4First}:$A)=0),"OK","CHECK")`,
       'Run Refresh data (UN Comtrade) or 2a (sample) to download the named minerals for the Minerals tab.', 'Raw_HS4'],
@@ -4711,10 +4749,11 @@ function runFullAudit() {
     if (found > 20) problems.push([s[k], '…', `${found - 20} more error cells`, 'See above.']);
   });
   if (rawCount_() > 0) {
-    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 5], [s.country, 6], [s.econView, 6], [s.minerals, 4]].forEach(([name, n]) => {
+    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 5], [s.country, 6], [s.econView, 6], [s.minerals, 4], [s.capital, 5]].forEach(([name, n]) => {
       const sh = ss.getSheetByName(name);
       if (sh && hs4Count_() === 0 && (name === s.vaSummary || name === s.vaCharts)) return;
       if (sh && name === s.minerals && !mineralRentsReady_(sh)) n = 3; // chart C waits for 2e; the tab says so
+      if (sh && name === s.capital && !capitalReady_()) n = 0; // the charts wait for 2e; the tab says so
       if (sh && sh.getCharts().length < n) {
         problems.push([name, '—', `${sh.getCharts().length} of ${n} charts drawn`, 'Run menu 3 (Compute).']);
       }
@@ -5278,6 +5317,7 @@ const ECON_CATEGORIES = [
   ['activity', '7. Business and consumer activity', 'Spending by businesses and households: a sign of confidence in the future.'],
   ['living', '8. Social and living standards', 'Whether economic development is improving people\'s lives.'],
   ['resources', '9. Natural resources', 'What the country earns from its natural resources, and how much its exports depend on them (details on the Minerals tab).'],
+  ['capital', '10. Capital flows and debt', 'How much money comes in from abroad, and how much the country owes (details on the Capital_Flows tab).'],
 ];
 
 // [key, label, full name, category, source WB|IMF|CALC|UNDP, code, format, direction, what it means, why it may be missing]
@@ -5389,6 +5429,29 @@ const ECON = [
     'How much of what the country sells abroad is ores and metals. Above about 50% = exports depend heavily on mining prices.', ''],
   ['fuel_exp', 'Fuels (% of merchandise exports)', 'Fuel exports, % of merchandise exports', 'resources', 'WB', 'TX.VAL.FUEL.ZS.UN', 'pct', 'neutral',
     'How much of what the country sells abroad is oil, gas and coal. High = exports depend on energy prices.', ''],
+
+  ['fdi_usd', 'Foreign direct investment (USD)', 'Foreign direct investment, net inflows, current US dollars', 'capital', 'WB', 'BX.KLT.DINV.CD.WD', 'usd', 'higher',
+    'Money foreign companies put into building or buying businesses here, minus what they took out. Brings jobs and know-how; not repaid as debt.', ''],
+  ['remit_usd', 'Money sent home (USD)', 'Personal remittances received, current US dollars', 'capital', 'WB', 'BX.TRF.PWKR.CD.DT', 'usd', 'higher',
+    'Money that people working abroad send to their families at home. Often larger and steadier than foreign investment or aid.', ''],
+  ['remit_gdp', 'Money sent home (% of GDP)', 'Personal remittances received, % of GDP', 'capital', 'WB', 'BX.TRF.PWKR.DT.GD.ZS', 'pct', 'neutral',
+    'Money sent home compared with the size of the economy. High = many families depend on relatives abroad.', ''],
+  ['aid_usd', 'Foreign aid (USD)', 'Net official development assistance (ODA) received, current US dollars', 'capital', 'WB', 'DT.ODA.ODAT.CD', 'usd', 'neutral',
+    'Grants and cheap loans from foreign governments and agencies, minus repayments.', 'Only countries that receive aid have a figure: high-income countries (for example Seychelles and the EU members) do not.'],
+  ['aid_gni', 'Foreign aid (% of GNI)', 'Net official development assistance received, % of Gross National Income', 'capital', 'WB', 'DT.ODA.ODAT.GN.ZS', 'pct', 'neutral',
+    'Aid compared with the size of the economy. Above about 10% = the country depends heavily on aid.', 'Only countries that receive aid have a figure: high-income countries (for example Seychelles and the EU members) do not.'],
+  ['portfolio_usd', 'Shares bought by foreigners (USD)', 'Portfolio equity, net inflows, current US dollars', 'capital', 'WB', 'BX.PEF.TOTL.CD.WD', 'usd', 'neutral',
+    'Foreign purchases of shares on the local stock market, minus sales. Moves fast: negative = foreigners sold more than they bought.', 'Many countries without a stock market report nothing to the World Bank.'],
+  ['loans_usd', 'New long-term loans (USD)', 'Disbursements on long-term external debt, current US dollars', 'capital', 'WB', 'DT.DIS.DLXF.CD', 'usd', 'neutral',
+    'Money borrowed abroad this year by the government and companies, for more than a year. It must be repaid with interest.', 'The World Bank debt statistics (International Debt Statistics) cover only low- and middle-income countries: high-income countries such as Seychelles and the EU members have no figure.'],
+  ['current_usd', 'Current account balance (USD)', 'Current account balance, current US dollars', 'capital', 'WB', 'BN.CAB.XOKA.CD', 'usd', 'higher',
+    'Everything earned from abroad (exports, money sent home, aid) minus everything paid abroad. Negative = a deficit that loans, investment or reserves must cover.', ''],
+  ['ext_debt_usd', 'External debt (USD)', 'External debt stocks, total, current US dollars', 'capital', 'WB', 'DT.DOD.DECT.CD', 'usd', 'lower',
+    'Everything the country (government, banks and companies) owes to lenders abroad.', 'The World Bank debt statistics (International Debt Statistics) cover only low- and middle-income countries: high-income countries such as Seychelles and the EU members have no figure.'],
+  ['ext_debt_gni', 'External debt (% of GNI)', 'External debt stocks, % of Gross National Income', 'capital', 'WB', 'DT.DOD.DECT.GN.ZS', 'pct', 'lower',
+    'What is owed abroad compared with the yearly national income. Above about 60% is usually seen as risky.', 'The World Bank debt statistics (International Debt Statistics) cover only low- and middle-income countries: high-income countries such as Seychelles and the EU members have no figure.'],
+  ['debt_service', 'Debt service (% of exports)', 'Total debt service, % of exports of goods, services and primary income', 'capital', 'WB', 'DT.TDS.DECT.EX.ZS', 'pct', 'lower',
+    'Share of export earnings spent each year on repaying loans and interest. Above about 15–20% leaves little for imports and development.', 'The World Bank debt statistics (International Debt Statistics) cover only low- and middle-income countries: high-income countries such as Seychelles and the EU members have no figure.'],
 ];
 
 const ECON_FMT = { usd: FMT.usd, pct: '0.0', num: '#,##0', num1: '0.0', fx: '#,##0.00', index: '0.0', hdi: '0.000' };
@@ -5467,11 +5530,15 @@ function generateSampleEconomy_(countries) {
     poverty: [[2, 70], [0, 1.5]], gini: [[30, 60], [24, 38]], top10: [[25, 50], [20, 30]], life: [[53, 77], [74, 84]], hdi: [[0.39, 0.8], [0.76, 0.96]],
     rents_total: [[1, 40], [0, 3]], rents_min: [[0, 15], [0, 0.5]], rents_oil: [[0, 30], [0, 1.5]], rents_gas: [[0, 8], [0, 0.5]],
     rents_coal: [[0, 2], [0, 0.3]], ores_exp: [[1, 80], [2, 10]], fuel_exp: [[0, 90], [2, 15]],
+    fdi_usd: [[0, 1], [0, 1]], remit_usd: [[0, 1], [0, 1]], remit_gdp: [[0.1, 6], [0.1, 3]],
+    aid_usd: [[0, 1], null], aid_gni: [[0.1, 5], null], portfolio_usd: [[-3e8, 1e9], [-2e10, 4e10]], loans_usd: [[2e7, 5e9], null],
+    current_usd: [[0, 1], [0, 1]], ext_debt_usd: [[0, 1], null], ext_debt_gni: [[15, 120], null], debt_service: [[2, 45], null],
   };
   const rows = [];
   const push = (iso, name, group, tilt) => ECON.forEach(x => {
     const rg = ranges[x[0]];
     if (!rg || x[4] === 'CALC') return;
+    if (!rg[group === 'AFR' ? 0 : 1]) return; // no figure for this group in the real data either
     const [lo, hi] = rg[group === 'AFR' ? 0 : 1];
     if (rng() < 0.06) return; // a few gaps, like real data
     const v = lo + (hi - lo) * (0.6 * rng() + 0.4 * tilt);
@@ -5480,6 +5547,25 @@ function generateSampleEconomy_(countries) {
   });
   countries.forEach(c => push(c.iso, c.name, 'AFR', Math.min(Math.log10(1 + (SAMPLE_SIZE[c.iso] || 1)) / 2, 1)));
   EU27.forEach(([iso, name]) => push(iso, name, 'EU', rng()));
+  // Dollar figures follow from the % figures and GDP, so the two always agree (as in real data).
+  const by = {};
+  rows.forEach(r => { (by[r[0]] = by[r[0]] || {})[r[3]] = r; });
+  [['fdi_usd', 'fdi', 'gdp'], ['current_usd', 'current', 'gdp'], ['remit_usd', 'remit_gdp', 'gdp'], ['aid_usd', 'aid_gni', 'gni'],
+    ['ext_debt_usd', 'ext_debt_gni', 'gni']].forEach(([usd, pct, base]) => Object.keys(by).forEach(iso => {
+    const u = by[iso][usd], p = by[iso][pct], b = by[iso][base];
+    if (!u) return;
+    if (p && b) u[4] = Math.round(p[4] * b[4] / 100);
+    else rows.splice(rows.indexOf(u), 1);
+  }));
+  // Africa as a whole, year by year (Capital_Flows section 6): this year's sum, scaled back over 10 years.
+  CAP_TREND.forEach(k => {
+    const now = rows.filter(r => r[2] === 'AFR' && r[3] === k), sum = now.reduce((t, r) => t + r[4], 0);
+    for (let i = 0; i < 10; i++) {
+      const y = year - 9 + i, f = 0.7 + 0.03 * i + 0.08 * rng();
+      rows.push(['AFR', 'Africa (all countries added)', 'TREND', k, Math.round(sum * f), y, 'SAMPLE']);
+      rows.push(['AFR', 'Africa (all countries added)', 'TREND', 'n_' + k, now.length - Math.floor(rng() * 4), y, 'SAMPLE']);
+    }
+  });
   return addTradeBalance_(rows);
 }
 
@@ -5509,7 +5595,8 @@ function fetchEconomyData() {
   }
   insertEconCharts_();
   insertMineralCharts_();
-  notify_('Economic indicators loaded. See the Economy_View and Minerals tabs.');
+  insertCapitalCharts_();
+  notify_('Economic indicators loaded. See the Economy_View, Minerals and Capital_Flows tabs.');
 }
 
 function fetchEconomy_() {
@@ -5533,6 +5620,18 @@ function fetchEconomy_() {
       if (!best[iso] || y > best[iso][1]) best[iso] = [Number(d.value), y];
     });
     Object.keys(best).forEach(iso => rows.push([iso, info[iso][1], info[iso][2], x[0], Math.round(best[iso][0] * 1000) / 1000, best[iso][1], 'World Bank']));
+    if (CAP_TREND.indexOf(x[0]) >= 0) { // Africa as a whole, year by year: sum and number of reporting countries
+      const t = {};
+      data.forEach(d => {
+        const iso = d.countryiso3code, y = Number(d.date);
+        if (!info[iso] || info[iso][2] !== 'AFR' || d.value === null || d.value === undefined || !(y <= year)) return;
+        t[y] = t[y] || [0, 0]; t[y][0] += Number(d.value); t[y][1]++;
+      });
+      Object.keys(t).forEach(y => {
+        rows.push(['AFR', 'Africa (all countries added)', 'TREND', x[0], Math.round(t[y][0]), Number(y), 'World Bank (sum of countries)']);
+        rows.push(['AFR', 'Africa (all countries added)', 'TREND', 'n_' + x[0], t[y][1], Number(y), 'World Bank (sum of countries)']);
+      });
+    }
   });
   imf.forEach((x, j) => {
     const r = res[wb.length + j];
@@ -6254,4 +6353,296 @@ function insertMineralCharts_(sh) {
   cap(K + 24, 5, 'The largest African exporters of the mineral chosen in cell E (section 4 has the table).');
   sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.amber], ranges: [sh.getRange(S, 6, 11, 2)], max: rangeMax_([d]),
     title: `Largest African exporters of ${mineral}, USD, ${Y}`, width: 640, height: 420, row: K + 25, col: 5 }));
+}
+
+// ------------------------------------------------------------------
+// Capital_Flows: how much money comes into each African country and into Africa, and how big a gap is left
+// ------------------------------------------------------------------
+
+// Money coming in: [key, label in the table, short label for charts (≤ 26 characters)]
+const CAP_FLOWS = [
+  ['fdi_usd', 'Foreign direct investment', 'Foreign investment'],
+  ['remit_usd', 'Money sent home (remittances)', 'Money sent home'],
+  ['aid_usd', 'Foreign aid (net official development assistance)', 'Foreign aid'],
+  ['portfolio_usd', 'Shares bought by foreigners (portfolio equity, net)', 'Shares and bonds'],
+  ['loans_usd', 'New long-term loans from abroad (must be repaid)', 'New loans'],
+];
+// The gap still left.
+const CAP_GAP = ['current_usd', 'current', 'balance', 'debt', 'ext_debt_usd', 'ext_debt_gni', 'debt_service', 'reserves_m'];
+// Flows summed for all of Africa, year by year (the 10-year trend).
+const CAP_TREND = ['fdi_usd', 'remit_usd', 'aid_usd', 'portfolio_usd', 'loans_usd', 'current_usd'];
+const CAP_CHART_ROWS = 72;
+
+/** "$1.23 billion" from a cell reference (negative values keep their minus sign). */
+function bn_(x) { return `IF(${x}<0,"-","")&"$"&TEXT(IF(${x}<0,-${x},${x})/1000000000,"#,##0.00")&" billion"`; }
+/** The number in a cell, or 0 when it is empty. */
+function n0_(x) { return `IF(ISNUMBER(${x}),${x},0)`; }
+
+/** Row positions of the Capital_Flows tab. */
+function capLayout_() {
+  const T = top_('capital'), K = T + 3, S1 = K + CAP_CHART_ROWS;
+  const S2 = S1 + 14, S3 = S2 + 14, S4 = S3 + 12, S5 = S4 + 15, S6 = S5 + 16;
+  return { T, K, S1, S2, S3, S4, S5, S6, last: S6 + 14 };
+}
+
+/** True when the economy data holds at least one capital-flow figure (menu 2e run since this tab was added). */
+function capitalReady_() {
+  const n = econCount_();
+  if (!n) return false;
+  const keys = {};
+  CAP_TREND.concat(['ext_debt_usd', 'debt_service']).forEach(k => { keys[k] = true; });
+  return sheet_(APP.sheets.economy).getRange(L.ecFirst, 3, n, 3).getValues()
+    .some(r => r[0] !== 'TREND' && keys[r[1]] && typeof r[2] === 'number');
+}
+
+function buildCapital_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.capital);
+  ensureCols_(sh, 32); // helper tables reach column AF
+  writeBanner_(sh, 'capital');
+  const { T, K, S1, S2, S3, S4, S5, S6 } = capLayout_();
+  const iso = `$B$${T + 1}`, name = `$B$${T}`, Y = 'P_YEAR', names = COUNTRIES.map(c => c[2]).sort();
+  const E = k => ECON.find(x => x[0] === k);
+  const heading = (row, text) => sh.getRange(row, 1).setValue(text).setFontWeight('bold').setFontSize(12)
+    .setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const note = (row, text) => sh.getRange(row, 1).setValue(text).setFontStyle('italic').setFontColor('#555555')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const pick = (k, col) => `IFERROR(INDEX(FILTER(${ec_(col)},${ec_('A')}=${iso},${ec_('D')}="${k}"),1),"")`;
+  const afr = `${ec_('C')},"AFR"`;
+
+  // Picker.
+  sh.getRange(T, 1, 1, 2).setValues([['Country', 'Kenya']]);
+  sh.getRange(T, 2).setBackground(APP.color.input).setFontWeight('bold');
+  dropdown_(sh.getRange(T, 2), names);
+  sh.getRange(T + 1, 1, 1, 2).setValues([['ISO3 code',
+    `=IFERROR(INDEX(Countries!$A$${L.ctryFirst}:$A,MATCH($B$${T},Countries!$C$${L.ctryFirst}:$C,0)),"")`]]);
+  sh.getRange(T, 1, 2, 1).setFontWeight('bold');
+  sh.getRange(T, 4, 2, 1).setValues([['GDP (USD), latest'], ['GDP year']]).setFontWeight('bold');
+  sh.getRange(T, 5).setFormula('=' + pick('gdp', 'E')).setNumberFormat(FMT.usd);
+  sh.getRange(T + 1, 5).setFormula('=' + pick('gdp', 'F'));
+  steps_(sh, T, 7, ['Step 1: choose a country (yellow). Step 2: the green NOW SHOWING line confirms it.',
+    'Step 3: the 5 charts and the 6 sections below update. Section 4 and the trend chart are for Africa as a whole.']);
+  sh.getRange(T, 2).setNote('Pick a country: the money it receives, the gap still left and its debt burden update.');
+
+  // 1. Money coming in.
+  const r0 = S1 + 3, tot = r0 + 5, all = r0 + 6;
+  heading(S1, '1. Money coming in (latest year up to the analysis year)');
+  note(S1 + 1, 'Rank 1 = the African country receiving most. Each flow can have a different latest year: see the Year column.');
+  header_(sh.getRange(S1 + 2, 1, 1, 9), ['Flow', 'Value (USD)', 'Year', '% of GDP', 'Africa\'s total (USD)', 'Its share of Africa',
+    'Rank in Africa (1 = most)', 'African countries with data', 'What it means']);
+  sh.getRange(S1 + 2, 1, 1, 9).setWrap(true);
+  sh.getRange(S1 + 2, 14).setValue('Short name (charts)').setFontColor('#999999').setFontSize(8);
+  CAP_FLOWS.forEach(([k, label, short], i) => {
+    const r = r0 + i, x = E(k);
+    sh.getRange(r, 1, 1, 9).setValues([[label, '=' + pick(k, 'E'), '=' + pick(k, 'F'),
+      `=IF(AND(ISNUMBER(B${r}),ISNUMBER($E$${T})),B${r}/$E$${T},"")`,
+      `=SUMIFS(${ec_('E')},${afr},${ec_('D')},"${k}")`,
+      `=IF(AND(ISNUMBER(B${r}),B${r}>0,E${r}>0),B${r}/E${r},"")`,
+      `=IF(ISNUMBER(B${r}),COUNTIFS(${afr},${ec_('D')},"${k}",${ec_('E')},">"&B${r})+1,"")`,
+      `=COUNTIFS(${afr},${ec_('D')},"${k}")`,
+      `=IF(ISNUMBER(B${r}),"${x[8]}","No data: ${x[9] || 'not reported to the World Bank for the 10 years up to the analysis year.'}")`]]);
+    sh.getRange(r, 14).setValue(short).setFontColor('#999999').setFontSize(8);
+  });
+  const helpTot = `$AF$${S5 + 3}:$AF$${S5 + 2 + COUNTRIES.length}`;
+  sh.getRange(tot, 1, 2, 9).setValues([
+    ['Money in that does not have to be repaid (first 4 rows)', `=IF(COUNT(B${r0}:B${r0 + 3})=0,"",SUM(B${r0}:B${r0 + 3}))`,
+      `=IF(COUNT(C${r0}:C${r0 + 3})=0,"",MAX(C${r0}:C${r0 + 3}))`, `=IF(AND(ISNUMBER(B${tot}),ISNUMBER($E$${T})),B${tot}/$E$${T},"")`,
+      `=SUM(E${r0}:E${r0 + 3})`, `=IF(AND(ISNUMBER(B${tot}),B${tot}>0,E${tot}>0),B${tot}/E${tot},"")`,
+      `=IF(ISNUMBER(B${tot}),COUNTIF(${helpTot},">"&B${tot})+1,"")`, `=COUNT(${helpTot})`,
+      'Investment, money from people abroad, aid and shares together: money the country does not pay back as debt.'],
+    ['All money coming in, including new loans', `=IF(COUNT(B${r0}:B${r0 + 4})=0,"",SUM(B${r0}:B${r0 + 4}))`,
+      `=IF(COUNT(C${r0}:C${r0 + 4})=0,"",MAX(C${r0}:C${r0 + 4}))`, `=IF(AND(ISNUMBER(B${all}),ISNUMBER($E$${T})),B${all}/$E$${T},"")`,
+      `=SUM(E${r0}:E${r0 + 4})`, `=IF(AND(ISNUMBER(B${all}),B${all}>0,E${all}>0),B${all}/E${all},"")`, '', '',
+      'Everything above, with the new loans: part of this money has to be repaid with interest.']]);
+  sh.getRange(tot, 1, 2, 9).setFontWeight('bold');
+  sh.getRange(r0, 2, 7, 1).setNumberFormat(FMT.usd);
+  sh.getRange(r0, 5, 7, 1).setNumberFormat(FMT.usd);
+  sh.getRange(r0, 4, 7, 1).setNumberFormat('0.0%');
+  sh.getRange(r0, 6, 7, 1).setNumberFormat('0.0%');
+  sh.getRange(r0, 9, 7, 1).setWrap(true);
+  note(all + 1, 'Aid can include cheap loans that also show under new loans. Shares bought by foreigners can be negative (they sold more than they bought).');
+
+  // 2. The gap still left.
+  heading(S2, '2. The gap still left: current account, budget and debt');
+  note(S2 + 1, 'Current account = everything the country earns from abroad (exports, money sent home, aid) minus everything it pays abroad. Negative = a deficit.');
+  header_(sh.getRange(S2 + 2, 1, 1, 9), ['Indicator', 'Value', 'Year', 'African median', 'EU median', 'Rank in Africa (1 = highest)',
+    'African countries with data', 'Reading', 'What it means']);
+  sh.getRange(S2 + 2, 1, 1, 9).setWrap(true);
+  const gapRow = {};
+  CAP_GAP.forEach((k, i) => {
+    const r = S2 + 3 + i, x = E(k), med = g => `=IFERROR(MEDIAN(FILTER(${ec_('E')},${ec_('C')}="${g}",${ec_('D')}="${k}")),"")`;
+    gapRow[k] = r;
+    const better = x[7] === 'higher' ? [`B${r}>D${r}`, 'Better than the African median', 'Weaker than the African median'] :
+      x[7] === 'lower' ? [`B${r}<D${r}`, 'Better than the African median', 'Weaker than the African median'] :
+        [`B${r}>D${r}`, 'Above the African median', 'Below the African median'];
+    sh.getRange(r, 1, 1, 9).setValues([[x[1], '=' + pick(k, 'E'), '=' + pick(k, 'F'), med('AFR'), med('EU'),
+      `=IF(ISNUMBER(B${r}),COUNTIFS(${afr},${ec_('D')},"${k}",${ec_('E')},">"&B${r})+1,"")`,
+      `=COUNTIFS(${afr},${ec_('D')},"${k}")`,
+      `=IF(NOT(ISNUMBER(B${r})),"No data: ${x[9] || 'not reported to the World Bank or IMF for the 10 years up to the analysis year.'}",` +
+      `IF(NOT(ISNUMBER(D${r})),"No African median yet",IF(B${r}=D${r},"At the African median",IF(${better[0]},"${better[1]}","${better[2]}"))))`,
+      x[8]]]);
+    sh.getRange(r, 2, 1, 1).setNumberFormat(x[6] === 'usd' ? FMT.usd : '0.0');
+    sh.getRange(r, 4, 1, 2).setNumberFormat(x[6] === 'usd' ? FMT.usd : '0.0');
+  });
+  sh.getRange(S2 + 3, 8, CAP_GAP.length, 2).setWrap(true);
+
+  // 3. The financing gap in one line.
+  const cu = `B${gapRow.current_usd}`, cpct = `B${gapRow.current}`, g = S3 + 3;
+  heading(S3, '3. The financing gap in one line');
+  note(S3 + 1, 'Money sent home and aid are already inside the current account. What is left of the deficit is paid for by investment from abroad, loans or the reserves.');
+  header_(sh.getRange(S3 + 2, 1, 1, 3), ['Step', 'USD', 'How it is worked out']);
+  sh.getRange(g, 1, 4, 3).setValues([
+    ['Current-account deficit', `=IF(ISNUMBER(${cu}),IF(${cu}<0,-${cu},0),"")`, 'The current account balance in section 2, when it is negative (0 = a surplus).'],
+    ['Covered by investment from abroad', `=IF(COUNT(B${r0},B${r0 + 3})=0,"",MAX(${n0_(`B${r0}`)}+${n0_(`B${r0 + 3}`)},0))`,
+      'Foreign direct investment plus shares bought by foreigners (section 1).'],
+    ['Gap left to cover with loans or reserves', `=IF(ISNUMBER(B${g}),MAX(B${g}-${n0_(`B${g + 1}`)},0),"")`, 'Deficit minus the investment that covered it.'],
+    ['New loans from abroad this year', `=B${r0 + 4}`, 'From section 1: part of the gap, or more, is borrowed.']]);
+  sh.getRange(g, 2, 4, 1).setNumberFormat(FMT.usd);
+  sh.getRange(g + 5, 1).setFormula(`=IF(${iso}="","Choose a country above.",IF(NOT(ISNUMBER(${cu})),"No current-account figure in US dollars for "&${name}&` +
+    `" yet: run Africa Trade → 2e, or the World Bank has no figure for the 10 years up to the analysis year.",` +
+    `IF(${cu}>=0,"In "&C${gapRow.current_usd}&", "&${name}&" had a current-account surplus of "&${bn_(cu)}&": it earned more from abroad than it spent there, so there was no gap to finance.",` +
+    `"In "&C${gapRow.current_usd}&", "&${name}&" received "&${bn_(n0_(`B${tot}`))}&" that does not have to be repaid and borrowed "&${bn_(n0_(`B${r0 + 4}`))}&` +
+    `" in new loans. Its current account still had a deficit of "&${bn_(`B${g}`)}&IF(ISNUMBER(${cpct})," ("&TEXT(-${cpct},"0.0")&"% of GDP)","")&` +
+    `". Investment from abroad covered "&${bn_(`MIN(${n0_(`B${g + 1}`)},B${g})`)}&"; "&${bn_(`B${g + 2}`)}&" was left to cover with loans or reserves.")))`)
+    .setFontWeight('bold').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  note(g + 6, 'Years can differ between flows (see the Year columns). Money that leaves illegally (for example through mispriced exports) is not in these figures.');
+
+  // 4. Africa as a whole.
+  const a0 = S4 + 3, aTot = a0 + CAP_TREND.length;
+  heading(S4, '4. Africa as a whole (all 54 countries, each at its latest year)');
+  note(S4 + 1, 'Totals add up the countries that report each flow (column C). The median is the middle country: half receive more, half less.');
+  header_(sh.getRange(S4 + 2, 1, 1, 6), ['Flow', 'Africa\'s total (USD)', 'Countries with data', 'Median country (USD)', 'Largest value', 'Its amount (USD)']);
+  CAP_TREND.forEach((k, i) => {
+    const r = a0 + i, x = E(k);
+    const maxv = `MAXIFS(${ec_('E')},${afr},${ec_('D')},"${k}")`;
+    sh.getRange(r, 1, 1, 6).setValues([[k === 'current_usd' ? 'Current account balance (all countries added)' : (CAP_FLOWS.find(f => f[0] === k) || [k, x[1]])[1],
+      `=SUMIFS(${ec_('E')},${afr},${ec_('D')},"${k}")`, `=COUNTIFS(${afr},${ec_('D')},"${k}")`,
+      `=IFERROR(MEDIAN(FILTER(${ec_('E')},${ec_('C')}="AFR",${ec_('D')}="${k}")),"")`,
+      `=IF(C${r}=0,"",IFERROR(INDEX(FILTER(${ec_('B')},${ec_('C')}="AFR",${ec_('D')}="${k}",${ec_('E')}=${maxv}),1),""))`,
+      `=IF(C${r}=0,"",${maxv})`]]);
+  });
+  sh.getRange(aTot, 1, 1, 2).setValues([['Money in that does not have to be repaid (first 4 rows)', `=SUM(B${a0}:B${a0 + 3})`]]).setFontWeight('bold');
+  sh.getRange(a0, 2, CAP_TREND.length + 1, 1).setNumberFormat(FMT.usd);
+  sh.getRange(a0, 4, CAP_TREND.length, 1).setNumberFormat(FMT.usd);
+  sh.getRange(a0, 6, CAP_TREND.length, 1).setNumberFormat(FMT.usd);
+  const cuA = `B${a0 + CAP_TREND.length - 1}`;
+  sh.getRange(aTot + 1, 1).setFormula(`=IF(COUNTA(${ec_('A')})=0,"No economic data yet: run Africa Trade → 2e.","Africa as a whole received "&${bn_(`B${aTot}`)}&` +
+    `" that does not have to be repaid and "&${bn_(`B${a0 + 4}`)}&" in new loans. Its countries' current accounts added up to "&${bn_(cuA)}&` +
+    `IF(${cuA}<0," (a deficit still to finance)."," (a surplus)."))`).setFontWeight('bold').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+
+  // 5. Top 10 receivers (helper: every country's money in that does not have to be repaid, columns AD–AF).
+  heading(S5, '5. The 10 African countries receiving the most money that does not have to be repaid');
+  note(S5 + 1, 'Foreign investment + money sent home + aid + shares, each at its latest year. The country picked above is marked ◀ when it is in the top 10.');
+  header_(sh.getRange(S5 + 2, 1, 1, 4), ['Country', 'Money in, not repaid (USD)', 'Share of Africa\'s total', '']);
+  sh.getRange(S5 + 2, 30, 1, 3).setValues([['Country (helper)', 'ISO3', 'Money in, not repaid']]).setFontColor('#999999').setFontSize(8);
+  COUNTRIES.forEach((c, i) => {
+    const r = S5 + 3 + i, s = k => `SUMIFS(${ec_('E')},${ec_('A')},AE${r},${ec_('D')},"${k}")`;
+    const has = CAP_FLOWS.slice(0, 4).map(f => `COUNTIFS(${ec_('A')},AE${r},${ec_('D')},"${f[0]}")`).join('+');
+    sh.getRange(r, 30, 1, 3).setValues([[c[2], c[0], `=IF(${has}=0,"",${CAP_FLOWS.slice(0, 4).map(f => s(f[0])).join('+')})`]]);
+  });
+  sh.getRange(S5 + 3, 30, COUNTRIES.length, 3).setFontColor('#999999').setFontSize(8);
+  sh.getRange(S5 + 3, 32, COUNTRIES.length, 1).setNumberFormat(FMT.usd);
+  sh.getRange(S5 + 3, 12).setFormula(`=IFERROR(ARRAY_CONSTRAIN(SORT(FILTER({$AE$${S5 + 3}:$AE$${S5 + 2 + COUNTRIES.length},${helpTot}},` +
+    `ISNUMBER(${helpTot})),2,FALSE),10,2),"")`);
+  sh.getRange(S5 + 2, 12, 1, 2).setValues([['ISO3 (helper)', 'Value (helper)']]).setFontColor('#999999').setFontSize(8);
+  sh.getRange(S5 + 3, 12, 10, 2).setFontColor('#999999').setFontSize(8);
+  for (let i = 0; i < 10; i++) {
+    const r = S5 + 3 + i, h = `L${r}`, v = `M${r}`;
+    sh.getRange(r, 1, 1, 4).setValues([[`=IF(${h}="","",IFERROR(INDEX(Countries!$C$${L.ctryFirst}:$C,MATCH(${h},Countries!$A$${L.ctryFirst}:$A,0)),${h}))`,
+      `=IF(${h}="","",${v})`, `=IF(OR(${h}="",NOT(B${aTot}>0)),"",${v}/B${aTot})`,
+      `=IF(AND(${h}<>"",${h}=${iso}),"◀ the country picked above","")`]]);
+    sh.getRange(r, 6, 1, 2).setValues([[`=IF(A${r}="","",A${r})`, `=IF(A${r}="","",B${r})`]]);
+  }
+  header_(sh.getRange(S5 + 2, 6, 1, 2), ['Country (chart C)', 'Money in']);
+  sh.getRange(S5 + 3, 2, 10, 1).setNumberFormat(FMT.usd);
+  sh.getRange(S5 + 3, 7, 10, 1).setNumberFormat(FMT.usd);
+  sh.getRange(S5 + 3, 3, 10, 1).setNumberFormat('0.0%');
+  sh.getRange(S5 + 13, 1).setFormula(`=IF(A${S5 + 3}="","No country has capital-flow figures yet: run Africa Trade → 2e.","")`)
+    .setFontStyle('italic').setFontColor('#555555').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+
+  // 6. Africa year by year.
+  heading(S6, '6. Africa as a whole, year by year (last 10 years)');
+  note(S6 + 1, 'Each year adds up the African countries that reported that year (last column): a dip can mean fewer countries reported, not less money.');
+  header_(sh.getRange(S6 + 2, 1, 1, 9), ['Year', 'Foreign investment', 'Money sent home', 'Foreign aid', 'Shares bought by foreigners', 'New loans',
+    'Money in, not repaid', 'Current account balance', 'Countries reporting foreign investment']);
+  sh.getRange(S6 + 2, 1, 1, 9).setWrap(true);
+  const tr = (k, r) => `=IF(COUNTIFS(${ec_('C')},"TREND",${ec_('D')},"${k}",${ec_('F')},$A${r})=0,"",` +
+    `SUMIFS(${ec_('E')},${ec_('C')},"TREND",${ec_('D')},"${k}",${ec_('F')},$A${r}))`;
+  for (let i = 0; i < 10; i++) {
+    const r = S6 + 3 + i;
+    sh.getRange(r, 1, 1, 9).setValues([[`=${Y}-${9 - i}`, tr('fdi_usd', r), tr('remit_usd', r), tr('aid_usd', r), tr('portfolio_usd', r), tr('loans_usd', r),
+      `=IF(COUNT(B${r}:E${r})=0,"",SUM(B${r}:E${r}))`, tr('current_usd', r), tr('n_fdi_usd', r)]]);
+  }
+  sh.getRange(S6 + 3, 2, 10, 7).setNumberFormat(FMT.usd);
+  sh.getRange(S6 + 3, 1, 10, 1).setNumberFormat('0');
+  note(S6 + 13, 'Source: World Bank WDI (World Development Indicators) and IDS (International Debt Statistics), added up by this tool. Menu 2e refreshes it.');
+
+  // Chart data (columns P–AB, beside the charts).
+  const D = 16;
+  header_(sh.getRange(K + 2, D, 1, 2), ['Flow (chart A)', 'USD']);
+  sh.getRange(K + 3, D).setFormula(`=IFERROR(SORT(FILTER({N${r0}:N${r0 + 4},B${r0}:B${r0 + 4}},ISNUMBER(B${r0}:B${r0 + 4})),2,FALSE),"")`);
+  header_(sh.getRange(K + 2, D + 3, 1, 2), ['Step (chart B)', 'USD']);
+  [['Money in, not repaid', `B${tot}`], ['New loans', `B${r0 + 4}`], ['Current-account deficit', `B${g}`], ['Gap left to finance', `B${g + 2}`]]
+    .forEach(([label, ref], i) => sh.getRange(K + 3 + i, D + 3, 1, 2).setValues([[label, `=IF(ISNUMBER(${ref}),${ref},"")`]]));
+  header_(sh.getRange(K + 2, D + 6, 1, 3), ['Year (chart D)', 'Money in, not repaid', 'Current account balance']);
+  for (let i = 0; i < 10; i++) {
+    const r = S6 + 3 + i;
+    sh.getRange(K + 3 + i, D + 6, 1, 3).setValues([[`=TEXT(A${r},"0")`, `=IF(ISNUMBER(G${r}),G${r},"")`, `=IF(ISNUMBER(H${r}),H${r},"")`]]);
+  }
+  header_(sh.getRange(K + 2, D + 10, 1, 3), ['Debt (chart E)', '', 'African median']);
+  sh.getRange(K + 2, D + 11).setFormula(`=${name}`);
+  [['Debt service, % exports', 'debt_service'], ['External debt, % of GNI', 'ext_debt_gni'], ['Government debt, % GDP', 'debt']]
+    .forEach(([label, k], i) => sh.getRange(K + 3 + i, D + 10, 1, 3)
+      .setValues([[label, `=IF(ISNUMBER(B${gapRow[k]}),B${gapRow[k]},"")`, `=IF(ISNUMBER(D${gapRow[k]}),D${gapRow[k]},"")`]]));
+  sh.getRange(K + 3, D + 1, 10, 1).setNumberFormat(FMT.usd);
+  sh.getRange(K + 3, D + 4, 4, 1).setNumberFormat(FMT.usd);
+  sh.getRange(K + 3, D + 7, 10, 2).setNumberFormat(FMT.usd);
+  sh.getRange(K + 3, D + 11, 3, 2).setNumberFormat('0.0');
+
+  // NOW SHOWING, chart heading, widths.
+  nowShowing_(sh.getRange(T + 2, 1), `=IF(${iso}="","Choose a country in the yellow cell.",IF(COUNTA(${ec_('A')})=0,` +
+    `"No economic data yet: run Africa Trade → 2e (World Bank + IMF, free) or 2a (sample).",` +
+    `"NOW SHOWING: "&${name}&" ("&${iso}&") — money in that does not have to be repaid: "&IF(ISNUMBER(B${tot}),${bn_(`B${tot}`)},"no data")&` +
+    `"; current account: "&IF(ISNUMBER(${cu}),${bn_(cu)},"no data")&". Everything below is for this country, except sections 4 and 6 (all of Africa)."))`);
+  sh.getRange(K, 1).setValue('Charts — they redraw when you pick a country (the titles name it; chart D is Africa as a whole)')
+    .setFontWeight('bold').setFontSize(12).setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  note(K + 1, 'Values in US dollars. An empty bar = no figure for that flow: the tables below say why.');
+  [320, 140, 70, 110, 150, 110, 110, 120, 380, 20, 20, 90, 90, 120, 20, 170, 120, 20, 170, 120, 20, 110, 140, 150, 20, 170, 110, 110, 20, 150, 60, 130]
+    .forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  insertCapitalCharts_(sh);
+}
+
+/** The 5 live charts of Capital_Flows (at build, after Compute and 2e, and when the country is changed). */
+function insertCapitalCharts_(sh) {
+  sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.capital);
+  if (!sh) return;
+  const { T, K, S5 } = capLayout_(), D = 16, Y = chartYear_();
+  sh.getCharts().forEach(ch => sh.removeChart(ch));
+  const waiting = sh.getRange(K + 3, 1);
+  if (!capitalReady_()) {
+    waiting.setValue('The 5 charts are waiting for data: there are no capital-flow figures yet. Run Africa Trade → 2e (World Bank and IMF); ' +
+      'the charts then appear here by themselves.').setFontWeight('bold').setFontColor('#9a5b00').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+    return;
+  }
+  waiting.clearContent();
+  const country = String(sh.getRange(T, 2).getValue() || 'no country chosen');
+  const src = /SAMPLE/.test(String(getParam_('P_ECON_STATUS'))) ? 'SAMPLE data, not real' : 'World Bank WDI and IDS';
+  const cap = (row, col, text) => sh.getRange(row, col).setValue(text).setFontStyle('italic').setFontSize(9).setFontColor('#555555')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const a = sh.getRange(K + 3, D + 1, 5, 1), b = sh.getRange(K + 3, D + 4, 4, 1), dR = sh.getRange(K + 3, D + 7, 10, 2);
+  const e = sh.getRange(K + 3, D + 11, 3, 2), c = sh.getRange(S5 + 3, 7, 10, 1);
+  cap(K + 2, 1, 'Longest bar = the biggest source of money from abroad. Only new loans must be repaid.');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.blue], src, ranges: [sh.getRange(K + 2, D, 6, 2)], max: rangeMax_([a]), min: rangeMin_([a]),
+    title: `Where the money comes from, ${country}, USD, latest data up to ${Y}`, width: 600, height: 380, row: K + 3, col: 1 }));
+  cap(K + 2, 5, 'Money in compared with the current-account deficit, and the part of the gap investment did not cover.');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.teal], src, ranges: [sh.getRange(K + 2, D + 3, 5, 2)], max: rangeMax_([b]),
+    title: `Money in vs the gap left, ${country}, USD, latest data up to ${Y}`, width: 640, height: 380, row: K + 3, col: 5 }));
+  cap(K + 24, 1, 'The African countries receiving most money that does not have to be repaid (section 5 has the table).');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.amber], src, ranges: [sh.getRange(S5 + 2, 6, 11, 2)], max: rangeMax_([c]),
+    title: `Top 10 African receivers of money not repaid, USD, latest up to ${Y}`, width: 600, height: 420, row: K + 25, col: 1 }));
+  cap(K + 24, 5, 'Blue = this country, light grey = African median. Higher = a heavier debt burden.');
+  sh.insertChart(chart_(sh, { kind: 'bar', series: 2, colors: [PALETTE.blue, PALETTE.lightSlate], src, ranges: [sh.getRange(K + 2, D + 10, 4, 3)],
+    max: rangeMax_([e]), title: `Debt burden, ${country} vs African median, %, latest data up to ${Y}`, width: 640, height: 420, row: K + 25, col: 5 }));
+  cap(K + 46, 1, 'Africa as a whole, each year: money in that does not have to be repaid (blue) and all current accounts added up (grey, below 0 = deficit).');
+  sh.insertChart(chart_(sh, { kind: 'column', series: 2, colors: [PALETTE.blue, PALETTE.slate], src, ranges: [sh.getRange(K + 2, D + 6, 11, 3)],
+    max: rangeMax_([dR]), min: rangeMin_([dR]), title: `Africa: money in vs current account, USD, ${Y - 9}–${Y}`, width: 1240, height: 420, row: K + 47, col: 1 }));
 }

@@ -13,7 +13,7 @@ class Sheet {
   getLastRow(){let m=0;for(const k of this.cells.keys()){const r=+k.split(',')[0];if(r>m)m=r;}return m;}
   getLastColumn(){let m=0;for(const k of this.cells.keys()){const c=+k.split(',')[1];if(c>m)m=c;}return m;}
   getMaxRows(){return this.maxRows;} getMaxColumns(){return this.maxCols;}
-  insertRowsAfter(a,n){this.maxRows+=n;}
+  insertRowsAfter(a,n){this.maxRows+=n;} insertColumnsAfter(a,n){this.maxCols+=n;}
   insertRowsBefore(r,n){if(r<1||n<1)throw new Error('insertRowsBefore');const m=new Map();for(const [k,v] of this.cells){const [rr,cc]=k.split(',').map(Number);m.set((rr>=r?rr+n:rr)+','+cc,v);}this.cells=m;this.maxRows+=n;}
   deleteRows(r,n){if(r<1||n<1||r+n-1>this.maxRows)throw new Error('deleteRows');const m=new Map();for(const [k,v] of this.cells){const [rr,cc]=k.split(',').map(Number);if(rr>=r&&rr<r+n)continue;m.set((rr>=r+n?rr-n:rr)+','+cc,v);}this.cells=m;this.maxRows-=n;}
   hideSheet(){this.hidden=true;return this;}

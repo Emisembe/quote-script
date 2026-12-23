@@ -110,14 +110,23 @@ const MINS = K('MINERALS'), ML = c.minLayout_(), YR = c.getParam_('P_YEAR'), min
     const code = sh.get(r, 5); (minX[code] = minX[code] || {})[sh.get(r, 2)] = (minX[code][sh.get(r, 2)] || 0) + sh.get(r, 6);
   } }
 const minStats = { exporters: 0 };
+// Capital_Flows: independent sums from the Economy data.
+const CL = c.capLayout_(), CAPF = K('CAP_FLOWS'), CAPG = K('CAP_GAP'), CAPT = K('CAP_TREND'), capStats = { withFlows: 0 };
+const afrOf = k => (econ[k] || []).filter(e => e.grp === 'AFR'), trendOf = (k, y) => (econ[k] || []).filter(e => e.grp === 'TREND' && e.y === y);
+const capTot = {};
+c.readCountries_().forEach(x => {
+  const got = CAPF.slice(0, 4).map(f => afrOf(f[0]).find(e => e.iso === x.iso)).filter(Boolean);
+  if (got.length) capTot[x.iso] = got.reduce((t, e) => t + e.v, 0);
+});
+const capTop = Object.keys(capTot).filter(k => capTot[k] > 0 || true).sort((a, b) => capTot[b] - capTot[a]).slice(0, 10);
 for (const name of names) {
   const PM = c.top_('market') + 3;
   setCell('Value_Lost_Charts', Vc.country + 1, 2, name); setCell('Country_Needs', TN, 2, name); setCell('Country_View', TC, 2, name);
   setCell('Market_Opportunity', PM + 1, 2, name); setCell('Economy_View', EV.T, 2, name);
   const pickedMin = MINS[names.indexOf(name) % MINS.length];
-  setCell('Minerals', ML.T, 2, name); setCell('Minerals', ML.T, 5, pickedMin[0]);
-  sim.run(8, ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View', 'Minerals']);
-  const errs = sim.errors().filter(e => ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View', 'Minerals'].includes(e.sheet));
+  setCell('Minerals', ML.T, 2, name); setCell('Minerals', ML.T, 5, pickedMin[0]); setCell('Capital_Flows', CL.T, 2, name);
+  sim.run(8, ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View', 'Minerals', 'Capital_Flows']);
+  const errs = sim.errors().filter(e => ['Value_Lost_Charts', 'Country_Needs', 'Country_View', 'Market_Opportunity', 'Economy_View', 'Minerals', 'Capital_Flows'].includes(e.sheet));
   ok(!errs.length, `${name}: ${errs.length} errors ${errs[0] ? errs[0].sheet + ' r' + errs[0].r + ' ' + errs[0].msg : ''}`);
   const iso = K('COUNTRIES').find(x => x[2] === name)[0];
   const nChains = [...va.cells.entries()].filter(([k, v]) => k.endsWith(',1') && v === iso).length;
@@ -275,6 +284,41 @@ for (const name of names) {
     top.forEach((k, i) => ok(Math.abs(V('Minerals', ML.S + 1 + i, 2) - all[k]) < 1 &&
       (V('Minerals', ML.S + 1 + i, 4) === (k === iso ? '◀ the country picked above' : '')), `${name} section 4 row ${i}`));
     if (count) minStats.exporters++; }
+  // Capital_Flows: every flow, the totals, the gap, the sentence; Africa totals, top 10 and the trend (same for all countries).
+  { const r0 = CL.S1 + 3, cv = (r, col) => V('Capital_Flows', r, col), num = v => typeof v === 'number';
+    let nonRepaid = 0, nr = 0;
+    CAPF.forEach(([k], i) => {
+      const mine = afrOf(k).find(e => e.iso === iso), r = r0 + i, afrSum = afrOf(k).reduce((t, e) => t + e.v, 0);
+      ok(mine ? Math.abs(cv(r, 2) - mine.v) < 1e-6 && cv(r, 3) === mine.y : !num(cv(r, 2)), `${name} capital ${k} value`);
+      ok(Math.abs(cv(r, 5) - afrSum) < 1 && cv(r, 8) === afrOf(k).length, `${name} capital ${k} Africa total`);
+      if (mine) ok(cv(r, 7) === afrOf(k).filter(e => e.v > mine.v).length + 1, `${name} capital ${k} rank`);
+      if (mine && i < 4) { nonRepaid += mine.v; nr++; }
+    });
+    const tot = r0 + 5;
+    ok(nr ? Math.abs(cv(tot, 2) - nonRepaid) < 1e-3 : !num(cv(tot, 2)), `${name} money in not repaid`);
+    if (nr) ok(cv(tot, 7) === Object.keys(capTot).filter(k => capTot[k] > nonRepaid).length + 1, `${name} money in rank`);
+    const cu = afrOf('current_usd').find(e => e.iso === iso), g = CL.S3 + 3, sent = String(cv(g + 5, 1));
+    if (cu) {
+      const def = cu.v < 0 ? -cu.v : 0, f = afrOf('fdi_usd').find(e => e.iso === iso), p = afrOf('portfolio_usd').find(e => e.iso === iso);
+      const inv = f || p ? Math.max((f ? f.v : 0) + (p ? p.v : 0), 0) : '';
+      ok(Math.abs(cv(g, 2) - def) < 1e-3 && (inv === '' ? !num(cv(g + 1, 2)) : Math.abs(cv(g + 1, 2) - inv) < 1e-3) &&
+        Math.abs(cv(g + 2, 2) - Math.max(def - (inv || 0), 0)) < 1e-3, `${name} financing gap steps`);
+      ok(cu.v >= 0 ? /current-account surplus/.test(sent) : /still had a deficit of \$[\d,.]+ billion/.test(sent), `${name} financing sentence: ${sent.slice(0, 90)}`);
+      ok(sent.indexOf(name) >= 0, `${name} sentence names the country`);
+    } else ok(/No current-account figure/.test(sent), `${name} sentence explains the missing figure`);
+    ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.') + ' \\(' + iso + '\\)').test(V('Capital_Flows', CL.T + 2, 1)), `${name} Capital_Flows NOW SHOWING`);
+    CAPG.forEach((k, i) => { const mine = afrOf(k).find(e => e.iso === iso), r = CL.S2 + 3 + i;
+      ok(mine ? Math.abs(cv(r, 2) - mine.v) < 1e-6 : /^No data: /.test(String(cv(r, 8))), `${name} gap ${k}`); });
+    if (nr) capStats.withFlows++;
+    if (name === names[0]) {
+      capTop.forEach((k, i) => ok(Math.abs(cv(CL.S5 + 3 + i, 2) - capTot[k]) < 1e-3 && cv(CL.S5 + 3 + i, 1) === ctryObj[k].name, `top receiver ${i}`));
+      for (let i = 0; i < 10; i++) {
+        const y = YR - 9 + i, r = CL.S6 + 3 + i;
+        CAPT.forEach((k, j) => { const t = trendOf(k, y), col = j < 5 ? 2 + j : 8;
+          ok(t.length ? Math.abs(cv(r, col) - t[0].v) < 1 : !num(cv(r, col)), `trend ${y} ${k}`); });
+        ok(cv(r, 1) === y, `trend year ${y}`);
+      }
+    } }
   // Country_View
   ok(new RegExp('NOW SHOWING: ' + name.replace(/[()']/g, '.')).test(V('Country_View', TC + 2, 1)), `${name} Country_View NOW SHOWING`);
   { // Country_View chart data: export split equals the totals; one short opportunity label per opportunity row.
@@ -300,7 +344,7 @@ for (const name of names) {
   ok(!nChains || /^Market waiting for its processed goods/.test(V('Country_Needs', Sx + 4, 1)), `${name} Country_Needs market line`);
 }
 ok(S('Country_Needs').charts ? S('Country_Needs').charts.length === 5 : true, 'Country_Needs has 5 charts');
-console.log('countries with economic data', econStats.withData, 'of', names.length, '| with African buyers in section 9', s9.withBuyers, '| exporting minerals', minStats.exporters);
+console.log('countries with economic data', econStats.withData, 'of', names.length, '| with African buyers in section 9', s9.withBuyers, '| exporting minerals', minStats.exporters, '| with capital flows', capStats.withFlows);
 console.log('countries with needs charts filled', needsStats.charts, '| with equipment rows', needsStats.eq, '| with suppliers', needsStats.sup, '| with machinery imports', needsStats.mach, '| with no value chains', needsStats.none, 'of', names.length);
 
 // 10. Explain_Score for 25 random opportunities + one that does not exist
