@@ -1,9 +1,9 @@
 {
-  "id": "./teleprompter.html",
+  "id": "./",
   "name": "Teleprompter",
   "short_name": "Prompter",
   "description": "Read your script over your own camera while you record.",
-  "start_url": "./teleprompter.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b0b0b",
