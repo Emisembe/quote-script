@@ -30,9 +30,9 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      # A pretend microphone in the Mac itself, which the simulator then uses.
-      - name: Add a microphone
-        if: matrix.part == 'microphone'
+      # A pretend sound device in the Mac itself, which the simulator then uses.
+      # Without any, each use of sound keeps the simulated iPhone waiting for 9 seconds.
+      - name: Add a sound device
         continue-on-error: true
         timeout-minutes: 4
         run: |
@@ -52,7 +52,13 @@ jobs:
           xcrun simctl install "$ID" build/Debug-iphonesimulator/Teleprompter.app
           xcrun simctl privacy "$ID" grant microphone io.github.emisembe.teleprompter
           export SIMCTL_CHILD_SELFTEST="window.TESTPART='${{ matrix.part }}'; $(cat test/selftest.js)"
-          xcrun simctl launch --console-pty "$ID" io.github.emisembe.teleprompter -bundled > test.log 2>&1 &
+          # A slow Mac sometimes never opens the app: then once more.
+          for try in 1 2 3; do
+            xcrun simctl launch --terminate-running-process --console-pty "$ID" io.github.emisembe.teleprompter -bundled > test.log 2>&1 &
+            for i in $(seq 1 60); do sleep 2; grep -q "TEST " test.log && break; done
+            grep -q "TEST " test.log && break
+            echo "The app did not open on try $try"
+          done
           for i in $(seq 1 220); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
           grep TEST test.log || tail -40 test.log
           xcrun simctl io "$ID" screenshot b.png
