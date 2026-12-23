@@ -5,6 +5,14 @@
 2. Open the download. If Android asks, allow your browser to install apps.
 3. Tap Install. Play Protect may warn because the app isn't from the Play Store.
 
+**Android from your own computer, with Android Studio**
+1. File, New, Project from Version Control. Address: `https://github.com/Emisembe/quote-script`
+2. Then File, Open, and choose the folder `teleprompter/android` inside it. Wait until it finishes loading.
+3. To put it straight on your phone: turn on USB debugging on the phone, connect the cable, press Run.
+4. To get an APK file: Build, Build APK(s).
+
+An app installed this way and one from the download above are signed differently, so uninstall one before installing the other.
+
 **iPhone: `Teleprompter-iPhone-unsigned.ipa`**
 
 Apple doesn't let an iPhone install this file directly. It has to be signed with an Apple ID first:
