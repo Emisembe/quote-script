@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -44,6 +45,7 @@ public class MainActivity extends Activity {
     private static final int ASK_BLUETOOTH = 3;
 
     private WebView web;
+    private volatile boolean remoteButtons;
     /** True when the online page can't be reached: the copy inside the app is used. */
     private volatile boolean useBundled;
     private PermissionRequest pendingPermission;
@@ -165,6 +167,19 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (remoteButtons && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                web.evaluateJavascript("window.teleprompterKey && window.teleprompterKey('"
+                        + (code == KeyEvent.KEYCODE_VOLUME_UP ? "VolumeUp" : "VolumeDown") + "')", null);
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     private boolean hasCameraAndMic() {
         return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
@@ -238,6 +253,12 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (needsBluetooth()) requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, ASK_BLUETOOTH);
             });
+        }
+
+        /** While the camera is open, Bluetooth buttons (which press "volume") control the script. */
+        @JavascriptInterface
+        public void remoteButtons(boolean on) {
+            remoteButtons = on;
         }
 
         private Uri uri;

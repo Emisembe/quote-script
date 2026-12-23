@@ -57,18 +57,28 @@
       check(`look ${chip.textContent}`, freeze < 400 && chip.classList.contains('on'),
         `longest pause ${freeze} ms, ${(draws - from) / 2} pictures/s, canvas ${on ? canvas.width + 'x' + canvas.height : 'off'}`);
     }
-    let slowest = 0;
+    // Is it the app or the machine? The screen alone, then with the plain camera.
+    for (const [name, chip] of [['Original', chips[0]], ['Golden', chips.find(c => c.textContent === 'Golden')]]) {
+      chip.click();
+      let ticks = 0, go = true;
+      const f = () => { ticks++; if (go) requestAnimationFrame(f); };
+      requestAnimationFrame(f);
+      await wait(3000);
+      go = false;
+      say(`screen refreshes with ${name}: ${(ticks / 3).toFixed(1)}/s`);
+    }
+    let slowest = 0, slowestName = '';
     const golden = chips.find(c => c.textContent === 'Golden');
     for (let round = 0; round < 3; round++) {
       for (const el of [golden, chips[0], golden, $('cam-light-toggle'), $('cam-settings'), $('cam-look'), $('cam-look'),
         $('cam-scroll'), $('cam-restart'), $('cam-close')]) {
-        const t = performance.now(); el.click(); await wait(80); slowest = Math.max(slowest, performance.now() - t - 80);
+        const t = performance.now(); el.click(); await wait(80); const took = performance.now() - t - 80; if (took > slowest) { slowest = took; slowestName = el.id || el.textContent; }
       }
       $('start-camera-btn').click();
       await until('camera again', () => !$('cam-record').disabled && cam.videoWidth > 0);
       await wait(400);
     }
-    check('every button, back and forth', slowest < 400, `slowest ${Math.round(slowest)} ms`);
+    check('every button, back and forth', slowest < 400, `slowest ${Math.round(slowest)} ms, ${slowestName}`);
 
     // Which kinds of recording work here at all?
     chips.find(c => c.textContent === 'Golden').click();

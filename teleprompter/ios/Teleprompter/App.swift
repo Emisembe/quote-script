@@ -1,4 +1,5 @@
 import AVFoundation
+import AVKit
 import UIKit
 import WebKit
 
@@ -27,7 +28,8 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     window.TeleprompterNative = {
       begin: (name, type) => { webkit.messageHandlers.save.postMessage({ step: 'begin', name, type }); },
       chunk: (data) => { webkit.messageHandlers.save.postMessage({ step: 'chunk', data }); },
-      end: () => { webkit.messageHandlers.save.postMessage({ step: 'end' }); }
+      end: () => { webkit.messageHandlers.save.postMessage({ step: 'end' }); },
+      remoteButtons: (on) => { webkit.messageHandlers.save.postMessage({ step: 'remote', on }); }
     };
     """
 
@@ -176,9 +178,33 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 if done || activity == nil { self?.discardFile() }
             }
             present(share, animated: true)
+        case "remote":
+            setRemoteButtons((body["on"] as? Bool) ?? false)
         default:
             break
         }
+    }
+
+    // MARK: Bluetooth buttons
+
+    private var remoteInteraction: UIInteraction?
+
+    /// Selfie buttons press the volume keys. While the camera is open, iOS 17.2 and
+    /// later can hand those presses to the app instead of changing the volume.
+    private func setRemoteButtons(_ on: Bool) {
+        guard #available(iOS 17.2, *) else { return }
+        if remoteInteraction == nil {
+            let press = { [weak self] (key: String) -> (AVCaptureEvent) -> Void in
+                { event in
+                    guard event.phase == .ended else { return }
+                    self?.web.evaluateJavaScript("window.teleprompterKey && window.teleprompterKey('\(key)')")
+                }
+            }
+            let interaction = AVCaptureEventInteraction(primary: press("VolumeDown"), secondary: press("VolumeUp"))
+            view.addInteraction(interaction)
+            remoteInteraction = interaction
+        }
+        (remoteInteraction as? AVCaptureEventInteraction)?.isEnabled = on
     }
 
     #if DEBUG

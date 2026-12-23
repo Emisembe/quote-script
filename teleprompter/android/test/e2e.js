@@ -35,6 +35,14 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   await page.waitForTimeout(2500);
   await page.waitForFunction(() => !document.getElementById('cam-record').disabled, null, { timeout: 15000 });
   check('chosen microphone is on', await page.evaluate(() => document.getElementById('camera-bg').srcObject.getAudioTracks()[0].readyState === 'live'));
+  // A Bluetooth selfie button presses "volume up".
+  await sh('input keyevent 24');
+  await page.waitForTimeout(1500);
+  const went = await page.evaluate(() => document.getElementById('cam-scroll').textContent);
+  await sh('input keyevent 24');
+  await page.waitForTimeout(1000);
+  const held = await page.evaluate(() => document.getElementById('cam-scroll').textContent);
+  check('Bluetooth button starts and pauses', went === 'Pause' && held === 'Scroll', `${went}, ${held}`);
   await page.evaluate(() => document.querySelector('#look-chips button:nth-child(3)').click());
   await page.evaluate(() => document.getElementById('cam-record').click());
   await page.waitForSelector('#cam-record.rec', { timeout: 15000 });
