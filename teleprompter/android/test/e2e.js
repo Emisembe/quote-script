@@ -27,12 +27,10 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   await page.evaluate(() => document.getElementById('cam-settings').click());
   await page.waitForTimeout(800);
   await shot('2b-settings');
-  const mics = await page.evaluate(() => document.getElementById('mic-pick').hidden ? [] : [...document.getElementById('mic-select').options].map(o => o.text));
+  const mics = await page.evaluate(() => document.getElementById('mic-pick').hidden ? [] : [...document.getElementById('mic-choices').children].map(o => o.textContent));
   check('microphone list shown', mics.length > 0, mics.join(' | '));
   await page.evaluate(() => {
-    const s = document.getElementById('mic-select');
-    s.selectedIndex = s.options.length - 1;
-    s.dispatchEvent(new Event('change'));
+    document.querySelector('#mic-choices button:last-child').click();
   });
   await page.waitForTimeout(2500);
   await page.waitForFunction(() => !document.getElementById('cam-record').disabled, null, { timeout: 15000 });

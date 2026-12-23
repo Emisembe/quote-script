@@ -629,12 +629,12 @@ footer.hint {
 #cam-review .row { padding: 12px; justify-content: center; }
 #cam-review p { margin: 0; padding: 0 16px; text-align: center; font-size: 0.85rem; opacity: 0.8; }
 
-#look-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
-#look-chips button { flex: 1 1 auto; min-height: 40px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.25); background: none; color: #fff; font-size: 0.85rem; padding: 0 12px; }
-#look-chips button.on { background: #fff; color: #000; }
-.cam-panel label.pick { grid-template-columns: 84px 1fr; }
-.cam-panel label[hidden] { display: none; }
-.cam-panel select { width: 100%; min-height: 36px; }
+#look-chips, .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
+#look-chips button, .chips button { flex: 1 1 auto; min-height: 44px; touch-action: manipulation; border-radius: 20px; border: 1px solid rgba(255,255,255,0.25); background: none; color: #fff; font-size: 0.85rem; padding: 0 12px; }
+#look-chips button.on, .chips button.on { background: #fff; color: #000; }
+.chips button:disabled { opacity: 0.45; }
+.pick { padding: 6px 0; font-size: 0.9rem; }
+.pick small { opacity: 0.75; }
 .cam-panel label.check { grid-template-columns: auto 1fr; }
 .cam-panel label.check input { width: 22px; height: 22px; }
 
@@ -760,6 +760,21 @@ footer.hint {
   cursor: default;
 }
 #remote-app .tile.danger { background: #3a1414; border-color: #7a2e2e; color: #ff8a8a; grid-column: 3; }
+
+/* ---------- Touch: every control at least 44px, with instant feedback ---------- */
+button, a, select, summary, label, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button, summary, .cam-panel { -webkit-user-select: none; user-select: none; }
+button:not(:disabled):active { filter: brightness(1.5); transform: scale(0.95); }
+@media (pointer: coarse) {
+  button, select, summary, input[type="text"] { min-height: 44px; min-width: 44px; }
+  summary { padding: 11px 0; }
+  #font-dec, #font-inc { min-width: 44px; min-height: 44px; width: auto; height: auto; }
+  .cam-panel label, label:has(> input[type="checkbox"]) { min-height: 44px; }
+  input[type="checkbox"] { width: 24px; height: 24px; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; height: 44px; margin: 0; background: transparent; touch-action: pan-y; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.35); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; border: none; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+}
 </style>
 </head>
 <body>
@@ -892,8 +907,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <label>Speed <input type="range" id="cam-speed" min="5" max="150"><output id="cam-speed-out"></output></label>
       <label>Text width <input type="range" id="cam-width" min="40" max="86"><output id="cam-width-out"></output></label>
       <label>Text height <input type="range" id="cam-area" min="15" max="70"><output id="cam-area-out"></output></label>
-      <label class="pick" id="cam-pick" hidden>Camera <select class="select-native" id="cam-select"></select></label>
-      <label class="pick" id="mic-pick" hidden>Microphone <select class="select-native" id="mic-select"></select></label>
+      <div class="pick" id="cam-pick" hidden><span>Camera</span><div class="chips" id="cam-choices"></div></div>
+      <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><small id="mic-note">This is the only microphone this device is offering. Connect another one and it will appear here.</small></div>
       <label>Darken <input type="range" id="cam-shade" min="0" max="80"><output id="cam-shade-out"></output></label>
     </div>
     <div id="look-panel" class="cam-panel">
@@ -1758,12 +1773,19 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       return await requestCamera();
     } catch (err) {
       const chosen = settings.cameraId || (camMode && settings.micId);
-      if (!chosen || !['OverconstrainedError', 'NotFoundError'].includes(err.name)) throw err;
+      if (!chosen || err.name === 'NotAllowedError') throw err;
     }
-    // The saved id is gone. Open the usual camera, which also lets us read the
-    // names, then look for the chosen one. If it is unplugged, stay on the usual.
+    // The saved id is gone or won't open. Open the usual camera, which also lets
+    // us read the names, then look for the chosen one. If it is unplugged, stay on the usual.
+    const saved = { cameraId: settings.cameraId, micId: settings.micId };
     settings.cameraId = settings.micId = '';
-    const usual = await requestCamera();
+    let usual;
+    try {
+      usual = await requestCamera();
+    } catch (err) {
+      Object.assign(settings, saved);
+      throw err;
+    }
     const devices = await navigator.mediaDevices.enumerateDevices();
     const idOf = (kind, name) => (name && devices.find(d => d.kind === kind && d.label === name) || {}).deviceId || '';
     settings.cameraId = idOf('videoinput', settings.cameraName);
@@ -1771,9 +1793,15 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     saveSettings();
     if (!settings.cameraId && !settings.micId) return usual;
     usual.getTracks().forEach(t => t.stop());
-    return requestCamera();
+    try {
+      return await requestCamera();
+    } catch {
+      settings.cameraId = settings.micId = '';
+      return requestCamera();
+    }
   }
 
+  let shownDevices = '';
   // Lists the cameras and microphones on this device, so one can be chosen.
   // Their names are only known once the camera has been allowed.
   async function refreshDevices() {
@@ -1781,18 +1809,35 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     let devices = [];
     try { devices = await navigator.mediaDevices.enumerateDevices(); } catch { return; }
     if (!cameraStream) return;
-    const fill = (select, kind, word) => {
-      const list = devices.filter(d => d.kind === kind && d.deviceId);
+    const listOf = (kind, word) => {
       const track = cameraStream.getTracks().find(t => t.kind === (kind === 'videoinput' ? 'video' : 'audio'));
       const inUse = track && track.getSettings().deviceId;
-      select.replaceChildren(...list.map((d, i) => new Option(d.label || `${word} ${i + 1}`, d.deviceId, false, d.deviceId === inUse)));
-      return list.length;
+      return devices.filter(d => d.kind === kind && d.deviceId)
+        .map((d, i) => ({ id: d.deviceId, name: d.label || `${word} ${i + 1}`, on: d.deviceId === inUse }));
     };
-    const cams = fill($('cam-select'), 'videoinput', 'Camera') > 1;
-    fill($('p-cam-select'), 'videoinput', 'Camera');
-    $('cam-pick').hidden = !cams;
-    $('p-cam-select').style.display = cams ? 'inline-block' : 'none';
-    $('mic-pick').hidden = !fill($('mic-select'), 'audioinput', 'Microphone');
+    const cams = listOf('videoinput', 'Camera');
+    const mics = listOf('audioinput', 'Microphone');
+    // Only touch the page when something changed, so a tap is never lost.
+    const now = JSON.stringify([cams, mics]);
+    if (now === shownDevices) return;
+    shownDevices = now;
+    const buttons = (box, list, kind) => box.replaceChildren(...list.map(d => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = d.name;
+      b.className = d.on ? 'on' : '';
+      b.setAttribute('aria-pressed', d.on);
+      b.disabled = !!recorder;
+      b.addEventListener('click', () => { if (!d.on) chooseDevice(kind, d.id, d.name); });
+      return b;
+    }));
+    buttons($('cam-choices'), cams, 'camera');
+    buttons($('mic-choices'), mics, 'mic');
+    $('p-cam-select').replaceChildren(...cams.map(d => new Option(d.name, d.id, false, d.on)));
+    $('cam-pick').hidden = cams.length < 2;
+    $('p-cam-select').style.display = cams.length > 1 ? 'inline-block' : 'none';
+    $('mic-pick').hidden = !mics.length;
+    $('mic-note').hidden = mics.length !== 1;
   }
 
   async function startCamera() {
@@ -1842,6 +1887,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     prompterView.classList.remove('camera-on');
     cameraBtn.classList.remove('active');
     $('p-cam-select').style.display = 'none';
+    shownDevices = '';
     flipCamBtn.style.display = 'none';
     if (opacityBeforeCamera !== null) {
       setOpacity(opacityBeforeCamera);
@@ -1874,17 +1920,19 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   flipCamBtn.addEventListener('click', flipCamera);
 
-  function chooseDevice(kind, select) {
-    settings[kind + 'Id'] = select.value;
-    settings[kind + 'Name'] = select.selectedOptions[0].textContent;
+  function chooseDevice(kind, id, name) {
+    settings[kind + 'Id'] = id;
+    settings[kind + 'Name'] = name;
     saveSettings();
     stopCamera();
     startCamera();
   }
-  $('cam-select').addEventListener('change', (e) => chooseDevice('camera', e.target));
-  $('p-cam-select').addEventListener('change', (e) => chooseDevice('camera', e.target));
-  $('mic-select').addEventListener('change', (e) => chooseDevice('mic', e.target));
+  $('p-cam-select').addEventListener('change', (e) => chooseDevice('camera', e.target.value, e.target.selectedOptions[0].textContent));
+  // iPhones only show a button as pressed when the page listens for touches.
+  document.addEventListener('touchstart', () => {}, { passive: true });
   navigator.mediaDevices?.addEventListener?.('devicechange', refreshDevices);
+  // Phones don't always announce a newly connected microphone, so look while the panel is open.
+  setInterval(() => { if (cameraStream && $('cam-panel').classList.contains('show')) refreshDevices(); }, 2000);
 
   // ---------- Camera mode: clear text over the camera, with recording ----------
   const camRecordBtn = $('cam-record');
@@ -2209,7 +2257,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function updateCamButtons() {
     camLookBtn.disabled = !!recorder;
-    $('cam-select').disabled = $('mic-select').disabled = !!recorder;
+    document.querySelectorAll('.chips button').forEach(b => { b.disabled = !!recorder; });
     camRecordBtn.disabled = !cameraStream;
     camFlipBtn.disabled = !!recorder;
     camRecordBtn.classList.toggle('rec', !!recorder);

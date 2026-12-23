@@ -87,7 +87,14 @@
       $('cam-retake').click();
       await wait(800);
     }
-    check('microphone list', !$('mic-pick').hidden, [...$('mic-select').options].map(o => o.text).join(' | '));
+    check('microphone list', !$('mic-pick').hidden, [...$('mic-choices').children].map(o => (o.className ? '*' : '') + o.textContent).join(' | '));
+    const other = [...$('mic-choices').children].find(o => !o.className);
+    if (other) {
+      const name = other.textContent;
+      other.click();
+      await wait(2500);
+      check('switch microphone', cam.srcObject && cam.srcObject.getAudioTracks()[0].label === name && document.querySelector('#mic-choices .on')?.textContent === name, name);
+    }
   } catch (e) {
     say('FAIL ' + e.message);
   }
