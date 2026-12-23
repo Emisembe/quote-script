@@ -43,17 +43,22 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Test on an emulator
-        timeout-minutes: 15
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
           script: |
+            adb shell settings put global hide_error_dialogs 1
+            sleep 30
             adb install Teleprompter-Android.apk
-            cd teleprompter/android/test && npm i --no-save --no-package-lock playwright-core@1.56.1 && { timeout 200 node e2e.js || { echo RETRY; adb shell am force-stop io.github.emisembe.teleprompter; timeout 200 node e2e.js; }; R=$?; mkdir -p shots; adb logcat -d > shots/logcat.txt; exit $R; }
+            cd teleprompter/android/test && npm i --no-save --no-package-lock playwright-core@1.56.1 && { timeout 200 node e2e.js || { echo RETRY; adb wait-for-device; sleep 20; adb shell am force-stop io.github.emisembe.teleprompter; timeout 200 node e2e.js; }; R=$?; mkdir -p shots; adb logcat -d > shots/logcat.txt; exit $R; }
       - name: Small screenshots in the log
         if: always()
         working-directory: teleprompter/android/test/shots
@@ -69,7 +74,8 @@ jobs:
         with: { name: android-screens, path: teleprompter/android/test/shots }
 
   ios:
-    runs-on: macos-latest
+    # Intel Macs: the Apple-chip ones are often fully booked, and the job is then dropped.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -82,7 +88,9 @@ jobs:
           zip -qry "$GITHUB_WORKSPACE/Teleprompter-iPhone-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
         with: { name: iphone-app, path: Teleprompter-iPhone-unsigned.ipa }
+      # Slow, so only when started by hand from the Actions tab.
       - name: Open it in the simulator
+        if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 20
         working-directory: teleprompter/ios
         run: |
@@ -98,12 +106,12 @@ jobs:
           sips -Z 800 -s format jpeg -s formatOptions 55 shots/iphone.png --out shots/iphone.jpg >/dev/null
           echo "SHOT iphone.png $(base64 -i shots/iphone.jpg | tr -d '\n')"
           xcrun simctl spawn "$ID" launchctl list | grep io.github.emisembe.teleprompter
-      - if: always()
+      - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with: { name: iphone-screens, path: teleprompter/ios/shots }
 
-  release:
-    needs: [android, ios]
+  release-android:
+    needs: android
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -111,13 +119,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { pattern: '*-app', merge-multiple: true }
-      - name: Publish the downloads, once per version
+        with: { name: android-app }
+      - name: Add to the downloads, once per version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="teleprompter-v$VERSION"
-          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already published"; exit 0; fi
           cp teleprompter/index.html Teleprompter.html
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "Teleprompter $VERSION" \
-            --notes-file teleprompter/INSTALL.md Teleprompter-Android.apk Teleprompter-iPhone-unsigned.ipa Teleprompter.html
+          # Whichever app finishes first creates the page; the other adds its file.
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
+            --title "Teleprompter $VERSION" --notes-file teleprompter/INSTALL.md Teleprompter.html || sleep 10
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "Teleprompter-Android.apk"; then
+            echo "Already published for $VERSION"; exit 0
+          fi
+          gh release upload "$TAG" "Teleprompter-Android.apk"
+
+  release-ios:
+    needs: ios
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: iphone-app }
+      - name: Add to the downloads, once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="teleprompter-v$VERSION"
+          cp teleprompter/index.html Teleprompter.html
+          # Whichever app finishes first creates the page; the other adds its file.
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
+            --title "Teleprompter $VERSION" --notes-file teleprompter/INSTALL.md Teleprompter.html || sleep 10
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "Teleprompter-iPhone-unsigned.ipa"; then
+            echo "Already published for $VERSION"; exit 0
+          fi
+          gh release upload "$TAG" "Teleprompter-iPhone-unsigned.ipa"

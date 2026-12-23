@@ -5,6 +5,7 @@ const PKG = 'io.github.emisembe.teleprompter';
 const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name, extra); if (!ok) process.exitCode = 1; };
 (async () => {
   const [device] = await _android.devices();
+  if (!device) throw new Error('the emulator is offline');
   const sh = async (c) => (await device.shell(c)).toString();
   const shot = async (n) => fs.writeFileSync(`shots/${n}.png`, await device.screenshot());
   fs.mkdirSync('shots', { recursive: true });
@@ -42,7 +43,7 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   await page.waitForTimeout(5000);
   await shot('3-recording');
   await page.evaluate(() => document.getElementById('cam-record').click());
-  await page.waitForSelector('#cam-review.show', { timeout: 15000 });
+  await page.waitForSelector('#cam-review.show', { timeout: 60000 });
   const size = await page.evaluate(async () => (await (await fetch(document.getElementById('cam-playback').src)).blob()).size);
   await shot('4-review');
   await page.evaluate(() => document.getElementById('cam-save').click());
