@@ -4714,6 +4714,7 @@ function runFullAudit() {
     [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 5], [s.country, 6], [s.econView, 6], [s.minerals, 4]].forEach(([name, n]) => {
       const sh = ss.getSheetByName(name);
       if (sh && hs4Count_() === 0 && (name === s.vaSummary || name === s.vaCharts)) return;
+      if (sh && name === s.minerals && !mineralRentsReady_(sh)) n = 3; // chart C waits for 2e; the tab says so
       if (sh && sh.getCharts().length < n) {
         problems.push([name, '—', `${sh.getCharts().length} of ${n} charts drawn`, 'Run menu 3 (Compute).']);
       }
@@ -6212,6 +6213,14 @@ function buildMinerals_(ss) {
   insertMineralCharts_(sh);
 }
 
+/** True when chart C (resource rents) has at least one number to draw. */
+function mineralRentsReady_() {
+  const n = econCount_();
+  if (!n) return false;
+  return sheet_(APP.sheets.economy).getRange(L.ecFirst, 4, n, 2).getValues()
+    .some(r => /^rents_/.test(String(r[0])) && typeof r[1] === 'number');
+}
+
 /** The 4 live charts of the Minerals tab (at build, after Compute, and when the country or mineral is changed). */
 function insertMineralCharts_(sh) {
   sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.minerals);
@@ -6231,9 +6240,17 @@ function insertMineralCharts_(sh) {
   sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.teal], ranges: [sh.getRange(K + 2, D + 3, 11, 2)], max: rangeMax_([b]),
     title: `Share of Africa's exports of each mineral, ${country}, %, ${Y}`, width: 640, height: 420, row: K + 3, col: 5 }));
   cap(K + 24, 1, 'Resource rents as % of GDP. Blue = this country, light grey = African median. High = the economy depends on its resources.');
-  sh.insertChart(chart_(sh, { kind: 'bar', series: 2, colors: [PALETTE.blue, PALETTE.lightSlate], src: chartWbSource_(),
-    ranges: [sh.getRange(K + 2, D + 6, 6, 3)], max: rangeMax_([cR]),
-    title: `Natural resource rents, ${country} vs African median, % of GDP, latest data up to ${Y}`, width: 600, height: 420, row: K + 25, col: 1 }));
+  const waiting = sh.getRange(K + 26, 1);
+  if (mineralRentsReady_(sh)) {
+    waiting.clearContent();
+    sh.insertChart(chart_(sh, { kind: 'bar', series: 2, colors: [PALETTE.blue, PALETTE.lightSlate], src: chartWbSource_(),
+      ranges: [sh.getRange(K + 2, D + 6, 6, 3)], max: rangeMax_([cR]),
+      title: `Natural resource rents, ${country} vs African median, % of GDP, latest data up to ${Y}`, width: 600, height: 420, row: K + 25, col: 1 }));
+  } else {
+    waiting.setValue(`Chart C is waiting for data: there are no resource-rent figures yet. Run Africa Trade → 2e (World Bank and IMF) ` +
+      `to download them; the chart then appears here by itself.`).setFontWeight('bold').setFontColor('#9a5b00')
+      .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  }
   cap(K + 24, 5, 'The largest African exporters of the mineral chosen in cell E (section 4 has the table).');
   sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.amber], ranges: [sh.getRange(S, 6, 11, 2)], max: rangeMax_([d]),
     title: `Largest African exporters of ${mineral}, USD, ${Y}`, width: 640, height: 420, row: K + 25, col: 5 }));

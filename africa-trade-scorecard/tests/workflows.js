@@ -166,6 +166,16 @@ const checkCharts = (m, c, credit) => {
   mn.set(TM, 2, 'Zambia'); mn.set(TM, 5, 'Gold');
   step('onEdit: country and mineral picked on Minerals', () => { c.onEdit({ range: mn.getRange(TM, 2), source: ss }); c.onEdit({ range: mn.getRange(TM, 5), source: ss }); });
   assert(mn.getCharts().length === 4 && mn.getCharts().slice(0, 3).every(ch => /Zambia/.test(ch.opts.title)) && /Gold/.test(mn.getCharts()[3].opts.title), 'Minerals titles name Zambia and Gold');
+  { // No rent figures yet (World Bank 2e not run since the update): chart C is replaced by a clear message, the audit accepts it.
+    const ec = m.sheets.find(x => x.name === 'Economy'), saved = [];
+    for (let r = c.L.ecFirst; r <= ec.getLastRow(); r++) if (/^rents_/.test(String(ec.get(r, 4)))) { saved.push([r, ec.get(r, 4)]); ec.set(r, 4, 'x_' + ec.get(r, 4)); }
+    step('Minerals without rent data', () => c.insertMineralCharts_());
+    const msg = String(mn.get(c.minLayout_().K + 26, 1));
+    assert(mn.getCharts().length === 3 && /waiting for data/.test(msg) && /2e/.test(msg), 'chart C replaced by a waiting message without rents');
+    saved.forEach(([r, k]) => ec.set(r, 4, k));
+    step('Minerals with rent data again', () => c.insertMineralCharts_());
+    assert(mn.getCharts().length === 4 && mn.get(c.minLayout_().K + 26, 1) === '', 'chart C back and message cleared once rents exist');
+  }
   const vlc = m.sheets.find(x => x.name === 'Value_Lost_Charts'), VC = c.vlcLayout_().country;
   vlc.set(VC + 1, 2, 'Ghana');
   step('onEdit: country picked on Value_Lost_Charts', () => c.onEdit({ range: vlc.getRange(VC + 1, 2), source: ss }));
