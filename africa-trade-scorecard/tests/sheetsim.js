@@ -279,7 +279,7 @@ class Sim {
       case 'MAX': { const x = nums(A.map((_, i) => E(i))); return isErr(x) ? x : x.length ? Math.max(...x) : 0; }
       case 'MIN': { const x = nums(A.map((_, i) => E(i))); return isErr(x) ? x : x.length ? Math.min(...x) : 0; }
       case 'MEDIAN': { const x = nums([E(0)]); if (isErr(x)) return x; if (!x.length) return ERR('#NUM!', 'MEDIAN of no numbers'); x.sort((a, b) => a - b); const m = x.length >> 1; return x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2; }
-      case 'COUNT': return flat(E(0)).filter(v => typeof v === 'number').length;
+      case 'COUNT': { let n = 0; for (let i = 0; i < A.length; i++) n += flat(E(i)).filter(v => typeof v === 'number').length; return n; }
       case 'COUNTA': return flat(E(0)).filter(v => v !== null && v !== undefined).length;
       case 'COUNTUNIQUE': { const s = new Set(flat(E(0)).filter(v => v !== null && v !== '').map(v => (typeof v === 'string' ? v.toLowerCase() : v))); return s.size; }
       case 'ROUND': { const v = E(0), d = A.length > 1 ? num(E(1)) : 0; return mapArr(v, x => { const X = num(x); if (isErr(X)) return X; const f = Math.pow(10, d); return Math.round(X * f) / f; }); }
