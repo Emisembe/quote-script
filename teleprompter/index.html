@@ -1346,7 +1346,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // Inside the Android and iPhone apps the page hands files to the app in
   // pieces, and the app saves them and opens the phone's share menu.
-  async function nativeSave(file) {
+  async function nativeSave(file, onProgress = () => {}) {
     const app = window.TeleprompterNative;
     const STEP = 768 * 1024; // a multiple of 3, so the base64 pieces join up
     const check = (ok) => { if (ok === false) throw new Error('The phone could not save the file. Is storage full?'); };
@@ -1359,6 +1359,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         reader.readAsDataURL(file.slice(at, at + STEP));
       });
       check(app.chunk(url.slice(url.indexOf(',') + 1)));
+      onProgress(Math.min(100, Math.round((at + STEP) / file.size * 100)));
+      await new Promise(resolve => setTimeout(resolve)); // let the screen update
     }
     check(app.end());
   }
@@ -1544,6 +1546,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   let playing = false;
   let scrollPos = 0;
   let lastTs = null;
+  let lastProgressTs = 0;
   let paragraphEls = [];
   let maxScroll = 1;
   let hasStartedOnce = false;
@@ -1590,7 +1593,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         return;
       }
       applyScrollTransform();
-      updateProgressUI();
+      if (ts - lastProgressTs > 200) {
+        lastProgressTs = ts;
+        updateProgressUI();
+      }
     }
     lastTs = ts;
     requestAnimationFrame(tick);
@@ -1740,7 +1746,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
 
   function requestCamera() {
-    const size = camMode ? { width: { ideal: 1920 }, height: { ideal: 1080 } } : {};
+    const size = camMode ? { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } : {};
     return navigator.mediaDevices.getUserMedia({
       video: settings.cameraId ? { ...size, deviceId: { exact: settings.cameraId } } : { ...size, facingMode },
       audio: camMode && (settings.micId ? { deviceId: { exact: settings.micId } } : true)
@@ -1985,13 +1991,23 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     Studio: { lift: 20, haze: 0, warm: 4, rich: 8, soft: 35 },
     'Low light': { lift: 65, haze: 0, warm: 8, rich: 8, soft: 25 }
   };
+  const LOOK_TRIAL_KEY = 'teleprompter.lookTrial';
   const LOOK_KEYS = ['lift', 'haze', 'warm', 'rich', 'soft'];
   settings.look = { ...LOOKS.Original, ...settings.look };
+  try {
+    if (localStorage.getItem(LOOK_TRIAL_KEY)) {
+      localStorage.removeItem(LOOK_TRIAL_KEY);
+      settings.look = { ...LOOKS.Original };
+      saveSettings();
+    }
+  } catch {}
   const camCanvas = $('cam-canvas');
   const lookPanel = $('look-panel');
   const camLookBtn = $('cam-look');
   let painter = null;
   let painting = false;
+  // Phones start at two thirds size (1280 x 720), which leaves room to spare.
+  let paintScale = matchMedia('(pointer: coarse)').matches ? 2 / 3 : 1;
 
   function createPainter() {
     const gl = camCanvas.getContext('webgl', { alpha: false, antialias: false });
@@ -2018,10 +2034,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         if (soft > 0.0) {
           // Average only with similar neighbours: smooths skin, keeps edges.
           vec3 sum = c; float total = 1.0;
-          for (int i = 0; i < 16; i++) {
+          for (int i = 0; i < 8; i++) {
             float f = float(i);
             float a = f * 2.39996;
-            vec3 n = texture2D(img, uv + vec2(cos(a), sin(a)) * sqrt(f + 1.0) * 2.0 * px).rgb;
+            vec3 n = texture2D(img, uv + vec2(cos(a), sin(a)) * sqrt(f + 1.0) * 2.8 * px).rgb;
             vec3 d = n - c;
             float w = exp(-dot(d, d) * 180.0);
             sum += n * w; total += w;
@@ -2057,15 +2073,18 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const w = cameraBg.videoWidth, h = cameraBg.videoHeight;
       if (!w || cameraBg.readyState < 2) return;
       // Keep the size fixed during a recording, even if the phone is turned.
-      if (!recorder && (camCanvas.width !== w || camCanvas.height !== h)) {
-        camCanvas.width = w;
-        camCanvas.height = h;
+      const cw = Math.round(w * paintScale / 2) * 2, ch = Math.round(h * paintScale / 2) * 2;
+      if (!recorder && (camCanvas.width !== cw || camCanvas.height !== ch)) {
+        camCanvas.width = cw;
+        camCanvas.height = ch;
       }
       const fit = Math.min(camCanvas.width / w, camCanvas.height / h);
       const vw = Math.round(w * fit), vh = Math.round(h * fit);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.viewport((camCanvas.width - vw) >> 1, (camCanvas.height - vh) >> 1, vw, vh);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cameraBg);
+      // RGBA lets the graphics chip take the camera picture directly. Other
+      // formats can be converted slowly on the main thread, freezing the page.
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cameraBg);
       LOOK_KEYS.forEach(k => gl.uniform1f(loc[k], settings.look[k] / 100));
       gl.uniform2f(loc.px, 1 / w, 1 / h);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -2101,12 +2120,54 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     camCanvas.classList.toggle('selfie', facingMode === 'user');
     if (on && !painting) {
       painting = true;
+      // Paint once per new camera picture, not once per screen refresh.
+      let fresh = true, nextPaint = 0, lastPaint = 0, lastTick = 0, count = 0, cost = 0;
+      // Remembered until the look has proved it runs. If the page freezes and
+      // has to be closed, the next visit goes back to Original.
+      try { localStorage.setItem(LOOK_TRIAL_KEY, '1'); } catch {}
+      const watch = () => {
+        fresh = true;
+        if (painting) cameraBg.requestVideoFrameCallback(watch);
+      };
+      if (cameraBg.requestVideoFrameCallback) cameraBg.requestVideoFrameCallback(watch);
       const loop = () => {
-        if (!painter || !camCanvas.classList.contains('on')) { painting = false; return; }
-        painter();
+        if (!painter || !camCanvas.classList.contains('on')) {
+          painting = false;
+          try { localStorage.removeItem(LOOK_TRIAL_KEY); } catch {}
+          return;
+        }
+        const start = performance.now();
+        // A long gap since the last screen refresh means the graphics chip is
+        // behind. Over a second is just the app having been in the background.
+        const gap = start - lastTick < 1000 ? start - lastTick - 20 : 0;
+        lastTick = start;
+        if (start >= nextPaint && (fresh || start - lastPaint > 66)) {
+          fresh = false;
+          lastPaint = start;
+          painter();
+          const took = Math.max(performance.now() - start, gap);
+          // Rest at least as long as the painting took, so taps always get through.
+          nextPaint = start + took * 2;
+          count++;
+          cost += took;
+          if (count % 10 === 0) {
+            const average = cost / 10;
+            cost = 0;
+            if (count === 30) try { localStorage.removeItem(LOOK_TRIAL_KEY); } catch {}
+            if (average > 25 && !recorder) {
+              if (paintScale > 0.5) paintScale = 0.5;
+              else if (average > 400 && lookIsOn()) {
+                settings.look = { ...LOOKS.Original };
+                applyLookSettings();
+                showCameraError('This look is too heavy for this phone, so it was switched off.');
+                setTimeout(() => cameraError.classList.remove('show'), 5000);
+              }
+            }
+          }
+        }
         requestAnimationFrame(loop);
       };
-      loop();
+      requestAnimationFrame(loop);
     }
     return on;
   }
@@ -2264,7 +2325,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       saveBtn.disabled = true;
       saveBtn.textContent = 'Saving…';
       try {
-        await nativeSave(file);
+        await nativeSave(file, (pct) => { saveBtn.textContent = `Saving ${pct}%`; });
         if (clip) clip.saved = true;
       } catch (err) {
         alert(err.message);
