@@ -86,15 +86,20 @@
     say(`audio track ${cam.srcObject.getAudioTracks()[0]?.readyState}, muted ${cam.srcObject.getAudioTracks()[0]?.muted}; video muted ${cam.srcObject.getVideoTracks()[0].muted}`);
     const painted = () => $('cam-canvas').captureStream(30).getVideoTracks()[0];
     const all = () => cam.srcObject.getTracks();
-    // Can the file be played? Reads it the way the review screen does.
+    // Can the file be played? iPhones load nothing until play is pressed, so press it.
     const playable = async (blob) => {
       const v = document.createElement('video');
       v.muted = v.playsInline = true;
+      v.style.cssText = 'position:fixed;left:0;top:0;width:80px;height:80px;z-index:99';
+      document.body.append(v);
       v.src = URL.createObjectURL(blob);
-      const out = await Promise.race([
-        new Promise(r => { v.onloadeddata = () => r(`${v.videoWidth}x${v.videoHeight} ${v.duration.toFixed(1)}s`); v.onerror = () => r('BROKEN ' + (v.error?.message || v.error?.code)); }),
-        wait(4000).then(() => 'BROKEN does not load')
-      ]);
+      let out = '';
+      try {
+        await Promise.race([v.play(), wait(5000).then(() => { throw new Error('play does not start'); })]);
+        for (let n = 0; n < 30 && v.currentTime < 0.2; n++) await wait(100);
+        out = `${v.currentTime >= 0.2 ? 'plays' : 'BROKEN stands still'} ${v.videoWidth}x${v.videoHeight} ${v.duration.toFixed(1)}s`;
+      } catch (e) { out = `BROKEN ${e.message} ${v.error?.message || ''}`; }
+      v.remove();
       URL.revokeObjectURL(v.src);
       return out;
     };
@@ -112,7 +117,7 @@
       ['camera + sound, in pieces', all, 1000], ['canvas + sound, in pieces', () => [painted(), cam.srcObject.getAudioTracks()[0]], 1000],
       ['camera + sound, at once', all, 0], ['camera copies + sound, in pieces', () => all().map(t => t.clone()), 1000]
     ];
-    for (let round = 1; round <= 5; round++) {
+    for (let round = 1; round <= 3; round++) {
       for (const [name, tracks, slice] of kinds) {
         const pieces = []; let end = 'no stop event'; let result = '';
         try {
@@ -122,7 +127,8 @@
           rec.onerror = (e) => pieces.push('error ' + (e.error?.name || ''));
           const stopped = new Promise(r => { rec.onstop = r; });
           if (slice) rec.start(slice); else rec.start();
-          await wait(2500);
+          // The very first one gets longer, to see when it begins at all.
+          await wait(round === 1 && name === kinds[0][0] ? 9000 : 2500);
           const t = performance.now(); rec.stop();
           await Promise.race([stopped.then(() => { end = `${Math.round(performance.now() - t)} ms`; }), wait(5000)]);
           const blob = new Blob(parts, { type: 'video/mp4' });
@@ -133,7 +139,7 @@
       }
     }
 
-    for (const name of ['Golden', 'Original']) {
+    for (const name of ['Golden', 'Original', 'Original', 'Golden', 'Original', 'Original']) {
       chips.find(c => c.textContent === name).click();
       await wait(500);
       $('cam-record').click();
@@ -142,7 +148,8 @@
       const pressed = performance.now();
       $('cam-record').click();
       await until('the end of the recording', () => $('cam-review').classList.contains('show') || $('camera-error').classList.contains('show'));
-      say(`stop took ${Math.round(performance.now() - pressed)} ms`);
+      const stopTook = Math.round(performance.now() - pressed);
+      check(`stop with ${name}`, stopTook < 2000, `${stopTook} ms`);
       if (!$('cam-review').classList.contains('show')) {
         check(`record with ${name}`, false, $('camera-error').textContent);
         await wait(2500);
