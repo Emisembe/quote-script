@@ -60,3 +60,13 @@ and the truck moves while in transit. On Hold or Cancelled show an amber note
 and no lit step. Enquiries from the Client Leads Sheet get a 3-step track
 (Received - We are working on it - Done). Your own status words are matched by
 keywords, so new statuses still land on a sensible step.
+
+## EFIC colours (navy and gold)
+
+- Pages and emails use EFIC Navy `#14213D` and EFIC Gold `#E7B165`
+  (Montserrat headings, Calibri text). No teal, no blue gradients.
+- Gold never carries text on white; gold shapes get navy text or icons.
+- *Set up / update all tabs* switches Settings from the old teal defaults
+  (`#0D1C2E` / `#00C0A8`) to navy and gold. A colour you chose yourself stays.
+- The email has the same progress track, built from table cells, because
+  Gmail blocks SVG. The tracking page keeps the SVG pictures.

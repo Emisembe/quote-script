@@ -3,23 +3,23 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <style>
 /* -- TOKENS ------------------------------------------------- */
 :root {
-  --navy:   #0D1C2E;
-  --teal:   #00C0A8;
-  --slate:  #5A6273;
-  --brand:  #0D1C2E;   /* overridden by JS from Settings */
-  --accent: #00C0A8;   /* overridden by JS from Settings */
-  --green:  #00C0A8;
-  --danger: #c0392b;
-  --ink:    #1a1a2e;
-  --font:   'Open Sans', Arial, sans-serif;
-  --hfont:  'Bebas Neue', Arial, sans-serif;
+  --navy:   #14213D;
+  --teal:   #E7B165;
+  --slate:  #4A5568;
+  --brand:  #14213D;   /* overridden by JS from Settings */
+  --accent: #E7B165;   /* overridden by JS from Settings */
+  --green:  #14213D;
+  --danger: #14213D;
+  --ink:    #14213D;
+  --font:   Calibri, Arial, 'Helvetica Neue', sans-serif;
+  --hfont:  'Montserrat', 'Arial Black', Arial, sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 100vh; display: flex; flex-direction: column; }
+body { font-family: var(--font); background: #F7F6F2; color: #444; min-height: 100vh; display: flex; flex-direction: column; }
 
 /* -- HEADER ------------------------------------------------- */
 .site-header { background: #fff; border-bottom: 1px solid #eaeaea; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
@@ -29,7 +29,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
 .header-name {
   font-family: var(--hfont);
   font-size: 24px;
-  font-weight: 400;
+  font-weight: 700;
   color: var(--navy);
   letter-spacing: 1.5px;
   position: relative;
@@ -40,12 +40,12 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
   position: absolute;
   left: 0; top: 0.1em; bottom: 0.1em;
   width: 3px;
-  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  background: #E7B165;
   border-radius: 2px;
 }
 .header-tagline { font-size: 12.5px; color: #999; margin-top: 3px; padding-left: 14px; }
 .header-contact { margin-left: auto; text-align: right; font-size: 12.5px; color: #888; line-height: 1.7; }
-.header-contact a { color: var(--teal); text-decoration: none; }
+.header-contact a { color: var(--brand); text-decoration: underline; text-decoration-color: var(--accent); }
 @media (max-width: 580px) {
   .header-inner { flex-wrap: wrap; gap: 10px; }
   .header-contact { margin-left: 0; text-align: left; width: 100%; }
@@ -74,7 +74,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
 .tk-result.tk-show { display: block; }
 
 .tk-head { padding: 20px 24px 16px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.tk-title { font-family: var(--hfont); font-size: 22px; font-weight: 400; color: var(--ink); letter-spacing: 1px; }
+.tk-title { font-family: var(--hfont); font-size: 22px; font-weight: 700; color: var(--ink); letter-spacing: 1px; }
 .tk-ref { font-size: 13px; color: #999; margin-top: 2px; word-break: break-all; }
 .tk-print {
   border: 1px solid var(--brand); background: #fff; color: var(--brand);
@@ -89,8 +89,8 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
   border: 3px solid var(--brand); display: flex; align-items: center; justify-content: center;
   color: var(--brand); font-size: 22px; line-height: 1;
 }
-.tk-ring.tk-ok { border-color: var(--teal); color: var(--teal); }
-.tk-st-main { font-family: var(--hfont); font-size: 20px; font-weight: 400; color: var(--ink); letter-spacing: .8px; }
+.tk-ring.tk-ok { border-color: var(--accent); background: var(--accent); color: var(--brand); }
+.tk-st-main { font-family: var(--hfont); font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: .8px; }
 .tk-st-date { font-size: 13px; color: #999; margin-top: 3px; }
 .tk-sum { font-size: 14px; color: #444; margin-top: 12px; line-height: 1.8; }
 .tk-sum b { color: #222; }
@@ -116,11 +116,11 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
 .tk-lbl { margin-top: 9px; font-size: 12px; line-height: 1.3; color: #9aa3ae; max-width: 120px; }
 .tk-steps li.tk-done .tk-node { background: var(--accent); border-color: var(--accent); color: var(--brand); }
 .tk-steps li.tk-now .tk-node {
-  border-color: var(--accent); color: var(--brand); background: #fff;
+  border-color: var(--brand); color: var(--accent); background: var(--brand);
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent);
   animation: tk-pulse 1.8s ease-out infinite;
 }
-.tk-steps li.tk-now.tk-end .tk-node { background: var(--accent); color: var(--brand); animation: none; }
+.tk-steps li.tk-now.tk-end .tk-node { background: var(--accent); border-color: var(--accent); color: var(--brand); animation: none; }
 .tk-steps li.tk-done .tk-lbl, .tk-steps li.tk-now .tk-lbl { color: var(--ink); font-weight: 600; }
 .tk-steps li.tk-now .tk-node.tk-drive svg { animation: tk-drive 1.3s ease-in-out infinite; }
 @keyframes tk-pulse {
@@ -128,16 +128,16 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
   100% { box-shadow: 0 0 0 13px color-mix(in srgb, var(--accent) 0%, transparent); }
 }
 @keyframes tk-drive { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
-.tk-prog.tk-hold .tk-fill { background: #C99A2E; }
+.tk-prog.tk-hold .tk-fill { background: #C9924A; }
 .tk-prog.tk-hold .tk-steps li .tk-node { animation: none; box-shadow: none; }
 .tk-hold-note {
   margin-top: 16px; padding: 10px 14px; border-radius: 6px;
-  background: #FFF3CD; color: #7A5800; font-size: 13.5px;
+  background: #F7F6F2; color: var(--ink); border-left: 4px solid var(--accent); font-size: 13.5px;
   display: flex; gap: 10px; align-items: center;
 }
 .tk-hold-note svg { width: 22px; height: 22px; flex: none; }
 .tk-ring svg { width: 26px; height: 26px; display: block; }
-.tk-ring.tk-warn { border-color: #B8860B; color: #8A6400; }
+.tk-ring.tk-warn { border-color: #C9924A; color: var(--brand); }
 @media (max-width: 460px) {
   .tk-prog { padding: 20px 10px 16px; }
   .tk-node { width: 40px; height: 40px; }
@@ -156,7 +156,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
   cursor: pointer; padding: 14px 24px; border-top: 1px solid #eee; background: #fafbfc;
 }
 .tk-hist-head h4 {
-  font-family: var(--hfont); font-size: 16px; font-weight: 400; color: var(--ink);
+  font-family: var(--hfont); font-size: 16px; font-weight: 700; color: var(--ink);
   letter-spacing: .8px; position: relative; padding-left: 14px;
 }
 .tk-hist-head h4::before {
@@ -164,7 +164,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
   position: absolute;
   left: 0; top: 0.1em; bottom: 0.1em;
   width: 3px;
-  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  background: #E7B165;
   border-radius: 2px;
 }
 .tk-chev { color: #aaa; transition: transform .3s; font-size: 13px; }
@@ -177,10 +177,10 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
 .tk-ev::before {
   content: '\2713'; position: absolute; left: -11px; top: -2px;
   width: 20px; height: 20px; border-radius: 50%;
-  background: #fff; border: 2px solid var(--teal); color: var(--teal);
+  background: var(--accent); border: 2px solid var(--accent); color: var(--brand);
   font-size: 11px; line-height: 16px; text-align: center;
 }
-.tk-ev-when { font-family: var(--hfont); font-size: 13px; font-weight: 400; color: var(--ink); letter-spacing: .5px; }
+.tk-ev-when { font-family: var(--hfont); font-size: 13px; font-weight: 700; color: var(--ink); letter-spacing: .5px; }
 .tk-ev-text { font-size: 13.5px; color: #666; line-height: 1.55; margin-top: 3px; }
 
 .tk-msg { padding: 22px 24px; text-align: center; font-size: 14px; display: none; }
@@ -205,7 +205,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
 .footer-brand { flex: 1; min-width: 180px; }
 .footer-name {
   font-family: var(--hfont);
-  font-size: 22px; font-weight: 400;
+  font-size: 22px; font-weight: 700;
   color: #fff; letter-spacing: 1.5px;
   position: relative; padding-left: 14px;
 }
@@ -213,7 +213,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
   content: '';
   position: absolute; left: 0; top: 0.1em; bottom: 0.1em;
   width: 3px;
-  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  background: #E7B165;
   border-radius: 2px;
 }
 .footer-tagline { font-size: 13px; color: rgba(255,255,255,.45); margin-top: 4px; padding-left: 14px; }
@@ -228,7 +228,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 1
   padding: 10px 24px; border-radius: 24px; text-decoration: none;
   transition: background 0.15s; white-space: nowrap;
 }
-.footer-donate-btn:hover { background: #00a890; }
+.footer-donate-btn:hover { background: #C9924A; }
 .footer-copy { font-size: 12px; color: rgba(255,255,255,.3); }
 .footer-copy a { color: rgba(255,255,255,.45); text-decoration: none; }
 @media (max-width: 560px) { .footer-top { gap: 20px; } }
@@ -320,8 +320,8 @@ var BRAND = {
   name:          _S['Brand Name']      || 'Order Tracking',
   tagline:       _S['Tagline']         || '',
   logoUrl:       _S['Logo URL']        || '',
-  brandColor:    _S['Brand Colour']    || '#0D1C2E',
-  accentColor:   _S['Accent Colour']   || '#00C0A8',
+  brandColor:    _S['Brand Colour']    || '#14213D',
+  accentColor:   _S['Accent Colour']   || '#E7B165',
   address:       _S['Address']         || '',
   phone:         _S['Phone']           || '',
   whatsapp:      _S['WhatsApp URL']    || '',

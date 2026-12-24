@@ -160,8 +160,35 @@ ok(has(r.error, 'no email address'), 'client without email: clear message');
 r = sim.get({ action: 'sendNotification', pin: '1234', ref: 'EFIC-1001' });
 m = sim.mails[sim.mails.length - 1];
 ok(r.ok && m.to.to === 'dana@example.com' && has(m.to.subject, 'Order Update: EFIC-1001') && has(m.to.htmlBody, 'Track your order'), 'order notification still works');
+ok(['Order received', 'In the warehouse', 'On the way', 'Delivered'].every(x => has(m.to.htmlBody, x)) && (m.to.htmlBody.match(/&#10003;/g) || []).length >= 4, 'order email shows the progress track, all ticked at Delivered');
+ok(!/<svg/i.test(m.to.htmlBody), 'email track has no SVG (Gmail blocks it)');
+ok(has(m.to.htmlBody, '#14213D') && has(m.to.htmlBody, '#E7B165') && !/#00C0A8|#0D1C2E/i.test(m.to.htmlBody), 'email uses EFIC navy and gold only');
+{
+  const shotDir = process.argv.indexOf('--shots') > 0 ? process.argv[process.argv.indexOf('--shots') + 1] : '';
+  sim.get({ action: 'saveOrder', pin: '1234', data: JSON.stringify({ Reference: 'EFIC-1001', Status: 'In Transit' }) });
+  sim.get({ action: 'sendNotification', pin: '1234', ref: 'EFIC-1001' });
+  const mt = sim.mails[sim.mails.length - 1].to.htmlBody;
+  ok(has(mt, 'aria-label="Progress: step 3 of 4"'), 'In Transit email: track at step 3 of 4');
+  if (shotDir) require('fs').writeFileSync(require('path').join(shotDir, 'email-transit.html'), mt);
+  sim.get({ action: 'saveOrder', pin: '1234', data: JSON.stringify({ Reference: 'EFIC-1001', Status: 'On Hold' }) });
+  sim.get({ action: 'sendNotification', pin: '1234', ref: 'EFIC-1001' });
+  ok(!has(sim.mails[sim.mails.length - 1].to.htmlBody, 'aria-label="Progress'), 'On Hold email: no track, the banner says it');
+  sim.get({ action: 'saveOrder', pin: '1234', data: JSON.stringify({ Reference: 'EFIC-1001', Status: 'Delivered' }) });
+}
 sim.prompts.push({ button: 'OK', text: 'EFIC-20261224-183458' }); sim.run('sendNotificationFromMenu');
 ok(has(sim.alerts[sim.alerts.length - 1], 'To: ada@example.com'), 'menu notification works for a client number');
+
+// ---- 7b. Old teal colours in Settings become EFIC navy and gold ----
+{
+  const s5 = setup(make());
+  s5.setSetting('Brand Colour', '#0D1C2E'); s5.setSetting('Accent Colour', '#00c0a8');
+  s5.run('setupTracking');
+  const st = s5.run('getSettings_');
+  ok(st['Brand Colour'] === '#14213D' && st['Accent Colour'] === '#E7B165', 'setup switches the old teal colours to EFIC navy and gold');
+  ok(has(s5.alerts[s5.alerts.length - 1], 'Colours changed to EFIC navy and gold'), 'setup message says the colours changed');
+  s5.setSetting('Accent Colour', '#123456'); s5.run('setupTracking');
+  ok(s5.run('getSettings_')['Accent Colour'] === '#123456', 'a colour you chose yourself stays');
+}
 
 // ---- 8. PIN guessing is slowed down ----
 {

@@ -88,6 +88,7 @@ function setupTracking() {
   var ui = SpreadsheetApp.getUi();
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   _ensureSettings_(ss);
+  var recoloured = _upgradeColours_(ss);
   _ensureUsers_(ss);
   _ensureOrders_(ss);
   _ensureEvents_(ss);
@@ -108,6 +109,7 @@ function setupTracking() {
     'Orders and Events tabs are ready.\n\n' +
     'Guide tab is ready: full documentation for the system.\n\n' +
     'Dropdowns and date pickers applied to the Orders and Events tabs.\n\n' +
+    (recoloured ? 'Colours changed to EFIC navy and gold.\n\n' : '') +
     (auto.length
       ? 'Automatic emails are on. The client gets an email when the Status changes to: ' + auto.join(', ') + '.\n' +
         'Change this list in the "Auto Email Statuses" row in Settings.'
@@ -212,7 +214,7 @@ function _applyDropdowns_(ss) {
 
 // Creates the Users tab with headers + one default admin row (first run only).
 function _ensureUsers_(ss) {
-  var NAVY = '#0D1C2E', WHT = '#ffffff';
+  var NAVY = '#14213D', WHT = '#ffffff';
   var sheet = ss.getSheetByName(USERS_SHEET);
   if (!sheet) {
     sheet = ss.insertSheet(USERS_SHEET);
@@ -288,8 +290,8 @@ function getSettings_() {
     'Brand Name':          'Order Tracking',
     'Tagline':             '',
     'Logo URL':            '',
-    'Brand Colour':        '#0D1C2E',
-    'Accent Colour':       '#00C0A8',
+    'Brand Colour':        '#14213D',
+    'Accent Colour':       '#E7B165',
     'Address':             '',
     'Phone':               '',
     'WhatsApp URL':        '',
@@ -346,7 +348,7 @@ function _publicSettings_() {
 // Creates the Orders tab if it is missing. If it exists, appends any
 // missing header columns at the end. Safe to re-run.
 function _ensureOrders_(ss) {
-  var NAVY = '#0D1C2E', WHT = '#ffffff';
+  var NAVY = '#14213D', WHT = '#ffffff';
   var expected = ['Reference','Title','Status','Recipient','Address','Updated','Note','Email'];
   var sheet = ss.getSheetByName(ORDERS_SHEET);
   if (!sheet) {
@@ -355,7 +357,7 @@ function _ensureOrders_(ss) {
       .setFontWeight('bold').setBackground(NAVY).setFontColor(WHT);
     [130, 190, 145, 165, 185, 130, 250, 220].forEach(function(w, i) { sheet.setColumnWidth(i + 1, w); });
     sheet.setFrozenRows(1);
-    sheet.setTabColor('#00C0A8');
+    sheet.setTabColor('#E7B165');
     return;
   }
   var existing = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0]
@@ -373,7 +375,7 @@ function _ensureEvents_(ss) {
   if (ss.getSheetByName(EVENTS_SHEET)) return;
   var sheet = ss.insertSheet(EVENTS_SHEET);
   sheet.getRange(1, 1, 1, 5).setValues([['Reference', 'Date', 'Time', 'Location', 'Description']])
-    .setFontWeight('bold').setBackground('#0D1C2E').setFontColor('#ffffff');
+    .setFontWeight('bold').setBackground('#14213D').setFontColor('#ffffff');
   [140, 130, 100, 165, 310].forEach(function(w, i) { sheet.setColumnWidth(i + 1, w); });
   sheet.setFrozenRows(1);
   sheet.setTabColor('#5A6273');
@@ -446,7 +448,7 @@ function sendNotificationFromMenu() {
 // Creates (or recreates) the Guide tab with full system documentation.
 // Safe to re-run: it clears and rewrites the tab each time.
 function _ensureGuide_(ss) {
-  var NAVY  = '#0D1C2E', TEAL  = '#00C0A8', WHT = '#ffffff';
+  var NAVY  = '#14213D', TEAL  = '#E7B165', WHT = '#ffffff';
   var LGREY = '#f4f6f9', MGREY = '#dde2ea';
   var GUIDE = 'Guide';
 
@@ -514,8 +516,8 @@ function _ensureGuide_(ss) {
     ['Brand Name', 'Shown in the page header, email header, and browser tab title.'],
     ['Tagline', 'Shown under the brand name in the header and email.'],
     ['Logo URL', 'Direct link to your logo image. Leave blank if you have no logo.'],
-    ['Brand Colour', 'Dark header colour (hex, e.g. #0D1C2E). Default: Deep Navy.'],
-    ['Accent Colour', 'Highlight colour for buttons and badges (hex, e.g. #00C0A8). Default: Signal Teal.'],
+    ['Brand Colour', 'Dark header colour (hex, e.g. #14213D). Default: EFIC Navy.'],
+    ['Accent Colour', 'Highlight colour for buttons and badges (hex, e.g. #E7B165). Default: EFIC Gold.'],
     ['Address', 'Shown in the page footer and notification emails.'],
     ['Phone', 'Shown in the footer. Renders as a clickable tel: link.'],
     ['WhatsApp URL', 'Full WhatsApp link (e.g. https://wa.me/491234567890). Shows as "WhatsApp" in footer.'],
@@ -643,16 +645,32 @@ function _ensureGuide_(ss) {
   sheet.setTabColor(TEAL);
 }
 
+// The old code started with teal colours. If Settings still has those exact
+// old values, switch them to EFIC navy and gold. Own colours stay as they are.
+function _upgradeColours_(ss) {
+  var sheet = ss.getSheetByName(SETTINGS_SHEET);
+  if (!sheet || sheet.getLastRow() < 1) return false;
+  var rng  = sheet.getRange(1, 1, sheet.getLastRow(), 2);
+  var vals = rng.getValues(), changed = false;
+  var swap = { 'brand colour': ['#0d1c2e', '#14213D'], 'accent colour': ['#00c0a8', '#E7B165'] };
+  vals.forEach(function(r) {
+    var s = swap[String(r[0]).trim().toLowerCase()];
+    if (s && String(r[1]).trim().toLowerCase() === s[0]) { r[1] = s[1]; changed = true; }
+  });
+  if (changed) { rng.setValues(vals); SETTINGS_MEMO_.data = null; }
+  return changed;
+}
+
 // Idempotent: creates the Settings tab on first run,
 // appends only missing keys on later runs.
 function _ensureSettings_(ss) {
-  var PRI = '#0D1C2E', WHT = '#ffffff';
+  var PRI = '#14213D', WHT = '#ffffff';
   var allRows = [
     ['Brand Name',          'Order Tracking'],
     ['Tagline',             ''],
     ['Logo URL',            ''],
-    ['Brand Colour',        '#0D1C2E'],
-    ['Accent Colour',       '#00C0A8'],
+    ['Brand Colour',        '#14213D'],
+    ['Accent Colour',       '#E7B165'],
     ['Address',             ''],
     ['Phone',               ''],
     ['WhatsApp URL',        ''],
@@ -1264,9 +1282,10 @@ function getStatusStyle_(status, brand) {
   if (s.indexOf('cancel') >= 0 || s.indexOf('on hold') >= 0 ||
       s.indexOf('failed') >= 0 || s.indexOf('return')  >= 0) {
     return {
-      bg:   '#FFF3CD',
-      fg:   '#7A5800',
-      icon: '<div style="width:44px;height:44px;border-radius:50%;border:3px solid #7A5800;margin:0 auto 10px;text-align:center;line-height:38px;font-size:26px;font-weight:900;color:#7A5800;">!</div>'
+      bg:   '#F7F6F2',
+      fg:   brand.primaryColor,
+      hold: true,
+      icon: '<div style="width:44px;height:44px;border-radius:50%;border:3px solid #C9924A;margin:0 auto 10px;text-align:center;line-height:38px;font-size:26px;font-weight:900;color:' + brand.primaryColor + ';">!</div>'
     };
   }
   // Default: in progress, navy background, white dot
@@ -1275,6 +1294,56 @@ function getStatusStyle_(status, brand) {
     fg:   '#ffffff',
     icon: '<div style="width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,0.5);margin:0 auto 10px;text-align:center;line-height:42px;font-size:18px;color:#ffffff;">&#9679;</div>'
   };
+}
+
+// Which step of the track a status is on. Same words as tkStage() in Index.html.
+function _trackStage_(status, kind) {
+  var s = String(status || '').toLowerCase();
+  if (kind === 'enquiry') {
+    if (/done|complet|deliver|finish/.test(s)) return 2;
+    if (/progress|await|working|review|proposal|negotiat|active|onboard/.test(s)) return 1;
+    return 0;
+  }
+  if (/deliver|collect|picked|complet|done/.test(s)) return 3;
+  if (/dispatch|transit|out for|shipped|on the way|courier|en route/.test(s)) return 2;
+  if (/process|progress|ready|pack|warehouse|prepar|reserved|inspect/.test(s)) return 1;
+  return 0;
+}
+
+// The progress track for emails. Gmail blocks SVG, so it is built from table
+// cells: round discs (tick when done, number otherwise) joined by a line.
+function _emailTrack_(order, brand) {
+  var steps = order.kind === 'enquiry'
+    ? ['Received', 'Working on it', 'Done']
+    : ['Order received', 'In the warehouse', 'On the way', 'Delivered'];
+  var at = _trackStage_(order.status, order.kind), last = steps.length - 1;
+  var NAVY = brand.primaryColor, GOLD = brand.accentColor, GREY = '#D9D5CA';
+  var w = Math.floor(100 / steps.length);
+  var cells = steps.map(function(label, i) {
+    var done = i < at || (i === at && i === last), now = i === at && !done;
+    var disc = done
+      ? 'background:' + GOLD + ';border:2px solid ' + GOLD + ';color:' + NAVY + ';'
+      : now ? 'background:' + NAVY + ';border:2px solid ' + NAVY + ';color:' + GOLD + ';'
+            : 'background:#ffffff;border:2px solid ' + GREY + ';color:#718096;';
+    var line = function(on, show) {
+      return '<td style="padding:0;vertical-align:middle;"><div style="height:3px;line-height:3px;font-size:1px;background:' +
+        (show ? (on ? GOLD : GREY) : 'transparent') + ';">&nbsp;</div></td>';
+    };
+    return '<td width="' + w + '%" style="padding:0;vertical-align:top;text-align:center;">' +
+      '<table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>' +
+        line(i <= at, i > 0) +
+        '<td width="34" style="padding:0;"><div style="width:30px;height:30px;border-radius:50%;' + disc +
+          'text-align:center;line-height:30px;font-size:14px;font-weight:700;font-family:Arial,Helvetica,sans-serif;">' +
+          (done ? '&#10003;' : String(i + 1)) + '</div></td>' +
+        line(i < at, i < last) +
+      '</tr></table>' +
+      '<p style="margin:8px 4px 0;font-size:12px;line-height:1.3;font-family:Arial,Helvetica,sans-serif;' +
+        (i <= at ? 'color:' + NAVY + ';font-weight:700;' : 'color:#718096;') + '">' + esc_(label) + '</p>' +
+    '</td>';
+  }).join('');
+  return '<div style="padding:22px 0 4px;">' +
+    '<table width="100%" cellpadding="0" cellspacing="0" role="presentation" aria-label="Progress: step ' + (at + 1) + ' of ' + steps.length + '">' +
+    '<tr>' + cells + '</tr></table></div>';
 }
 
 /* -- EMAIL HELPERS ------------------------------------------- */
@@ -1290,8 +1359,8 @@ function getTrackingEmailBrand_(s) {
     supportEmail: s['Email']          || '',
     address:      s['Address']        || '',
     whatsapp:     s['WhatsApp URL']   || '',
-    primaryColor: s['Brand Colour']   || '#0D1C2E',
-    accentColor:  s['Accent Colour']  || '#00C0A8',
+    primaryColor: s['Brand Colour']   || '#14213D',
+    accentColor:  s['Accent Colour']  || '#E7B165',
     copyright:    s['Copyright']      || '',
     donationLink: s['Donation Link']  || '',
     donationLabel:s['Donation Label'] || 'Support Us',
@@ -1374,7 +1443,7 @@ function buildNotificationEmail_(order, s) {
 
   var st = getStatusStyle_(order.status, brand);
   var statusBanner =
-    '<div class="status-banner" style="background:' + st.bg + ';padding:20px 32px;text-align:center;">' +
+    '<div class="status-banner" style="background:' + st.bg + ';padding:20px 32px;text-align:center;' + (st.hold ? 'border-top:4px solid #E7B165;' : '') + '">' +
       st.icon +
       '<p style="font-size:11px;font-weight:700;color:' + st.fg + ';text-transform:uppercase;letter-spacing:1.2px;margin:0 0 4px;opacity:0.75;">' + (isEnquiry ? 'Enquiry Status' : 'Order Status') + '</p>' +
       '<p style="font-size:26px;font-weight:700;color:' + st.fg + ';margin:0;">' + esc_(order.status || 'Update') + '</p>' +
@@ -1427,6 +1496,7 @@ function buildNotificationEmail_(order, s) {
 
   var innerBodyHtml =
     statusBanner +
+    (st.hold ? '' : _emailTrack_(order, brand)) +
     '<div style="padding:28px 0 0;">' +
       '<p>Here is the latest update for your ' + (isEnquiry ? 'enquiry' : 'order') + ' <strong>' + esc_(order.reference) + '</strong>' + titleBit + '.</p>' +
       (detailRows

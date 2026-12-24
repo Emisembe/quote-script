@@ -3,23 +3,23 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <style>
 /* -- TOKENS ------------------------------------------------- */
 :root {
-  --navy:   #0D1C2E;
-  --teal:   #00C0A8;
-  --slate:  #5A6273;
-  --brand:  #0D1C2E;
-  --accent: #00C0A8;
-  --green:  #00C0A8;
-  --danger: #c0392b;
-  --ink:    #1a1a2e;
-  --font:   'Open Sans', Arial, sans-serif;
-  --hfont:  'Bebas Neue', Arial, sans-serif;
+  --navy:   #14213D;
+  --teal:   #E7B165;
+  --slate:  #4A5568;
+  --brand:  #14213D;
+  --accent: #E7B165;
+  --green:  #14213D;
+  --danger: #14213D;
+  --ink:    #14213D;
+  --font:   Calibri, Arial, 'Helvetica Neue', sans-serif;
+  --hfont:  'Montserrat', 'Arial Black', Arial, sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: var(--font); background: #f4f6f9; color: #333; min-height: 100vh; display: flex; flex-direction: column; }
+body { font-family: var(--font); background: #F7F6F2; color: #333; min-height: 100vh; display: flex; flex-direction: column; }
 
 /* -- HEADER ------------------------------------------------- */
 .site-header { background: #fff; border-bottom: 1px solid #eaeaea; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
@@ -27,7 +27,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #333; min-height: 1
 .header-logo { height: 40px; width: auto; display: block; }
 .header-name {
   font-family: var(--hfont);
-  font-size: 22px; font-weight: 400;
+  font-size: 22px; font-weight: 700;
   color: var(--navy); letter-spacing: 1.5px;
   position: relative; padding-left: 14px;
 }
@@ -35,13 +35,13 @@ body { font-family: var(--font); background: #f4f6f9; color: #333; min-height: 1
   content: '';
   position: absolute; left: 0; top: 0.1em; bottom: 0.1em;
   width: 3px;
-  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  background: #E7B165;
   border-radius: 2px;
 }
 .header-badge {
   margin-left: auto;
   font-family: var(--hfont); font-size: 13px; letter-spacing: 1px;
-  color: var(--teal); background: rgba(0,192,168,.1);
+  color: var(--brand); background: rgba(231,177,101,.18);
   border-radius: 20px; padding: 5px 16px;
 }
 
@@ -56,7 +56,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #333; min-height: 1
   padding: 24px; margin-bottom: 22px;
 }
 .card h2 {
-  font-family: var(--hfont); font-size: 17px; font-weight: 400;
+  font-family: var(--hfont); font-size: 17px; font-weight: 700;
   color: var(--ink); letter-spacing: 1px;
   text-transform: uppercase; margin-bottom: 16px;
   position: relative; padding-left: 14px;
@@ -65,7 +65,7 @@ body { font-family: var(--font); background: #f4f6f9; color: #333; min-height: 1
   content: '';
   position: absolute; left: 0; top: 0.1em; bottom: 0.1em;
   width: 3px;
-  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  background: #E7B165;
   border-radius: 2px;
 }
 
@@ -81,7 +81,7 @@ textarea { resize: vertical; min-height: 68px; }
 
 button {
   border: none; cursor: pointer; background: var(--brand); color: #fff;
-  font-family: var(--hfont); font-size: 15px; font-weight: 400;
+  font-family: var(--hfont); font-size: 15px; font-weight: 700;
   letter-spacing: .8px; padding: 11px 24px; border-radius: 4px;
   margin-top: 16px; transition: background 0.15s;
 }
@@ -105,10 +105,10 @@ button.ghost:hover { background: #e0e5ea; color: #333; }
 /* -- ORDER TABLE -------------------------------------------- */
 table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
 th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid #eee; }
-th { font-family: var(--hfont); font-weight: 400; color: #777; text-transform: uppercase; font-size: 12px; letter-spacing: .5px; }
+th { font-family: var(--hfont); font-weight: 700; color: #777; text-transform: uppercase; font-size: 12px; letter-spacing: .5px; }
 tr { cursor: pointer; }
-tr:hover td { background: #f4fbfa; }
-.pill { display: inline-block; background: rgba(0,192,168,.1); color: var(--teal); border-radius: 20px; padding: 2px 10px; font-size: 12px; }
+tr:hover td { background: #F7F6F2; }
+.pill { display: inline-block; background: rgba(231,177,101,.18); color: var(--brand); border-radius: 20px; padding: 2px 10px; font-size: 12px; }
 
 /* -- FOOTER ------------------------------------------------- */
 .site-footer {
@@ -127,7 +127,7 @@ tr:hover td { background: #f4fbfa; }
 }
 .footer-brand { flex: 1; min-width: 180px; }
 .footer-name {
-  font-family: var(--hfont); font-size: 22px; font-weight: 400;
+  font-family: var(--hfont); font-size: 22px; font-weight: 700;
   color: #fff; letter-spacing: 1.5px;
   position: relative; padding-left: 14px;
 }
@@ -135,7 +135,7 @@ tr:hover td { background: #f4fbfa; }
   content: '';
   position: absolute; left: 0; top: 0.1em; bottom: 0.1em;
   width: 3px;
-  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  background: #E7B165;
   border-radius: 2px;
 }
 .footer-tagline { font-size: 13px; color: rgba(255,255,255,.45); margin-top: 4px; padding-left: 14px; }
@@ -150,7 +150,7 @@ tr:hover td { background: #f4fbfa; }
   padding: 10px 24px; border-radius: 24px; text-decoration: none;
   transition: background 0.15s; white-space: nowrap;
 }
-.footer-donate-btn:hover { background: #00a890; }
+.footer-donate-btn:hover { background: #C9924A; }
 .footer-copy { font-size: 12px; color: rgba(255,255,255,.3); }
 .footer-copy a { color: rgba(255,255,255,.45); text-decoration: none; }
 </style>
@@ -210,7 +210,7 @@ tr:hover td { background: #f4fbfa; }
       <div style="margin-top:18px;padding-top:18px;border-top:1px solid #eef1f3;">
         <div class="note" style="margin-bottom:10px;">Send a branded status-update email to the client address above.
           This also works for a client number from your Client Leads Sheet: type it in Reference, and the email goes to the address saved there.</div>
-        <button id="notifyBtn" onclick="sendNotification()" style="background:#1a7bc4;">Send notification</button>
+        <button id="notifyBtn" onclick="sendNotification()" style="background:#C9924A;color:#14213D;">Send notification</button>
         <div class="msg" id="notifyMsg"></div>
       </div>
     </div>
@@ -273,8 +273,8 @@ var BRAND = {
   name:          _S['Brand Name']      || 'Order Tracking',
   tagline:       _S['Tagline']         || '',
   logoUrl:       _S['Logo URL']        || '',
-  brandColor:    _S['Brand Colour']    || '#0D1C2E',
-  accentColor:   _S['Accent Colour']   || '#00C0A8',
+  brandColor:    _S['Brand Colour']    || '#14213D',
+  accentColor:   _S['Accent Colour']   || '#E7B165',
   address:       _S['Address']         || '',
   phone:         _S['Phone']           || '',
   whatsapp:      _S['WhatsApp URL']    || '',
