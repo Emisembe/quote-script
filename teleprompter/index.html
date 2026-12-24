@@ -2508,6 +2508,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     micBusy = false;
     holdSoundSession(false);
     if (camMode) cancelCountdown();
+    if (looksState === 'failed') looksState = ''; // the next time may work
     if (cameraStream) {
       cameraStream.getTracks().forEach(t => t.stop());
       cameraStream = null;
@@ -2748,14 +2749,38 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   let paintCalmAt = 0; // opening a microphone keeps the phone busy, which says nothing about the look
   let trialSince = 0;
 
+  // The phone needs a moment to prepare the looks, the first time up to seconds.
+  // Asking for the result would freeze the page until then, so it is started when
+  // the camera opens, and only asked for once the phone says that it is done.
+  let looksState = ''; // '', 'busy', 'failed'
+  let looksJob = 0;
+  function prepareLooks() {
+    if (painter || looksState || graphicsLost) return;
+    const job = ++looksJob;
+    let finish = null;
+    try { finish = createPainter(); } catch { finish = null; }
+    looksState = finish ? 'busy' : 'failed';
+    if (!finish) return;
+    const since = performance.now();
+    const look = () => {
+      if (job !== looksJob) return;
+      if (!finish.ready() && performance.now() - since < 30000) { setTimeout(look, 60); return; }
+      try { painter = finish(); looksState = ''; } catch { painter = null; looksState = 'failed'; }
+      updateLook();
+      updateCamButtons();
+    };
+    setTimeout(look, 60);
+  }
+
+  // Starts the preparation. `ready` tells without waiting, the call itself finishes it.
   function createPainter() {
     const gl = camCanvas.getContext('webgl', { alpha: false, antialias: false });
     if (!gl) return null;
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const compile = (type, src) => {
       const sh = gl.createShader(type);
       gl.shaderSource(sh, src);
       gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
       return sh;
     };
     const prog = gl.createProgram();
@@ -2795,6 +2820,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
       }`));
     gl.linkProgram(prog);
+    const began = performance.now();
+    const finish = () => {
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link failed');
     gl.useProgram(prog);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -2829,6 +2856,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       gl.uniform2f(loc.px, 1 / w, 1 / h);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
+    };
+    // Older browsers cannot tell; there a short while has to do.
+    finish.ready = () => parallel
+      ? gl.isContextLost() || !!gl.getProgramParameter(prog, parallel.COMPLETION_STATUS_KHR)
+      : performance.now() - began > 500;
+    return finish;
   }
 
   // Phones can reset their graphics, for example after another app was open.
@@ -2838,6 +2871,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     stopRecording();
     painter = null;
     graphicsLost = true;
+    looksState = '';
+    looksJob++;
     updateLook(); // the plain camera picture meanwhile, not a frozen one
   });
   camCanvas.addEventListener('webglcontextrestored', () => {
@@ -2858,10 +2893,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function updateLook() {
     const wanted = !graphicsLost && camMode && !!cameraStream && (lookIsOn() || recordsSideways());
-    if (wanted && !painter) {
-      try { painter = createPainter(); } catch { painter = null; }
-      if (!painter && lookIsOn()) showCameraError('Looks are not available in this browser.');
-    }
+    if (camMode && cameraStream) prepareLooks();
+    if (wanted && looksState === 'failed' && lookIsOn()) showCameraError('Looks are not available in this browser.');
+    if (!recorder) camRecordBtn.disabled = notReady();
     const on = wanted && !!painter;
     camCanvas.classList.toggle('on', on);
     camCanvas.classList.toggle('selfie', facingMode === 'user');
@@ -2981,11 +3015,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   cameraBg.addEventListener('resize', () => { if (camMode) updateLook(); });
   cameraBg.addEventListener('playing', () => { if (camMode) updateLook(); });
 
+  // Recording before the chosen look is there would give a video without it.
+  const notReady = () => !cameraStream || !!stopTimer || micBusy || (looksState === 'busy' && (lookIsOn() || recordsSideways()));
   function updateCamButtons() {
     camLookBtn.disabled = !!recorder;
     document.querySelectorAll('.chips button').forEach(b => { b.disabled = !!recorder; });
     showQuality();
-    camRecordBtn.disabled = !cameraStream || !!stopTimer || micBusy;
+    camRecordBtn.disabled = notReady();
     camFlipBtn.disabled = !!recorder;
     camRecordBtn.classList.toggle('rec', !!recorder);
     camRecordBtn.setAttribute('aria-label', recorder ? 'Stop recording' : 'Start recording');

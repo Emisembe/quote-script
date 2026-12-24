@@ -70,7 +70,7 @@ jobs:
                 if [ $still = 3 ] && [ $shots -lt 3 ]; then
                   shots=$((shots+1))
                   for p in $(pgrep -f "WebKit.WebContent|WebKit.GPU|Teleprompter.app/Teleprompter"); do
-                    sample "$p" 1 -file "s$shots.$p.txt" >/dev/null 2>&1 &
+                    sudo sample "$p" 1 -file "$PWD/s$shots.$p.txt" 2>&1 | tail -1 &
                   done
                   wait
                 fi
@@ -81,6 +81,7 @@ jobs:
           for i in $(seq 1 220); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
           grep TEST test.log | grep -v "TEST beat" || tail -40 test.log
           [ -n "${WATCH:-}" ] && kill $WATCH || true
+          ls -l s[0-9].*.txt || true
           for f in s[0-9].*.txt; do
             [ -f "$f" ] || continue
             echo "STACK $f $(grep -m1 '^Process:' "$f")"

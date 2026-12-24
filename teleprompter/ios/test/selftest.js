@@ -55,6 +55,7 @@
 
     // Two Macs can share the work: one tests the picture, one the microphones.
     if (window.TESTPART === 'buttons') {
+      say('ready signal for looks: ' + !!document.createElement('canvas').getContext('webgl').getExtension('KHR_parallel_shader_compile'));
       // Presses everything again and again. The Mac outside listens to the beat, and
       // looks into the browser when it stops.
       setInterval(() => say('beat'), 300);
