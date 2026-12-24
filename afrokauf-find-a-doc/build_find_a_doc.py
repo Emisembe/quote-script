@@ -39,7 +39,7 @@ def table(rows):
     return s+'</table>'
 P=[]
 P.append(f'<h1 style="color:{G}">AfroKauf Find a Doc – where everything is</h1>')
-P.append('<p><b>Updated:</b> 24 December 2026. Click any blue link to open the file.</p>')
+P.append('<p><b>Updated:</b> 24 December 2026 (Christmas invitation added). Click any blue link to open the file.</p>')
 P.append(f'<p><b>How this doc stays up to date:</b> every time we change or add something, I make a new Find a Doc. The old one is not deleted: it moves to the "Old versions" folder inside. So the link to this doc can change, but the folder {FL("finder","00 AfroKauf Find a Doc (start here)")} always has the newest one on top. Bookmark that folder.</p>')
 P.append(f'<p><b>Main folder:</b> {FL("root","AfroKauf (everything)")} &nbsp;·&nbsp; <b>Market map:</b> <a href="https://claude.ai/artifact/FUvVTVusPbZ4E45yHsfe37">AfroKauf Market Map</a> &nbsp;·&nbsp; <b>Code:</b> <a href="https://github.com/emisembe/quote-script/tree/claude/vibrant-faraday-5zgzq9">GitHub</a></p>')
 P.append('<p><b>Contents:</b> 1 Live show · 2 Talk to shops (pitch and vision) · 3 Market data and map · 4 Events and tickets · 5 Shop Manager and app · 6 Website · 7 Brand and Inkscape · 8 Video and streaming · 9 Older versions · 10 Open points</p>')
@@ -60,7 +60,9 @@ P.append(table([
  ['Launch deck v4 as PDF', langs('AfroKauf Launch Deck v4 ({}).pdf'), 'Attach this to emails and WhatsApp.'],
  ['Video deck (for "Turn into video")', ' · '.join([L('AfroKauf Launch Video Deck (English) – for Turn into video','EN'),L('AfroKauf Launch Video Deck (Deutsch) – für In Video umwandeln','DE'),L('AfroKauf Launch Video Deck (Français) – pour la vidéo','FR')]), 'Use this one for Google Vids.'],
  ['Google Vids made from the deck', L('AfroKauf Launch Deck v4 (English)','Launch Deck v4 video (EN)','vid'), 'Made with "Turn into video". Check it before you share it.'],
- ['Invitation texts', L('AfroKauf Launch – invitation texts (email and WhatsApp)','Email and WhatsApp texts'), 'Email, WhatsApp message, voice note, how to send.'],
+ ['<b>Christmas invitation (send today, 24 Dec)</b>', L('AfroKauf Launch – Christmas invitation and reminders (WhatsApp EN-DE-FR)','WhatsApp texts EN · DE · FR + reminders'), 'Poster + text today. Reminder Sunday morning. Meet link at 5 pm to everyone who said yes.'],
+ ['Christmas email', 'In your Gmail <b>Drafts</b>: "Merry Christmas – and an invitation for Sunday"', 'Poster inside, A4 PDF attached. Put contacts in BCC.'],
+ ['Invitation texts (first version)', L('AfroKauf Launch – invitation texts (email and WhatsApp)','Email and WhatsApp texts'), 'Email, WhatsApp message, voice note, how to send.'],
  ['Posters (all)', FL('posters','AfroKauf Launch Posters folder'), 'Print, social and Inkscape files in EN, DE, FR.'],
  ['Poster A4 for printing (PDF)', ' · '.join([L('AfroKauf Launch Poster A4 – English (print).pdf','EN'),L('AfroKauf Launch Poster A4 – Deutsch (Druck).pdf','DE'),L('AfroKauf Launch Poster A4 – Français (impression).pdf','FR')]), 'Send this to the print shop.'],
  ['Poster A4 picture (300 dpi PNG)', ' · '.join([L('AfroKauf Launch Poster A4 – English (print, 300 dpi).png','EN'),L('AfroKauf Launch Poster A4 – Deutsch (Druck, 300 dpi).png','DE'),L('AfroKauf Launch Poster A4 – Français (impression, 300 dpi).png','FR')]), 'For printing at home.'],
@@ -68,7 +70,7 @@ P.append(table([
  ['Poster Inkscape files (edit anytime)', 'A4: '+' · '.join(L(f'AfroKauf Launch Poster A4 – {n} – INKSCAPE PROJECT.svg',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR')))+'<br>Social: '+' · '.join(L(f'AfroKauf Launch Poster WhatsApp-Instagram – {n} – INKSCAPE PROJECT.svg',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR'))), 'Open in Inkscape. Text labelled "EDIT:" is safe to change. Install the fonts first (folder 08 Fonts).'],
 ]))
 P.append('<p><b>Short checklist</b></p><ul>'
- '<li>Two days before: send the posters and the invitation texts. Create the Google Meet link and put it in the texts.</li>'
+ '<li>24 Dec: send the Christmas poster and texts (WhatsApp, then email). Create the Google Meet link.</li>'
  '<li>The day before: test the stream and the Meet link with one friend. Click through the whole deck once with the script.</li>'
  '<li>One hour before: open everything in the list above. Charge the phone. Put the break screen on.</li>'
  '<li>After the show: send a thank-you message with the founding member badge and the sign-up sheet (section 2).</li></ul>')
@@ -165,8 +167,8 @@ P.append('<p>These are replaced by newer files above. We keep them, nothing is d
 # 10
 P.append(h2('10. Open points before the live show'))
 P.append('<ul>'
- '<li><b>Date and time:</b> Saturday 26 or Sunday 27 December? The posters and texts say Sunday 27 December, 6 pm.</li>'
- '<li><b>Google Meet link:</b> create it and put it into the invitation texts.</li>'
+ '<li><b>Date and time:</b> Sunday 27 December, 6 pm (set by sending the Christmas invitation).</li>'
+ '<li><b>Google Meet link:</b> create it. Send it on Sunday at 5 pm to everyone who said yes.</li>'
  '<li><b>Slide 27 (join):</b> add a QR code and your contact details.</li>'
  '<li><b>Student SACCO:</b> can we say it was the "first" one? Until you confirm, the deck does not say "first".</li>'
  '<li><b>Promises in your name:</b> read the script once and confirm every promise.</li>'
