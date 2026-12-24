@@ -54,7 +54,30 @@
     say(`camera picture ${cam.videoWidth}x${cam.videoHeight}, track ${st.width}x${st.height}, frame callback ${!!cam.requestVideoFrameCallback}`);
 
     // Two Macs can share the work: one tests the picture, one the microphones.
-    if (window.TESTPART !== 'microphone') {
+    if (window.TESTPART === 'buttons') {
+      // Presses everything again and again. The Mac outside listens to the beat, and
+      // looks into the browser when it stops.
+      setInterval(() => say('beat'), 300);
+      const looks = [...document.querySelectorAll('#look-chips button')];
+      const gold = looks.find(c => c.textContent === 'Golden');
+      let worst = 0;
+      for (let round = 1; round <= 14; round++) {
+        const list = [gold, looks[0], gold, $('cam-light-toggle'), $('cam-settings'), $('cam-look'), $('cam-look'), $('cam-scroll'), $('cam-restart'), $('cam-close')];
+        for (const el of list) {
+          const t = performance.now(); el.click(); const own = performance.now() - t;
+          await wait(80);
+          const took = performance.now() - t - 80; worst = Math.max(worst, took);
+          if (took > 400) say(`round ${round}: ${el.id || el.textContent} held the page ${Math.round(took)} ms, its own click ${Math.round(own)} ms; ${slow.splice(0).join(', ') || 'no slow call'}`);
+        }
+        const t = performance.now(); $('start-camera-btn').click();
+        await until('camera again', () => !$('cam-record').disabled && cam.videoWidth > 0, 60000);
+        const took = performance.now() - t;
+        if (took > 3000) say(`round ${round}: the camera needed ${Math.round(took)} ms`);
+        await wait(400);
+      }
+      check('no freeze in 14 rounds', worst < 400, `slowest ${Math.round(worst)} ms`);
+    }
+    if (window.TESTPART !== 'microphone' && window.TESTPART !== 'buttons') {
     // Which upload format is slow here?
     const gl = document.createElement('canvas').getContext('webgl');
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -188,7 +211,7 @@
       await wait(800);
     }
     }
-    if (window.TESTPART !== 'picture') {
+    if (window.TESTPART !== 'picture' && window.TESTPART !== 'buttons') {
     // The app's own microphone, with a steady tone instead of a real one.
     const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
     navigator.mediaDevices.enumerateDevices = async () => [...await list(), { kind: 'audioinput', deviceId: 'tone', label: 'Test tone' }];
