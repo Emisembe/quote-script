@@ -2,6 +2,7 @@ import AVFoundation
 import AVKit
 import CoreImage
 import UIKit
+import VideoToolbox
 
 /// Films in the app itself, with one camera or, for an interview, with the front and
 /// the back camera at once, joined into one video. The picture lies behind the page,
@@ -560,17 +561,19 @@ final class DualCamera: NSObject {
                 let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
                 // No movieFragmentInterval: it would keep a video through a crash, but it breaks
                 // recordings off (error -16341) when sound or pictures come late. See test/writer.swift.
+                let width = Int(self.layout.size.width), height = Int(self.layout.size.height)
+                var quality: [String: Any] = [AVVideoAverageBitRateKey: large ? 40_000_000 : 12_000_000, AVVideoMaxKeyFrameIntervalDurationKey: 1]
+                // H.264 plays everywhere, but not every iPhone makes it in upright 4K.
+                let codec: AVVideoCodecType = large && !Self.canMakeH264(width, height) ? .hevc : .h264
+                if codec == .h264 { quality[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel }
                 let pictures = AVAssetWriterInput(mediaType: .video, outputSettings: [
-                    AVVideoCodecKey: AVVideoCodecType.h264,
-                    AVVideoWidthKey: Int(self.layout.size.width),
-                    AVVideoHeightKey: Int(self.layout.size.height),
-                    AVVideoCompressionPropertiesKey: [
-                        AVVideoAverageBitRateKey: large ? 40_000_000 : 12_000_000,
-                        AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-                        AVVideoMaxKeyFrameIntervalDurationKey: 1
-                    ]
+                    AVVideoCodecKey: codec, AVVideoWidthKey: width, AVVideoHeightKey: height,
+                    AVVideoCompressionPropertiesKey: quality
                 ])
                 pictures.expectsMediaDataInRealTime = true
+                #if DEBUG
+                print("TEST film is made as \(codec.rawValue), \(width)x\(height)")
+                #endif
                 let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                     AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000,
                     AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 128_000
@@ -595,6 +598,16 @@ final class DualCamera: NSObject {
                 self.say("recordFailed", ["why": (error as? Problem)?.text ?? error.localizedDescription])
             }
         }
+    }
+
+    private static func canMakeH264(_ width: Int, _ height: Int) -> Bool {
+        var made: VTCompressionSession?
+        VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
+                                   encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil,
+                                   outputCallback: nil, refcon: nil, compressionSessionOut: &made)
+        guard let session = made else { return false }
+        defer { VTCompressionSessionInvalidate(session) }
+        return VTCompressionSessionPrepareToEncodeFrames(session) == noErr
     }
 
     func stop() { queue.async { self.finish() } }
