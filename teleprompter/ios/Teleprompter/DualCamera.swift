@@ -45,7 +45,7 @@ final class DualCamera: NSObject {
     private var pressure: [NSKeyValueObservation] = []
     #if DEBUG
     var hold = false // the pretend cameras stand still
-    private static var joining: [Double] = [] // how long joining took
+    private var joining: [Double] = [] // how long joining took
     #endif
 
     private var frontPicture: CVPixelBuffer?
@@ -364,7 +364,7 @@ final class DualCamera: NSObject {
         guard let front = frontPicture, let back = backPicture else { return }
         #if DEBUG
         let since = ProcessInfo.processInfo.systemUptime
-        defer { Self.joining.append(ProcessInfo.processInfo.systemUptime - since) }
+        defer { joining.append(ProcessInfo.processInfo.systemUptime - since) }
         #endif
         guard let joined = join(front, back) else { return }
         screen.show(joined, at: time)
@@ -586,12 +586,16 @@ final class DualCamera: NSObject {
 
     private func deliver(_ url: URL, _ seconds: Double, _ heard: Bool, _ note: String) {
         let size = layout.size
+        #if DEBUG
+        let times = joining.sorted()
+        joining = []
+        #endif
         DispatchQueue.global(qos: .userInitiated).async {
             let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             let details: [String: Any] = ["seconds": seconds, "width": Int(size.width), "height": Int(size.height),
                                           "bytes": bytes, "sound": heard, "picture": Self.still(url), "note": note]
             #if DEBUG
-            Self.examine(url)
+            Self.examine(url, times)
             #endif
             DispatchQueue.main.async {
                 self.discard()
@@ -709,7 +713,7 @@ final class DualCamera: NSObject {
     }
 
     /// Reads the finished file back: where is which camera, and is the sound whole?
-    private static func examine(_ url: URL) {
+    private static func examine(_ url: URL, _ times: [Double]) {
         let asset = AVURLAsset(url: url)
         let maker = AVAssetImageGenerator(asset: asset)
         maker.requestedTimeToleranceBefore = .zero
@@ -759,8 +763,6 @@ final class DualCamera: NSObject {
         let size = asset.tracks(withMediaType: .video).first?.naturalSize ?? .zero
         let frames = asset.tracks(withMediaType: .video).first?.nominalFrameRate ?? 0
         print("TEST film \(Int(size.width))x\(Int(size.height)) \(String(format: "%.2f", long)) s, \(frames) pictures/s, sound \(good) of \(parts) parts, gaps \(gaps.prefix(8).joined(separator: " "))")
-        let times = joining.sorted()
-        joining = []
         if let slowest = times.last { print(String(format: "TEST film joining took %.0f ms, at most %.0f ms", times[times.count / 2] * 1000, slowest * 1000)) }
         print("TEST film looks \(looks == nil ? "missing" : "there")")
         print("TEST film start \(look(0.5))")
