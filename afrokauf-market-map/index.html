@@ -71,6 +71,7 @@ textarea:focus,input:focus,button:focus-visible{outline:3px solid var(--gold);ou
 .status{font-size:14px;margin-top:8px;color:var(--green);font-weight:600}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
 .warn{color:var(--clay)}
+.wide{display:flex;gap:8px;align-items:center;font-weight:400;margin:0 0 8px;min-height:44px}.wide input{width:20px;height:20px;flex:none;accent-color:var(--green)}
 details summary{cursor:pointer;color:var(--green);font-weight:600;margin-top:8px}
 footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
@@ -80,12 +81,12 @@ footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
 <body>
 <header><div>
 <h1>AfroKauf Market Map</h1>
-<p>Where our people live, where our shops are, and <b>where shops are still missing</b>. If you do business, you have to know where the market is.</p>
+<p>Where our primary market lives, where our shops are, and <b>where shops are still missing</b>. If you do business, you have to know where the market is.</p>
 </div></header>
 <main>
 <div class="kpis">
-  <div class="kpi"><b class="big" id="kPeople">–</b><span>African citizens in Germany today</span></div>
-  <div class="kpi"><b class="big" id="kMarket">–</b><span>Food and personal-care market a year</span></div>
+  <div class="kpi"><b class="big" id="kPeople">–</b><span>Primary market: African citizens in Germany today</span></div>
+  <div class="kpi"><b class="big" id="kMarket">–</b><span id="kMarketL">Food and personal-care market a year</span></div>
   <div class="kpi"><b class="big" id="kCarry">–</b><span>Small African shops this market can carry</span></div>
   <div class="kpi"><b class="big" id="kShops">0</b><span id="kShopsL">Shops on the map (paste your list below)</span></div>
 </div>
@@ -93,10 +94,11 @@ footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
 <div class="grid">
   <div>
     <div class="views" role="group" aria-label="What the colours show">
-      <button id="vPeople" aria-pressed="true">Where our people live</button>
+      <button id="vPeople" aria-pressed="true">Where our primary market lives</button>
       <button id="vCarry" aria-pressed="false">Shops the market can carry</button>
       <button id="vRoom" aria-pressed="false">Room for more shops</button>
     </div>
+    <label class="wide"><input type="checkbox" id="wide"> Add the wider circle: families and friends who also buy (market × <span id="wideF">1.54</span>, an estimate)</label>
     <div class="card mapcard">
       <div class="loading" id="loading">Loading the map…</div>
       <svg id="map" viewBox="0 0 1000 1188" role="img" aria-label="Map of Germany's districts"></svg>
@@ -140,6 +142,7 @@ footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
       <div><label for="fShop">Sales a small shop needs a year (€)</label><input id="fShop" inputmode="numeric"></div>
       <div><label for="fSuper">Sales a supermarket needs a year (€)</label><input id="fSuper" inputmode="numeric"></div>
       <div><label for="fBase">Census: African citizens in all of Germany</label><input id="fBase" inputmode="numeric"></div>
+      <div><label for="fCircle">Wider circle: market × (middle estimate)</label><input id="fCircle" inputmode="decimal"></div>
     </div>
     <details><summary>African citizens per place (all 401 districts)</summary>
       <label for="popIn">One place per line: code or name, then the number</label>
@@ -160,7 +163,8 @@ footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
 
 <script>
 {
-const DEF={cit:712899,spend:3223,share:20,shop:250000,superS:3000000,base:463510};
+const DEF={cit:712899,spend:3223,share:20,shop:250000,superS:3000000,base:463510,circle:1.54,wide:false};
+const F=()=>A.wide?A.circle:1;
 const DEMO='Mama Africa Shop, Berlin\nAfro Food Market, Berlin, member\nKilimanjaro Market, 60311, member\nAsante Kiosk, Frankfurt am Main\nAccra Shop, Hamburg\nLagos Food, Köln\nNairobi Corner, Gießen, member\nAfro Kiosk, Lich\nDakar Market, München\nAddis Store, Stuttgart\nKinshasa Shop, Düsseldorf\nYaoundé Food, Bremen';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -175,7 +179,7 @@ const MEMBER=/^(member|mitglied|membre|yes|ja|oui|m)$/i;
 let D=null,T=null,P=null,A={...DEF},pop={},base0={},shops=[],view='people',sel=-1,db=null;
 
 function est(i){return (pop[i]||0)/A.base*A.cit}
-function market(i){return est(i)*A.spend}
+function market(i){return est(i)*A.spend*F()}
 function carry(i){return market(i)*A.share/100/A.shop}
 function supers(i){return market(i)*A.share/100/A.superS}
 function shopsIn(i){return shops.filter(s=>s.d===i)}
@@ -216,7 +220,7 @@ function draw(){
   if(view==='people'){
     const v=D.districts.map((_,i)=>est(i)),b=breaks(v);
     fill=i=>v[i]>0?`var(${cls(v[i],b)})`:'var(--c0)';
-    leg='African citizens: '+[0,...b].map((x,j)=>`<span><i style="background:var(${SEQ[j]})"></i>${j<4?'up to '+fmt(b[j]):'over '+fmt(b[3])}</span>`).join('');
+    leg='Primary market (African citizens): '+[0,...b].map((x,j)=>`<span><i style="background:var(${SEQ[j]})"></i>${j<4?'up to '+fmt(b[j]):'over '+fmt(b[3])}</span>`).join('');
   }else if(view==='carry'){
     const v=D.districts.map((_,i)=>carry(i)),b=breaks(v);
     fill=i=>`var(${cls(v[i],b)})`;
@@ -245,8 +249,10 @@ function draw(){
 function kpis(){
   const n=D.districts.length;let c=0;for(let i=0;i<n;i++)c+=carry(i);
   $('kPeople').textContent=fmt(A.cit);
-  $('kMarket').textContent=eur(A.cit*A.spend);
-  $('kCarry').textContent=fmt(A.cit*A.spend*A.share/100/A.shop);
+  $('kMarket').textContent=eur(A.cit*A.spend*F());
+  $('kMarketL').textContent=A.wide?'Market a year with the wider circle (estimate)':'Food and personal-care market a year';
+  $('kCarry').textContent=fmt(A.cit*A.spend*F()*A.share/100/A.shop);
+  $('wideF').textContent=String(A.circle);$('wide').checked=!!A.wide;
   const m=shops.filter(s=>s.member).length;
   $('kShops').textContent=fmt(shops.length);
   $('kShopsL').textContent=shops.length?`Shops on the map, ${fmt(m)} of them members`:'Shops on the map (paste your list below)';
@@ -270,7 +276,7 @@ function pick(i,quiet){
   else if(room<-1) say='More shops than this market carries: buying together matters most here.';
   else say='About as many shops as the market carries.';
   $('info').innerHTML=`<h3>${esc(d.n)}</h3><span class="note">${esc(D.states[d.s])}${d.k?' · city':' · district'}</span>
-  <dl><dt>African citizens today</dt><dd>${fmt(est(i))}</dd><dt>Market a year</dt><dd>${eur(market(i))}</dd>
+  <dl><dt>Primary market: African citizens</dt><dd>${fmt(est(i))}</dd><dt>Market a year</dt><dd>${eur(market(i))}</dd>
   <dt>Spent in African shops</dt><dd>${eur(market(i)*A.share/100)}</dd><dt>Small shops it can carry</dt><dd>${round2(c)}</dd>
   <dt>Supermarkets it can carry</dt><dd>${supers(i).toFixed(1)}</dd><dt>Shops on your list</dt><dd>${sh.length}${m?' ('+m+' members)':''}</dd></dl>
   <div class="say">${say}</div>`+(sh.length?`<p class="note">${sh.slice(0,8).map(s=>esc(s.name)+(s.member?' (member)':'')).join(' · ')}${sh.length>8?' …':''}</p>`:'');
@@ -285,12 +291,12 @@ function plot(text,save){
   $('shopStatus').textContent=shops.length?`${shops.length} shop${shops.length===1?'':'s'} on the map`+(bad.length?`, ${bad.length} line${bad.length===1?'':'s'} not placed.`:'.'):'';
   if(save)store('shops',{text});
 }
-function fillFields(){$('fCit').value=fmt(A.cit);$('fSpend').value=fmt(A.spend);$('fShare').value=A.share;$('fShop').value=fmt(A.shop);$('fSuper').value=fmt(A.superS);$('fBase').value=fmt(A.base);
+function fillFields(){$('fCit').value=fmt(A.cit);$('fSpend').value=fmt(A.spend);$('fShare').value=A.share;$('fShop').value=fmt(A.shop);$('fSuper').value=fmt(A.superS);$('fBase').value=fmt(A.base);$('fCircle').value=A.circle;
   $('popIn').value=D.districts.map((d,i)=>`${d.c}; ${d.n}; ${pop[i]||0}`).join('\n')}
 function readFields(){
   const g=(id,min)=>{const v=num($(id).value);return isFinite(v)&&v>=min?v:null};
-  const o={cit:g('fCit',1),spend:g('fSpend',1),share:g('fShare',0),shop:g('fShop',1),superS:g('fSuper',1),base:g('fBase',1)};
-  const bad=Object.keys(o).filter(k=>o[k]===null);if(bad.length)return null;
+  const o={cit:g('fCit',1),spend:g('fSpend',1),share:g('fShare',0),shop:g('fShop',1),superS:g('fSuper',1),base:g('fBase',1),circle:g('fCircle',1)};
+  const bad=Object.keys(o).filter(k=>o[k]===null);if(bad.length)return null;o.wide=A.wide;
   const byCode=new Map(D.districts.map((d,i)=>[d.c,i])),byName=new Map(D.districts.map((d,i)=>[norm(d.n),i]));
   const np={...pop};let changed=0,miss=[];
   $('popIn').value.split(/\r?\n/).forEach(l=>{if(!l.trim())return;const parts=l.split(/\t|;/).map(x=>x.trim());let i=-1,rest=[];
@@ -312,6 +318,7 @@ function applyNumbers(v){if(!v)return;if(v.A)A={...DEF,...v.A};if(v.pop){D.distr
 function numbersDoc(){const p={};D.districts.forEach((d,i)=>{if(pop[i]!==base0[i])p[d.c]=pop[i]});return {A,pop:p}}
 
 function setView(v){view=v;[['people','vPeople'],['carry','vCarry'],['room','vRoom']].forEach(([k,id])=>$(id).setAttribute('aria-pressed',k===v));draw()}
+$('wide').onchange=e=>{A.wide=e.target.checked;draw();$('numStatus').textContent=A.wide?'Wider circle on.':'Wider circle off: verified market only.';store('numbers',numbersDoc())};
 $('vPeople').onclick=()=>setView('people');$('vCarry').onclick=()=>setView('carry');$('vRoom').onclick=()=>setView('room');
 $('plot').onclick=()=>{plot($('shopsIn').value,true);if(shops.length&&view==='people')setView('room')};
 $('demo').onclick=()=>{$('shopsIn').value=DEMO;plot(DEMO,false);$('shopStatus').textContent+=' Example only – not saved.';setView('room')};
