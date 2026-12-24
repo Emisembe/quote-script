@@ -22,3 +22,10 @@ Apple doesn't let an iPhone install this file directly. It has to be signed with
 **Computer: `Teleprompter.html`**
 
 Open it in a browser. For the camera, use https://emisembe.github.io/quote-script/teleprompter/ instead.
+
+**Interview mode (from version 2.0)**
+
+Tap Interview in camera mode. The back camera films your guest, the front camera films you, and both go into one video.
+- iPhone: needs the app, version 2.0 or newer, and an iPhone XS, XR or newer. It does not work in the iPhone's browser.
+- Android and computers: works where the device can open two cameras at once. Many Android phones cannot; the page then says so and goes on with one camera.
+- Record in parts and save each one: a video that is still being recorded is lost if the app crashes.

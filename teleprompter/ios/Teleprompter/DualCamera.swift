@@ -718,10 +718,8 @@ final class DualCamera: NSObject {
                 player.player = AVPlayer(url: file)
                 player.closed = done // opening the microphone also ends the speaker's turn
                 if seconds > 0 { player.player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) }
-                host.present(player, animated: true) {
-                    player.player?.play()
-                    player.lookAfter()
-                }
+                host.present(player, animated: true) { player.player?.play() }
+                player.lookAfter() // from now on: it can be closed before it is fully open
             }
         }
     }
