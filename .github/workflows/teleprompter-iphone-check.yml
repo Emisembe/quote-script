@@ -20,6 +20,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Needs no simulated iPhone, so it answers within minutes.
+  writer:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftc -O teleprompter/ios/test/writer.swift -o writer 2>/dev/null && ./writer
   check:
     strategy:
       fail-fast: false

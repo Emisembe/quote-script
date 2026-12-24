@@ -59,7 +59,8 @@
       // After each take the app prints what is really in the finished file.
       say('app can film with two cameras: ' + TeleprompterNative.dualCamera);
       const events = []; const pass = window.teleprompterDual;
-      window.teleprompterDual = (what, d) => { events.push(what); if (what === 'failed' || what === 'recordFailed') say('FAIL ' + what + ' ' + d.why); pass(what, d); };
+      let last = {};
+      window.teleprompterDual = (what, d) => { events.push(what); if (what === 'finished') last = d; if (what === 'failed' || what === 'recordFailed') say('FAIL ' + what + ' ' + d.why); pass(what, d); };
       const up = () => until('both cameras', () => !$('cam-record').disabled && $('cam-duo').classList.contains('on'), 60000);
       const film = async (name, ms, middle) => {
         $('cam-record').click();
@@ -69,8 +70,8 @@
         const stop = performance.now(); $('cam-record').click();
         await until('the finished video', () => $('cam-review').classList.contains('show'), 30000);
         const text = $('cam-size').textContent;
-        check(name, /1080 × 1920|1920 × 1080/.test(text) && /Sound: /.test(text) && $('cam-still').querySelector('img').src.length > 2000,
-          `${text} Longest pause ${await freeze} ms, stop ${Math.round(performance.now() - stop)} ms`);
+        check(name, last.seconds > ms / 1000 - 1.5 && !last.note && /1080 × 1920|1920 × 1080/.test(text) && /Sound: /.test(text) && $('cam-still').querySelector('img').src.length > 2000,
+          `${last.seconds} s ${last.note} ${text} Longest pause ${await freeze} ms, stop ${Math.round(performance.now() - stop)} ms`);
         await wait(2500); // the app reads the file back
         $('cam-retake').click(); await wait(500);
       };
@@ -112,6 +113,7 @@
       $('cam-record').click(); await until('recording', () => $('cam-record').classList.contains('rec'), 15000); await wait(14000);
       dual('halfway'); await wait(1500);
       $('cam-record').click(); await until('the finished video', () => $('cam-review').classList.contains('show'), 30000); await wait(2500);
+      check('long take is whole', last.seconds > 13 && !last.note, `${last.seconds} s ${last.note}`);
       $('cam-retake').click(); await wait(500);
       // Watching: the app opens its own player and gives the microphone back afterwards.
       $('cam-record').click(); await until('recording', () => $('cam-record').classList.contains('rec'), 15000); await wait(2500);

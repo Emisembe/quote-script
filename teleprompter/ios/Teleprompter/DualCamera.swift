@@ -589,6 +589,9 @@ final class DualCamera: NSObject {
         self.writer = nil
         let filmed = began.isValid && lastPicture.isValid && writer.status == .writing
         let heard = hadSound
+        #if DEBUG
+        print("TEST film ends: \(writer.status.rawValue) \(String(describing: writer.error)) free \(Self.freeSpace / 1_000_000) MB")
+        #endif
         let note = full ? "full" : ""
         full = false
         guard filmed else {
