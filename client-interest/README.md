@@ -118,6 +118,15 @@ Also: `{{FirstName}}`, `{{Name}}`, `{{OrgName}}`, `{{Website}}`, and for payment
 
 **Adding contacts:** type them on the Contacts tab, or bring in a list from a file: **File → Import → Upload** your CSV file, then choose **Append to current sheet** while the Contacts tab is open. Columns in this order: Contact ID (leave empty), Added On (leave empty), Full Name, Email, Phone, Company, Country, City, Group, OK to Email, Notes, Client Number, Last Emailed, Emails Sent (these three empty), Language. You can add more columns after Language (for example "Favourite Product") and use them as tokens.
 
+## One file instead of three
+
+`apps-script/one-file/Code.gs` is Code.gs, WebsiteBridge.gs and Outreach.gs in one file (built by `build_onefile.py`), so there is only one paste:
+1. Paste it into **Code.gs** (replace everything) and Save.
+2. Delete **WebsiteBridge.gs** and **Outreach.gs** (3 dots next to each → Delete). Both must go: if one stays, everything is there twice and the project stops working. Keep **Index.html**.
+3. Deploy → Manage deployments → pencil → Version: New version → Deploy.
+
+Your Blogger form is not affected: it keeps using the last deployed version until step 3, and the link stays the same. After step 3 it runs the one file. `tests/onefiletest.js` checks that the one file works on its own (form, menus, Add a Contact) and what happens if an old file is left in; the other tests also pass with only the one file loaded.
+
 ## Speed (Google's 6-minute limit)
 
 Google stops any run of a script after about 6 minutes. The slow part is every single call to the Sheet, so:

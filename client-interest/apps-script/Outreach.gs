@@ -300,6 +300,13 @@ function outSyncContacts_() {
 // a script can call its functions. So every Outreach function the window or
 // the menu uses first checks that the person is signed in as you (or as an
 // editor of this Sheet). A website visitor is never signed in here.
+// True when Google's timer started the run: its event names one of this
+// project's triggers, which a visitor of the form page cannot know.
+function outFromTrigger_(e) {
+  if (!e || !e.triggerUid) return false;
+  try { return ScriptApp.getProjectTriggers().some(function(t) { return String(t.getUniqueId()) === String(e.triggerUid); }); } catch (x) { return false; }
+}
+
 function outGuard_() {
   let me = '';
   try { me = outNormEmail_(Session.getActiveUser().getEmail()); } catch (e) { me = ''; }
@@ -1111,7 +1118,8 @@ function outRunBatch_(d, testMode) {
 }
 
 // Runs every hour while a batch is waiting (paused by the daily limit, or scheduled).
-function outreachContinue() {
+function outreachContinue(e) {
+  if (!outFromTrigger_(e)) outGuard_();   // Google's hourly timer, or you
   const job = outStoreGet_('job');
   if (!job) { outDeleteContinueTrigger_(); return; }
   if (job.startAt && Date.now() < job.startAt) return;              // scheduled for later

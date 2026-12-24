@@ -342,8 +342,10 @@ const contTriggers = sim => sim.triggers.filter(t => t.fn === 'outreachContinue'
   sim.ctx.__activeUser = 'assistant@example.com'; sim.ctx.__editors = ['owner@example.com', 'assistant@example.com'];
   ok(sim.run('outreachCount', A).ready === 7, 'an editor of your Sheet can use it');
   sim.ctx.__activeUser = '';
-  sim.run('outreachOnOpen', {}); sim.run('outreachContinue');
-  ok(true, 'the open and hourly triggers still run');
+  const anyTrig = sim.triggers.find(t => t.getUniqueId);
+  sim.run('outreachOnOpen', {}); sim.run('outreachContinue', { triggerUid: anyTrig.getUniqueId() });
+  ok(true, 'the open and hourly triggers still run (Google\'s timer names its trigger)');
+  ok((() => { try { sim.run('outreachContinue'); return false; } catch (e) { return /only be used from the Sheet/.test(e.message); } })(), 'a visitor cannot push on a waiting batch');
 }
 
 // 13. Tokens: any column of the person's row

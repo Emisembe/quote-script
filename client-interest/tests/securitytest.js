@@ -30,8 +30,9 @@ const good = {
 
 // 1. Every function a visitor's browser can reach is either the form, read-only, or checks who you are
 {
-  const code = fs.readFileSync(CODE[0], 'utf8');
-  const open = ['doGet', 'getPublicConfig', 'submitForm', 'onOpen', 'refreshDashboard'];
+  const code = CODE.map(f => fs.readFileSync(f, 'utf8')).join('\n');
+  // The form (doGet, doPost, getPublicConfig, submitForm), menus that only draw themselves, and recounting the Dashboard
+  const open = ['doGet', 'doPost', 'getPublicConfig', 'submitForm', 'onOpen', 'refreshDashboard', 'outreachOnOpen', 'addOutreachMenu'];
   // No side effects worth anything to a visitor (they compute, format or read public settings)
   const harmless = ['generateClientNumber', 'getEmailBranding', 'buildEmailHeader', 'buildEmailFooter', 'wrapEmail', 'computeBreakdowns',
     'getSettingValue', 'hexToRgb', 'rgbToHex', 'mixColors', 'lighten', 'darken', 'buildChartPalette', 'findChartByTitle',
@@ -43,10 +44,10 @@ const good = {
     n++;
     const [, name, , first] = m;
     if (open.includes(name) || harmless.includes(name)) continue;
-    if (/crmGuard_\(\)/.test(first)) continue;
+    if (/crmGuard_\(\)|outGuard_\(\)/.test(first)) continue;
     bad.push(name);
   }
-  ok(n > 40 && bad.length === 0, 'every public function in Code.gs is the form, harmless, or checks who started it' + (bad.length ? ' (not: ' + bad.join(', ') + ')' : ''));
+  ok(n > 60 && bad.length === 0, 'every public function (Code.gs, bridge, Outreach) is the form, harmless, or checks who started it' + (bad.length ? ' (not: ' + bad.join(', ') + ')' : ''));
   ok(!/^function (sendEmailSafe|sendClientConfirmation|sendNewLeadAlert|sendToRecipients)\(/m.test(code) &&
      /^function sendEmailSafe_\(/m.test(code) && /^function sendToRecipients_\(/m.test(code), 'the helpers that send email end in "_", so a web page cannot call them');
 }
@@ -63,6 +64,7 @@ const good = {
   ok(refused(sim, 'getActiveInvoiceForClient', 'EFIC-1') && refused(sim, 'logInvoiceAndVoidPrevious', 'INV-X', 'EFIC-1', 'X', 1, 'EUR', new Date()) && refused(sim, 'getOrCreateInvoiceLogSheet'), 'cannot read or change your Invoice Log');
   ok(refused(sim, 'sendDailyReport') && refused(sim, 'sendWeeklyReport') && refused(sim, 'sendDailyReport', { triggerUid: 'guessed-123' }), 'cannot send your reports, not even with a made-up timer id');
   ok(refused(sim, 'outreachSend', {}) && refused(sim, 'openAddContact') && refused(sim, 'outreachAddContact', { name: 'X', email: 'x@example.com' }), 'cannot use EFIC Outreach');
+  ok(refused(sim, 'outreachContinue') && refused(sim, 'outreachContinue', { triggerUid: 'guessed-123' }), 'cannot push on a waiting batch email (only Google\'s hourly timer or you)');
   ok(typeof sim.ctx.sendEmailSafe === 'undefined' && typeof sim.ctx.sendClientConfirmation === 'undefined' && typeof sim.ctx.sendToRecipients === 'undefined', 'no public way left to send an email with their own text');
   ok(sim.mails.length === 0, 'none of this sent a single email');
   // ...but the form still works for them
@@ -85,6 +87,8 @@ const good = {
   sim.mails.length = 0;
   let fine = true; try { sim.run('sendDailyReport', { triggerUid: daily.getUniqueId() }); } catch (e) { fine = false; }
   ok(fine && sim.mails.length > 0, "Google's timer: the daily report still goes out");
+  let fine2 = true; try { sim.run('outreachContinue', { triggerUid: daily.getUniqueId() }); } catch (e) { fine2 = false; }
+  ok(fine2, "Google's timer: the hourly batch check still runs");
   sim.ctx.__activeUser = 'editor@example.com'; sim.ctx.__editors = ['editor@example.com'];
   ok(!refused(sim, 'sendDailyReport'), 'an editor of the Sheet can send a report from the menu');
   sim.ctx.__activeUser = undefined;             // you
