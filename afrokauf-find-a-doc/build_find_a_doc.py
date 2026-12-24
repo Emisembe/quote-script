@@ -39,7 +39,7 @@ def table(rows):
     return s+'</table>'
 P=[]
 P.append(f'<h1 style="color:{G}">AfroKauf Find a Doc – where everything is</h1>')
-P.append('<p><b>Updated:</b> 24 December 2026 (Christmas posters and announcement added). Click any blue link to open the file.</p>')
+P.append('<p><b>Updated:</b> 24 December 2026 (video script added). Click any blue link to open the file.</p>')
 P.append(f'<p><b>How this doc stays up to date:</b> every time we change or add something, I make a new Find a Doc. The old one is not deleted: it moves to the "Old versions" folder inside. So the link to this doc can change, but the folder {FL("finder","00 AfroKauf Find a Doc (start here)")} always has the newest one on top. Bookmark that folder.</p>')
 P.append(f'<p><b>Main folder:</b> {FL("root","AfroKauf (everything)")} &nbsp;·&nbsp; <b>Market map:</b> <a href="https://claude.ai/artifact/FUvVTVusPbZ4E45yHsfe37">AfroKauf Market Map</a> &nbsp;·&nbsp; <b>Code:</b> <a href="https://github.com/emisembe/quote-script/tree/claude/vibrant-faraday-5zgzq9">GitHub</a></p>')
 P.append('<p><b>Contents:</b> 1 Live show · 2 Talk to shops (pitch and vision) · 3 Market data and map · 4 Events and tickets · 5 Shop Manager and app · 6 Website · 7 Brand and Inkscape · 8 Video and streaming · 9 Older versions · 10 Open points</p>')
@@ -64,6 +64,7 @@ P.append(table([
  ['<b>Christmas poster for WhatsApp</b>', ' · '.join(L(f'AfroKauf Christmas Launch Poster WhatsApp-Instagram – {n} (2160x2700).png',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR')))+'<br>'+FL('xmas','Christmas posters folder'), 'Snowflakes, stars and lights. Send this one today.'],
  ['Christmas poster A4 (print)', 'PDF: '+' · '.join(L(f'AfroKauf Christmas Launch Poster A4 – {n}',c) for n,c in (('English (print).pdf','EN'),('Deutsch (Druck).pdf','DE'),('Français (impression).pdf','FR')))+'<br>PNG: '+' · '.join(L(f'AfroKauf Christmas Launch Poster A4 – {n}',c) for n,c in (('English (print, 300 dpi).png','EN'),('Deutsch (Druck, 300 dpi).png','DE'),('Français (impression, 300 dpi).png','FR'))), ''],
  ['Christmas poster Inkscape files', 'A4: '+' · '.join(L(f'AfroKauf Christmas Launch Poster A4 – {n} – INKSCAPE PROJECT.svg',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR')))+'<br>Social: '+' · '.join(L(f'AfroKauf Christmas Launch Poster WhatsApp-Instagram – {n} – INKSCAPE PROJECT.svg',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR'))), 'The decoration is its own group, "Christmas decoration". Hide it to get the normal poster.'],
+ ['<b>Video script: Why we must organise</b>', L('AfroKauf Video Script – Why we must organise (75 sec, English)','Open (75 sec, English)'), 'Short phone video for WhatsApp status, Instagram, TikTok. Filming tips inside.'],
  ['<b>Christmas email</b>', 'In your Gmail <b>Drafts</b>: "Merry Christmas – I\'m launching something new for our shops"', 'Christmas poster inside, A4 PDF attached. Put contacts in BCC. Don\'t send the older draft "…and an invitation for Sunday".'],
  ['Invitation texts (first version)', L('AfroKauf Launch – invitation texts (email and WhatsApp)','Email and WhatsApp texts'), 'Email, WhatsApp message, voice note, how to send.'],
  ['Posters (all)', FL('posters','AfroKauf Launch Posters folder'), 'Print, social and Inkscape files in EN, DE, FR.'],
