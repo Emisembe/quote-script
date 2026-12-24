@@ -3362,7 +3362,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     recorder = rec;
     cameraError.classList.remove('show');
-    const startedAt = takeStart = Date.now();
+    takeStart = Date.now();
     // Better to hear it now than after a long take.
     setTimeout(() => {
       if (recorder === rec && !stopTimer && !(rec.native ? rec.began : chunks.length)) {
@@ -3372,15 +3372,18 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     marks = [];
     takeDelay = 0;
     takeMics = [(duo?.way === 'app' ? duo.mic : micTrack()?.label) || ''];
-    camTimer.textContent = '0:00';
+    // The app needs a moment until the first picture is in the video. Nobody
+    // should speak before that, so the text waits as well.
+    const filming = () => !rec.native || rec.began;
+    camTimer.textContent = filming() ? '0:00' : 'Starting…';
     recordTimer = setInterval(() => {
-      camTimer.textContent = fmtTime(Math.floor((Date.now() - startedAt) / 1000));
+      if (filming()) camTimer.textContent = fmtTime(Math.floor((Date.now() - takeStart) / 1000));
     }, 250);
     camPanel.classList.remove('show');
     lookPanel.classList.remove('show');
     duoPanel.classList.remove('show');
     updateCamButtons();
-    setPlaying(true);
+    if (filming()) setPlaying(true);
   }
 
   function stopRecording() {
@@ -3750,7 +3753,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     else if (what === 'still') { noteFreeze('the picture (interview)'); showCameraError(STILL_TEXT); }
     else if (what === 'moving') { if (cameraError.textContent === STILL_TEXT) cameraError.classList.remove('show'); }
     else if (what === 'failed') duoFailed(d.why);
-    else if (what === 'recording') { if (recorder) recorder.began = true; }
+    else if (what === 'recording') {
+      if (!recorder?.native || recorder.began) return;
+      recorder.began = true;
+      if (stopTimer) return; // Stop was already pressed
+      takeStart = Date.now();
+      camTimer.textContent = '0:00';
+      setPlaying(true);
+    }
     else if (what === 'watched') { duo.watching = false; openDuoMic(); }
     else if (what === 'recordFailed') {
       finishDuoTake(null);
