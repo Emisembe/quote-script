@@ -1,5 +1,5 @@
 # Uses the iPhone app on a simulator with a pretend camera, and prints what happened.
-# "Not acquired by Runner" means that no Mac was free: push again to repeat it.
+# "Not acquired by Runner" means that no Mac was free: push again to repeat it. One Mac kind per part is enough.
 name: Teleprompter iPhone check
 
 on:
