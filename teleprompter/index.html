@@ -3630,6 +3630,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     duo.asked = true;
     micStatus('Opening the microphone…');
     tellDuo('open', { ...duo.plan, mic: duoMicName() });
+    awaitDuoMic();
     duo.slow = setTimeout(() => { if (request === cameraRequest) duoFailed('The two cameras did not open. Close other camera apps and try again.'); }, 15000);
   }
   // The iPhone's own microphone is asked for with an empty name.
@@ -3641,8 +3642,16 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     micStatus(`Opening ${duoMicName() || 'the iPhone microphone'}…`);
     updateCamButtons();
     tellDuo('mic', { mic: duo.spare ? '' : duoMicName() });
+    awaitDuoMic();
+  }
+  // Trying every way takes up to 20 seconds. No answer after that: never wait forever.
+  function awaitDuoMic() {
+    const mine = duo;
+    clearTimeout(mine.micWait);
+    mine.micWait = setTimeout(() => { if (duo === mine && !mine.heard) duoMicState(false, 'the iPhone did not answer'); }, 30000);
   }
   function duoMicState(ok, text) {
+    clearTimeout(duo.micWait);
     if (ok) {
       duo.mic = text;
       duo.heard = true;
@@ -3818,6 +3827,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const was = duo;
     duo = null;
     clearTimeout(was.slow);
+    clearTimeout(was.micWait);
     prompterView.classList.remove('duo', 'duo-app');
     document.documentElement.classList.remove('see-through');
     $('duo-canvas').classList.remove('on');

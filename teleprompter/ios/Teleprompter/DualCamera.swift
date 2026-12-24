@@ -58,7 +58,7 @@ final class DualCamera: NSObject {
             self.announced = false
             self.use(wanted)
             #if DEBUG
-            if !AVCaptureMultiCamSession.isMultiCamSupported { self.pretend(self.run); return }
+            if ProcessInfo.processInfo.environment["SELFTEST"] != nil { self.pretend(self.run); return }
             #endif
             let current = self.run
             AVCaptureDevice.requestAccess(for: .video) { allowed in
