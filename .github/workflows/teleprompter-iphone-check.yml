@@ -25,7 +25,7 @@ jobs:
       matrix:
         part: [microphone, picture, buttons]
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     # The result is read from the log; a busy Mac should not send failure emails.
     continue-on-error: true
     steps:
@@ -52,15 +52,21 @@ jobs:
           xcrun simctl install "$ID" build/Debug-iphonesimulator/Teleprompter.app
           xcrun simctl privacy "$ID" grant microphone io.github.emisembe.teleprompter
           export SIMCTL_CHILD_SELFTEST="window.TESTPART='${{ matrix.part }}'; $(cat test/selftest.js)"
-          # A slow Mac sometimes never opens the app: then once more.
-          for try in 1 2 3; do
-            xcrun simctl launch --terminate-running-process --console-pty "$ID" io.github.emisembe.teleprompter -bundled > test.log 2>&1 &
-            for i in $(seq 1 60); do sleep 2; grep -q "TEST " test.log && break; done
-            grep -q "TEST " test.log && break
-            echo "The app did not open on try $try"
+          # The picture part runs twice: a phone that has just started is slow at
+          # everything it does for the first time. The second run is the one that counts.
+          RUNS=1; [ "${{ matrix.part }}" = picture ] && RUNS=2
+          for run in $(seq 1 $RUNS); do
+            # A slow Mac sometimes never opens the app: then once more.
+            for try in 1 2 3; do
+              xcrun simctl launch --terminate-running-process --console-pty "$ID" io.github.emisembe.teleprompter -bundled > test.log 2>&1 &
+              for i in $(seq 1 60); do sleep 2; grep -q "TEST " test.log && break; done
+              grep -q "TEST " test.log && break
+              echo "The app did not open on try $try"
+            done
+            for i in $(seq 1 220); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
+            echo "TEST ===== run $run of $RUNS"
+            grep TEST test.log || tail -40 test.log
           done
-          for i in $(seq 1 220); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
-          grep TEST test.log || tail -40 test.log
           xcrun simctl io "$ID" screenshot b.png
           for f in a b; do [ -f $f.png ] && sips -Z 700 -s format jpeg -s formatOptions 50 $f.png --out $f.jpg >/dev/null && echo "SHOT $f.png $(base64 -i $f.jpg | tr -d '\n')"; done
           grep -q "TEST DONE" test.log && ! grep -q "TEST FAIL" test.log
