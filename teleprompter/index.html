@@ -964,6 +964,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><div id="mic-level" hidden aria-hidden="true"><i></i></div><small id="mic-status" role="status" hidden></small><small id="mic-note">Connect another microphone and it appears here to choose. Not there after a few seconds? Check that the phone itself is connected to it, then tap Look again.</small><div class="chips" id="mic-again" hidden><button type="button">Look again</button></div><div class="chips" id="bt-ask" hidden><button type="button">Use a Bluetooth microphone</button></div></div>
       <div class="pick"><span>Remote control</span><div class="chips"><button type="button" id="cam-remote">Connect another phone or tablet</button><button type="button" id="learn-remote">Set up a clicker or button</button></div><small id="learn-note"></small></div>
       <label>Darken <input type="range" id="cam-shade" min="0" max="80"><output id="cam-shade-out"></output></label>
+      <small class="note" id="freeze-notes" hidden></small>
     </div>
     <div id="look-panel" class="cam-panel">
       <div id="look-chips"></div>
@@ -2411,6 +2412,91 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
   setInterval(watchMic, 1000);
 
+  // ---------- If something stands still ----------
+  // The page notes what stood still and what was pressed before, so the cause can be
+  // found from a picture of the Aa panel. A picture that stopped is started again.
+  const NOTES_KEY = 'teleprompter.freezes', ALIVE_KEY = 'teleprompter.alive';
+  const kept = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const keep = (key, value) => { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch { /* not allowed here */ } };
+  let pressed = { what: 'nothing', at: Date.now() };
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest?.('button, input, #prompter-stage');
+    if (b) pressed = { what: (b.getAttribute('aria-label') || b.textContent || b.id).trim().slice(0, 24) || b.id, at: Date.now() };
+  }, { capture: true, passive: true });
+  function doing() {
+    const look = Object.keys(LOOKS).find(n => LOOK_KEYS.every(k => LOOKS[n][k] === settings.look[k])) || 'own look';
+    return `${recorder ? `recording for ${Math.round((Date.now() - takeStart) / 1000)} s` : clip ? 'review' : 'not recording'}, ${look}, ${micTrack()?.label || 'no microphone'}${micBusy ? ' opening' : ''}, ${settings.fourK ? '4K' : 'HD'}`;
+  }
+  function noteFreeze(what, seconds) {
+    const time = new Date().toTimeString().slice(0, 5);
+    const text = `${time} ${what}${seconds ? ` ${seconds.toFixed(1)} s` : ''}, ${Math.round((Date.now() - pressed.at) / 1000)} s after "${pressed.what}" (${doing()})`;
+    keep(NOTES_KEY, [...(kept(NOTES_KEY) || []), text].slice(-4));
+    showFreezes();
+  }
+  function showFreezes() {
+    const notes = kept(NOTES_KEY) || [];
+    $('freeze-notes').hidden = !notes.length;
+    $('freeze-notes').textContent = 'Stood still: ' + notes.join(' | ');
+  }
+  // An iPhone pauses the picture when the sound is interrupted for a moment, even in
+  // the middle of a recording, and does not go on by itself.
+  let resumes = 0;
+  cameraBg.addEventListener('pause', () => {
+    const again = () => {
+      if (!camMode || !cameraStream || !cameraBg.srcObject || !cameraBg.paused || document.visibilityState !== 'visible') return;
+      cameraBg.play().catch(() => {});
+    };
+    if (++resumes < 20) setTimeout(again, 30);
+    setTimeout(() => { resumes = Math.max(0, resumes - 1); }, 10000);
+  });
+  const STILL_TEXT = 'The camera picture stands still. Press Stop to keep what is recorded, then record again.';
+  let beat = performance.now(), picture = { at: -1, since: performance.now(), tries: 0, noted: false };
+  document.addEventListener('visibilitychange', () => { beat = performance.now(); picture.since = beat; });
+  setInterval(() => {
+    const now = performance.now(), gap = now - beat;
+    beat = now;
+    if (document.visibilityState !== 'visible') return;
+    if (camMode && gap > 1500 && gap < 120000) {
+      noteFreeze('the whole screen', gap / 1000);
+      picture.since = now;
+    }
+    const at = cameraBg.currentTime;
+    // The phone can take the camera away while the clock of the picture runs on.
+    const taken = !!cameraStream?.getVideoTracks()[0]?.muted;
+    if (!camMode || !cameraStream || clip || micBusy || stopTimer || !cameraBg.videoWidth || (at !== picture.at && !taken)) {
+      if (picture.noted && at !== picture.at && !taken) picture.tries = 0;
+      if (cameraError.textContent === STILL_TEXT && !taken) cameraError.classList.remove('show');
+      picture = { ...picture, at, since: now, noted: false };
+      return;
+    }
+    const still = now - picture.since;
+    if (still < 1500) return;
+    const paused = cameraBg.paused;
+    if (paused) cameraBg.play().catch(() => {});
+    if (recorder && still > 3000 && !cameraError.classList.contains('show')) showCameraError(STILL_TEXT);
+    if (!picture.noted) {
+      picture.noted = true;
+      noteFreeze(`the picture (${paused ? 'paused' : whyStill()})`);
+    }
+    // Still nothing: open the camera again, but never during a recording.
+    if (still > 5000 && !recorder && !countdownTimer && picture.tries < 2) {
+      picture.tries++;
+      picture.since = now;
+      stopCamera();
+      startCamera();
+    }
+  }, 250);
+  const whyStill = () => { const t = cameraStream.getVideoTracks()[0]; return !t ? 'no camera' : t.readyState !== 'live' ? 'camera ended' : t.muted ? 'camera taken away' : 'camera silent'; };
+  // Closed by force while the camera was open? Then the last things pressed are worth knowing.
+  setInterval(() => { if (camMode && document.visibilityState === 'visible') keep(ALIVE_KEY, { pressed: pressed.what, ago: Math.round((Date.now() - pressed.at) / 1000), doing: doing(), time: new Date().toTimeString().slice(0, 5) }); }, 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keep(ALIVE_KEY, null); });
+  const died = kept(ALIVE_KEY);
+  if (died) {
+    keep(ALIVE_KEY, null);
+    keep(NOTES_KEY, [...(kept(NOTES_KEY) || []), `${died.time} the page was lost, ${died.ago} s after "${died.pressed}" (${died.doing})`].slice(-4));
+  }
+  showFreezes();
+
   // What this camera can do, and the size a recording would have right now.
   function showQuality() {
     const track = cameraStream && cameraStream.getVideoTracks()[0];
@@ -2755,6 +2841,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     if (!discardClip()) return false;
     camMode = false;
+    keep(ALIVE_KEY, null);
     window.TeleprompterNative?.remoteButtons?.(false);
     prompterView.classList.remove('cam-mode', 'cam-lit');
     camCanvas.classList.remove('on');
@@ -3350,6 +3437,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     } else if (!recorder && cameraStream && cameraStream.getTracks().some(t => t.readyState === 'ended')) {
       stopCamera();
       startCamera();
+    } else if (cameraStream && cameraBg.paused) {
+      cameraBg.play().catch(() => {});
     }
   });
 
