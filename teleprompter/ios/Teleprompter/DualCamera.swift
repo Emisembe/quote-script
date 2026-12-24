@@ -39,6 +39,14 @@ final class DualCamera: NSObject {
     private var layout = Layout()
     private var run = 0
     private var announced = false
+    private var arrivedAt = 0.0 // when the last picture came
+    private var still = false // the page knows that no pictures come
+    private var devices: [AVCaptureDeviceInput] = []
+    private var pressure: [NSKeyValueObservation] = []
+    #if DEBUG
+    var hold = false // the pretend cameras stand still
+    private static var joining: [Double] = [] // how long joining took
+    #endif
 
     private var frontPicture: CVPixelBuffer?
     private var backPicture: CVPixelBuffer?
@@ -52,11 +60,14 @@ final class DualCamera: NSObject {
     // MARK: Opening and closing
 
     func open(_ wanted: Layout) {
+        DispatchQueue.global(qos: .utility).async { _ = Self.looks } // read from the app before it is needed
         queue.async {
             self.close()
             self.run += 1
             self.announced = false
+            self.still = false
             self.use(wanted)
+            self.mind(self.run)
             #if DEBUG
             if ProcessInfo.processInfo.environment["SELFTEST"] != nil { self.pretend(self.run); return }
             #endif
@@ -99,7 +110,13 @@ final class DualCamera: NSObject {
         let front = try add(.front, to: session)
         let back = try add(.back, to: session)
         session.commitConfiguration()
-        // Too much work for this iPhone: smaller pictures until it fits.
+        // Promising never to film faster than 30 pictures a second costs the iPhone less.
+        if session.hardwareCost > 1 {
+            session.beginConfiguration()
+            for input in devices { input.videoMinFrameDurationOverride = CMTime(value: 1, timescale: 30) }
+            session.commitConfiguration()
+        }
+        // Still too much work for this iPhone: smaller pictures until it fits.
         for width in [Int32(1280), 960, 640] where session.hardwareCost > 1 || session.systemPressureCost > 1 {
             session.beginConfiguration()
             // The smaller picture of the two goes first.
@@ -125,6 +142,7 @@ final class DualCamera: NSObject {
         let input = try AVCaptureDeviceInput(device: device)
         guard session.canAddInput(input) else { throw Problem(text: "The \(name) camera cannot be used now.") }
         session.addInputWithNoConnections(input)
+        devices.append(input)
         try setFormat(device, most: 1920)
         let output = AVCaptureVideoDataOutput()
         output.alwaysDiscardsLateVideoFrames = true
@@ -144,12 +162,13 @@ final class DualCamera: NSObject {
     /// The largest 16:9 picture up to this width that both cameras can give together.
     private func setFormat(_ device: AVCaptureDevice, most: Int32) throws {
         func size(_ f: AVCaptureDevice.Format) -> CMVideoDimensions { CMVideoFormatDescriptionGetDimensions(f.formatDescription) }
-        let fit = device.formats.filter { f in
+        let wide = device.formats.filter { f in
             let s = size(f)
             return f.isMultiCamSupported && s.width <= most && s.width * 9 == s.height * 16
-                && CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
                 && f.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }
         }
+        let usual = wide.filter { CMFormatDescriptionGetMediaSubType($0.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange }
+        let fit = usual.isEmpty ? wide : usual
         // Of equal sizes, the binned one costs less and is better in the dark.
         guard let best = fit.max(by: { (size($0).width, $0.isVideoBinned ? 1 : 0) < (size($1).width, $1.isVideoBinned ? 1 : 0) }) else { return }
         try device.lockForConfiguration()
@@ -181,6 +200,14 @@ final class DualCamera: NSObject {
             // Another app, or this one in the background: keep what has been filmed.
             self?.finish()
         }
+        // Two cameras make an iPhone hot. Fewer pictures keep it going; without this
+        // iOS switches the cameras off in the end.
+        pressure = devices.map { input in
+            input.device.observe(\.systemPressureState, options: [.initial, .new]) { [weak self] device, _ in
+                let level = device.systemPressureState.level
+                self?.queue.async { if self?.run == current { self?.pace(device, slow: level == .serious || level == .critical || level == .shutdown) } }
+            }
+        }
         on(.AVCaptureSessionRuntimeError) { [weak self] note in
             guard let self = self else { return }
             self.finish()
@@ -191,7 +218,59 @@ final class DualCamera: NSObject {
         }
     }
 
+    private func pace(_ device: AVCaptureDevice, slow: Bool) {
+        let wanted: Int32 = slow ? 20 : 30
+        let each = CMTime(value: 1, timescale: wanted), rate = Double(wanted)
+        guard device.activeVideoMaxFrameDuration != each,
+              device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= rate && $0.maxFrameRate >= rate }),
+              (try? device.lockForConfiguration()) != nil else { return }
+        // In this order the shortest time is never longer than the longest.
+        if slow {
+            device.activeVideoMaxFrameDuration = each
+            device.activeVideoMinFrameDuration = each
+        } else {
+            device.activeVideoMinFrameDuration = each
+            device.activeVideoMaxFrameDuration = each
+        }
+        device.unlockForConfiguration()
+    }
+
+    /// Looks once a second whether everything still runs.
+    private func mind(_ current: Int, second: Int = 1, again: Bool = false) {
+        queue.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self = self, self.run == current else { return }
+            var again = again
+            if self.announced {
+                if ProcessInfo.processInfo.systemUptime - self.arrivedAt > 3 {
+                    if !self.still { self.still = true; self.say("still") }
+                    if let session = self.session, !session.isRunning, !session.isInterrupted { session.startRunning() }
+                }
+            } else if second >= 6, !again, self.session != nil {
+                // The browser part may have held on to the camera for too long: once more.
+                again = true
+                self.close()
+                do { try self.start() } catch {
+                    self.close()
+                    self.say("failed", ["why": (error as? Problem)?.text ?? error.localizedDescription])
+                    return
+                }
+            }
+            if self.writer != nil, second % 5 == 0, Self.freeSpace < 150_000_000 {
+                self.full = true
+                self.finish()
+            }
+            self.mind(current, second: second + 1, again: again)
+        }
+    }
+
+    private static var freeSpace: Int64 {
+        let facts = try? FileManager.default.attributesOfFileSystem(forPath: NSTemporaryDirectory())
+        return (facts?[.systemFreeSize] as? NSNumber)?.int64Value ?? .max
+    }
+
     private func close() {
+        pressure = []
+        devices = []
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
         frontOutput?.setSampleBufferDelegate(nil, queue: nil)
@@ -273,6 +352,8 @@ final class DualCamera: NSObject {
     }
 
     private func arrived(front isFront: Bool, _ picture: CVPixelBuffer, at time: CMTime) {
+        arrivedAt = ProcessInfo.processInfo.systemUptime
+        if still { still = false; say("moving") }
         if isFront { frontPicture = picture } else { backPicture = picture }
         // The big picture sets the pace. If it ever stands still, the other one does.
         if isFront == layout.frontIsSmall {
@@ -280,7 +361,12 @@ final class DualCamera: NSObject {
         } else {
             lastBig = time
         }
-        guard let front = frontPicture, let back = backPicture, let joined = join(front, back) else { return }
+        guard let front = frontPicture, let back = backPicture else { return }
+        #if DEBUG
+        let since = ProcessInfo.processInfo.systemUptime
+        defer { Self.joining.append(ProcessInfo.processInfo.systemUptime - since) }
+        #endif
+        guard let joined = join(front, back) else { return }
         screen.show(joined, at: time)
         if !announced {
             announced = true
@@ -326,37 +412,12 @@ final class DualCamera: NSObject {
         return joined
     }
 
-    /// The page's looks, with the same sums, so a look is the same with one camera or two.
-    private static let looks = CIKernel(source: """
-    kernel vec4 look(sampler img, float lift, float haze, float warm, float rich, float soft) {
-        vec3 W = vec3(0.2126, 0.7152, 0.0722);
-        vec2 here = destCoord();
-        vec3 c = sample(img, samplerTransform(img, here)).rgb;
-        vec3 sum = c;
-        float total = 1.0;
-        for (int i = 0; i < 8; i++) {
-            float f = float(i);
-            float a = f * 2.39996;
-            vec2 there = here + vec2(cos(a), sin(a)) * sqrt(f + 1.0) * 2.8;
-            vec3 n = sample(img, samplerTransform(img, there)).rgb;
-            vec3 d = n - c;
-            float w = exp(-dot(d, d) * 180.0);
-            sum += n * w;
-            total += w;
-        }
-        c = mix(c, sum / total, soft);
-        float veil = 0.12 * haze;
-        c = max(c - veil, vec3(0.0)) / (1.0 - veil);
-        float l = max(dot(c, W), 0.001);
-        float k = 2.0 * lift;
-        c *= (1.0 + k) / (1.0 + k * l);
-        float before = dot(c, W);
-        c *= vec3(1.0 + 0.14 * warm, 1.0, 1.0 - 0.22 * warm);
-        c *= before / max(dot(c, W), 0.001);
-        c = mix(vec3(before), c, 1.0 + 0.6 * rich);
-        return vec4(clamp(c, vec3(0.0), vec3(1.0)), 1.0);
-    }
-    """)
+    /// The page's looks, from Looks.metal.
+    private static let looks: CIKernel? = {
+        guard let url = Bundle.main.url(forResource: "default", withExtension: "metallib"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? CIKernel(functionName: "look", fromMetalLibraryData: data)
+    }()
 
     // MARK: Recording
 
@@ -370,11 +431,17 @@ final class DualCamera: NSObject {
     private var soundRate = 0.0
     private var soundFormat: CMAudioFormatDescription?
     private var hadSound = false
+    private var full = false // stopped because the storage ran out
     private(set) var file: URL? // main thread: the last finished video
 
     func record() {
         queue.async {
             guard self.writer == nil else { return }
+            self.full = false
+            guard Self.freeSpace > 300_000_000 else {
+                self.say("recordFailed", ["why": "The iPhone's storage is full. Free some space and try again: a minute needs about 100 MB."])
+                return
+            }
             let stamp = DateFormatter()
             stamp.locale = Locale(identifier: "en_US_POSIX")
             stamp.dateFormat = "yyyy-MM-dd-HHmmss"
@@ -382,6 +449,9 @@ final class DualCamera: NSObject {
             try? FileManager.default.removeItem(at: url)
             do {
                 let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+                // The file is made playable every few seconds, so a crash or an empty
+                // battery costs those seconds and not the whole interview.
+                writer.movieFragmentInterval = CMTime(seconds: 5, preferredTimescale: 600)
                 let pictures = AVAssetWriterInput(mediaType: .video, outputSettings: [
                     AVVideoCodecKey: AVVideoCodecType.h264,
                     AVVideoWidthKey: Int(self.layout.size.width),
@@ -482,7 +552,15 @@ final class DualCamera: NSObject {
         self.writer = nil
         let filmed = began.isValid && lastPicture.isValid && writer.status == .writing
         let heard = hadSound
+        let note = full ? "full" : ""
+        full = false
         guard filmed else {
+            // Broken off, but what was written until then can often still be played.
+            let length = writer.status == .failed ? AVURLAsset(url: writer.outputURL).duration.seconds : 0
+            if length > 1 {
+                deliver(writer.outputURL, length, heard, "broken")
+                return
+            }
             writer.cancelWriting()
             say("recordFailed", ["why": writer.error?.localizedDescription ?? "Nothing was recorded. Please try again."])
             return
@@ -492,25 +570,55 @@ final class DualCamera: NSObject {
         task = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(task) }
         pictures?.markAsFinished()
         sound?.markAsFinished()
-        let seconds = (lastPicture - began).seconds, size = layout.size
+        let seconds = (lastPicture - began).seconds
         writer.finishWriting {
-            let good = writer.status == .completed
-            var details: [String: Any] = ["why": writer.error?.localizedDescription ?? ""]
-            if good {
-                let url = writer.outputURL
-                let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                details = ["seconds": seconds, "width": Int(size.width), "height": Int(size.height),
-                           "bytes": bytes, "sound": heard, "picture": Self.still(url)]
-                #if DEBUG
-                Self.examine(url)
-                #endif
-            }
-            DispatchQueue.main.async {
-                if good { self.discard(); self.file = writer.outputURL }
-                self.tell(good ? "finished" : "recordFailed", details)
-                UIApplication.shared.endBackgroundTask(task)
+            self.queue.async {
+                let length = writer.status == .completed ? seconds : AVURLAsset(url: writer.outputURL).duration.seconds
+                if writer.status == .completed || length > 1 {
+                    self.deliver(writer.outputURL, length, heard, writer.status == .completed ? note : "broken")
+                } else {
+                    self.say("recordFailed", ["why": writer.error?.localizedDescription ?? ""])
+                }
+                DispatchQueue.main.async { UIApplication.shared.endBackgroundTask(task) }
             }
         }
+    }
+
+    private func deliver(_ url: URL, _ seconds: Double, _ heard: Bool, _ note: String) {
+        let size = layout.size
+        DispatchQueue.global(qos: .userInitiated).async {
+            let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            let details: [String: Any] = ["seconds": seconds, "width": Int(size.width), "height": Int(size.height),
+                                          "bytes": bytes, "sound": heard, "picture": Self.still(url), "note": note]
+            #if DEBUG
+            Self.examine(url)
+            #endif
+            DispatchQueue.main.async {
+                self.discard()
+                self.file = url
+                self.tell("finished", details)
+            }
+        }
+    }
+
+    // MARK: Videos left over from a crash
+
+    private static let savedKey = "savedInterview"
+    static func remember(saved url: URL) { UserDefaults.standard.set(url.lastPathComponent, forKey: savedKey) }
+
+    /// The newest interview that was never saved, because the app was closed before.
+    static func leftover() -> (url: URL, seconds: Double)? {
+        let files = (try? FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
+        let films = files.filter { $0.lastPathComponent.hasPrefix("interview-") }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+        for film in films {
+            if film.lastPathComponent == UserDefaults.standard.string(forKey: savedKey) {
+                try? FileManager.default.removeItem(at: film)
+                continue
+            }
+            let seconds = AVURLAsset(url: film).duration.seconds
+            if seconds > 1 { return (film, seconds) }
+        }
+        return nil
     }
 
     /// A small still from the video, for the page to show.
@@ -579,12 +687,25 @@ final class DualCamera: NSObject {
         guard let front = plain(220, 40, 30), let back = plain(30, 40, 200) else { return }
         func tick() {
             guard run == current else { return }
+            if hold { queue.asyncAfter(deadline: .now() + 0.1, execute: tick); return }
             let now = CMClockGetTime(CMClockGetHostTimeClock())
             arrived(front: true, front, at: now)
             arrived(front: false, back, at: now)
             queue.asyncAfter(deadline: .now() + 1.0 / 30, execute: tick)
         }
         tick()
+    }
+
+    /// A copy of the unfinished file is what a crash would leave behind.
+    func halfway() {
+        queue.async {
+            guard let url = self.writer?.outputURL else { return }
+            let copy = url.deletingLastPathComponent().appendingPathComponent("interview-2000-01-01-000000.mp4")
+            try? FileManager.default.removeItem(at: copy)
+            try? FileManager.default.copyItem(at: url, to: copy)
+            print("TEST unfinished file: \(AVURLAsset(url: copy).duration.seconds) s can be played")
+            fflush(stdout)
+        }
     }
 
     /// Reads the finished file back: where is which camera, and is the sound whole?
@@ -601,16 +722,18 @@ final class DualCamera: NSObject {
                 CGContext(data: raw.baseAddress, width: 12, height: 12, bitsPerComponent: 8, bytesPerRow: 48, space: space,
                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(image, in: CGRect(x: 0, y: 0, width: 12, height: 12))
             }
-            var map = ""
+            var map = "", colours: [String: String] = [:]
             for y in 0..<12 {
                 if y > 0 { map += "/" }
                 for x in 0..<12 {
                     let at: Int = (y * 12 + x) * 4
                     let red: UInt8 = dots[at], blue: UInt8 = dots[at + 2]
-                    map += red > blue ? "b" : "F"
+                    let who = red > blue ? "b" : "F"
+                    map += who
+                    colours[who] = "\(red) \(dots[at + 1]) \(blue)"
                 }
             }
-            return map
+            return "\(map) front \(colours["F"] ?? "-") back \(colours["b"] ?? "-")"
         }
         let long = asset.duration.seconds
         var good = 0, parts = 0, gaps: [String] = []
@@ -636,6 +759,9 @@ final class DualCamera: NSObject {
         let size = asset.tracks(withMediaType: .video).first?.naturalSize ?? .zero
         let frames = asset.tracks(withMediaType: .video).first?.nominalFrameRate ?? 0
         print("TEST film \(Int(size.width))x\(Int(size.height)) \(String(format: "%.2f", long)) s, \(frames) pictures/s, sound \(good) of \(parts) parts, gaps \(gaps.prefix(8).joined(separator: " "))")
+        let times = joining.sorted()
+        joining = []
+        if let slowest = times.last { print(String(format: "TEST film joining took %.0f ms, at most %.0f ms", times[times.count / 2] * 1000, slowest * 1000)) }
         print("TEST film looks \(looks == nil ? "missing" : "there")")
         print("TEST film start \(look(0.5))")
         print("TEST film end \(look(max(0, long - 0.5)))")
@@ -687,7 +813,7 @@ final class PictureView: UIView {
             CFDictionarySetValue(first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
                                  Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
-        if target.status == .failed { target.flush() }
+        if target.status == .failed || target.requiresFlushToResumeDecoding { target.flush() }
         if target.isReadyForMoreMediaData { target.enqueue(ready) }
     }
 

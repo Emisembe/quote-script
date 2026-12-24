@@ -80,8 +80,8 @@
       say('microphone: ' + $('mic-status').textContent);
       $('duo-me').click(); $('cam-duo').click(); await wait(1500);
       say('ready for a picture'); await wait(5000);
-      const dual = TeleprompterNative.dual;
-      TeleprompterNative.dual = (what, d = {}) => dual(what, 'mic' in d ? { ...d, mic: 'Test tone' } : d);
+      const dual = TeleprompterNative.dual; let tone = 'Test tone';
+      TeleprompterNative.dual = (what, d = {}) => dual(what, 'mic' in d ? { ...d, mic: tone } : d);
       $('cam-panel').classList.add('show');
       [...$('mic-choices').children].pop()?.click();
       await wait(1500); await up(); say('microphone: ' + $('mic-status').textContent);
@@ -95,6 +95,24 @@
       [...document.querySelectorAll('#look-chips button')].find(c => c.textContent === 'Golden').click(); await wait(500);
       say('EXPECT split with Golden, warmer and brighter');
       await film('take 3', 4000);
+      // The microphone falls silent without a word, as after some calls: the app has to
+      // notice, open it again, and Stop has to work all the time.
+      tone = 'Test drop'; dual('mic', { mic: tone }); await wait(300);
+      say('EXPECT one gap of a few seconds in the sound, and sound again after it');
+      let locked = 0; const guard = setInterval(() => { if ($('cam-record').classList.contains('rec') && $('cam-record').disabled && $('cam-timer').textContent !== 'Stopping…') locked++; }, 100);
+      await film('take 4, silent microphone', 11000);
+      clearInterval(guard);
+      check('Stop could be pressed all the time', !locked, locked);
+      tone = 'Test tone'; dual('mic', { mic: tone }); await wait(500);
+      // The cameras stand still for a moment.
+      dual('hold'); await until('the message', () => /stands still/.test($('camera-error').textContent) && $('camera-error').classList.contains('show'), 15000);
+      dual('go'); await until('the message to go', () => !$('camera-error').classList.contains('show'), 15000);
+      check('a picture that stands still is noticed', events.includes('still') && events.includes('moving'));
+      // What would be left if the app were closed in the middle.
+      $('cam-record').click(); await until('recording', () => $('cam-record').classList.contains('rec'), 15000); await wait(14000);
+      dual('halfway'); await wait(1500);
+      $('cam-record').click(); await until('the finished video', () => $('cam-review').classList.contains('show'), 30000); await wait(2500);
+      $('cam-retake').click(); await wait(500);
       // Watching: the app opens its own player and gives the microphone back afterwards.
       $('cam-record').click(); await until('recording', () => $('cam-record').classList.contains('rec'), 15000); await wait(2500);
       $('cam-record').click(); await until('the finished video', () => $('cam-review').classList.contains('show'), 30000);
@@ -114,6 +132,7 @@
       check('off and on again 4 times', true);
       $('cam-close').click(); await wait(800);
       check('closing goes back to the script', $('editor-view').classList.contains('active'));
+      dual('offer'); await wait(2500); dual('unwatch'); await wait(1500);
       $('start-camera-btn').click(); await until('camera', () => cam.videoWidth > 0 && !$('cam-record').disabled, 60000);
       check('and the usual camera works', !$('cam-duo').classList.contains('on'));
     }

@@ -117,9 +117,31 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         microphone.stop()
-        closeDual()
+        closeDual() // a running interview is finished, and offered once the page is back
+        pageKnowsFilm = false
         webView.reload()
     }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.offerLeftover() }
+    }
+
+    /// An interview is not lost when the app was closed before it was saved.
+    private func offerLeftover() {
+        guard dual.screen.isHidden, dual.file == nil || !pageKnowsFilm, presentedViewController == nil,
+              let film = DualCamera.leftover() else { return }
+        let length = String(format: "%d:%02d", Int(film.seconds) / 60, Int(film.seconds) % 60)
+        #if DEBUG
+        print("TEST leftover interview offered, \(length)")
+        fflush(stdout)
+        #endif
+        let alert = UIAlertController(title: "An interview was not saved", message: "The app was closed before this video (\(length)) was saved.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Save or send", style: .default) { [weak self] _ in self?.share(film.url, keep: true) })
+        alert.addAction(UIAlertAction(title: "Not now", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { _ in try? FileManager.default.removeItem(at: film.url) })
+        present(alert, animated: true)
+    }
+    private var pageKnowsFilm = false // the page that is open shows the finished interview
 
     // MARK: Camera, and the page's questions
 
@@ -210,6 +232,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         share.completionWithItemsHandler = { [weak self] activity, done, _, _ in
             // Closed without choosing: warn again before the video is deleted.
             if !done { self?.web.evaluateJavaScript("window.teleprompterNotSaved && window.teleprompterNotSaved()") }
+            if keep, done { DualCamera.remember(saved: url) }
             if !keep, done || activity == nil { self?.discardFile() }
         }
         present(share, animated: true)
@@ -221,6 +244,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let dual = DualCamera()
         dual.tell = { [weak self] what, details in
             guard let data = try? JSONSerialization.data(withJSONObject: details) else { return }
+            if what == "finished" { self?.pageKnowsFilm = true }
             self?.web.evaluateJavaScript("window.teleprompterDual && teleprompterDual('\(what)', \(String(decoding: data, as: UTF8.self)))")
         }
         return dual
@@ -255,6 +279,12 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         case "share":
             if let file = dual.file { share(file, keep: true) }
         #if DEBUG
+        case "hold", "go":
+            dual.hold = (body["what"] as? String) == "hold"
+        case "halfway":
+            dual.halfway()
+        case "offer":
+            offerLeftover()
         case "unwatch":
             print("TEST player shown: \(presentedViewController != nil), sound goes to \(AVAudioSession.sharedInstance().currentRoute.outputs.map { $0.portType.rawValue })")
             fflush(stdout)
@@ -359,6 +389,10 @@ final class Microphone {
     var listener: (([Int16], Double, CMTime) -> Void)?
     private var ownOne = false
     private var lastLevel = 0.0
+    private var heardAt = 0.0 // when the last sound came
+    private var silences = 0
+    private var guarding = 0
+    private var away = false // the app is in the background
     private var observers: [NSObjectProtocol] = []
     private var session: AVAudioSession { AVAudioSession.sharedInstance() }
 
@@ -374,7 +408,56 @@ final class Microphone {
 
     init(tell: @escaping (String) -> Void) {
         self.tell = { script in DispatchQueue.main.async { tell(script) } }
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: arrivals) { [weak self] _ in self?.away = true }
+        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: arrivals) { [weak self] _ in
+            self?.away = false
+            self?.heardAt = ProcessInfo.processInfo.systemUptime
+        }
     }
+
+    private func heard() {
+        heardAt = ProcessInfo.processInfo.systemUptime
+        silences = 0
+    }
+
+    /// After a call or another interruption iOS does not always say that the microphone
+    /// is free again, and the sound just stays away. So look, and open it afresh.
+    private func keepHearing(_ current: Int) {
+        guarding += 1
+        let mine = guarding
+        heardAt = ProcessInfo.processInfo.systemUptime
+        func look() {
+            queue.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let self = self, self.run == current, self.guarding == mine, self.engine != nil || self.isTone else { return }
+                if self.away || self.calls.calls.contains(where: { !$0.hasEnded }) {
+                    self.heardAt = ProcessInfo.processInfo.systemUptime
+                } else if ProcessInfo.processInfo.systemUptime - self.heardAt > 3 + Double(min(self.silences, 4)) * 3 {
+                    self.silences += 1
+                    self.note("no sound any more, opens it again")
+                    self.reopen(current)
+                    return
+                }
+                look()
+            }
+        }
+        look()
+    }
+
+    private func reopen(_ current: Int) {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop()
+        engine = nil
+        open(current)
+    }
+    #if DEBUG
+    private var isTone: Bool { name.hasPrefix("Test ") }
+    private var dropped = false
+    #else
+    private let isTone = false
+    #endif
 
     func start(_ wanted: String, quick: Bool) { queue.async { self.begin(wanted, quick) } }
     func stop(then: (() -> Void)? = nil) {
@@ -400,7 +483,8 @@ final class Microphone {
         ownOne = wanted.isEmpty
         let current = run
         #if DEBUG
-        if wanted == "Test tone" { testTone(current); return }
+        dropped = false
+        if isTone { testTone(current); return }
         #endif
         note("asks for \(wanted)")
         session.requestRecordPermission { [weak self] allowed in
@@ -449,6 +533,9 @@ final class Microphone {
     private let calls = CXCallObserver()
 
     private func open(_ current: Int) {
+        #if DEBUG
+        if isTone { testTone(current); return }
+        #endif
         // The iPhone's own microphone has to be asked for by name when another is plugged in.
         if ownOne { attempt(current, order: [1, 0], notes: []); return }
         attempt(current, order: [bestWay] + (0..<waysNow).filter { $0 != bestWay }, notes: [])
@@ -574,6 +661,7 @@ final class Microphone {
             let text = sound.withUnsafeBytes { Data($0) }.base64EncodedString()
             self?.queue.async {
                 guard let self = self, self.run == current else { return }
+                self.heard()
                 self.tell("sound('\(text)', \(rate), \(latency))")
             }
         }
@@ -588,6 +676,7 @@ final class Microphone {
         self.engine = engine
         report()
         watch(engine, current)
+        keepHearing(current)
     }
 
     /// The page only needs to show that something is heard.
@@ -595,7 +684,9 @@ final class Microphone {
         let peak = sound.reduce(0) { max($0, abs(Int($1))) }
         queue.async {
             let now = ProcessInfo.processInfo.systemUptime
-            guard self.run == current, now - self.lastLevel > 0.09 else { return }
+            guard self.run == current else { return }
+            self.heard()
+            guard now - self.lastLevel > 0.09 else { return }
             self.lastLevel = now
             self.tell("level(\(Double(peak) / 32768))")
         }
@@ -608,12 +699,7 @@ final class Microphone {
             if note.name == AVAudioSession.interruptionNotification,
                note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue { return }
             if note.name == AVAudioSession.routeChangeNotification, self.inUse == self.name, engine.isRunning { return }
-            self.observers.forEach { NotificationCenter.default.removeObserver($0) }
-            self.observers = []
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-            self.engine = nil
-            self.open(current)
+            self.reopen(current)
         }
         let center = NotificationCenter.default
         observers = [
@@ -644,12 +730,16 @@ final class Microphone {
             try? session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth])
             try? session.setActive(true)
             report()
+            keepHearing(current)
         }
+        // As if an interruption had silenced it, without a word from iOS.
+        if name == "Test drop", !dropped, start >= 48000 { dropped = true; return }
         let sound = (0..<1600).map { Int16(sin(Double(start + $0) * 2 * .pi * 440 / 16000) * 12000) }
         if let listener = listener {
             listener(sound, 16000, CMClockGetTime(CMClockGetHostTimeClock()))
             level(sound, current)
         } else {
+            heard()
             tell("sound('\(sound.withUnsafeBytes { Data($0) }.base64EncodedString())', 16000, 0)")
         }
         // By the clock, because a real microphone is never late either.

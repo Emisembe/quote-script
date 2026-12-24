@@ -118,6 +118,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # Newer Xcodes leave out what builds the looks (Looks.metal).
+      - run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Build for iPhone (unsigned)
         working-directory: teleprompter/ios
         run: |

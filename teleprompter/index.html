@@ -2094,7 +2094,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   let appMic = null;
   window.teleprompterMic = {
     state: (ok, text, reason) => duo?.way === 'app' ? duoMicState(ok, text) : appMic?.state(ok, text, reason),
-    level: (v) => { if (duo) duo.level = v; },
+    level: (v) => { if (duo) { duo.level = v; if (v > 0) duo.loudAt = performance.now(); } },
     sound: (text, rate, latency) => appMic?.sound(text, rate, latency)
   };
   const APP_PLAYER = `registerProcessor('app-mic', class extends AudioWorkletProcessor {
@@ -2513,7 +2513,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const opening = duoOn && !duo?.canvas;
     if (!camMode || !cameraStream || clip || micBusy || stopTimer || opening || !cameraBg.videoWidth || (at !== picture.at && !taken)) {
       if (picture.noted && at !== picture.at && !taken) picture.tries = 0;
-      if (cameraError.textContent === STILL_TEXT && !taken) cameraError.classList.remove('show');
+      if (cameraError.textContent === STILL_TEXT && !taken && duo?.way !== 'app') cameraError.classList.remove('show');
       picture = { ...picture, at, since: now, noted: false };
       return;
     }
@@ -3235,7 +3235,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     camLookBtn.disabled = !!recorder;
     document.querySelectorAll('.chips button').forEach(b => { b.disabled = !!recorder; });
     showQuality();
-    camRecordBtn.disabled = notReady();
+    camRecordBtn.disabled = recorder ? !!stopTimer : notReady(); // Stop must always work
     camFlipBtn.disabled = !!recorder && !duo; // swapping two pictures is fine while recording
     camDuoBtn.disabled = !!recorder;
     camDuoBtn.classList.toggle('on', duoOn);
@@ -3651,6 +3651,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     mine.micWait = setTimeout(() => { if (duo === mine && !mine.heard) duoMicState(false, 'the iPhone did not answer'); }, 30000);
   }
   function duoMicState(ok, text) {
+    duo.loudAt = performance.now();
     clearTimeout(duo.micWait);
     if (ok) {
       duo.mic = text;
@@ -3703,14 +3704,33 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('cam-still').firstElementChild.src = d.picture;
     const mic = takeMics.filter(Boolean).join(', then ');
     $('cam-size').textContent = `${d.width} × ${d.height}, ${fmtTime(Math.round(d.seconds))}, ${Math.max(1, Math.round(d.bytes / 1e6))} MB. ${d.sound ? `Sound: ${mic}` : 'This video has no sound.'}`;
+    if (d.note) {
+      showCameraError(d.note === 'full' ? 'The iPhone is almost out of storage, so the recording was stopped. This video is complete until then.'
+        : 'The recording broke off. This is everything until then.');
+    }
     showMarks();
     sendStateNow();
   }
+  // A microphone can fall silent during a recording: muted, switched off or out of
+  // reach. Better to see that now than after the interview.
+  let silent = '';
+  setInterval(() => {
+    let who = '';
+    if (camMode && !clip && document.visibilityState === 'visible') {
+      if (duo?.way === 'app') who = duo.heard && duo.mic && performance.now() - duo.loudAt > 5000 ? duo.mic : '';
+      else if (recorder && !stopTimer && /^nothing/.test(micTrack()?.label || '')) who = settings.micName;
+    }
+    if (silent && !who && cameraError.textContent === silent) cameraError.classList.remove('show');
+    silent = who && `No sound is coming from ${who}. Is it switched on and not muted?`;
+    if (silent && !cameraError.classList.contains('show')) showCameraError(silent);
+  }, 1000);
   window.teleprompterDual = (what, d) => {
     if (what === 'closed') { duoClosed(); return; }
     if (what === 'finished') { finishDuoTake(d); return; }
     if (duo?.way !== 'app') return;
     if (what === 'ready') duoIsUp();
+    else if (what === 'still') { noteFreeze('the picture (interview)'); showCameraError(STILL_TEXT); }
+    else if (what === 'moving') { if (cameraError.textContent === STILL_TEXT) cameraError.classList.remove('show'); }
     else if (what === 'failed') duoFailed(d.why);
     else if (what === 'recording') { if (recorder) recorder.began = true; }
     else if (what === 'watched') openDuoMic();
