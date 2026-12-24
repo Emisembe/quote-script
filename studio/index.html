@@ -681,7 +681,10 @@ html.see-through, html.see-through body { background: transparent; }
 #group-strip { position: absolute; z-index: 5; left: 12px; top: 12px; bottom: 150px; width: 176px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; }
 #group-strip[hidden] { display: none; }
 #group-strip .tile { position: relative; flex: none; height: 99px; border: 3px solid rgba(255,255,255,0.35); border-radius: 10px; overflow: hidden; background: #000; }
-#group-strip .tile.off { border-style: dashed; background: #1a1a1a; }
+#group-strip .tile.off { height: auto; border: 1px dashed rgba(255,255,255,0.45); background: #1a1a1a; }
+#group-strip .off .see { position: static; height: auto; min-height: 44px; padding: 5px 8px; text-align: left; }
+#group-strip .off .see i { position: static; display: block; text-align: left; opacity: 0.75; }
+#group-strip .off .see span { position: static; display: block; padding: 0; background: none; }
 #group-strip .tile.on { border-color: #ff3b30; }
 #group-strip button { cursor: pointer; border: 0; color: #fff; min-width: 0; min-height: 0; }
 #group-strip .see { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; }
@@ -701,6 +704,9 @@ html.see-through, html.see-through body { background: transparent; }
 .group.cam-mode #prompter-stage, .group #cam-bottom, .group #cam-grid { left: 200px; width: calc(100% - 200px); }
 .group #cam-grid { opacity: 0.6; }
 .group #cam-top, .group .cam-panel { left: 212px; }
+.group.cam-mode #camera-error { left: calc(50% + 100px); width: min(620px, calc(100% - 240px)); }
+#group-strip { bottom: 12px !important; }
+@media (max-height: 760px) { #group-strip .tile:not(.off) { height: 82px; } }
 #cam-top #cam-duo { width: auto; padding: 0 14px; border-radius: 22px; }
 #cam-still { display: none; flex: 1; min-height: 0; position: relative; }
 .native-clip #cam-still { display: block; }
@@ -1284,6 +1290,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     duoSmall: 'front', // interview: which camera is the small picture (the front one films you)
     duoTop: 'front', // interview with a split screen: which one is on top
     groupOff: [], // cameras of the computer that are switched off: [{ id, name }]
+    groupOn: [], // names of virtual cameras (XSplit, OBS ...) that were switched on
     groupMe: null, // the host's own camera: { id, name }
     groupLayout: 'grid', // or 'split', 'big', 'one'
     groupLooks: {}, // a look of its own, by camera name
@@ -3007,9 +3014,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   // Two lines each way, a third apart, laid over the picture exactly as it is recorded.
   function showGrid() {
     const w = duo?.seen ? duo.plan.size[0] : cameraBg.videoWidth, h = duo?.seen ? duo.plan.size[1] : cameraBg.videoHeight;
-    $('cam-grid').classList.toggle('on', settings.camGrid && (!!cameraStream || !!duo?.seen) && !!w);
+    $('cam-grid').classList.toggle('on', settings.camGrid && !(duo?.way === 'group' && duo.plan.boxes.length > 1) && (!!cameraStream || !!duo?.seen) && !!w);
     if (!w) return;
     $('cam-grid').setAttribute('viewBox', `0 0 ${w} ${h}`);
+    $('cam-grid').setAttribute('preserveAspectRatio', duo?.way === 'group' ? 'xMidYMid meet' : 'xMidYMid slice');
     const lines = [1, 2].map(i => `M${w * i / 3} 0V${h}M0 ${h * i / 3}H${w}`).join('');
     document.querySelectorAll('#cam-grid path').forEach(path => path.setAttribute('d', lines));
   }
@@ -3161,7 +3169,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       precision highp float;
       varying vec2 uv;
       uniform sampler2D img; uniform vec2 px;
-      uniform float lift, haze, warm, rich, soft;
+      uniform float lift, haze, warm, rich, soft; uniform vec3 white; uniform float calm;
       const vec3 W = vec3(0.2126, 0.7152, 0.0722);
       void main() {
         vec3 c = texture2D(img, uv).rgb;
@@ -3180,6 +3188,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         }
         float veil = 0.12 * haze;
         c = max(c - veil, 0.0) / (1.0 - veil);
+        c *= white;
         float l = max(dot(c, W), 0.001);
         float k = 2.0 * lift;
         c *= (1.0 + k) / (1.0 + k * l);
@@ -3187,6 +3196,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         c *= vec3(1.0 + 0.14 * warm, 1.0, 1.0 - 0.22 * warm);
         c *= before / max(dot(c, W), 0.001);
         c = mix(vec3(before), c, 1.0 + 0.6 * rich);
+        // Black clothes stay black, without the colour a cheap camera gives them.
+        c = mix(c, vec3(dot(c, W)), calm * (1.0 - smoothstep(0.08, 0.24, l)));
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
       }`));
     gl.linkProgram(prog);
@@ -3203,7 +3214,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
      [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]
       .forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
     const loc = {};
-    [...LOOK_KEYS, 'px'].forEach(n => { loc[n] = gl.getUniformLocation(prog, n); });
+    [...LOOK_KEYS, 'px', 'white', 'calm'].forEach(n => { loc[n] = gl.getUniformLocation(prog, n); });
 
     return () => {
       const source = duo?.canvas || cameraBg;
@@ -3226,6 +3237,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const use = (look) => LOOK_KEYS.forEach(k => gl.uniform1f(loc[k], look[k] / 100));
       gl.uniform2f(loc.px, 1 / w, 1 / h);
       use(inGroupNow() ? LOOKS.Original : settings.look);
+      gl.uniform3f(loc.white, 1, 1, 1);
+      gl.uniform1f(loc.calm, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!inGroupNow()) return;
       // Then every picture inside it again, in its own look.
@@ -3236,6 +3249,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         const l = Math.round(x0 + (x + inset) * fit), t = Math.round((y + inset) * fit), R = Math.round(x0 + (x + bw - inset) * fit), b = Math.round((y + bh - inset) * fit);
         gl.scissor(l, y0 + vh - b, Math.max(0, R - l), Math.max(0, b - t));
         use(look);
+        gl.uniform3f(loc.white, ...(settings.groupAuto && !c.whole && c.help?.white || [1, 1, 1]));
+        gl.uniform1f(loc.calm, settings.groupAuto && !c.whole && c.help ? 0.75 : 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
       duo.plan.boxes.forEach(b => one(b, 0));
@@ -3269,7 +3284,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   const anyLook = (look) => LOOK_KEYS.some(k => Math.round(look[k]) !== 0);
   const isGone = (t) => t.readyState === 'ended' && !(t.kind === 'video' && duo?.way === 'group' && groupList().length);
   const inGroupNow = () => duo?.way === 'group' && duo.seen;
-  const lookIsOn = () => inGroupNow() ? groupList().some(c => anyLook(lookOf(c))) : anyLook(settings.look);
+  const lookIsOn = () => inGroupNow() ? groupList().some(c => anyLook(lookOf(c)) || (settings.groupAuto && !c.whole && c.help?.white.some(v => Math.abs(v - 1) > 0.01))) : anyLook(settings.look);
   // With several cameras each picture can have its own look, on top of what
   // the automatic part does to make up for a weak camera or bad light.
   let lookFor = ''; // the picture the look panel is about, '' = all cameras
@@ -3297,14 +3312,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   function helpFor(video) {
     probePen.drawImage(video, 0, 0, 48, 27);
     const d = probePen.getImageData(0, 0, 48, 27).data, light = [], middle = [];
-    let grey = 0, red = 0, blue = 0, colour = 0;
+    let colour = 0;
     for (let i = 0, p = 0; i < d.length; i += 4, p++) {
       const R = d[i] / 255, G = d[i + 1] / 255, B = d[i + 2] / 255, l = 0.2126 * R + 0.7152 * G + 0.0722 * B;
       const most = Math.max(R, G, B), sat = most ? (most - Math.min(R, G, B)) / most : 0, x = p % 48, y = (p / 48) | 0;
       light.push(l);
       colour += sat;
       if (x > 10 && x < 38 && y > 3 && y < 24) middle.push(l); // where the person is
-      if (sat < 0.2 && l > 0.25 && l < 0.95) { grey++; red += R; blue += B; }
     }
     light.sort((a, b) => a - b);
     middle.sort((a, b) => a - b);
@@ -3313,12 +3327,27 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const limit = (v, a, b) => Math.max(a, Math.min(b, v));
     const low = light[Math.floor(light.length * 0.02)];
     const haze = top - low > 0.3 ? limit((low - 0.05) / 0.12, 0, 0.5) : 0;
-    const veil = 0.12 * haze, m = Math.max(0.03, (middle[middle.length >> 1] - veil) / (1 - veil)), goal = 0.42;
-    const lift = m < goal ? limit((goal - m) / (m * (1 - goal)) / 2, 0, 0.65) : 0;
-    // Things that should be grey show which way the colours are off.
-    const share = grey / (d.length / 4), r1 = red / (grey || 1), b1 = blue / (grey || 1);
-    const warm = share > 0.08 ? limit(0.6 * (b1 - r1) / (0.14 * r1 + 0.22 * b1), -0.35, 0.35) : 0;
-    return { lift: lift * 100, haze: haze * 100, warm: warm * 100, rich: colour / (d.length / 4) < 0.3 ? 8 : 0, soft: lift > 0.25 ? 12 : 0 };
+    const veil = 0.12 * haze, m = Math.max(0.03, (middle[Math.floor(middle.length * 0.7)] - veil) / (1 - veil)), goal = 0.42;
+    const lift = m < goal ? limit((goal - m) / (m * (1 - goal)) / 2, 0, 0.5) : 0;
+    // Walls, paper and shirts show which way the colours are off. A second look, with
+    // the first correction, finds them better.
+    let white = [1, 1, 1];
+    for (const most of [0.3, 0.2]) {
+      const sum = [0, 0, 0];
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const c = [d[i] * white[0] / 255, d[i + 1] * white[1] / 255, d[i + 2] * white[2] / 255], max = Math.max(...c);
+        if (max < 0.35 || Math.max(d[i], d[i + 1], d[i + 2]) > 247 || (max - Math.min(...c)) / max > most) continue;
+        n++;
+        c.forEach((v, k) => { sum[k] += v; });
+      }
+      if (n / (d.length / 4) < 0.06) break;
+      const mean = (sum[0] + sum[1] + sum[2]) / 3;
+      white = white.map((v, k) => limit(v * mean / sum[k], 0.78, 1.28));
+    }
+    const even = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2]; // as bright as before
+    white = white.map(v => 1 + 0.9 * (v / even - 1));
+    return { lift: lift * 100, haze: haze * 100, warm: 0, white, rich: colour / (d.length / 4) < 0.3 ? 8 : 0, soft: lift > 0.25 ? 12 : 0 };
   }
   setInterval(() => {
     if (!inGroupNow() || !settings.groupAuto || document.visibilityState !== 'visible') return;
@@ -3331,6 +3360,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       // Slowly, and slower still in a recording, so nobody sees it working.
       const speed = recorder ? 0.05 : 0.3;
       LOOK_KEYS.forEach(k => { if (Math.abs(need[k] - c.help[k]) > 3) c.help[k] += (need[k] - c.help[k]) * speed; });
+      c.help.white = c.help.white.map((v, k) => v + (need.white[k] - v) * speed * 0.5);
     });
     if (first) updateLook();
   }, 1000);
@@ -4209,7 +4239,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     });
     return groupFound;
   }
-  const isOff = (c) => settings.groupOff.some(o => sameCam(o, c));
+  const isVirtual = (c) => /xsplit|v-?cam\b|\bobs\b|virtual|manycam|snap camera|streamlabs|splitcam|youcam|nvidia broadcast/i.test(c.name);
+  const isOff = (c) => settings.groupOff.some(o => sameCam(o, c)) || (isVirtual(c) && !settings.groupOn.includes(c.name));
   // A camera that was plugged in meanwhile joins, but never into a running recording.
   let groupLook = 0;
   async function lookForCameras() {
@@ -4231,6 +4262,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (mine?.way !== 'group' || isOn(c) || mine.now?.id === c.id || mine.queue.some(q => q.id === c.id)) return;
     if (groupList().filter(o => !o.whole).length + mine.queue.length >= MOST_CAMERAS) return;
     settings.groupOff = settings.groupOff.filter(o => !sameCam(o, c));
+    if (isVirtual(c) && !settings.groupOn.includes(c.name)) settings.groupOn = [...settings.groupOn, c.name];
     saveSettings();
     groupMissing = groupMissing.filter(m => m.name !== c.name);
     mine.queue.push(c);
@@ -4242,8 +4274,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (mine?.way !== 'group' || recorder || mine.now) return;
     await findCameras();
     if (duo !== mine) return;
-    const off = groupFound.filter(c => !isOn(c));
+    const away = groupFound.filter(c => !isOn(c)), off = away.filter(c => !isVirtual(c));
     if (!groupBlind) {
+      if (away.length && !off.length) { groupSay(`All real cameras are on. ${away.map(c => c.name).join(' and ')} ${away.length > 1 ? 'only show' : 'only shows'} another program's picture. Click on the left if you want it.`); return; }
       off.forEach(addCam);
       if (!off.length) groupSay(groupList().filter(c => !c.whole).length >= MOST_CAMERAS ? `${MOST_CAMERAS} cameras is the most.`
         : `This computer shows ${groupFound.length === 1 ? 'only 1 camera' : `${groupFound.length} cameras`}, all on: ${groupFound.map(c => c.name).join(', ')}. Is one missing? Unplug it, plug it in again and press here once more.`);
@@ -4297,6 +4330,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (!cam || recorder) return;
     if (groupList().length < 2) { groupSay('This is the only picture. Add another one first.'); return; }
     settings.groupOff = [...settings.groupOff.filter(o => !sameCam(o, c)), { id: c.id, name: c.name }];
+    settings.groupOn = settings.groupOn.filter(n => n !== c.name);
     saveSettings();
     (cam === duo.main ? cameraStream : cam.stream).getVideoTracks()[0]?.stop();
     if (cam === duo.main) cam.lost = true;
@@ -4537,9 +4571,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const waits = (c) => duo.now?.id === c.id || duo.queue.some(q => q.id === c.id);
     const tiles = [
       ...list.map((c, i) => ({ c, on: true, text: `${i + 1} ${isMe(c) ? 'Me: ' : ''}${c.name}${c.whole ? c.stream.getAudioTracks().length ? ' 🔊' : ' (no sound)' : ''}` })),
-      ...groupFound.filter(c => !isOn(c)).map(c => {
+      ...groupFound.filter(c => !isOn(c)).sort((a, b) => isVirtual(a) - isVirtual(b)).map(c => {
         const wrong = groupMissing.find(m => m.name === c.name);
-        return { c, on: false, text: c.name, say: waits(c) ? groupAsks === c.name ? 'Press Allow at the top' : 'Opening…' : wrong ? `${wrong.why === whyNot('NotReadableError') ? 'Used by another program, or this USB socket is full' : `Not working: ${wrong.why.split('.')[0]}`}. Press to try again` : '+ Add this camera' };
+        return { c, on: false, text: c.name, say: waits(c) ? groupAsks === c.name ? 'Press Allow at the top' : 'Opening…' : wrong ? `${wrong.why === whyNot('NotReadableError') ? 'Used by another program, or this USB socket is full' : `Not working: ${wrong.why.split('.')[0]}`}. Press to try again` : isVirtual(c) ? '+ Add (a program)' : '+ Add this camera' };
       })
     ];
     const now = JSON.stringify([tiles.map(t => [t.c.id, t.c.stream?.id, t.on, t.text, t.say]), groupWindows.length, !!recorder, !!duo.now, groupBlind]);
@@ -4655,6 +4689,15 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (groupBlind) { meetCamera(cameraStream.getVideoTracks()[0]); groupFound = groupMet.slice(); }
     const here = groupFound.find(c => c.id === had) || { id: had, name: 'Camera' };
     duo.main = { ...here, video: cameraBg };
+    // Never begin with another program's picture while there is a real camera.
+    const real = !groupBlind && isVirtual(here) && !isMe(here) && !settings.groupOn.includes(here.name) && groupFound.find(c => !isVirtual(c));
+    if (real && settings.cameraId !== real.id) {
+      settings.cameraId = real.id;
+      settings.cameraName = real.name;
+      stopCamera();
+      startCamera();
+      return;
+    }
     // The camera that is on now is the host's, until another one is chosen.
     if (!groupFound.some(isMe)) settings.groupMe = { id: here.id, name: here.name };
     settings.groupOff = settings.groupOff.filter(o => !sameCam(o, here));
