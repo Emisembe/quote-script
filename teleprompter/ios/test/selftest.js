@@ -152,13 +152,15 @@
     }
     if (window.TESTPART === 'slides') {
       // Pictures instead of a guest. They are red (b), I am blue (F); the second one is blue too.
-      const drawn = (w, h, colour) => new Promise(done => {
+      // The first one has a blue edge above and on the left: neither upside down nor mirrored.
+      const drawn = (w, h, colour, edge) => new Promise(done => {
         const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = c.getContext('2d');
         pen.fillStyle = colour; pen.fillRect(0, 0, w, h);
+        if (edge) { pen.fillStyle = edge; pen.fillRect(0, 0, w, h / 3); pen.fillRect(0, 0, w / 4, h); }
         c.toBlob(b => done(new File([b], colour.slice(1) + '.png', { type: 'image/png' })), 'image/png');
       });
       const files = new DataTransfer();
-      files.items.add(await drawn(1600, 1424, '#c8281e')); files.items.add(await drawn(1000, 1800, '#1e28dc'));
+      files.items.add(await drawn(1600, 1424, '#c8281e', '#1e28dc')); files.items.add(await drawn(1000, 1800, '#1e28dc'));
       tone = 'Test tone';
       $('pic-file').files = files.files;
       $('pic-file').dispatchEvent(new Event('change'));
@@ -166,8 +168,10 @@
       await ready('camera with a picture'); await wait(1500);
       check('the app films it', $('prompter-view').classList.contains('duo-app') && !cam.srcObject, $('mic-status').textContent);
       say('ready for a picture'); await wait(5000);
-      say('EXPECT picture (b) on top, me (F) below, all F at the end');
-      await film('take 1, next picture in the middle', 6000, () => $('pic-next').click());
+      const lay = TeleprompterNative.dual;
+      TeleprompterNative.dual = (what, d = {}) => { if (what === 'slide') say(`slide sent, ${d.data.length} letters, shows ${$('pic-count').textContent}`); return lay(what, d); };
+      say('EXPECT picture (b) on top with F above and on the left, me (F) below, all F at the end');
+      await film('take 1, next picture in the middle', 10000, () => $('pic-next').click());
       $('pic-back').click(); document.querySelector('[data-pic=under]').click(); await wait(800);
       say('EXPECT me (F) on top, picture (b) below');
       await film('take 2', 4000);
@@ -258,7 +262,7 @@
       check('a picture that stands still is noticed', true);
       check('the page never had to film', !cam.srcObject && !events.includes('failed'), $('freeze-notes').textContent);
     }
-    if (!['microphone', 'buttons', 'interview'].includes(window.TESTPART)) {
+    if (!['microphone', 'buttons', 'interview', 'slides'].includes(window.TESTPART)) {
     $('cam-look').click();
     const chips = [...document.querySelectorAll('#look-chips button')];
     for (const chip of chips) {

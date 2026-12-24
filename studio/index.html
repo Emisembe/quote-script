@@ -4447,21 +4447,19 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const put = (to, source, vw, vh, W, H, k) => to.drawImage(source, (W - vw * k) / 2, (H - vh * k) / 2, vw * k, vh * k);
     if (picShown) {
       const vw = picShown.naturalWidth, vh = picShown.naturalHeight, full = Math.max(w / vw, h / vh), whole = Math.min(w / vw, h / vh);
-      if (settings.picFill) put(pen, picShown, vw, vh, w, h, full);
+      if (settings.picFill || full <= whole * 1.005) put(pen, picShown, vw, vh, w, h, full); // nearly the same shape: no dark line at the edge
       else {
-        if (full > whole * 1.005) {
-          let from = picShown, fw = vw, fh = vh;
-          for (const size of [12, 40, 130]) { // small and large again: a blur every browser can do
-            const c = Object.assign(document.createElement('canvas'), { width: Math.max(2, Math.round(size * w / Math.max(w, h))), height: Math.max(2, Math.round(size * h / Math.max(w, h))) });
-            const p = c.getContext('2d', { alpha: false });
-            p.imageSmoothingQuality = 'high';
-            put(p, from, fw, fh, c.width, c.height, Math.max(c.width / fw, c.height / fh));
-            from = c; fw = c.width; fh = c.height;
-          }
-          put(pen, from, fw, fh, w, h, Math.max(w / fw, h / fh));
-          pen.fillStyle = 'rgba(0,0,0,0.5)';
-          pen.fillRect(0, 0, w, h);
+        let from = picShown, fw = vw, fh = vh;
+        for (const size of [12, 40, 130]) { // small and large again: a blur every browser can do
+          const c = Object.assign(document.createElement('canvas'), { width: Math.max(2, Math.round(size * w / Math.max(w, h))), height: Math.max(2, Math.round(size * h / Math.max(w, h))) });
+          const p = c.getContext('2d', { alpha: false });
+          p.imageSmoothingQuality = 'high';
+          put(p, from, fw, fh, c.width, c.height, Math.max(c.width / fw, c.height / fh));
+          from = c; fw = c.width; fh = c.height;
         }
+        put(pen, from, fw, fh, w, h, Math.max(w / fw, h / fh));
+        pen.fillStyle = 'rgba(0,0,0,0.5)';
+        pen.fillRect(0, 0, w, h);
         put(pen, picShown, vw, vh, w, h, whole);
       }
       forgetMade();

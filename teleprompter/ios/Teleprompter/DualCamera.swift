@@ -132,7 +132,20 @@ final class DualCamera: NSObject {
             CVPixelBufferCreate(nil, image.width, image.height, kCVPixelFormatType_32BGRA,
                                 [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &made)
             guard let picture = made else { return }
-            self.painter.render(CIImage(cgImage: image), to: picture, bounds: CGRect(x: 0, y: 0, width: image.width, height: image.height), colorSpace: nil)
+            CVPixelBufferLockBaseAddress(picture, [])
+            let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+            let pen = CGContext(data: CVPixelBufferGetBaseAddress(picture), width: image.width, height: image.height, bitsPerComponent: 8,
+                                bytesPerRow: CVPixelBufferGetBytesPerRow(picture), space: space,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+            pen?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            #if DEBUG
+            if let base = CVPixelBufferGetBaseAddress(picture) {
+                let dot = base.assumingMemoryBound(to: UInt8.self) + (image.height / 2) * CVPixelBufferGetBytesPerRow(picture) + (image.width / 2) * 4
+                print("TEST slide arrived \(image.width)x\(image.height), middle \(dot[2]) \(dot[1]) \(dot[0]), filming \(self.writer != nil)")
+                fflush(stdout)
+            }
+            #endif
+            CVPixelBufferUnlockBaseAddress(picture, [])
             self.slidePicture = picture
         }
     }
