@@ -13,7 +13,7 @@ Your working Client Interest Form (Apps Script + Google Sheet) now also lives as
 | `apps-script/original/` | Your Code.gs and Index.html as you sent them (kept for the tests and as a backup; nothing to paste). |
 | `src/page.src.html`, `build.py` | The page's source. `build.py` copies your texts, countries and services from `original/Index.html` into it, so the Sheet gets exactly the same words as from your old form. |
 | `preview/` | Screenshots from the tests. |
-| `tests/` | `bridgetest.js` runs your real Code.gs with the bridge (45 checks), `pagetest.js` runs the page in the EFIC theme against it (76 checks), `outreachtest.js` runs Code.gs + bridge + Outreach together and opens the Batch Email window in a browser (214 checks), `dashboardtest.js` checks the new Dashboard, also as an upgrade of your current one, and the emails on a 375px phone (52 checks). |
+| `tests/` | `bridgetest.js` runs your real Code.gs with the bridge (45 checks), `pagetest.js` runs the page in the EFIC theme against it (76 checks), `outreachtest.js` runs Code.gs + bridge + Outreach together and opens the Batch Email window in a browser (214 checks), `securitytest.js` checks that a visitor of your form page can only use the form (21 checks), `dashboardtest.js` checks the new Dashboard, also as an upgrade of your current one, and the emails on a 375px phone (52 checks). |
 
 **Why a bridge file:** your form talks to the script with `google.script.run`, which only works on pages Apps Script serves itself. A Blogger page has to send the answers over the web link instead. `WebsiteBridge.gs` receives them (`doPost`), checks them again and passes them to your own `submitForm()`.
 
@@ -112,7 +112,7 @@ Also: `{{FirstName}}`, `{{Name}}`, `{{OrgName}}`, `{{Website}}`, and for payment
 2. At the top, choose **setupOutreach** in the function list, click **Run**, and allow access when Google asks.
 3. Go back to the Sheet and reload it. The menu **EFIC Outreach** appears next to **CRM Setup**.
 
-If you ever run **CRM Setup → 2. Set Up Report Triggers**, it removes all triggers, including the one for the EFIC Outreach menu and the hourly check of a paused batch. Then do step 2 again (opening the Sheet also brings the hourly check back while a batch waits).
+**CRM Setup → 2. Set Up Report Triggers** only replaces the daily and weekly report triggers (with the new Code.gs). The old Code.gs removed all triggers, including the one for the EFIC Outreach menu and the hourly check of a paused batch; if that ever happened, do step 2 again.
 
 **Updating from the first Outreach.gs:** paste the new file over the old one, Save, run **setupOutreach** once. The Contacts tab gets a Language column at the end; your contacts, Email Log and your saved draft stay. A hidden `_Outreach` tab keeps the draft and a waiting batch: leave it alone.
 
@@ -129,6 +129,8 @@ Google stops any run of a script after about 6 minutes. The slow part is every s
 
 `apps-script/Code.gs` is your Code.gs with these changes, and nothing else:
 - **Dashboard:** no pie charts. Every chart is a bar chart in its own clear colour, with the number on each bar, the axis from 0 and the biggest bar on top. Titles say what is counted ("Active leads by pipeline stage", "How leads found EFIC"), and every chart shows "Source: EFIC Consultancy client leads, <date>". All charts are 600px wide, the size of an email. The pipeline is in your stage order (stages with 0 too). Lead sources read "LinkedIn", not "linkedin". A second row of numbers: Overdue Follow-Ups (in orange), Follow-Ups Next 7 Days, Waiting for First Reply, Leads This Month, Leads Last Month, Won.
+- **Who may run what:** your form's web address is open to everyone, and from that page a browser can call any function of the project whose name does not end in "_". Before, a visitor could have changed your Settings (for example sent every client email to themselves), sent emails from your Gmail, or started the Marketing batch. Now the helpers that send email end in "_", and every menu action checks that you (or an editor of the Sheet) started it. Only the form itself stays open. The daily and weekly reports still run from Google's timer. `tests/securitytest.js` plays such a visitor.
+- **Report triggers:** "Set Up Report Triggers" replaces only its own two triggers, so the EFIC Outreach menu and a paused batch keep theirs.
 - **Speed:** the Settings tab is read once per run instead of about 20 times per email, so long runs stay well inside Google's 6-minute limit. The Dashboard reads its chart titles once.
 - **Emails on a phone:** the reference number in the confirmation email stays on one line, and the three numbers in the daily and weekly reports sit side by side in a table (Gmail removes the old flex layout).
 

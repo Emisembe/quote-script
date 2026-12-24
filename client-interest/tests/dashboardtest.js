@@ -141,10 +141,19 @@ function checkLayout(sim, label) {
   const cut = s => (s.slice(0, s.indexOf('function setupDashboard()')) + s.slice(s.indexOf('// ════════════════════════════════════════════════════════════\n//  MARKETING CAMPAIGN')))
     .replace(/<div style="padding:(32px 30px|28px 24px);">[\s\S]*?\$\{m\.followUp\}/, 'CONFIRMATION-NUMBER-BOX')
     .replace(/Report — [\s\S]*?<div style="padding:28px 30px;background:#FAFAFA;">/g, 'REPORT-NUMBERS')
+    // Security: the "who may run what" block (see securitytest.js), then
     // Settings read once per run (speed): the settings helpers and the "read fresh" line
+    .replace(/\/\/ ═+\n\/\/  WHO MAY RUN WHAT\n\/\/ ═+\n[\s\S]*?\n(?=\/\/ ═+\n\/\/  SETTINGS HELPER)/, '')
     .replace(/\/\/  SETTINGS HELPER\n\/\/ ═+\n[\s\S]*?\n(?=\/\/ ═+\n\/\/  )/, 'SETTINGS-HELPERS')
-    .replace(/  SETTINGS_MEMO_\.data = null; \/\/ rows may be added below\n/, '');
-  ok(cut(a) === cut(b), 'everything else in Code.gs is exactly your original (only the Dashboard, the reference-number box, the report number rows and reading Settings once per run changed)');
+    .replace(/  SETTINGS_MEMO_\.data = null; \/\/ rows may be added below\n/, '')
+    // Security: who may run what (see securitytest.js)
+    .replace(/  crmGuard_\(\);\n/g, '')
+    .replace(/  if \(!crmFromTrigger_\(e\)\) crmGuard_\(\);[^\n]*\n/g, '')
+    .replace(/function (sendDailyReport|sendWeeklyReport)\(e\)/g, 'function $1()')
+    .replace(/\b(sendEmailSafe|sendClientConfirmation|sendNewLeadAlert|sendToRecipients)_\(/g, '$1(')
+    .replace(/  \/\/ Replace only the two report triggers[\s\S]*?\.forEach\(t => ScriptApp\.deleteTrigger\(t\)\);/, 'TRIGGERS')
+    .replace(/  \/\/ Remove ALL existing project triggers first\n  ScriptApp\.getProjectTriggers\(\)\.forEach\(t => ScriptApp\.deleteTrigger\(t\)\);/, 'TRIGGERS');
+  ok(cut(a) === cut(b), 'everything else in Code.gs is exactly your original (only the Dashboard, the reference-number box, the report number rows, reading Settings once per run, and who may run what changed)');
   ok(/const SETTINGS_MEMO_/.test(b) && /SETTINGS_MEMO_\.data = null; \/\/ read fresh after a change/.test(b), 'settings are kept in memory per run, and read fresh after a change');
 }
 

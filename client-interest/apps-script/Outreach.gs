@@ -32,9 +32,10 @@
 //   3. Reload the Sheet. The menu "EFIC Outreach" is next to "CRM Setup".
 //  No new deployment is needed: the website form is not affected.
 //
-//  NOTE: "CRM Setup → 2. Set Up Report Triggers" removes ALL triggers,
-//  including the one that shows the EFIC Outreach menu. If the menu ever
-//  disappears, run setupOutreach once more (step 2 above).
+//  NOTE: with an older Code.gs, "CRM Setup → 2. Set Up Report Triggers"
+//  removes ALL triggers, including the one that shows the EFIC Outreach
+//  menu (the new Code.gs keeps them). If the menu ever disappears, run
+//  setupOutreach once more (step 2 above).
 //  This file is built from client-interest/src (build_outreach.py).
 // ════════════════════════════════════════════════════════════
 
@@ -1023,6 +1024,14 @@ function outreachJobMenu() {
 
 // ── THE SENDING ENGINE ──────────────────────────────────────
 
+// Code.gs's mail helper (it honours "Test Mode Email Override"). The new
+// Code.gs calls it sendEmailSafe_ (not callable from the web page); older
+// copies call it sendEmailSafe.
+function outSendMail_(to, subject, body, opts) {
+  const f = typeof sendEmailSafe_ === 'function' ? sendEmailSafe_ : sendEmailSafe;
+  return f(to, subject, body, opts);
+}
+
 function outRunBatch_(d, testMode) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return { ok: false, msg: 'Another batch is sending right now. Try again in a few minutes.', left: -1, stop: 'busy' };
@@ -1067,7 +1076,7 @@ function outRunBatch_(d, testMode) {
       try {
         const opts = { htmlBody: outRenderEmail_(d, p, brand, charts), name: brand.orgName };
         if (hasCharts) opts.inlineImages = charts.inline;
-        sendEmailSafe(p.email, outSubjectFor_(d, p, brand), outPlainText_(d, p, brand), opts);
+        outSendMail_(p.email, outSubjectFor_(d, p, brand), outPlainText_(d, p, brand), opts);
         quota--; done++;
         // Test mode: the email went to your override address, so it is logged as a test
         // and the real person will still get it when you send for real.

@@ -170,11 +170,11 @@ function submitForm(data) {
     // client would see "something went wrong," resubmit, and end up with a
     // duplicate row for an enquiry that actually saved the first time.
     if (data.email) {
-      try { sendClientConfirmation(data, clientNumber); }
+      try { sendClientConfirmation_(data, clientNumber); }
       catch (emailErr) { console.error('Confirmation email failed for ' + clientNumber + ':', emailErr.message); }
     }
 
-    try { sendNewLeadAlert(data, clientNumber); }
+    try { sendNewLeadAlert_(data, clientNumber); }
     catch (alertErr) { console.error('New lead alert failed for ' + clientNumber + ':', alertErr.message); }
 
     // Keep the Dashboard's KPIs and charts current. Safe no-op if the
@@ -367,7 +367,7 @@ function wrapEmail(innerBodyHtml, brand, maxWidth) {
 //  CONFIRMATION EMAIL TO CLIENT
 // ════════════════════════════════════════════════════════════
 
-function sendClientConfirmation(data, clientNumber) {
+function sendClientConfirmation_(data, clientNumber) {
   const brand = getEmailBranding();
   const lang  = data.language || 'EN';
 
@@ -422,7 +422,7 @@ function sendClientConfirmation(data, clientNumber) {
   const html = wrapEmail(bodyHtml, brand, 600);
   const subj = subjects[lang] || subjects.EN;
 
-  sendEmailSafe(data.email, subj, '', { htmlBody: html, name: brand.orgName });
+  sendEmailSafe_(data.email, subj, '', { htmlBody: html, name: brand.orgName });
 }
 
 
@@ -430,11 +430,11 @@ function sendClientConfirmation(data, clientNumber) {
 //  INSTANT NEW LEAD ALERT — fires once per submission, in addition to the
 //  daily/weekly summaries, so staff find out the moment an enquiry comes
 //  in rather than waiting for the next morning's report or opening the
-//  sheet. Reuses sendToRecipients() and its own opt-in column on the
+//  sheet. Reuses sendToRecipients_() and its own opt-in column on the
 //  Recipients tab, so it respects the same Active/opt-in rules as the
 //  other reports.
 // ════════════════════════════════════════════════════════════
-function sendNewLeadAlert(data, clientNumber) {
+function sendNewLeadAlert_(data, clientNumber) {
   const brand = getEmailBranding();
   const bodyHtml = `
     <div style="padding:28px 30px;">
@@ -451,7 +451,7 @@ function sendNewLeadAlert(data, clientNumber) {
       <p style="margin:20px 0 0;font-size:12.5px;color:#888;">Open the Submissions tab in your CRM sheet for full details and to update Stage/Status.</p>
     </div>`;
   const html = wrapEmail(bodyHtml, brand, 600);
-  sendToRecipients(`[${brand.orgName}] New Lead — ${clientNumber}`, html, 'New Lead Alert');
+  sendToRecipients_(`[${brand.orgName}] New Lead — ${clientNumber}`, html, 'New Lead Alert');
 }
 
 
@@ -481,7 +481,8 @@ function computeBreakdowns(rows) {
 //  DAILY REPORT
 // ════════════════════════════════════════════════════════════
 
-function sendDailyReport() {
+function sendDailyReport(e) {
+  if (!crmFromTrigger_(e)) crmGuard_(); // the timer, or you from the menu
   const ss      = SpreadsheetApp.getActiveSpreadsheet();
   const sheet   = ss.getSheetByName(SHEET_SUBMISSIONS);
   const brand   = getEmailBranding();
@@ -587,7 +588,7 @@ function sendDailyReport() {
 
   const html = wrapEmail(bodyHtml, brand, 720);
   const subject = `[${brand.orgName}] Daily Lead Report — ${reportDate}`;
-  sendToRecipients(subject, html, 'Daily Report');
+  sendToRecipients_(subject, html, 'Daily Report');
 }
 
 
@@ -595,7 +596,8 @@ function sendDailyReport() {
 //  WEEKLY REPORT
 // ════════════════════════════════════════════════════════════
 
-function sendWeeklyReport() {
+function sendWeeklyReport(e) {
+  if (!crmFromTrigger_(e)) crmGuard_(); // the timer, or you from the menu
   const ss      = SpreadsheetApp.getActiveSpreadsheet();
   const sheet   = ss.getSheetByName(SHEET_SUBMISSIONS);
   const brand   = getEmailBranding();
@@ -683,7 +685,7 @@ function sendWeeklyReport() {
 
   const html = wrapEmail(bodyHtml, brand, 720);
   const subject = `[${brand.orgName}] Weekly Lead Report — ${weekStartStr} to ${weekEndStr}`;
-  sendToRecipients(subject, html, 'Weekly Report');
+  sendToRecipients_(subject, html, 'Weekly Report');
 }
 
 
@@ -691,7 +693,7 @@ function sendWeeklyReport() {
 //  SEND REPORT TO RECIPIENTS LIST
 // ════════════════════════════════════════════════════════════
 
-function sendToRecipients(subject, htmlBody, reportType) {
+function sendToRecipients_(subject, htmlBody, reportType) {
   const ss    = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(SHEET_RECIPIENTS);
   if (!sheet || sheet.getLastRow() < 2) return;
@@ -708,7 +710,7 @@ function sendToRecipients(subject, htmlBody, reportType) {
 
     if (email && active === 'yes' && wants === 'yes') {
       try {
-        sendEmailSafe(email, subject, '', { htmlBody });
+        sendEmailSafe_(email, subject, '', { htmlBody });
       } catch (err) {
         console.error(`Failed to send to ${email}: ${err.message}`);
       }
@@ -727,13 +729,41 @@ function sendToRecipients(subject, htmlBody, reportType) {
 //  the subject line so you can still tell them apart. Clear the Settings
 //  value to resume sending to real recipients.
 // ════════════════════════════════════════════════════════════
-function sendEmailSafe(to, subject, body, options) {
+function sendEmailSafe_(to, subject, body, options) {
   const override = getSettingValue('Test Mode Email Override').trim();
   if (!override) {
     GmailApp.sendEmail(to, subject, body, options);
     return;
   }
   GmailApp.sendEmail(override, `[TEST MODE → ${to}] ${subject}`, body, options);
+}
+
+
+// ════════════════════════════════════════════════════════════
+//  WHO MAY RUN WHAT
+// ════════════════════════════════════════════════════════════
+// The web address of your form (/exec) is open to everyone. From that page,
+// a visitor's browser can call any function of this project whose name does
+// not end in "_". So the helpers that send email end in "_" (only the code
+// itself can call them), and every menu action first checks that you, or an
+// editor of this Sheet, started it. Open to everyone on purpose: doGet,
+// doPost, getPublicConfig and submitForm (the form itself).
+function crmGuard_() {
+  let me = '', active = '', editors = [];
+  try { me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (e) { /* unknown */ }
+  try { active = String(Session.getActiveUser().getEmail() || '').toLowerCase(); } catch (e) { /* unknown */ }
+  if (active && active === me) return;
+  try { editors = SpreadsheetApp.getActiveSpreadsheet().getEditors().map(u => String(u.getEmail()).toLowerCase()); } catch (e) { /* none */ }
+  if (active && editors.indexOf(active) !== -1) return;
+  throw new Error('This can only be run from the Sheet, by its owner or an editor.');
+}
+
+// True when Google's own timer started the run (the daily and weekly
+// reports). Its event names one of this project's triggers, which a visitor
+// cannot know.
+function crmFromTrigger_(e) {
+  if (!e || !e.triggerUid) return false;
+  try { return ScriptApp.getProjectTriggers().some(t => String(t.getUniqueId()) === String(e.triggerUid)); } catch (x) { return false; }
 }
 
 
@@ -767,6 +797,7 @@ function getSettingValue(key) {
 // Template" can save the new template's Drive file ID back into Settings
 // automatically, without asking the user to copy/paste an ID by hand.
 function setSettingValue(key, value) {
+  crmGuard_();
   SETTINGS_MEMO_.data = null; // read fresh after a change
   const ss    = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(SHEET_SETTINGS);
@@ -791,6 +822,7 @@ function setSettingValue(key, value) {
 // ════════════════════════════════════════════════════════════
 
 function setupSpreadsheet() {
+  crmGuard_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
   const subHdrs = [
@@ -994,8 +1026,12 @@ function setupSpreadsheet() {
 // ════════════════════════════════════════════════════════════
 
 function setupTriggers() {
-  // Remove ALL existing project triggers first
-  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  crmGuard_();
+  // Replace only the two report triggers. Other triggers (the EFIC Outreach
+  // menu, a paused batch email) stay as they are.
+  ScriptApp.getProjectTriggers()
+    .filter(t => ['sendDailyReport', 'sendWeeklyReport'].indexOf(t.getHandlerFunction()) !== -1)
+    .forEach(t => ScriptApp.deleteTrigger(t));
 
   const tz         = getSettingValue('Timezone')          || 'Europe/Berlin';
   const dailyTime  = getSettingValue('Daily Report Time') || '07:00';
@@ -1048,6 +1084,7 @@ function setupTriggers() {
 // ════════════════════════════════════════════════════════════
 
 function setupDashboard() {
+  crmGuard_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
   // Hidden helper sheet the charts read their data from.
@@ -1494,6 +1531,7 @@ function refreshDashboard() {
 // ════════════════════════════════════════════════════════════
 
 function refreshMarketingList(showAlert) {
+  crmGuard_();
   const ss  = SpreadsheetApp.getActiveSpreadsheet();
   const sub = ss.getSheetByName(SHEET_SUBMISSIONS);
   if (!sub) return { added: 0, sheet: null };
@@ -1565,6 +1603,7 @@ function refreshMarketingList(showAlert) {
 }
 
 function refreshMarketingListMenu() {
+  crmGuard_();
   refreshMarketingList(true);
 }
 
@@ -1574,6 +1613,7 @@ function refreshMarketingListMenu() {
 // touches the real Marketing list, sent counts, unsubscribes, or Gmail's
 // daily send quota tracking used by the real campaign.
 function sendMarketingTestEmail() {
+  crmGuard_();
   const ui = SpreadsheetApp.getUi();
   const subjectTemplate = getSettingValue('Marketing Email Subject');
   const bodyTemplate    = getSettingValue('Marketing Email Body');
@@ -1611,6 +1651,7 @@ function sendMarketingTestEmail() {
 }
 
 function sendMarketingBatch() {
+  crmGuard_();
   const result = refreshMarketingList(false); // always current before sending — never a stale list; its own alert covers the outcome
   const mkt = result.sheet;
   if (!mkt) { SpreadsheetApp.getUi().alert('Submissions sheet not found. Run "Create / Update Sheet Structure" first.'); return; }
@@ -1655,7 +1696,7 @@ function sendMarketingBatch() {
     const html = wrapEmail(`<div style="padding:32px 30px;">${personalizedBody}</div>`, brand, 600);
 
     try {
-      sendEmailSafe(email, personalizedSubject, '', { htmlBody: html, name: brand.orgName });
+      sendEmailSafe_(email, personalizedSubject, '', { htmlBody: html, name: brand.orgName });
       // Tagged immediately after THIS send succeeds — not batched at the
       // end — so an interruption partway through never loses track or
       // risks a double-send on the next run.
@@ -1679,6 +1720,7 @@ function sendMarketingBatch() {
 }
 
 function resetMarketingCampaign() {
+  crmGuard_();
   const mkt = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_MARKETING);
   if (!mkt || mkt.getLastRow() < 2) {
     SpreadsheetApp.getUi().alert('No marketing list to reset yet — run "Create / Update Marketing List" first.');
@@ -1704,6 +1746,7 @@ function resetMarketingCampaign() {
 // The Drive folder a document type's generated files get saved to,
 // created next to the spreadsheet itself the first time it's needed.
 function getOrCreateGeneratedDocsFolder(folderName) {
+  crmGuard_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const parents = DriveApp.getFileById(ss.getId()).getParents();
   const root = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
@@ -1743,6 +1786,7 @@ function escapeRegex(str) {
 //     to that document type (a reference number, a due date, etc).
 // }
 function generateAndSendClientDocument(config) {
+  crmGuard_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const activeSheet = ss.getActiveSheet();
   if (activeSheet.getName() !== SHEET_SUBMISSIONS) {
@@ -1860,7 +1904,7 @@ function generateAndSendClientDocument(config) {
 
   const emailOptions = { htmlBody: emailHtml, name: brand.orgName };
   if (pdfBlob) emailOptions.attachments = [pdfBlob];
-  sendEmailSafe(email, subject, '', emailOptions);
+  sendEmailSafe_(email, subject, '', emailOptions);
 
   // Document-type-specific bookkeeping that should only happen once the
   // email has actually gone out (e.g. Invoice logs itself and voids
@@ -1879,6 +1923,7 @@ function generateAndSendClientDocument(config) {
 // ── OFFER ──────────────────────────────────────────────────────
 
 function createStarterOfferTemplate() {
+  crmGuard_();
   const existingId = getSettingValue('Offer Template Doc ID');
   if (existingId) {
     const ui = SpreadsheetApp.getUi();
@@ -1936,6 +1981,7 @@ function createStarterOfferTemplate() {
 }
 
 function generateOfferForSelectedClient() {
+  crmGuard_();
   generateAndSendClientDocument({
     docLabel: 'Offer',
     templateSettingKey: 'Offer Template Doc ID',
@@ -1980,6 +2026,7 @@ function generateOfferForSelectedClient() {
 const SHEET_INVOICE_LOG = 'Invoice Log';
 
 function getOrCreateInvoiceLogSheet() {
+  crmGuard_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(SHEET_INVOICE_LOG);
   if (!sheet) {
@@ -1996,6 +2043,7 @@ function getOrCreateInvoiceLogSheet() {
 // client? Used to build the "this corrects invoice X" note BEFORE sending,
 // without voiding anything until the new invoice has actually gone out.
 function getActiveInvoiceForClient(clientNumber) {
+  crmGuard_();
   const sheet = getOrCreateInvoiceLogSheet();
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return null;
@@ -2013,6 +2061,7 @@ function getActiveInvoiceForClient(clientNumber) {
 // new one as Active. Never runs on a failed send, so the log can't drift
 // out of sync with what clients actually received.
 function logInvoiceAndVoidPrevious(invoiceNumber, clientNumber, clientName, amount, currency, dateIssued) {
+  crmGuard_();
   const sheet = getOrCreateInvoiceLogSheet();
   const prior = getActiveInvoiceForClient(clientNumber);
   if (prior) {
@@ -2025,6 +2074,7 @@ function logInvoiceAndVoidPrevious(invoiceNumber, clientNumber, clientName, amou
 // ── INVOICE ────────────────────────────────────────────────────
 
 function createStarterInvoiceTemplate() {
+  crmGuard_();
   const existingId = getSettingValue('Invoice Template Doc ID');
   if (existingId) {
     const ui = SpreadsheetApp.getUi();
@@ -2085,6 +2135,7 @@ function createStarterInvoiceTemplate() {
 }
 
 function generateInvoiceForSelectedClient() {
+  crmGuard_();
   generateAndSendClientDocument({
     docLabel: 'Invoice',
     templateSettingKey: 'Invoice Template Doc ID',
@@ -2167,6 +2218,7 @@ function generateInvoiceForSelectedClient() {
 // templateSettingKey, so the copy/PDF/Drive steps are skipped and it just
 // sends the Settings-tab email straight away.
 function sendFollowUpNotificationToSelectedClient() {
+  crmGuard_();
   generateAndSendClientDocument({
     docLabel: 'Follow-Up',
     emailSubjectSettingKey: 'Follow-Up Email Subject',

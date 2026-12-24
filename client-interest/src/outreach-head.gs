@@ -32,9 +32,10 @@
 //   3. Reload the Sheet. The menu "EFIC Outreach" is next to "CRM Setup".
 //  No new deployment is needed: the website form is not affected.
 //
-//  NOTE: "CRM Setup → 2. Set Up Report Triggers" removes ALL triggers,
-//  including the one that shows the EFIC Outreach menu. If the menu ever
-//  disappears, run setupOutreach once more (step 2 above).
+//  NOTE: with an older Code.gs, "CRM Setup → 2. Set Up Report Triggers"
+//  removes ALL triggers, including the one that shows the EFIC Outreach
+//  menu (the new Code.gs keeps them). If the menu ever disappears, run
+//  setupOutreach once more (step 2 above).
 //  This file is built from client-interest/src (build_outreach.py).
 // ════════════════════════════════════════════════════════════
 

@@ -174,7 +174,7 @@ function create(opts) {
     PropertiesService: { getDocumentProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => { props.set(k, String(v)); } }) },
     ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
       newTrigger: fn => { const b = { forSpreadsheet: () => b, onOpen: () => { b.kind = 'onOpen'; return b; }, timeBased: () => { b.kind = "time"; return b; }, everyDays: () => b, everyHours: h => { b.hours = h; return b; }, everyMinutes: () => b, atHour: () => b, onWeekDay: () => b, nearMinute: () => b, inTimezone: () => b, onMonthDay: () => b,
-        create: () => { const t = {fn, kind: b.kind || 'time', getHandlerFunction: () => fn}; triggers.push(t); return t; } }; return b; },
+        create: () => { const uid = 'trig-' + (triggers.length + 1) + '-' + Math.random().toString(36).slice(2, 8); const t = {fn, kind: b.kind || 'time', uid, getHandlerFunction: () => fn, getUniqueId: () => uid}; triggers.push(t); return t; } }; return b; },
       WeekDay: {MONDAY: 'MONDAY', TUESDAY: 'TUESDAY', WEDNESDAY: 'WEDNESDAY', THURSDAY: 'THURSDAY', FRIDAY: 'FRIDAY', SATURDAY: 'SATURDAY', SUNDAY: 'SUNDAY'} }
   };
   if (opts.advancedCalendar) ctx.Calendar = advancedCalendar;

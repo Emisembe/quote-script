@@ -89,7 +89,8 @@ const contTriggers = sim => sim.triggers.filter(t => t.fn === 'outreachContinue'
   sim.run('outreachOnOpen', {});
   ok(sim.menus.some(x => x.name === 'EFIC Outreach'), 'menu comes back on every open');
   sim.run('setupTriggers');
-  ok(!sim.triggers.some(t => t.fn === 'outreachOnOpen'), 'known: CRM "Set Up Report Triggers" removes the menu trigger (README says to run setupOutreach again)');
+  if (/original/.test(CODE[0])) ok(!sim.triggers.some(t => t.fn === 'outreachOnOpen'), 'known with your current Code.gs: "Set Up Report Triggers" removes the menu trigger (fixed in the new Code.gs)');
+  else ok(sim.triggers.some(t => t.fn === 'outreachOnOpen') && sim.triggers.filter(t => t.fn === 'sendDailyReport').length === 1, 'new Code.gs: "Set Up Report Triggers" keeps the EFIC Outreach menu trigger, and has 1 daily report trigger');
   sim.run('setupOutreach');
   ok(sim.triggers.some(t => t.fn === 'outreachOnOpen') && sim.triggers.some(t => t.fn === 'sendDailyReport'), '...and setupOutreach puts it back without touching your report triggers');
 }
@@ -463,7 +464,9 @@ const contTriggers = sim => sim.triggers.filter(t => t.fn === 'outreachContinue'
   ok(/carries on by itself/.test(sim.run('outreachDialogData').job.text), 'status: 4 sent, 3 still to go');
   ok(/Another batch is still going/.test(sim.run('outreachSend', allSel(sim, { campaign: 'Something else' })).msg), 'a different batch must wait until this one is finished');
   sim.run('setupTriggers');
-  ok(contTriggers(sim) === 0, 'known: CRM "Set Up Report Triggers" removes the hourly check...');
+  if (/original/.test(CODE[0])) ok(contTriggers(sim) === 0, 'known with your current Code.gs: "Set Up Report Triggers" removes the hourly check...');
+  else ok(contTriggers(sim) === 1, 'new Code.gs: "Set Up Report Triggers" keeps the hourly check of a paused batch');
+  sim.triggers.splice(0, sim.triggers.length, ...sim.triggers.filter(t => t.fn !== 'outreachContinue'));
   sim.run('outreachOnOpen', {});
   ok(contTriggers(sim) === 1, '...and opening the Sheet puts it back while a batch waits');
   sim.mails.length = 0; sim.ctx.__quota = 100;       // next day: Gmail allows 100 again
