@@ -70,3 +70,21 @@ keywords, so new statuses still land on a sensible step.
   (`#0D1C2E` / `#00C0A8`) to navy and gold. A colour you chose yourself stays.
 - The email has the same progress track, built from table cells, because
   Gmail blocks SVG. The tracking page keeps the SVG pictures.
+
+## Tracking page on the website (Blogger)
+
+`efic-tracking-page.html` is a Blogger page (`/p/track.html`) in EFIC navy and gold
+with the same SVG picture track, status, details and history.
+
+- Blogger: Pages > New page > title "Track" > HTML view > paste > Publish, then
+  rename to "Track your order". Paste the web app link (ends with /exec) into
+  `TRACKING_URL` first; until then the page says tracking is not connected yet.
+- It asks the web app over JSONP (`?ref=...&callback=...`), the same public lookup
+  as the app's own page, so it never shows emails, names or notes of enquiries.
+- `/p/track.html?track=EFIC-1001` looks the number up straight away. Put
+  `https://eficc.blogspot.com/p/track.html` into Settings > Tracking Page URL and
+  the email button opens the website.
+- Keeps the site menu and footer; hides the page title, share bar, comments and
+  sidebar on this page only. ASCII-only, so Blogger saves it unchanged.
+- Test: `node order-tracking/tests/blogpagetest.js` (34 checks inside the real
+  theme preview, bare page, phones at 390 and 320 px). Pictures in `order-tracking/preview/`.

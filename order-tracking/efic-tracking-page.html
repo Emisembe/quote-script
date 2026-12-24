@@ -1,0 +1,381 @@
+<!--
+  EFIC TRACKING PAGE ("Track your order")
+  Blogger: Pages > New page > title "Track" > switch to "HTML view" > paste this whole file > Publish.
+  Then change the title to "Track your order" (the link stays /p/track.html).
+  Go live: paste your tracking web app link (it ends with /exec) into TRACKING_URL below.
+  The page reads the same Sheet as the tracking web app: orders from the Orders tab and
+  enquiries (client numbers) from your Client Leads Sheet. Links like /p/track.html?track=EFIC-1001
+  look the number up straight away, so the email button can point here.
+  Keep this file ASCII-only (python3 skills/efic-brand-web/scripts/blogger_safe.py check FILE).
+-->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+
+<style>
+/* -- This page only: keep the site menu and footer, hide the page title, share bar, comments and sidebar -- */
+.post-header, .post-head, h1.post-title, .post-footer, .share-box, #related-posts, .comments, #comments,
+#sidebar-wrapper, #main > .widget:not(.Blog), .feed-links, #blog-pager { display: none !important; }
+.fenix-head { display: none !important; }
+#header-wrapper { padding-bottom: 0 !important; margin-bottom: 0 !important; border-bottom: 0 !important; min-height: 0 !important; }
+#content-wrapper { max-width: 100% !important; width: 100% !important; margin-top: 0 !important; padding: 0 !important; }
+#main-wrapper, .item #main-wrapper, .static_page #main-wrapper { float: none !important; width: 100% !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+.post-body { padding: 0 !important; margin: 0 !important; }
+
+/* -- App shell -- */
+#etk-app { font-family: Calibri, Arial, 'Helvetica Neue', sans-serif; font-size: 16px; line-height: 1.5; color: #14213D; background: #F7F6F2; text-align: left; }
+#etk-app *, #etk-app *:before, #etk-app *:after { box-sizing: border-box; }
+#etk-app [hidden] { display: none !important; }
+#etk-app h1, #etk-app h2, #etk-app h3, #etk-app p, #etk-app ol, #etk-app ul { margin: 0; padding: 0; text-transform: none; }
+#etk-app ol, #etk-app ul, #etk-app li { list-style: none; margin: 0; padding: 0; }
+#etk-app li::marker { content: ''; }
+#etk-app button, #etk-app input { font: inherit; color: inherit; }
+#etk-app :focus-visible { outline: 2px solid #E7B165; outline-offset: 2px; }
+#etk-app svg { display: block; }
+#etk-app .etk-inner { max-width: 760px; margin: 0 auto; padding: 0 24px; }
+#etk-app .etk-mont { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; }
+
+/* hero */
+#etk-app .etk-hero { background: #14213D; border-bottom: 3px solid #E7B165; color: #FFFFFF; padding: 44px 0 40px; position: relative; overflow: hidden; }
+#etk-app .etk-hero:after { content: 'EFIC'; position: absolute; right: -10px; bottom: -48px; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 800; font-size: 190px; letter-spacing: 8px; color: rgba(231, 177, 101, 0.07); pointer-events: none; line-height: 1; }
+#etk-app .etk-eyebrow { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: #E7B165; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+#etk-app .etk-eyebrow:before { content: ''; width: 4px; height: 18px; background: linear-gradient(180deg, #F5D08A 0%, #E7B165 50%, #C9924A 100%); }
+#etk-app .etk-hero h1 { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 40px; font-weight: 800; line-height: 1.15; color: #FFFFFF; margin: 0 0 12px; letter-spacing: 0; }
+#etk-app .etk-lead { font-size: 18px; color: rgba(255, 255, 255, 0.85); max-width: 600px; }
+
+/* card */
+#etk-app .etk-body { padding-top: 28px; padding-bottom: 56px; }
+#etk-app .etk-card { background: #FFFFFF; border: 1px solid #E8E5DC; border-top: 3px solid #14213D; min-width: 0; }
+#etk-app .etk-search { padding: 24px; display: flex; gap: 10px; border-bottom: 1px solid #E8E5DC; }
+#etk-app .etk-search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#etk-app .etk-search input { flex: 1; min-width: 0; border: 1px solid #D9D5CA; border-radius: 2px; padding: 12px 14px; font-size: 16px; background: #FFFFFF; color: #14213D; outline: none; }
+#etk-app .etk-search input:focus { border-color: #E7B165; box-shadow: 0 0 0 3px rgba(231, 177, 101, 0.3); }
+#etk-app .etk-btn { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; line-height: 1; padding: 14px 24px; border: 1px solid #E7B165; border-radius: 2px; cursor: pointer; background: #E7B165; color: #14213D; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+#etk-app .etk-btn:hover { background: linear-gradient(135deg, #F5D08A 0%, #E7B165 55%, #C9924A 100%); }
+#etk-app .etk-btn[disabled] { background: #E8E5DC; border-color: #E8E5DC; color: #718096; cursor: wait; }
+#etk-app .etk-spin { width: 14px; height: 14px; border: 2px solid rgba(20, 33, 61, 0.25); border-top-color: #14213D; border-radius: 50%; animation: etkspin .8s linear infinite; }
+@keyframes etkspin { to { transform: rotate(360deg); } }
+
+#etk-app .etk-msg { padding: 22px 24px; text-align: center; color: #4A5568; }
+#etk-app .etk-msg.is-err { color: #14213D; font-weight: 700; }
+
+#etk-app .etk-head { padding: 22px 24px 16px; border-bottom: 1px solid #E8E5DC; }
+#etk-app .etk-title { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 22px; font-weight: 700; color: #14213D; line-height: 1.3; word-break: break-word; }
+#etk-app .etk-title:focus { outline: none; }
+#etk-app .etk-ref { font-size: 14px; color: #718096; margin-top: 2px; word-break: break-all; }
+
+/* progress track (SVG pictures) */
+#etk-app .etk-prog { padding: 26px 24px 22px; border-bottom: 1px solid #E8E5DC; }
+#etk-app .etk-line { position: relative; }
+#etk-app .etk-track { position: absolute; top: 21px; height: 4px; border-radius: 2px; background: #E8E5DC; }
+#etk-app .etk-fill { height: 100%; width: 0; border-radius: 2px; background: #E7B165; transition: width 1s ease; }
+#etk-app .etk-steps { display: flex; position: relative; }
+#etk-app .etk-steps li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 4px; }
+#etk-app .etk-node { width: 46px; height: 46px; border-radius: 50%; background: #FFFFFF; border: 2px solid #D9D5CA; color: #718096; display: flex; align-items: center; justify-content: center; transition: background .4s, border-color .4s, color .4s; }
+#etk-app .etk-node svg { width: 24px; height: 24px; }
+#etk-app .etk-lbl { margin-top: 9px; font-size: 13px; line-height: 1.3; color: #718096; max-width: 130px; }
+#etk-app .etk-steps li.is-done .etk-node { background: #E7B165; border-color: #E7B165; color: #14213D; }
+#etk-app .etk-steps li.is-now .etk-node { background: #14213D; border-color: #14213D; color: #E7B165; animation: etkpulse 1.8s ease-out infinite; }
+#etk-app .etk-steps li.is-now.is-end .etk-node { background: #E7B165; border-color: #E7B165; color: #14213D; animation: none; }
+#etk-app .etk-steps li.is-done .etk-lbl, #etk-app .etk-steps li.is-now .etk-lbl { color: #14213D; font-weight: 700; }
+#etk-app .etk-steps li.is-now .etk-node.is-drive svg { animation: etkdrive 1.3s ease-in-out infinite; }
+@keyframes etkpulse { 0% { box-shadow: 0 0 0 0 rgba(231, 177, 101, 0.55); } 100% { box-shadow: 0 0 0 13px rgba(231, 177, 101, 0); } }
+@keyframes etkdrive { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+#etk-app .etk-prog.is-hold .etk-node { animation: none; }
+#etk-app .etk-hold { margin-top: 18px; padding: 12px 14px; background: #F7F6F2; border-left: 4px solid #E7B165; color: #14213D; display: flex; gap: 10px; align-items: center; font-size: 15px; }
+#etk-app .etk-hold svg { width: 22px; height: 22px; flex: none; }
+
+/* status */
+#etk-app .etk-status { padding: 22px 24px; display: flex; gap: 18px; align-items: flex-start; border-bottom: 1px solid #E8E5DC; }
+#etk-app .etk-ring { width: 54px; height: 54px; border-radius: 50%; flex: none; border: 3px solid #14213D; color: #14213D; display: flex; align-items: center; justify-content: center; background: #FFFFFF; }
+#etk-app .etk-ring svg { width: 26px; height: 26px; }
+#etk-app .etk-ring.is-ok { background: #E7B165; border-color: #E7B165; }
+#etk-app .etk-ring.is-hold { border-color: #C9924A; }
+#etk-app .etk-st { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 20px; font-weight: 700; color: #14213D; line-height: 1.3; }
+#etk-app .etk-date { font-size: 14px; color: #718096; margin-top: 2px; }
+#etk-app .etk-sum { margin-top: 12px; font-size: 15px; line-height: 1.8; color: #4A5568; }
+#etk-app .etk-sum b { color: #14213D; }
+#etk-app .etk-k { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #718096; margin-right: 6px; }
+
+/* history */
+#etk-app .etk-hist-head { width: 100%; background: #F7F6F2; border: 0; padding: 15px 24px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; }
+#etk-app .etk-hist-head span:first-child { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #14213D; border-left: 4px solid #E7B165; padding-left: 10px; }
+#etk-app .etk-chev { width: 18px; height: 18px; color: #4A5568; transition: transform .3s; }
+#etk-app .etk-hist-head[aria-expanded="true"] .etk-chev { transform: rotate(180deg); }
+#etk-app .etk-tl { padding: 18px 24px 24px; }
+#etk-app .etk-ev { position: relative; padding: 0 0 20px 32px; border-left: 2px solid #E8E5DC; margin-left: 10px; }
+#etk-app .etk-ev:last-child { border-left-color: transparent; padding-bottom: 0; }
+#etk-app .etk-dot { position: absolute; left: -11px; top: -1px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; border: 2px solid #D9D5CA; color: #718096; display: flex; align-items: center; justify-content: center; }
+#etk-app .etk-ev:first-child .etk-dot { background: #E7B165; border-color: #E7B165; color: #14213D; }
+#etk-app .etk-dot svg { width: 12px; height: 12px; }
+#etk-app .etk-when { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .5px; color: #14213D; }
+#etk-app .etk-text { font-size: 15px; color: #4A5568; margin-top: 2px; line-height: 1.5; }
+
+#etk-app .etk-help { margin-top: 18px; font-size: 14px; color: #4A5568; }
+#etk-app .etk-help a { color: #14213D; text-decoration: underline; text-decoration-color: #E7B165; text-underline-offset: 3px; }
+
+@media (max-width: 600px) {
+  #etk-app .etk-hero { padding: 32px 0 30px; }
+  #etk-app .etk-hero h1 { font-size: 30px; }
+  #etk-app .etk-lead { font-size: 16px; }
+  #etk-app .etk-hero:after { font-size: 120px; bottom: -30px; }
+  #etk-app .etk-inner { padding-left: 14px; padding-right: 14px; }
+  #etk-app .etk-search { flex-direction: column; padding: 18px; }
+  #etk-app .etk-prog { padding: 22px 8px 18px; }
+  #etk-app .etk-node { width: 40px; height: 40px; }
+  #etk-app .etk-node svg { width: 21px; height: 21px; }
+  #etk-app .etk-track { top: 18px; }
+  #etk-app .etk-lbl { font-size: 11.5px; }
+  #etk-app .etk-status { padding: 18px; gap: 14px; }
+  #etk-app .etk-ring { width: 46px; height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #etk-app .etk-fill { transition: none; }
+  #etk-app .etk-node, #etk-app .etk-node svg { animation: none !important; }
+}
+@media print {
+  #content-wrapper:before { content: none !important; }
+  #etk-app .etk-hero, #etk-app .etk-search, #etk-app .etk-help { display: none !important; }
+  #etk-app .etk-tl[hidden] { display: block !important; }
+  #etk-app .etk-node, #etk-app .etk-node svg { animation: none !important; }
+}
+</style>
+
+<div id="etk-app">
+  <section class="etk-hero">
+    <div class="etk-inner">
+      <p class="etk-eyebrow">Order tracking</p>
+      <h1>Track your order or enquiry</h1>
+      <p class="etk-lead">Type the reference number from your email and see where things stand, step by step.</p>
+    </div>
+  </section>
+
+  <div class="etk-inner etk-body">
+    <div class="etk-card">
+      <form class="etk-search" id="etk-form" novalidate>
+        <label for="etk-ref">Your reference number</label>
+        <input type="text" id="etk-ref" autocomplete="off" spellcheck="false" placeholder="Your reference number, e.g. EFIC-20261224-183458">
+        <button type="submit" class="etk-btn" id="etk-go">Track</button>
+      </form>
+
+      <p class="etk-msg" id="etk-msg" role="status" aria-live="polite" hidden></p>
+
+      <div id="etk-result" hidden>
+        <div class="etk-head">
+          <h2 class="etk-title" id="etk-title" tabindex="-1"></h2>
+          <p class="etk-ref" id="etk-refout"></p>
+        </div>
+        <div class="etk-prog" id="etk-prog"></div>
+        <div class="etk-status">
+          <div class="etk-ring" id="etk-ring" aria-hidden="true"></div>
+          <div>
+            <p class="etk-st" id="etk-st"></p>
+            <p class="etk-date" id="etk-date"></p>
+            <div class="etk-sum" id="etk-sum"></div>
+          </div>
+        </div>
+        <button type="button" class="etk-hist-head" id="etk-histbtn" aria-expanded="true" aria-controls="etk-tl">
+          <span>Detailed history</span>
+          <svg class="etk-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="etk-tl" id="etk-tl"></div>
+      </div>
+    </div>
+    <p class="etk-help">Can't find your number? It is in the email we sent you. Questions? Write to <a href="mailto:askeficc@gmail.com">askeficc@gmail.com</a>.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  /* Your tracking web app link (ends with /exec). Paste it between the quotes. */
+  var TRACKING_URL = 'PASTE_YOUR_WEB_APP_URL_HERE';
+
+  var app = document.getElementById('etk-app');
+  if (!app || app.getAttribute('data-ready')) return;   /* pasted twice: run once */
+  app.setAttribute('data-ready', '1');
+  var LIVE = /^https:\/\/script\.google(usercontent)?\.com\//.test(TRACKING_URL);
+  var $ = function (id) { return document.getElementById(id); };
+
+  var ICONS = {
+    box:       '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5"/><path d="M12 12v9"/><path d="m7.5 5.2 9 4.6"/>',
+    warehouse: '<path d="M2.5 21V8.5L12 3.5l9.5 5V21"/><path d="M6.5 21v-8.5h11V21"/><path d="M6.5 15.5h11M6.5 18.5h11"/>',
+    truck:     '<path d="M2.5 6h11v10h-11z"/><path d="M13.5 9h4l3.5 3.5V16h-7.5"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+    house:     '<path d="M3 11 12 4l9 7"/><path d="M5 9.5V20h14V9.5"/><path d="m8.8 14.6 2.2 2.2 4.3-4.4"/>',
+    mail:      '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
+    person:    '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.6-4 3.8-6 7.5-6s6.9 2 7.5 6"/>',
+    done:      '<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.8 2.8L16.2 9.6"/>',
+    pause:     '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7M14 8.5v7"/>',
+    stop:      '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+    tick:      '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
+  };
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  /* Icons are fixed shapes from the list above, never typed text */
+  function svg(name, width) {
+    var wrap = document.createElement('span');
+    wrap.innerHTML = '<svg xmlns="' + SVGNS + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (width || 1.8) +
+      '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
+    return wrap.firstChild;
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  var STEPS = {
+    order:   [['Order received', 'box'], ['In the warehouse', 'warehouse'], ['On the way', 'truck'], ['Delivered', 'house']],
+    enquiry: [['Received', 'mail'], ['We are working on it', 'person'], ['Done', 'done']]
+  };
+  /* Same words as the tracking web app and the emails */
+  function stage(status, kind) {
+    var s = String(status || '').toLowerCase();
+    if (kind === 'enquiry') {
+      if (/done|complet|deliver|finish/.test(s)) return 2;
+      if (/progress|await|working|review|proposal|negotiat|active|onboard/.test(s)) return 1;
+      return 0;
+    }
+    if (/deliver|collect|picked|complet|done/.test(s)) return 3;
+    if (/dispatch|transit|out for|shipped|on the way|courier|en route/.test(s)) return 2;
+    if (/process|progress|ready|pack|warehouse|prepar|reserved|inspect/.test(s)) return 1;
+    return 0;
+  }
+  function holdKind(status) {
+    var s = String(status || '').toLowerCase();
+    if (/cancel|fail|return|lost|closed|refus/.test(s)) return 'stop';
+    if (/hold|pause|wait|delay/.test(s) && !/await/.test(s)) return 'pause';
+    return '';
+  }
+
+  function drawTrack(res) {
+    var kind = res.kind === 'enquiry' ? 'enquiry' : 'order';
+    var steps = STEPS[kind], last = steps.length - 1;
+    var hold = holdKind(res.status), at = hold ? -1 : stage(res.status, kind);
+    var box = $('etk-prog');
+    box.textContent = '';
+    box.className = 'etk-prog' + (hold ? ' is-hold' : '');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', hold ? 'Progress: ' + res.status : 'Progress: step ' + (at + 1) + ' of ' + steps.length + ', ' + steps[at][0]);
+    var line = el('div', 'etk-line');
+    var track = el('div', 'etk-track'), fill = el('div', 'etk-fill');
+    var edge = (100 / (steps.length * 2)) + '%';
+    track.style.left = edge; track.style.right = edge;
+    track.appendChild(fill); line.appendChild(track);
+    var ol = el('ol', 'etk-steps');
+    steps.forEach(function (st, i) {
+      var li = el('li', i < at ? 'is-done' : (i === at ? 'is-now' + (i === last ? ' is-end' : '') : 'is-todo'));
+      if (i === at) li.setAttribute('aria-current', 'step');
+      var node = el('span', 'etk-node' + (i === at && st[1] === 'truck' ? ' is-drive' : ''));
+      node.appendChild(svg(st[1]));
+      li.appendChild(node);
+      li.appendChild(el('span', 'etk-lbl', st[0]));
+      ol.appendChild(li);
+    });
+    line.appendChild(ol); box.appendChild(line);
+    if (hold) {
+      var note = el('div', 'etk-hold');
+      note.appendChild(svg(hold));
+      note.appendChild(el('span', '', res.status + ': ' + (hold === 'pause'
+        ? 'paused for now. We will update you here.'
+        : 'this has stopped. Please contact us if you have questions.')));
+      box.appendChild(note);
+    }
+    var pct = hold ? 0 : (at / last) * 100;
+    setTimeout(function () { fill.style.width = pct + '%'; }, 60);   /* the bar grows, so the change is easy to see */
+    return { icon: hold || steps[Math.max(at, 0)][1], hold: !!hold, end: !hold && at === last };
+  }
+
+  function show(res, ref) {
+    $('etk-title').textContent = res.title || (res.kind === 'enquiry' ? 'Your enquiry' : 'Your order');
+    $('etk-refout').textContent = res.reference || ref;
+    var t = drawTrack(res);
+    var ring = $('etk-ring');
+    ring.textContent = '';
+    ring.className = 'etk-ring' + (t.end ? ' is-ok' : '') + (t.hold ? ' is-hold' : '');
+    ring.appendChild(svg(t.icon));
+    $('etk-st').textContent = res.status || 'Status';
+    var events = (res.events || []).slice().reverse();   /* newest first */
+    var latest = events[0];
+    $('etk-date').textContent = latest ? [latest.date, latest.time].filter(Boolean).join(', ') : '';
+    var sum = $('etk-sum');
+    sum.textContent = '';
+    (res.summary || []).forEach(function (it) {
+      if (String(it.label).toLowerCase() === 'email') return;
+      var row = el('div');
+      row.appendChild(el('span', 'etk-k', it.label));
+      row.appendChild(el('b', '', it.value));
+      sum.appendChild(row);
+    });
+    var tl = $('etk-tl'), btn = $('etk-histbtn');
+    tl.textContent = '';
+    events.forEach(function (ev) {
+      var row = el('div', 'etk-ev');
+      var dot = el('span', 'etk-dot'); dot.appendChild(svg('tick', 2.6)); row.appendChild(dot);
+      row.appendChild(el('p', 'etk-when', [ev.date, ev.time].filter(Boolean).join(', ') + (ev.location ? ' \u00b7 ' + ev.location : '')));
+      row.appendChild(el('p', 'etk-text', ev.description || ''));
+      tl.appendChild(row);
+    });
+    btn.hidden = !events.length; tl.hidden = !events.length;
+    btn.setAttribute('aria-expanded', 'true');
+    $('etk-result').hidden = false;
+    $('etk-title').focus({ preventScroll: true });
+  }
+
+  function say(text, isErr) {
+    var m = $('etk-msg');
+    m.textContent = text; m.className = 'etk-msg' + (isErr ? ' is-err' : ''); m.hidden = false;
+  }
+
+  /* The web app answers as JSONP: a small script that calls our function */
+  function jsonp(ref, onOk, onFail) {
+    var tries = 0;
+    (function attempt() {
+      tries++;
+      var cb = 'etkCb_' + Date.now() + '_' + tries + '_' + Math.floor(Math.random() * 1e6), sc, timer;
+      function clean() {
+        clearTimeout(timer);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (sc && sc.parentNode) sc.parentNode.removeChild(sc);
+      }
+      function again() { clean(); if (tries < 2) attempt(); else onFail(); }
+      window[cb] = function (res) { clean(); onOk(res); };
+      timer = setTimeout(again, 18000);
+      sc = document.createElement('script');
+      sc.src = TRACKING_URL + (TRACKING_URL.indexOf('?') >= 0 ? '&' : '?') + 'ref=' + encodeURIComponent(ref) + '&callback=' + cb + '&_t=' + Date.now();
+      sc.onerror = again;
+      document.body.appendChild(sc);
+    })();
+  }
+
+  var busy = false;
+  function check() {
+    var ref = $('etk-ref').value.replace(/\s+/g, ' ').trim();
+    $('etk-result').hidden = true; $('etk-msg').hidden = true;
+    if (!ref) { say('Please type your reference number.', true); $('etk-ref').focus(); return; }
+    if (!LIVE) { say('Tracking is not connected yet. Please try again later.', true); return; }
+    if (busy) return;
+    busy = true;
+    var go = $('etk-go');
+    go.disabled = true; go.textContent = '';
+    go.appendChild(el('span', 'etk-spin')); go.appendChild(document.createTextNode('Checking'));
+    function done() { busy = false; go.disabled = false; go.textContent = 'Track'; }
+    jsonp(ref, function (res) {
+      done();
+      if (res && res.found) show(res, ref);
+      else say('Nothing found with that reference number. Please check it and try again.');
+    }, function () { done(); say('Could not reach the tracking service. Please try again in a minute.', true); });
+  }
+
+  $('etk-form').addEventListener('submit', function (e) { e.preventDefault(); check(); });
+  $('etk-histbtn').addEventListener('click', function () {
+    var open = this.getAttribute('aria-expanded') !== 'true';
+    this.setAttribute('aria-expanded', open ? 'true' : 'false');
+    $('etk-tl').hidden = !open;
+  });
+
+  /* Opened from an email button (?track=...): look the number up straight away */
+  var m = /[?&]track=([^&#]+)/.exec(location.search);
+  if (m) {
+    try { $('etk-ref').value = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { $('etk-ref').value = m[1]; }
+    check();
+  }
+})();
+</script>

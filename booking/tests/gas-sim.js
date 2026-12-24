@@ -209,6 +209,7 @@ function create(opts) {
     post: data => (fresh(), JSON.parse(ctx.doPost({postData: {contents: JSON.stringify(data)}}).content)),
     // Answer a web request the way the deployed web app would (for Playwright routes).
     handle: (url, method, body) => {
+      fresh();   // every web request is a new run, as on Google
       const u = new URL(url);
       if (method === 'POST') return ctx.doPost({postData: {contents: body || ''}}).content;
       const p = {}; u.searchParams.forEach((v, k) => { p[k] = v; });
