@@ -669,8 +669,8 @@ footer.hint {
 #duo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
 #duo-canvas.on { display: block; }
 #start-studio-btn:not([hidden]) { display: block; width: 100%; margin-top: 8px; }
-#studio-file-btn:not([hidden]) { display: block; width: 100%; margin: 8px 0; }
-#studio-file-btn[hidden], #start-studio-btn[hidden] { display: none; }
+#interview-btn:not([hidden]), #studio-file-btn:not([hidden]) { display: block; width: 100%; margin: 8px 0; }
+#interview-btn[hidden], #studio-file-btn[hidden], #start-studio-btn[hidden] { display: none; }
 #start-studio-btn:not([hidden]) ~ #start-camera-btn { background: transparent; color: inherit; border-color: rgba(255,255,255,0.3); }
 #prompter-view.cam-mode.duo-app { background: transparent; }
 html.see-through, html.see-through body { background: transparent; }
@@ -882,6 +882,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <button class="btn" id="start-btn">Text-only screen ▶</button>
     </div>
     <button class="btn primary" id="start-studio-btn" hidden>🎛 Studio: all cameras, windows and microphones</button>
+    <button class="btn primary" id="interview-btn" hidden>🎤 Interview: one camera on me, one on my guest</button>
     <button class="btn" id="studio-file-btn" hidden>Studio in this file: add the cameras one by one</button>
     <button class="btn primary" id="start-camera-btn">🎥 Camera mode: read and record</button>
   </div>
@@ -1039,7 +1040,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <div class="pick"><span>Cameras in the video</span><div class="chips" id="group-cams"></div><div class="chips"><span id="group-windows"></span><button type="button" id="group-screen">Add a window or the screen</button></div></div>
       <div class="pick"><span>How the video looks. Click a picture on the left to choose who is in front</span>
         <div class="chips" id="group-layouts">
-          <button type="button" data-layout="split">Split screen: two halves</button><button type="button" data-layout="grid">Everybody side by side</button><button type="button" data-layout="big">One big, the others small in the corner</button><button type="button" data-layout="one">Only one, I switch</button>
+          <button type="button" data-layout="split">Interview: me and one guest, half and half</button><button type="button" data-layout="grid">Everybody side by side</button><button type="button" data-layout="big">One big, the others small in the corner</button><button type="button" data-layout="one">Only one, I switch</button>
         </div>
       </div>
       <div class="pick" id="group-main-pick"><span>Now big</span><div class="chips" id="group-main"></div></div>
@@ -2384,6 +2385,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const file = location.protocol === 'file:';
     $('start-studio-btn').hidden = false;
     $('studio-file-btn').hidden = !file;
+    $('interview-btn').hidden = file; // it needs two cameras at once
     if (file) $('start-studio-btn').textContent = '🎛 Studio with all cameras at once (needs internet)';
     document.querySelector('.subtitle').textContent = file ? 'Add your script, then press Studio. In this saved file the browser gives the cameras only one by one, so the studio opens from its web address. Your script comes along, and videos stay on your computer.'
       : 'Add your script, then press Studio: every camera and window is shown live and recorded in one video.';
@@ -3024,6 +3026,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   $('start-studio-btn').addEventListener('click', () => location.protocol === 'file:' ? openWebStudio() : startCamMode(true));
   $('studio-file-btn').addEventListener('click', () => startCamMode(true));
+  $('interview-btn').addEventListener('click', () => {
+    if (location.protocol === 'file:') { openWebStudio(); return; }
+    settings.groupLayout = 'split';
+    saveSettings();
+    startCamMode(true);
+  });
   $('start-camera-btn').addEventListener('click', () => startCamMode(false));
   function startCamMode(studio) {
     if (!scriptText.value.trim()) {
@@ -4692,6 +4700,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     duoIsUp();
     groupFound.filter(c => !isOff(c)).forEach(addCam);
     if (groupBlind) groupSay('This saved file gets one camera at a time. Press "+ Add a camera" on the left for the next one.');
+    else if (settings.groupLayout === 'split' && groupFound.length > 2) groupSay('You are on one half. Click your guest on the left for the other half. Click yourself to change sides.');
     else if (groupFound.length < 2 && !groupWindows.length) groupSay('Only one camera was found on this computer. Plug in another one and it appears on the left, or add a window.');
   }
 
