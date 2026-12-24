@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+/* -- TOKENS ------------------------------------------------- */
+:root {
+  --navy:   #0D1C2E;
+  --teal:   #00C0A8;
+  --slate:  #5A6273;
+  --brand:  #0D1C2E;
+  --accent: #00C0A8;
+  --green:  #00C0A8;
+  --danger: #c0392b;
+  --ink:    #1a1a2e;
+  --font:   'Open Sans', Arial, sans-serif;
+  --hfont:  'Bebas Neue', Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: #f4f6f9; color: #333; min-height: 100vh; display: flex; flex-direction: column; }
+
+/* -- HEADER ------------------------------------------------- */
+.site-header { background: #fff; border-bottom: 1px solid #eaeaea; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+.header-inner { max-width: 960px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.header-logo { height: 40px; width: auto; display: block; }
+.header-name {
+  font-family: var(--hfont);
+  font-size: 22px; font-weight: 400;
+  color: var(--navy); letter-spacing: 1.5px;
+  position: relative; padding-left: 14px;
+}
+.header-name::before {
+  content: '';
+  position: absolute; left: 0; top: 0.1em; bottom: 0.1em;
+  width: 3px;
+  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  border-radius: 2px;
+}
+.header-badge {
+  margin-left: auto;
+  font-family: var(--hfont); font-size: 13px; letter-spacing: 1px;
+  color: var(--teal); background: rgba(0,192,168,.1);
+  border-radius: 20px; padding: 5px 16px;
+}
+
+/* -- LAYOUT ------------------------------------------------- */
+.wrap { max-width: 780px; margin: 0 auto; padding: 28px 16px 48px; flex: 1; width: 100%; }
+.sub  { color: #888; font-size: 13px; margin-bottom: 22px; }
+
+/* -- CARDS -------------------------------------------------- */
+.card {
+  background: #fff; border-radius: 8px;
+  box-shadow: 0 2px 16px rgba(0,0,0,.07);
+  padding: 24px; margin-bottom: 22px;
+}
+.card h2 {
+  font-family: var(--hfont); font-size: 17px; font-weight: 400;
+  color: var(--ink); letter-spacing: 1px;
+  text-transform: uppercase; margin-bottom: 16px;
+  position: relative; padding-left: 14px;
+}
+.card h2::before {
+  content: '';
+  position: absolute; left: 0; top: 0.1em; bottom: 0.1em;
+  width: 3px;
+  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  border-radius: 2px;
+}
+
+label { display: block; font-size: 11.5px; color: #777; text-transform: uppercase; letter-spacing: .4px; margin: 14px 0 4px; }
+input, textarea, select {
+  width: 100%; border: 1px solid #d0d5dd; border-radius: 4px;
+  padding: 10px 12px; font: 14px var(--font); color: #333; outline: none;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--brand); }
+textarea { resize: vertical; min-height: 68px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > div { flex: 1; min-width: 140px; }
+
+button {
+  border: none; cursor: pointer; background: var(--brand); color: #fff;
+  font-family: var(--hfont); font-size: 15px; font-weight: 400;
+  letter-spacing: .8px; padding: 11px 24px; border-radius: 4px;
+  margin-top: 16px; transition: background 0.15s;
+}
+button:hover { background: var(--accent); color: var(--navy); }
+button:disabled { opacity: .55; cursor: default; }
+button.ghost { background: #eef1f3; color: #555; }
+button.ghost:hover { background: #e0e5ea; color: #333; }
+
+.note { font-size: 12.5px; color: #888; margin-top: 10px; line-height: 1.6; }
+.msg  { margin-top: 14px; font-size: 13.5px; display: none; }
+.msg.ok  { display: block; color: var(--green); }
+.msg.err { display: block; color: var(--danger); }
+.hidden  { display: none !important; }
+
+/* -- TABS --------------------------------------------------- */
+.tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+.tabs button { margin: 0; background: #eaedf0; color: #555; font-size: 14px; padding: 9px 20px; }
+.tabs button.active { background: var(--brand); color: #fff; }
+.tabs button.active:hover { background: var(--brand); color: #fff; }
+
+/* -- ORDER TABLE -------------------------------------------- */
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid #eee; }
+th { font-family: var(--hfont); font-weight: 400; color: #777; text-transform: uppercase; font-size: 12px; letter-spacing: .5px; }
+tr { cursor: pointer; }
+tr:hover td { background: #f4fbfa; }
+.pill { display: inline-block; background: rgba(0,192,168,.1); color: var(--teal); border-radius: 20px; padding: 2px 10px; font-size: 12px; }
+
+/* -- FOOTER ------------------------------------------------- */
+.site-footer {
+  background: var(--navy);
+  color: rgba(255,255,255,.7);
+  padding: 36px 24px 20px;
+  margin-top: auto;
+}
+.footer-inner { max-width: 960px; margin: 0 auto; }
+.footer-top {
+  display: flex; gap: 32px; flex-wrap: wrap;
+  padding-bottom: 22px;
+  border-bottom: 1px solid rgba(255,255,255,.1);
+  margin-bottom: 16px;
+  align-items: flex-start;
+}
+.footer-brand { flex: 1; min-width: 180px; }
+.footer-name {
+  font-family: var(--hfont); font-size: 22px; font-weight: 400;
+  color: #fff; letter-spacing: 1.5px;
+  position: relative; padding-left: 14px;
+}
+.footer-name::before {
+  content: '';
+  position: absolute; left: 0; top: 0.1em; bottom: 0.1em;
+  width: 3px;
+  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  border-radius: 2px;
+}
+.footer-tagline { font-size: 13px; color: rgba(255,255,255,.45); margin-top: 4px; padding-left: 14px; }
+.footer-contact { flex: 1; min-width: 160px; font-size: 13px; line-height: 1.9; }
+.footer-contact a { color: var(--teal); text-decoration: none; }
+.footer-contact a:hover { text-decoration: underline; }
+.footer-donate-wrap { display: flex; align-items: flex-start; }
+.footer-donate-btn {
+  display: inline-block;
+  background: var(--teal); color: var(--navy);
+  font-family: var(--hfont); font-size: 15px; letter-spacing: 1px;
+  padding: 10px 24px; border-radius: 24px; text-decoration: none;
+  transition: background 0.15s; white-space: nowrap;
+}
+.footer-donate-btn:hover { background: #00a890; }
+.footer-copy { font-size: 12px; color: rgba(255,255,255,.3); }
+.footer-copy a { color: rgba(255,255,255,.45); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <img id="hdrLogo" class="header-logo" alt="" style="display:none"/>
+    <div class="header-name" id="hdrName"></div>
+    <div class="header-badge" id="headerBadge">Admin</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="sub">Add and update orders and tracking events. Changes go straight to the Sheet.</div>
+
+  <!-- LOGIN -->
+  <div class="card" id="loginCard">
+    <h2>Sign in</h2>
+    <label>Admin PIN</label>
+    <input type="password" id="pin" placeholder="Enter PIN" onkeydown="if(event.keyCode===13)login()"/>
+    <button id="loginBtn" onclick="login()">Unlock</button>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <!-- APP -->
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <button id="tabOrder" class="active" onclick="showTab('order')">Order</button>
+      <button id="tabEvent" onclick="showTab('event')">Add event</button>
+      <button id="tabList"  onclick="showTab('list')">All orders</button>
+    </div>
+
+    <!-- ORDER FORM -->
+    <div class="card" id="paneOrder">
+      <h2>Add / update an order</h2>
+      <div class="note">Enter an existing Reference to update it, or a new one to create it.</div>
+      <div class="row">
+        <div><label>Reference *</label><input id="o_ref" placeholder="EFIC-1001"/></div>
+        <div><label>Status</label><input id="o_status" placeholder="In transit"/></div>
+      </div>
+      <label>Title</label><input id="o_title" placeholder="Order title / product"/>
+      <div class="row">
+        <div><label>Recipient</label><input id="o_recipient" placeholder="Name"/></div>
+        <div><label>Updated</label><input id="o_updated" placeholder="26 Jun 2026"/></div>
+      </div>
+      <label>Address</label><input id="o_address" placeholder="Delivery address"/>
+      <label>Note</label><textarea id="o_note" placeholder="Optional note"></textarea>
+      <label>Client email</label>
+      <input id="o_email" type="email" placeholder="client@example.com (used for notification emails)"/>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button id="saveOrderBtn" onclick="saveOrder()">Save order</button>
+        <button class="ghost" onclick="clearOrder()">Clear</button>
+      </div>
+      <div class="msg" id="orderMsg"></div>
+      <div style="margin-top:18px;padding-top:18px;border-top:1px solid #eef1f3;">
+        <div class="note" style="margin-bottom:10px;">Send a branded status-update email to the client address above.
+          This also works for a client number from your Client Leads Sheet: type it in Reference, and the email goes to the address saved there.</div>
+        <button id="notifyBtn" onclick="sendNotification()" style="background:#1a7bc4;">Send notification</button>
+        <div class="msg" id="notifyMsg"></div>
+      </div>
+    </div>
+
+    <!-- EVENT FORM -->
+    <div class="card hidden" id="paneEvent">
+      <h2>Add a tracking event</h2>
+      <div class="note">Adds one step to the timeline (newest shows at the top automatically).
+        For a client enquiry, use the client number from your Client Leads Sheet as the Reference.</div>
+      <div class="row">
+        <div><label>Reference *</label><input id="e_ref" placeholder="EFIC-1001"/></div>
+        <div><label>Date</label><input id="e_date" placeholder="26 Jun 2026"/></div>
+        <div><label>Time</label><input id="e_time" placeholder="14:30"/></div>
+      </div>
+      <label>Location</label><input id="e_location" placeholder="Hamburg hub (optional)"/>
+      <label>Description</label><textarea id="e_desc" placeholder="Parcel arrived at sorting centre"></textarea>
+      <label>Also set order status to (optional)</label>
+      <input id="e_setstatus" placeholder="Out for delivery"/>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button id="addEventBtn" onclick="addEvent()">Add event</button>
+        <button class="ghost" onclick="clearEvent()">Clear</button>
+      </div>
+      <div class="msg" id="eventMsg"></div>
+    </div>
+
+    <!-- LIST -->
+    <div class="card hidden" id="paneList">
+      <h2>All orders</h2>
+      <button class="ghost" style="margin-top:0" onclick="loadList()">Refresh</button>
+      <div id="listWrap"><div class="note">Loading&#8230;</div></div>
+    </div>
+  </div>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <div class="footer-name" id="footerName"></div>
+        <div class="footer-tagline" id="footerTagline"></div>
+      </div>
+      <div class="footer-contact" id="footerContact"></div>
+      <div class="footer-donate-wrap" id="footerDonateWrap" style="display:none">
+        <a class="footer-donate-btn" id="footerDonateBtn" href="#" target="_blank" rel="noopener"></a>
+      </div>
+    </div>
+    <div class="footer-copy" id="footerCopy"></div>
+  </div>
+</footer>
+
+<script>
+/* Values from Apps Script, sent as JSON */
+var _S = {};
+try { _S = <?!= SETTINGS_JSON ?> || {}; } catch(e) {}
+var EXEC_URL  = <?!= EXEC_JSON ?> || '';
+var PIN       = '';
+var USER_NAME = '';
+
+var BRAND = {
+  name:          _S['Brand Name']      || 'Order Tracking',
+  tagline:       _S['Tagline']         || '',
+  logoUrl:       _S['Logo URL']        || '',
+  brandColor:    _S['Brand Colour']    || '#0D1C2E',
+  accentColor:   _S['Accent Colour']   || '#00C0A8',
+  address:       _S['Address']         || '',
+  phone:         _S['Phone']           || '',
+  whatsapp:      _S['WhatsApp URL']    || '',
+  email:         _S['Email']           || '',
+  website:       _S['Website']         || '',
+  copyright:     _S['Copyright']       || '',
+  donationLink:  _S['Donation Link']   || '',
+  donationLabel: _S['Donation Label']  || 'Support Us',
+  poweredByText: _S['Powered By Text'] || '',
+  poweredByUrl:  _S['Powered By URL']  || ''
+};
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+(function init() {
+  document.documentElement.style.setProperty('--brand',  BRAND.brandColor);
+  document.documentElement.style.setProperty('--accent', BRAND.accentColor);
+
+  if (BRAND.logoUrl) {
+    var l = document.getElementById('hdrLogo');
+    l.src = BRAND.logoUrl; l.style.display = 'block';
+  }
+  document.getElementById('hdrName').textContent = BRAND.name + ' \u2014 Admin';
+  document.title = BRAND.name + ' \u2014 Admin';
+
+  document.getElementById('footerName').textContent    = BRAND.name;
+  document.getElementById('footerTagline').textContent = BRAND.tagline;
+
+  var site = BRAND.website ? 'https://' + BRAND.website.replace(/^https?:\/\//,'') : '';
+  var fc = [];
+  if (BRAND.address)  fc.push('<div>' + esc(BRAND.address) + '</div>');
+  if (BRAND.phone)    fc.push('<div><a href="tel:' + esc(BRAND.phone) + '">' + esc(BRAND.phone) + '</a></div>');
+  if (BRAND.email)    fc.push('<div><a href="mailto:' + esc(BRAND.email) + '">' + esc(BRAND.email) + '</a></div>');
+  if (BRAND.whatsapp) fc.push('<div><a href="' + esc(BRAND.whatsapp) + '" target="_blank" rel="noopener">WhatsApp</a></div>');
+  if (site)           fc.push('<div><a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(BRAND.website) + '</a></div>');
+  document.getElementById('footerContact').innerHTML = fc.join('');
+
+  if (BRAND.donationLink) {
+    document.getElementById('footerDonateWrap').style.display = '';
+    var btn = document.getElementById('footerDonateBtn');
+    btn.href = BRAND.donationLink;
+    btn.textContent = BRAND.donationLabel;
+  }
+
+  var copyHtml = esc(BRAND.copyright || '');
+  if (BRAND.poweredByText) {
+    copyHtml += (copyHtml ? ' &nbsp;&middot;&nbsp; ' : '') +
+      'Powered by ' + (BRAND.poweredByUrl
+        ? '<a href="' + esc(BRAND.poweredByUrl) + '" target="_blank" rel="noopener">' + esc(BRAND.poweredByText) + '</a>'
+        : esc(BRAND.poweredByText));
+  }
+  document.getElementById('footerCopy').innerHTML = copyHtml;
+})();
+
+/* -- ADMIN LOGIC -------------------------------------------- */
+function api(params, onOk, onErr) {
+  var cb = 'aCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6), sc, timer, settled = false;
+  function cleanup() {
+    clearTimeout(timer);
+    try { delete window[cb]; } catch(e) { window[cb] = undefined; }
+    if (sc && sc.parentNode) sc.parentNode.removeChild(sc);
+  }
+  function fail(m) {
+    if (settled) return; settled = true; cleanup();
+    if (onErr) onErr(new Error(m || 'Could not reach the server.'));
+  }
+  window[cb] = function(res) {
+    if (settled) return; settled = true; cleanup();
+    if (res && res.error) { if (onErr) onErr(new Error(res.error)); }
+    else if (onOk) onOk(res);
+  };
+  timer = setTimeout(function() { fail('Timed out. Try again.'); }, 20000);
+  var q = Object.keys(params).map(function(k) {
+    return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+  }).join('&');
+  sc = document.createElement('script');
+  sc.src = EXEC_URL + '?' + q + '&callback=' + cb + '&_t=' + Date.now();
+  sc.onerror = function() { fail('Network error.'); };
+  document.body.appendChild(sc);
+}
+
+function setMsg(id, text, ok) {
+  var el = document.getElementById(id);
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+  el.textContent = text;
+}
+function busy(id, on, label) {
+  var b = document.getElementById(id); b.disabled = on; if (label) b.textContent = label;
+}
+function val(id) { return (document.getElementById(id).value || '').trim(); }
+
+function login() {
+  var pin = (document.getElementById('pin').value || '').trim();
+  if (!pin) { setMsg('loginMsg', 'Enter your PIN.', false); return; }
+  busy('loginBtn', true, '\u2026');
+  api({ action: 'login', pin: pin },
+    function(res) {
+      busy('loginBtn', false, 'Unlock');
+      if (res && res.ok) {
+        PIN       = pin;
+        USER_NAME = res.name || 'Admin';
+        document.getElementById('loginCard').classList.add('hidden');
+        document.getElementById('app').classList.remove('hidden');
+        document.getElementById('headerBadge').textContent = 'Admin \u2014 ' + USER_NAME;
+      } else {
+        setMsg('loginMsg', 'Wrong PIN.', false);
+      }
+    },
+    function(err) { busy('loginBtn', false, 'Unlock'); setMsg('loginMsg', err.message || 'Server error.', false); }
+  );
+}
+
+function showTab(which) {
+  ['order','event','list'].forEach(function(t) {
+    document.getElementById('pane' + cap(t)).classList.toggle('hidden', t !== which);
+    document.getElementById('tab'  + cap(t)).classList.toggle('active', t === which);
+  });
+  if (which === 'list') loadList();
+}
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+function saveOrder() {
+  var ref = val('o_ref');
+  if (!ref) { setMsg('orderMsg', 'Reference is required.', false); return; }
+  var order = {
+    Reference: ref,       Title: val('o_title'),
+    Status: val('o_status'), Recipient: val('o_recipient'),
+    Address: val('o_address'), Updated: val('o_updated'),
+    Note: val('o_note'),  Email: val('o_email')
+  };
+  busy('saveOrderBtn', true, '\u2026');
+  api({ action: 'saveOrder', pin: PIN, data: JSON.stringify(order) },
+    function(res) {
+      busy('saveOrderBtn', false, 'Save order');
+      setMsg('orderMsg', 'Order ' + res.action + ': ' + res.reference, true);
+    },
+    function(err) { busy('saveOrderBtn', false, 'Save order'); setMsg('orderMsg', err.message || 'Error', false); }
+  );
+}
+
+function clearOrder() {
+  ['o_ref','o_title','o_status','o_recipient','o_address','o_updated','o_note','o_email']
+    .forEach(function(i) { document.getElementById(i).value = ''; });
+  document.getElementById('orderMsg').className = 'msg';
+  document.getElementById('notifyMsg').className = 'msg';
+}
+
+function addEvent() {
+  var ref = val('e_ref');
+  if (!ref) { setMsg('eventMsg', 'Reference is required.', false); return; }
+  var ev = {
+    Reference: ref,        Date: val('e_date'),
+    Time: val('e_time'),   Location: val('e_location'),
+    Description: val('e_desc'), SetStatus: val('e_setstatus')
+  };
+  busy('addEventBtn', true, '\u2026');
+  api({ action: 'addEvent', pin: PIN, data: JSON.stringify(ev) },
+    function(res) {
+      busy('addEventBtn', false, 'Add event');
+      setMsg('eventMsg', 'Event added to ' + res.reference + '.' + (res.note ? ' ' + res.note : ''), true);
+      ['e_date','e_time','e_location','e_desc','e_setstatus']
+        .forEach(function(i) { document.getElementById(i).value = ''; });
+    },
+    function(err) { busy('addEventBtn', false, 'Add event'); setMsg('eventMsg', err.message || 'Error', false); }
+  );
+}
+
+function clearEvent() {
+  ['e_ref','e_date','e_time','e_location','e_desc','e_setstatus']
+    .forEach(function(i) { document.getElementById(i).value = ''; });
+  document.getElementById('eventMsg').className = 'msg';
+}
+
+var LIST_ROWS = [];
+function loadList() {
+  var wrap = document.getElementById('listWrap');
+  wrap.innerHTML = '<div class="note">Loading&#8230;</div>';
+  api({ action: 'list', pin: PIN },
+    function(data) {
+      LIST_ROWS = (data && data.rows) || [];
+      if (!LIST_ROWS.length) { wrap.innerHTML = '<div class="note">No orders yet.</div>'; return; }
+      var html = '<table><tr><th>Reference</th><th>Title</th><th>Status</th></tr>';
+      LIST_ROWS.forEach(function(o, i) {
+        html += '<tr onclick="editOrder(' + i + ')">' +
+          '<td><b>' + esc(o.Reference || '') + '</b></td>' +
+          '<td>' + esc(o.Title || '') + '</td>' +
+          '<td><span class="pill">' + esc(o.Status || '') + '</span></td></tr>';
+      });
+      html += '</table><div class="note" style="margin-top:10px">Click a row to load it into the Order tab.</div>';
+      wrap.innerHTML = html;
+    },
+    function(err) { wrap.innerHTML = '<div class="note">' + esc(err.message || 'Error') + '</div>'; }
+  );
+}
+
+function editOrder(i) {
+  var o = LIST_ROWS[i]; if (!o) return;
+  document.getElementById('o_ref').value       = o.Reference || '';
+  document.getElementById('o_title').value     = o.Title     || '';
+  document.getElementById('o_status').value    = o.Status    || '';
+  document.getElementById('o_recipient').value = o.Recipient || '';
+  document.getElementById('o_address').value   = o.Address   || '';
+  document.getElementById('o_updated').value   = o.Updated   || '';
+  document.getElementById('o_note').value      = o.Note      || '';
+  document.getElementById('o_email').value     = o.Email     || '';
+  document.getElementById('notifyMsg').className = 'msg';
+  showTab('order');
+}
+
+function sendNotification() {
+  var ref = val('o_ref');
+  if (!ref) { setMsg('notifyMsg', 'Enter a Reference first.', false); return; }
+  busy('notifyBtn', true, '\u2026');
+  api({ action: 'sendNotification', pin: PIN, ref: ref },
+    function(res) {
+      busy('notifyBtn', false, 'Send notification');
+      setMsg('notifyMsg', 'Email sent to ' + res.to, true);
+    },
+    function(err) {
+      busy('notifyBtn', false, 'Send notification');
+      setMsg('notifyMsg', err.message || 'Could not send email.', false);
+    }
+  );
+}
+</script>
+</body>
+</html>

@@ -71,7 +71,8 @@ function create(opts) {
       setColumnWidths: () => sh,
       getDataRange: () => range(sh, 1, 1, Math.max(sh.getLastRow(), 1), Math.max(sh.getLastColumn(), 1)),
       appendRow: (vals) => { const r = sh.getLastRow() + 1; sh.data[r - 1] = vals.map(v => store(sh, r, null, v)); return sh; },
-      setColumnWidth: () => sh, setFrozenRows: () => sh, setRowHeight: () => sh,
+      setColumnWidth: () => sh, setFrozenRows: () => sh, setRowHeight: () => sh, setRowHeightsForced: () => sh, setTabColor: () => sh,
+      getRangeList: list => { const rs = list.map(x => sh.getRange(x)); const l = {}; ['setBackground', 'setFontWeight', 'setFontColor', 'setFontSize', 'setWrap', 'setFontStyle'].forEach(k => { l[k] = () => l; }); l.ranges = rs; return l; },
       clear: () => { sh.data = []; return sh; }
     };
     return sh;
@@ -111,12 +112,17 @@ function create(opts) {
       getValue: () => rg.getValues()[0][0],
       setValue: (v) => { sh.data[r - 1] = sh.data[r - 1] || []; sh.data[r - 1][c - 1] = store(sh, r, c, v); return rg; },
       setNumberFormat: () => rg, setFontStyle: () => rg, setBackground: () => rg, setFontColor: () => rg, setFontWeight: () => rg, setFontFamily: () => rg,
-      setDataValidation: () => rg, setFontSize: () => rg, setWrap: () => rg, setHorizontalAlignment: () => rg, merge: () => rg,
+      setDataValidation: () => rg, setFontSize: () => rg, setWrap: () => rg, setHorizontalAlignment: () => rg, merge: () => rg, setVerticalAlignment: () => rg, setBorder: () => rg,
       clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) { const row = sh.data[r - 1 + i]; if (row) row[c - 1 + j] = ''; } return rg; },
       offset: (dr, dc, nr2, nc2) => range(sh, r + dr, c + dc, nr2 || nr, nc2 || nc), getA1: () => [r, c, nr, nc]
     };
     return rg;
   }
+  function makeBook(list) {
+    const shs = list.map(([n, rows]) => { const s = makeSheet(n); s.data = rows.map(r => r.slice()); return s; });
+    return { getSheetByName: n => shs.find(s => s.name === n) || null, getSheets: () => shs.slice(), sheets: shs };
+  }
+  const books = {}; Object.keys(opts.books || {}).forEach(id => { books[id] = makeBook(opts.books[id]); });
   const sheets = [makeSheet('Sheet1')];
   const ss = {
     getSheetByName: n => sheets.find(s => s.name === n) || null,
@@ -152,12 +158,14 @@ function create(opts) {
     Date: FakeDate,
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss, flush: () => {},
+      openById: id => { if (!books[id]) throw new Error('Unexpected error while getting the method or property openById on object SpreadsheetApp.'); return books[id]; },
+      BorderStyle: { SOLID: 'SOLID' },
       // opts.ui: run menu functions that show alerts (alerts are collected); otherwise like a web app, where there is no UI.
       getUi: () => { if (!opts.ui) throw new Error('No UI in a web app'); return { alert: (...a) => { alerts.push(a.join(' ')); return 'OK'; }, Button: {OK: 'OK', YES: 'YES', CANCEL: 'CANCEL'}, ButtonSet: {OK_CANCEL: 1, YES_NO: 2},
         prompt: (...a) => { alerts.push('PROMPT ' + a.join(' ')); const ans = prompts.shift() || {button: 'CANCEL', text: ''}; return {getSelectedButton: () => ans.button, getResponseText: () => ans.text}; },
         createMenu: name => { const m = {name, items: [], addItem: (l, f) => { m.items.push([l, f]); return m; }, addSeparator: () => m, addToUi: () => { menus.push(m); } }; return m; },
         showModalDialog: (html, title) => { dialogs.push({html, title}); } }; },
-      newDataValidation: () => { const v = { requireValueInList: () => v, setAllowInvalid: () => v, build: () => ({}) }; return v; }
+      newDataValidation: () => { const v = { requireValueInList: () => v, requireDate: () => v, setHelpText: () => v, setAllowInvalid: () => v, build: () => ({}) }; return v; }
     },
     Charts: { ChartType: { BAR: 'BAR', COLUMN: 'COLUMN', PIE: 'PIE', LINE: 'LINE' } },
     LanguageApp: { translate: (text, from, to) => { translations.push({text, from, to}); if (ctx.__translateFail) throw new Error('Translate failed'); return '[' + to + '] ' + text; } },
@@ -168,11 +176,16 @@ function create(opts) {
     GmailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}, via: 'GmailApp'}); },
       search: q => { if (ctx.__gmailFail) throw new Error('No Gmail access'); searches.push(q); return inbox.map(m => ({ getMessages: () => [{ getFrom: () => m.from }] })); } },
     CalendarApp: { getDefaultCalendar: () => calendar, getCalendarById: id => id === 'missing' ? null : calendar },
-    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }), getActiveUser: () => ({ getEmail: () => ctx.__activeUser === undefined ? 'owner@example.com' : ctx.__activeUser }) },
-    ContentService: { MimeType: { JSON: 'application/json' }, createTextOutput: s => { const o = { content: s, mime: 'text/plain', setMimeType: m => { o.mime = m; return o; } }; return o; } },
-    HtmlService: { createHtmlOutput: h => { const o = { html: h, setTitle: () => o, setWidth: () => o, setHeight: () => o }; return o; } },
-    PropertiesService: { getDocumentProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => { props.set(k, String(v)); } }) },
-    ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
+    Session: { getScriptTimeZone: () => opts.scriptTz || SS_TZ, getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }), getActiveUser: () => ({ getEmail: () => ctx.__activeUser === undefined ? 'owner@example.com' : ctx.__activeUser }) },
+    ContentService: { MimeType: { JSON: 'application/json', JAVASCRIPT: 'application/javascript' }, createTextOutput: s => { const o = { content: s, mime: 'text/plain', setMimeType: m => { o.mime = m; return o; } }; return o; } },
+    HtmlService: { createHtmlOutput: h => { const o = { html: h, setTitle: () => o, setWidth: () => o, setHeight: () => o }; return o; },
+      XFrameOptionsMode: { ALLOWALL: 'ALLOWALL' },
+      createTemplateFromFile: name => { const src = fs.readFileSync(path.join(opts.htmlDir, name + '.html'), 'utf8'); const t = {
+        evaluate: () => { const html = src.replace(/<\?(!?)=\s*([\w.]+)\s*\?>/g, (m, raw, k) => { const v = String(t[k]); return raw ? v : v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); });
+          const o = { html, title: '', setTitle: x => { o.title = x; return o; }, addMetaTag: () => o, setXFrameOptionsMode: () => o }; return o; } }; return t; } },
+    PropertiesService: { getDocumentProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => { props.set(k, String(v)); } }),
+      getScriptProperties: () => ({ getProperty: k => props.has('script:' + k) ? props.get('script:' + k) : null, setProperty: (k, v) => { props.set('script:' + k, String(v)); } }) },
+    ScriptApp: { getService: () => ({ getUrl: () => opts.execUrl || 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => triggers.slice(), deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
       newTrigger: fn => { const b = { forSpreadsheet: () => b, onOpen: () => { b.kind = 'onOpen'; return b; }, timeBased: () => { b.kind = "time"; return b; }, everyDays: () => b, everyHours: h => { b.hours = h; return b; }, everyMinutes: () => b, atHour: () => b, onWeekDay: () => b, nearMinute: () => b, inTimezone: () => b, onMonthDay: () => b,
         create: () => { const uid = 'trig-' + (triggers.length + 1) + '-' + Math.random().toString(36).slice(2, 8); const t = {fn, kind: b.kind || 'time', uid, getHandlerFunction: () => fn, getUniqueId: () => uid}; triggers.push(t); return t; } }; return b; },
       WeekDay: {MONDAY: 'MONDAY', TUESDAY: 'TUESDAY', WEDNESDAY: 'WEDNESDAY', THURSDAY: 'THURSDAY', FRIDAY: 'FRIDAY', SATURDAY: 'SATURDAY', SUNDAY: 'SUNDAY'} }
@@ -181,7 +194,7 @@ function create(opts) {
   vm.createContext(ctx);
   // opts.code: the script files to load, in order (like the files of one Apps Script project). Default: the booking Code.gs.
   // Each run starts fresh, like Apps Script: in-memory caches are cleared.
-  const fresh = () => vm.runInContext("if (typeof SETTINGS_MEMO_ !== 'undefined') SETTINGS_MEMO_.data = null;", ctx);
+  const fresh = () => vm.runInContext("if (typeof SETTINGS_MEMO_ !== 'undefined') SETTINGS_MEMO_.data = null; if (typeof LEADS_BOOK_MEMO_ !== 'undefined') { LEADS_BOOK_MEMO_.opened = false; LEADS_BOOK_MEMO_.book = null; }", ctx);
   (opts.code || [BOOKING_CODE]).forEach(f => vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: path.basename(f)}));
 
   const sim = {
@@ -190,7 +203,7 @@ function create(opts) {
     advance: ms => { nowMs += ms; },
     now: () => nowMs,
     run: (fn, ...a) => { fresh(); return ctx[fn](...a); },
-    get: params => { fresh(); const out = ctx.doGet({parameter: params || {}}); return out.content !== undefined ? JSON.parse(out.content) : out; },
+    get: params => { fresh(); const out = ctx.doGet({parameter: params || {}}); if (out.content === undefined) return out; const m = /^([\w$]+)\(([\s\S]*)\)$/.exec(out.content); return JSON.parse(m ? m[2] : out.content); },
     post: data => (fresh(), JSON.parse(ctx.doPost({postData: {contents: JSON.stringify(data)}}).content)),
     // Answer a web request the way the deployed web app would (for Playwright routes).
     handle: (url, method, body) => {
@@ -200,7 +213,8 @@ function create(opts) {
       const out = ctx.doGet({parameter: p});
       return out.content !== undefined ? out.content : out.html;
     },
-    sheet: n => ss.getSheetByName(n),
+    sheet: n => ss.getSheetByName(n), books,
+    page: params => { fresh(); return ctx.doGet({parameter: params || {}}); },
     rows: n => { const s = ss.getSheetByName(n); return s ? s.data.slice(0, s.getLastRow()) : []; },
     setSetting: (name, value) => {
       const s = ss.getSheetByName('Settings');

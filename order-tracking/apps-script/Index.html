@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+/* -- TOKENS ------------------------------------------------- */
+:root {
+  --navy:   #0D1C2E;
+  --teal:   #00C0A8;
+  --slate:  #5A6273;
+  --brand:  #0D1C2E;   /* overridden by JS from Settings */
+  --accent: #00C0A8;   /* overridden by JS from Settings */
+  --green:  #00C0A8;
+  --danger: #c0392b;
+  --ink:    #1a1a2e;
+  --font:   'Open Sans', Arial, sans-serif;
+  --hfont:  'Bebas Neue', Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: #f4f6f9; color: #444; min-height: 100vh; display: flex; flex-direction: column; }
+
+/* -- HEADER ------------------------------------------------- */
+.site-header { background: #fff; border-bottom: 1px solid #eaeaea; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+.header-inner { max-width: 960px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; gap: 16px; }
+.header-logo { height: 46px; width: auto; display: block; }
+.header-brand { display: flex; flex-direction: column; line-height: 1.2; }
+.header-name {
+  font-family: var(--hfont);
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--navy);
+  letter-spacing: 1.5px;
+  position: relative;
+  padding-left: 14px;
+}
+.header-name::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0.1em; bottom: 0.1em;
+  width: 3px;
+  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  border-radius: 2px;
+}
+.header-tagline { font-size: 12.5px; color: #999; margin-top: 3px; padding-left: 14px; }
+.header-contact { margin-left: auto; text-align: right; font-size: 12.5px; color: #888; line-height: 1.7; }
+.header-contact a { color: var(--teal); text-decoration: none; }
+@media (max-width: 580px) {
+  .header-inner { flex-wrap: wrap; gap: 10px; }
+  .header-contact { margin-left: 0; text-align: left; width: 100%; }
+}
+
+/* -- TRACKING CARD ------------------------------------------ */
+.tk-wrap { padding: 36px 16px 48px; flex: 1; }
+.tk-card { background: #fff; max-width: 640px; margin: 0 auto; box-shadow: 0 2px 20px rgba(0,0,0,.08); border-radius: 8px; overflow: hidden; }
+
+.tk-search { padding: 22px 24px; border-bottom: 1px solid #eee; display: flex; gap: 10px; }
+@media (max-width: 460px) { .tk-search { flex-direction: column; } }
+.tk-search input {
+  flex: 1; border: 1px solid #ccc; border-radius: 4px;
+  padding: 11px 14px; font: 14px var(--font); color: #333; outline: none; min-width: 0;
+}
+.tk-search input:focus { border-color: var(--brand); }
+.tk-search button {
+  border: none; cursor: pointer; background: var(--brand); color: #fff;
+  font-family: var(--hfont); font-size: 16px; letter-spacing: 1px;
+  padding: 11px 24px; border-radius: 4px; white-space: nowrap; transition: background 0.15s;
+}
+.tk-search button:hover { background: var(--accent); color: var(--navy); }
+.tk-search button:disabled { opacity: .6; cursor: default; }
+
+.tk-result { display: none; }
+.tk-result.tk-show { display: block; }
+
+.tk-head { padding: 20px 24px 16px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tk-title { font-family: var(--hfont); font-size: 22px; font-weight: 400; color: var(--ink); letter-spacing: 1px; }
+.tk-ref { font-size: 13px; color: #999; margin-top: 2px; word-break: break-all; }
+.tk-print {
+  border: 1px solid var(--brand); background: #fff; color: var(--brand);
+  cursor: pointer; font-family: var(--hfont); font-size: 13px; letter-spacing: .5px;
+  padding: 8px 16px; border-radius: 4px; white-space: nowrap; transition: all 0.15s;
+}
+.tk-print:hover { background: var(--brand); color: #fff; }
+
+.tk-status { display: flex; align-items: flex-start; gap: 18px; padding: 20px 24px; }
+.tk-ring {
+  flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%;
+  border: 3px solid var(--brand); display: flex; align-items: center; justify-content: center;
+  color: var(--brand); font-size: 22px; line-height: 1;
+}
+.tk-ring.tk-ok { border-color: var(--teal); color: var(--teal); }
+.tk-st-main { font-family: var(--hfont); font-size: 20px; font-weight: 400; color: var(--ink); letter-spacing: .8px; }
+.tk-st-date { font-size: 13px; color: #999; margin-top: 3px; }
+.tk-sum { font-size: 14px; color: #444; margin-top: 12px; line-height: 1.8; }
+.tk-sum b { color: #222; }
+.tk-sum .tk-k { color: #999; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+
+/* Timeline */
+.tk-hist-head {
+  display: flex; align-items: center; justify-content: space-between;
+  cursor: pointer; padding: 14px 24px; border-top: 1px solid #eee; background: #fafbfc;
+}
+.tk-hist-head h4 {
+  font-family: var(--hfont); font-size: 16px; font-weight: 400; color: var(--ink);
+  letter-spacing: .8px; position: relative; padding-left: 14px;
+}
+.tk-hist-head h4::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0.1em; bottom: 0.1em;
+  width: 3px;
+  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  border-radius: 2px;
+}
+.tk-chev { color: #aaa; transition: transform .3s; font-size: 13px; }
+.tk-result.tk-open .tk-chev { transform: rotate(180deg); }
+.tk-hist { max-height: 0; overflow: hidden; transition: max-height .4s ease; }
+.tk-result.tk-open .tk-hist { max-height: 2000px; }
+.tk-tl { padding: 16px 24px 24px; }
+.tk-ev { position: relative; padding: 0 0 20px 32px; border-left: 2px solid #e2e2e2; margin-left: 10px; }
+.tk-ev:last-child { border-left-color: transparent; padding-bottom: 0; }
+.tk-ev::before {
+  content: '\2713'; position: absolute; left: -11px; top: -2px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--teal); color: var(--teal);
+  font-size: 11px; line-height: 16px; text-align: center;
+}
+.tk-ev-when { font-family: var(--hfont); font-size: 13px; font-weight: 400; color: var(--ink); letter-spacing: .5px; }
+.tk-ev-text { font-size: 13.5px; color: #666; line-height: 1.55; margin-top: 3px; }
+
+.tk-msg { padding: 22px 24px; text-align: center; font-size: 14px; display: none; }
+.tk-msg.tk-err  { display: block; color: var(--danger); }
+.tk-msg.tk-none { display: block; color: #888; }
+
+/* -- FOOTER ------------------------------------------------- */
+.site-footer {
+  background: var(--navy);
+  color: rgba(255,255,255,.7);
+  padding: 36px 24px 20px;
+  margin-top: auto;
+}
+.footer-inner { max-width: 960px; margin: 0 auto; }
+.footer-top {
+  display: flex; gap: 32px; flex-wrap: wrap;
+  padding-bottom: 22px;
+  border-bottom: 1px solid rgba(255,255,255,.1);
+  margin-bottom: 16px;
+  align-items: flex-start;
+}
+.footer-brand { flex: 1; min-width: 180px; }
+.footer-name {
+  font-family: var(--hfont);
+  font-size: 22px; font-weight: 400;
+  color: #fff; letter-spacing: 1.5px;
+  position: relative; padding-left: 14px;
+}
+.footer-name::before {
+  content: '';
+  position: absolute; left: 0; top: 0.1em; bottom: 0.1em;
+  width: 3px;
+  background: linear-gradient(to bottom, #1A7BC4, #00C0A8);
+  border-radius: 2px;
+}
+.footer-tagline { font-size: 13px; color: rgba(255,255,255,.45); margin-top: 4px; padding-left: 14px; }
+.footer-contact { flex: 1; min-width: 160px; font-size: 13px; line-height: 1.9; }
+.footer-contact a { color: var(--teal); text-decoration: none; }
+.footer-contact a:hover { text-decoration: underline; }
+.footer-donate-wrap { display: flex; align-items: flex-start; }
+.footer-donate-btn {
+  display: inline-block;
+  background: var(--teal); color: var(--navy);
+  font-family: var(--hfont); font-size: 15px; letter-spacing: 1px;
+  padding: 10px 24px; border-radius: 24px; text-decoration: none;
+  transition: background 0.15s; white-space: nowrap;
+}
+.footer-donate-btn:hover { background: #00a890; }
+.footer-copy { font-size: 12px; color: rgba(255,255,255,.3); }
+.footer-copy a { color: rgba(255,255,255,.45); text-decoration: none; }
+@media (max-width: 560px) { .footer-top { gap: 20px; } }
+
+/* -- PRINT -------------------------------------------------- */
+@media print {
+  body { background: #fff; }
+  .tk-search, .tk-print, .header-contact, .site-footer { display: none !important; }
+  .site-header, .tk-card { box-shadow: none; border: none; }
+  .tk-card { max-width: 100%; border: 1px solid #ddd; }
+  .tk-result.tk-show .tk-hist { max-height: none !important; }
+  @page { margin: 14mm; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <img id="hdrLogo" class="header-logo" alt="" style="display:none"/>
+    <div class="header-brand">
+      <div class="header-name" id="hdrName"></div>
+      <div class="header-tagline" id="hdrTag"></div>
+    </div>
+    <div class="header-contact" id="hdrContact"></div>
+  </div>
+</header>
+
+<div class="tk-wrap">
+  <div class="tk-card">
+    <div class="tk-search">
+      <input type="text" id="tkRef" placeholder="Your reference number, e.g. EFIC-20261224-183458"
+             onkeydown="if(event.keyCode===13)tkCheck()"/>
+      <button type="button" id="tkBtn" onclick="tkCheck()">Track</button>
+    </div>
+
+    <div class="tk-result" id="tkResult">
+      <div class="tk-head">
+        <div>
+          <div class="tk-title" id="tkTitle"></div>
+          <div class="tk-ref" id="tkRefOut"></div>
+        </div>
+        <button type="button" class="tk-print" onclick="window.print()">Save as PDF</button>
+      </div>
+      <div class="tk-status">
+        <div class="tk-ring" id="tkRing">&#8230;</div>
+        <div>
+          <div class="tk-st-main" id="tkStatus"></div>
+          <div class="tk-st-date" id="tkStDate"></div>
+          <div class="tk-sum" id="tkSum"></div>
+        </div>
+      </div>
+      <div class="tk-hist-head" id="tkHistHead" onclick="tkToggle()">
+        <h4>Detailed history</h4>
+        <span class="tk-chev">&#9660;</span>
+      </div>
+      <div class="tk-hist"><div class="tk-tl" id="tkTl"></div></div>
+    </div>
+
+    <div class="tk-msg" id="tkMsg"></div>
+  </div>
+</div>
+
+<footer class="site-footer" id="siteFoot">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <div class="footer-name" id="footerName"></div>
+        <div class="footer-tagline" id="footerTagline"></div>
+      </div>
+      <div class="footer-contact" id="footerContact"></div>
+      <div class="footer-donate-wrap" id="footerDonateWrap" style="display:none">
+        <a class="footer-donate-btn" id="footerDonateBtn" href="#" target="_blank" rel="noopener"></a>
+      </div>
+    </div>
+    <div class="footer-copy" id="footerCopy"></div>
+  </div>
+</footer>
+
+<script>
+/* Values from Apps Script, sent as JSON */
+var _S = {};
+try { _S = <?!= SETTINGS_JSON ?> || {}; } catch(e) {}
+var TRACK_URL = <?!= EXEC_JSON ?> || '';
+var START_REF = <?!= REF_JSON ?> || '';
+
+var BRAND = {
+  name:          _S['Brand Name']      || 'Order Tracking',
+  tagline:       _S['Tagline']         || '',
+  logoUrl:       _S['Logo URL']        || '',
+  brandColor:    _S['Brand Colour']    || '#0D1C2E',
+  accentColor:   _S['Accent Colour']   || '#00C0A8',
+  address:       _S['Address']         || '',
+  phone:         _S['Phone']           || '',
+  whatsapp:      _S['WhatsApp URL']    || '',
+  email:         _S['Email']           || '',
+  website:       _S['Website']         || '',
+  copyright:     _S['Copyright']       || '',
+  donationLink:  _S['Donation Link']   || '',
+  donationLabel: _S['Donation Label']  || 'Support Us',
+  poweredByText: _S['Powered By Text'] || '',
+  poweredByUrl:  _S['Powered By URL']  || ''
+};
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* Apply brand colours + fill in the header and footer */
+(function init() {
+  document.documentElement.style.setProperty('--brand',  BRAND.brandColor);
+  document.documentElement.style.setProperty('--accent', BRAND.accentColor);
+
+  if (BRAND.logoUrl) {
+    var l = document.getElementById('hdrLogo');
+    l.src = BRAND.logoUrl; l.style.display = 'block';
+  }
+  document.getElementById('hdrName').textContent = BRAND.name;
+  document.getElementById('hdrTag').textContent  = BRAND.tagline;
+  document.title = BRAND.name + ' \u2014 Track your order or enquiry';
+
+  var site = BRAND.website ? 'https://' + BRAND.website.replace(/^https?:\/\//,'') : '';
+  var contactParts = [];
+  if (BRAND.email)   contactParts.push('<a href="mailto:' + esc(BRAND.email) + '">' + esc(BRAND.email) + '</a>');
+  if (BRAND.phone)   contactParts.push('<a href="tel:' + esc(BRAND.phone) + '">' + esc(BRAND.phone) + '</a>');
+  if (site)          contactParts.push('<a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(BRAND.website) + '</a>');
+  document.getElementById('hdrContact').innerHTML = contactParts.join('<br>');
+
+  document.getElementById('footerName').textContent    = BRAND.name;
+  document.getElementById('footerTagline').textContent = BRAND.tagline;
+
+  var fc = [];
+  if (BRAND.address)  fc.push('<div>' + esc(BRAND.address) + '</div>');
+  if (BRAND.phone)    fc.push('<div><a href="tel:' + esc(BRAND.phone) + '">' + esc(BRAND.phone) + '</a></div>');
+  if (BRAND.email)    fc.push('<div><a href="mailto:' + esc(BRAND.email) + '">' + esc(BRAND.email) + '</a></div>');
+  if (BRAND.whatsapp) fc.push('<div><a href="' + esc(BRAND.whatsapp) + '" target="_blank" rel="noopener">WhatsApp</a></div>');
+  if (site)           fc.push('<div><a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(BRAND.website) + '</a></div>');
+  document.getElementById('footerContact').innerHTML = fc.join('');
+
+  if (BRAND.donationLink) {
+    document.getElementById('footerDonateWrap').style.display = '';
+    var btn = document.getElementById('footerDonateBtn');
+    btn.href = BRAND.donationLink;
+    btn.textContent = BRAND.donationLabel;
+  }
+
+  var copyHtml = esc(BRAND.copyright || '');
+  if (BRAND.poweredByText) {
+    copyHtml += (copyHtml ? ' &nbsp;&middot;&nbsp; ' : '') +
+      'Powered by ' + (BRAND.poweredByUrl
+        ? '<a href="' + esc(BRAND.poweredByUrl) + '" target="_blank" rel="noopener">' + esc(BRAND.poweredByText) + '</a>'
+        : esc(BRAND.poweredByText));
+  }
+  document.getElementById('footerCopy').innerHTML = copyHtml;
+})();
+
+/* -- TRACKING LOGIC ----------------------------------------- */
+function jsonp(baseUrl, onOk, onErr) {
+  var tries = 0;
+  (function attempt() {
+    tries++;
+    var cb = 'tkCb_' + Date.now() + '_' + tries + '_' + Math.floor(Math.random() * 1e6), sc, timer;
+    function cleanup() {
+      clearTimeout(timer);
+      try { delete window[cb]; } catch(e) { window[cb] = undefined; }
+      if (sc && sc.parentNode) sc.parentNode.removeChild(sc);
+    }
+    function retryOrFail() { cleanup(); if (tries < 2) attempt(); else if (onErr) onErr(); }
+    window[cb] = function(res) { cleanup(); if (onOk) onOk(res); };
+    timer = setTimeout(retryOrFail, 18000);
+    sc = document.createElement('script');
+    sc.src = baseUrl + (baseUrl.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + cb + '&_t=' + Date.now();
+    sc.onerror = retryOrFail;
+    document.body.appendChild(sc);
+  })();
+}
+
+function tkIsDelivered(status) {
+  var s = (status || '').toLowerCase();
+  return s.indexOf('deliver') >= 0 || s.indexOf('complet') >= 0 ||
+         s.indexOf('done') >= 0 || s.indexOf('collected') >= 0 || s.indexOf('picked') >= 0;
+}
+function tkToggle() { document.getElementById('tkResult').classList.toggle('tk-open'); }
+
+function tkCheck() {
+  var ref = (document.getElementById('tkRef').value || '').trim();
+  var msg = document.getElementById('tkMsg');
+  var result = document.getElementById('tkResult');
+  result.classList.remove('tk-show', 'tk-open');
+  msg.className = 'tk-msg';
+  if (!ref) { msg.className = 'tk-msg tk-err'; msg.textContent = 'Please enter your reference number.'; return; }
+  if (TRACK_URL.indexOf('http') !== 0) { msg.className = 'tk-msg tk-err'; msg.textContent = 'Tracking not connected yet.'; return; }
+
+  var btn = document.getElementById('tkBtn');
+  btn.disabled = true; btn.textContent = '\u2026';
+  var settled = false;
+
+  function done(res) { if (settled) return; settled = true; btn.disabled = false; btn.textContent = 'Track'; render(res, ref); }
+  function fail() {
+    if (settled) return; settled = true; btn.disabled = false; btn.textContent = 'Track';
+    msg.className = 'tk-msg tk-err'; msg.textContent = 'Could not reach the server. Please try again.';
+  }
+  jsonp(TRACK_URL + '?ref=' + encodeURIComponent(ref), done, fail);
+
+  function render(res, ref) {
+    if (!res || !res.found) {
+      msg.className = 'tk-msg tk-none';
+      msg.textContent = 'Nothing found with that reference number. Please check it and try again.';
+      return;
+    }
+    document.getElementById('tkTitle').textContent  = res.title || (res.kind === 'enquiry' ? 'Your enquiry' : 'Order');
+    document.getElementById('tkRefOut').textContent = res.reference || ref;
+
+    var ok   = tkIsDelivered(res.status);
+    var ring = document.getElementById('tkRing');
+    ring.className = 'tk-ring' + (ok ? ' tk-ok' : '');
+    ring.innerHTML = ok ? '&#10003;' : '&#9679;';
+    document.getElementById('tkStatus').textContent = res.status || 'Status';
+
+    var events  = res.events || [];
+    var ordered = events.slice().reverse();
+    var latest  = ordered.length ? ordered[0] : null;
+    document.getElementById('tkStDate').textContent = latest
+      ? ((latest.date || '') + (latest.time ? ', ' + latest.time : '')) : '';
+
+    var sum = document.getElementById('tkSum');
+    sum.innerHTML = '';
+    (res.summary || []).forEach(function(it) {
+      var d = document.createElement('div');
+      d.innerHTML = "<span class='tk-k'>" + esc(it.label) + ":</span> <b>" + esc(it.value) + "</b>";
+      sum.appendChild(d);
+    });
+
+    var tl = document.getElementById('tkTl');
+    tl.innerHTML = '';
+    if (ordered.length) {
+      ordered.forEach(function(ev) {
+        var when = (ev.date || '') + (ev.time ? ', ' + ev.time : '') + (ev.location ? ' \u00B7 ' + ev.location : '');
+        var row  = document.createElement('div'); row.className = 'tk-ev';
+        var w    = document.createElement('div'); w.className = 'tk-ev-when'; w.textContent = when;
+        var t    = document.createElement('div'); t.className = 'tk-ev-text'; t.textContent = ev.description || '';
+        row.appendChild(w); row.appendChild(t); tl.appendChild(row);
+      });
+      document.getElementById('tkHistHead').style.display = 'flex';
+      result.classList.add('tk-open');
+    } else {
+      document.getElementById('tkHistHead').style.display = 'none';
+    }
+    result.classList.add('tk-show');
+  }
+}
+
+/* Opened from an email button (?track=...): fill in the number and look it up */
+if (START_REF) {
+  document.getElementById('tkRef').value = START_REF;
+  tkCheck();
+}
+</script>
+</body>
+</html>
