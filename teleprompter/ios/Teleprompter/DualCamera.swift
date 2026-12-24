@@ -427,8 +427,9 @@ final class DualCamera: NSObject {
     private var sound: AVAssetWriterInput?
     private var began = CMTime.invalid
     private var lastPicture = CMTime.invalid
-    private var soundEnd = CMTime.invalid
+    private var soundCount = 0 // samples in the file so far
     private var soundRate = 0.0
+    private var heardRate = 48000.0
     private var soundFormat: CMAudioFormatDescription?
     private var hadSound = false
     private var full = false // stopped because the storage ran out
@@ -480,7 +481,8 @@ final class DualCamera: NSObject {
                 self.sound = sound
                 self.began = .invalid
                 self.lastPicture = .invalid
-                self.soundEnd = .invalid
+                self.soundCount = 0
+                self.soundFormat = nil
                 self.hadSound = false
             } catch {
                 self.say("recordFailed", ["why": (error as? Problem)?.text ?? error.localizedDescription])
@@ -501,6 +503,11 @@ final class DualCamera: NSObject {
             began = time
             say("recording")
         }
+        // No sound for a second: silence takes its place meanwhile.
+        if prepareSound() {
+            let behind = (time - soundEnd).seconds
+            if behind > 1 { _ = addSilence(behind - 0.9) }
+        }
         guard pictures.isReadyForMoreMediaData, !lastPicture.isValid || time > lastPicture else { return }
         if adaptor.append(picture, withPresentationTime: time) { lastPicture = time }
     }
@@ -508,42 +515,72 @@ final class DualCamera: NSObject {
     /// Sound from Microphone: one channel, with the moment its first sample was heard.
     func hear(_ samples: [Int16], rate: Double, at heard: CMTime) {
         queue.async {
-            guard self.writer?.status == .writing, let sound = self.sound, self.began.isValid, !samples.isEmpty else { return }
-            if self.soundFormat == nil || self.soundRate != rate {
-                var kind = AudioStreamBasicDescription(
-                    mSampleRate: rate, mFormatID: kAudioFormatLinearPCM,
-                    mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
-                    mBytesPerPacket: 2, mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0)
-                self.soundFormat = nil
-                CMAudioFormatDescriptionCreate(allocator: nil, asbd: &kind, layoutSize: 0, layout: nil, magicCookieSize: 0,
-                                               magicCookie: nil, extensions: nil, formatDescriptionOut: &self.soundFormat)
-                self.soundRate = rate
-                self.soundEnd = .invalid
-            }
-            guard let format = self.soundFormat else { return }
+            self.heardRate = rate
+            guard self.writer?.status == .writing, self.began.isValid, !samples.isEmpty, self.prepareSound() else { return }
+            let at = CMTimeConvertScale(heard, timescale: 1_000_000_000, method: .default)
             // The clock trembles a little; follow on exactly unless something is really missing.
-            var at = CMTimeConvertScale(heard, timescale: 1_000_000_000, method: .default)
-            if self.soundEnd.isValid {
-                let gap = (at - self.soundEnd).seconds
-                if gap < -0.06 { return }
-                if gap < 0.06 { at = self.soundEnd }
+            let gap = (at - self.soundEnd).seconds
+            if gap < -0.06 || (self.soundCount == 0 && gap < 0) { return }
+            if gap > 0.06 || self.soundCount == 0 {
+                guard self.addSilence(gap) else { return }
             }
-            if at < self.began { return }
-            guard sound.isReadyForMoreMediaData else { return }
-            let bytes = samples.count * 2
-            var block: CMBlockBuffer?
-            CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes, blockAllocator: nil,
-                                               customBlockSource: nil, offsetToData: 0, dataLength: bytes, flags: 0, blockBufferOut: &block)
-            guard let data = block, samples.withUnsafeBytes({
-                CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: data, offsetIntoDestination: 0, dataLength: bytes)
-            }) == kCMBlockBufferNoErr else { return }
-            var piece: CMSampleBuffer?
-            CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: data, formatDescription: format,
-                                                                 sampleCount: samples.count, presentationTimeStamp: at,
-                                                                 packetDescriptions: nil, sampleBufferOut: &piece)
-            guard let ready = piece, sound.append(ready) else { return }
-            self.hadSound = true
-            self.soundEnd = at + CMTime(seconds: Double(samples.count) / rate, preferredTimescale: 1_000_000_000)
+            // Another microphone in the middle of a recording can come with another rate.
+            if self.addSound(rate == self.soundRate ? samples : Self.convert(samples, from: rate, to: self.soundRate)) { self.hadSound = true }
+        }
+    }
+
+    /// The sound in the file has no holes, so that lips and voice cannot drift apart:
+    /// where nothing was heard, there is silence.
+    private var soundEnd: CMTime {
+        began + CMTime(seconds: soundRate > 0 ? Double(soundCount) / soundRate : 0, preferredTimescale: 1_000_000_000)
+    }
+
+    private func prepareSound() -> Bool {
+        if soundFormat != nil { return true }
+        soundRate = heardRate
+        var kind = AudioStreamBasicDescription(
+            mSampleRate: soundRate, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: 2, mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0)
+        CMAudioFormatDescriptionCreate(allocator: nil, asbd: &kind, layoutSize: 0, layout: nil, magicCookieSize: 0,
+                                       magicCookie: nil, extensions: nil, formatDescriptionOut: &soundFormat)
+        return soundFormat != nil
+    }
+
+    private func addSilence(_ seconds: Double) -> Bool {
+        var missing = Int(seconds * soundRate)
+        while missing > 0 {
+            let count = min(missing, 4800)
+            guard addSound([Int16](repeating: 0, count: count)) else { return false }
+            missing -= count
+        }
+        return true
+    }
+
+    private func addSound(_ samples: [Int16]) -> Bool {
+        guard let sound = sound, let format = soundFormat, sound.isReadyForMoreMediaData, !samples.isEmpty else { return false }
+        let bytes = samples.count * 2
+        var block: CMBlockBuffer?
+        CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes, blockAllocator: nil,
+                                           customBlockSource: nil, offsetToData: 0, dataLength: bytes, flags: 0, blockBufferOut: &block)
+        guard let data = block, samples.withUnsafeBytes({
+            CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: data, offsetIntoDestination: 0, dataLength: bytes)
+        }) == kCMBlockBufferNoErr else { return false }
+        var piece: CMSampleBuffer?
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: data, formatDescription: format,
+                                                             sampleCount: samples.count, presentationTimeStamp: soundEnd,
+                                                             packetDescriptions: nil, sampleBufferOut: &piece)
+        guard let ready = piece, sound.append(ready) else { return false }
+        soundCount += samples.count
+        return true
+    }
+
+    private static func convert(_ samples: [Int16], from: Double, to: Double) -> [Int16] {
+        let count = Int(Double(samples.count) * to / from), step = from / to
+        return (0..<count).map { i -> Int16 in
+            let place = Double(i) * step, k = min(Int(place), samples.count - 1)
+            let a = Double(samples[k]), b = Double(samples[min(k + 1, samples.count - 1)])
+            return Int16(a + (b - a) * (place - Double(k)))
         }
     }
 
@@ -645,31 +682,45 @@ final class DualCamera: NSObject {
     /// receiver plugged in, which would otherwise swallow the sound.
     func watch(from host: UIViewController, at seconds: Double, done: @escaping () -> Void) {
         guard let file = file else { done(); return }
-        let audio = AVAudioSession.sharedInstance()
-        try? audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-        try? audio.setActive(true)
-        let wired: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .airPlay]
-        if !audio.currentRoute.outputs.contains(where: { wired.contains($0.portType) }) {
-            try? audio.overrideOutputAudioPort(.speaker)
+        // iOS can take its time over sound, and the screen must not stand still meanwhile.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let audio = AVAudioSession.sharedInstance()
+            try? audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+            try? audio.setActive(true)
+            let wired: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .airPlay]
+            if !audio.currentRoute.outputs.contains(where: { wired.contains($0.portType) }) {
+                try? audio.overrideOutputAudioPort(.speaker)
+            }
+            DispatchQueue.main.async {
+                let player = Player()
+                player.player = AVPlayer(url: file)
+                player.closed = done // opening the microphone also ends the speaker's turn
+                if seconds > 0 { player.player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) }
+                host.present(player, animated: true) {
+                    player.player?.play()
+                    player.lookAfter()
+                }
+            }
         }
-        let player = Player()
-        player.player = AVPlayer(url: file)
-        player.closed = {
-            try? audio.overrideOutputAudioPort(.none)
-            done()
-        }
-        if seconds > 0 { player.player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) }
-        host.present(player, animated: true) { player.player?.play() }
     }
 
     private final class Player: AVPlayerViewController {
         var closed: () -> Void = {}
         override func viewDidDisappear(_ animated: Bool) {
             super.viewDidDisappear(animated)
-            guard isBeingDismissed || presentingViewController == nil else { return }
+            if isBeingDismissed || presentingViewController == nil { end() }
+        }
+        /// The microphone waits for the end, so do not rely on being told about it.
+        func lookAfter() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+                if presentingViewController == nil { end() } else { lookAfter() }
+            }
+        }
+        private func end() {
             player?.pause()
+            let closed = self.closed
+            self.closed = {}
             closed()
-            closed = {}
         }
     }
 
@@ -740,7 +791,7 @@ final class DualCamera: NSObject {
             return "\(map) front \(colours["F"] ?? "-") back \(colours["b"] ?? "-")"
         }
         let long = asset.duration.seconds
-        var good = 0, parts = 0, gaps: [String] = []
+        var good = 0, parts = 0, gaps: [String] = [], quiet = 0
         if let track = asset.tracks(withMediaType: .audio).first, let reader = try? AVAssetReader(asset: asset) {
             let output = AVAssetReaderTrackOutput(track: track, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16,
                 AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false])
@@ -757,7 +808,14 @@ final class DualCamera: NSObject {
                 parts += 1
                 var loud: Double = 0
                 for value in all[at..<(at + step)] { loud += Double(value) * Double(value) }
-                if sqrt(loud / Double(step)) > 4000 { good += 1 } else { gaps.append(String(format: "%.2f", Double(at) / 48000)) }
+                if sqrt(loud / Double(step)) > 4000 {
+                    good += 1
+                    quiet = 0
+                } else {
+                    let here = String(format: "%.2f", Double(at) / 48000)
+                    if quiet == 0 { gaps.append(here + "-" + here) } else { gaps[gaps.count - 1] = gaps[gaps.count - 1].components(separatedBy: "-")[0] + "-" + here }
+                    quiet += 1
+                }
             }
         }
         let size = asset.tracks(withMediaType: .video).first?.naturalSize ?? .zero

@@ -3280,7 +3280,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       b.type = 'button';
       b.textContent = markText(m);
       b.addEventListener('click', () => {
-        if (clip?.native) { tellDuo('watch', { at: Math.max(0.01, m.from - 3) }); return; }
+        if (clip?.native) { watchDuo({ at: Math.max(0.01, m.from - 3) }); return; }
         camPlayback.currentTime = Math.max(0, m.from - 3); // a little before, to see why
         camPlayback.play().catch(() => {});
       });
@@ -3463,7 +3463,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     applyScrollTransform();
     updateProgressUI();
     // Phones may shut the camera off while the clip plays or the page is away.
-    if (duo?.way === 'app') return; // the app keeps its cameras open
+    if (duo?.way === 'app') { // the app keeps its cameras open
+      if (duo.watching) { duo.watching = false; openDuoMic(); }
+      return;
+    }
     if (!cameraStream || cameraStream.getTracks().some(t => t.readyState === 'ended') || duo?.stream?.getTracks().some(t => t.readyState === 'ended')) {
       stopCamera();
       startCamera();
@@ -3733,13 +3736,18 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     else if (what === 'moving') { if (cameraError.textContent === STILL_TEXT) cameraError.classList.remove('show'); }
     else if (what === 'failed') duoFailed(d.why);
     else if (what === 'recording') { if (recorder) recorder.began = true; }
-    else if (what === 'watched') openDuoMic();
+    else if (what === 'watched') { duo.watching = false; openDuoMic(); }
     else if (what === 'recordFailed') {
       finishDuoTake(null);
       showCameraError(`The recording did not work. ${d.why}`);
     }
   };
-  $('cam-watch').addEventListener('click', () => tellDuo('watch'));
+  // Watching closes the microphone. Never record without it afterwards.
+  function watchDuo(details) {
+    if (duo) duo.watching = true;
+    tellDuo('watch', details);
+  }
+  $('cam-watch').addEventListener('click', () => watchDuo());
 
   // -- in a browser and in the Android app
   async function openWebDuo(request) {

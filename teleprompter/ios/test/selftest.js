@@ -100,7 +100,7 @@
       tone = 'Test drop'; dual('mic', { mic: tone }); await wait(300);
       say('EXPECT one gap of a few seconds in the sound, and sound again after it');
       let locked = 0; const guard = setInterval(() => { if ($('cam-record').classList.contains('rec') && $('cam-record').disabled && $('cam-timer').textContent !== 'Stopping…') locked++; }, 100);
-      await film('take 4, silent microphone', 11000);
+      await film('take 4, silent microphone', 15000);
       clearInterval(guard);
       check('Stop could be pressed all the time', !locked, locked);
       tone = 'Test tone'; dual('mic', { mic: tone }); await wait(500);
@@ -118,7 +118,7 @@
       $('cam-record').click(); await until('the finished video', () => $('cam-review').classList.contains('show'), 30000);
       $('cam-watch').click(); await wait(6000);
       say('player: ' + (events.includes('watched') ? 'closed by itself' : 'open'));
-      dual('unwatch'); await until('watched', () => events.includes('watched'), 15000); await up();
+      dual('unwatch'); await until('watched', () => events.includes('watched'), 30000); await up();
       check('after watching the microphone is back', /is on/.test($('mic-status').textContent), $('mic-status').textContent);
       $('cam-retake').click(); await wait(500);
       // Off and on again: the cameras must change hands each time.

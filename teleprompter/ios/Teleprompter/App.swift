@@ -733,7 +733,7 @@ final class Microphone {
             keepHearing(current)
         }
         // As if an interruption had silenced it, without a word from iOS.
-        if name == "Test drop", !dropped, start >= 48000 { dropped = true; return }
+        if name == "Test drop", !dropped, start >= 112000 { dropped = true; return }
         let sound = (0..<1600).map { Int16(sin(Double(start + $0) * 2 * .pi * 440 / 16000) * 12000) }
         if let listener = listener {
             listener(sound, 16000, CMClockGetTime(CMClockGetHostTimeClock()))
