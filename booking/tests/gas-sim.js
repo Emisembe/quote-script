@@ -12,7 +12,7 @@ function create(opts) {
   let nowMs = new Date(opts.now || Date.now()).getTime();
   const SS_TZ = opts.spreadsheetTz || 'Europe/Berlin';
   const mails = [], events = [], logs = [], alerts = [], prompts = [], menus = [], dialogs = [], triggers = [], searches = [], inbox = [];
-  const props = new Map();
+  const props = new Map(); const translations = [];
 
   // ----- clock -----
   const RealDate = Date;
@@ -61,13 +61,44 @@ function create(opts) {
       getLastRow: () => { for (let r = sh.data.length; r > 0; r--) if ((sh.data[r - 1] || []).some(v => v !== '' && v !== undefined && v !== null)) return r; return 0; },
       getLastColumn: () => Math.max(0, ...sh.data.map(r => r.length)),
       getMaxRows: () => Math.max(sh.maxRows, sh.data.length),
-      getRange: (r, c, nr = 1, nc = 1) => range(sh, r, c, nr, nc),
+      getRange: (r, c, nr = 1, nc = 1) => { if (typeof r === 'string') { const a = a1(r, sh); return range(sh, a[0], a[1], a[2], a[3]); } return range(sh, r, c, nr, nc); },
+      charts: [], hidden: false,
+      getCharts: () => sh.charts.slice(),
+      newChart: () => chartBuilder({type: null, ranges: [], options: {}, pos: null}, null),
+      insertChart: c => { sh.charts.push(c); },
+      updateChart: c => { const i = sh.charts.findIndex(x => x.__id === c.__id); if (i < 0) throw new Error('chart not on sheet'); sh.charts[i] = c; },
+      hideSheet: () => { sh.hidden = true; return sh; },
+      setColumnWidths: () => sh,
       getDataRange: () => range(sh, 1, 1, Math.max(sh.getLastRow(), 1), Math.max(sh.getLastColumn(), 1)),
       appendRow: (vals) => { const r = sh.getLastRow() + 1; sh.data[r - 1] = vals.map(v => store(sh, r, null, v)); return sh; },
       setColumnWidth: () => sh, setFrozenRows: () => sh, setRowHeight: () => sh,
       clear: () => { sh.data = []; return sh; }
     };
     return sh;
+  }
+  // A1 notation: 'B2', 'A2:B3', 'R2:R' (open-ended column)
+  function a1(ref, sh) {
+    const col = t => t.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+    const m = String(ref).toUpperCase().match(/^([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/);
+    if (!m) throw new Error('bad A1 ' + ref);
+    const r1 = +m[2] || 1, c1 = col(m[1]);
+    if (!m[3]) return [r1, c1, 1, 1];
+    const r2 = m[4] ? +m[4] : Math.max(sh.maxRows, r1), c2 = col(m[3]);
+    return [r1, c1, r2 - r1 + 1, c2 - c1 + 1];
+  }
+  // Charts: a builder that records type, ranges, position and options (enough to check a dashboard).
+  let chartSeq = 0;
+  function chartBuilder(state, id) {
+    const st = JSON.parse(JSON.stringify({type: state.type, options: state.options, pos: state.pos}));
+    st.ranges = state.ranges.slice();
+    const b = {
+      setChartType: t => { st.type = t; return b; }, addRange: r => { st.ranges.push(r); return b; },
+      setNumHeaders: n => { st.numHeaders = n; return b; }, setOption: (k, v) => { st.options[k] = JSON.parse(JSON.stringify(v)); return b; },
+      setPosition: (row, col, ox, oy) => { st.pos = {row, col}; return b; },
+      build: () => { const c = {__id: id || ++chartSeq, type: st.type, ranges: st.ranges, pos: st.pos, options: st.options, numHeaders: st.numHeaders,
+        getOptions: () => ({get: k => st.options[k]}), modify: () => chartBuilder(st, c.__id)}; return c; }
+    };
+    return b;
   }
   // Text cells keep text; a leading apostrophe is hidden like in Sheets.
   function store(sh, r, c, v) { if (typeof v === 'string' && v.charAt(0) === "'") return v.slice(1); return v; }
@@ -78,7 +109,9 @@ function create(opts) {
       getValue: () => rg.getValues()[0][0],
       setValue: (v) => { sh.data[r - 1] = sh.data[r - 1] || []; sh.data[r - 1][c - 1] = store(sh, r, c, v); return rg; },
       setNumberFormat: () => rg, setBackground: () => rg, setFontColor: () => rg, setFontWeight: () => rg, setFontFamily: () => rg,
-      setDataValidation: () => rg, setFontSize: () => rg, setWrap: () => rg, setHorizontalAlignment: () => rg, merge: () => rg
+      setDataValidation: () => rg, setFontSize: () => rg, setWrap: () => rg, setHorizontalAlignment: () => rg, merge: () => rg,
+      clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) { const row = sh.data[r - 1 + i]; if (row) row[c - 1 + j] = ''; } return rg; },
+      offset: (dr, dc, nr2, nc2) => range(sh, r + dr, c + dc, nr2 || nr, nc2 || nc), getA1: () => [r, c, nr, nc]
     };
     return rg;
   }
@@ -86,7 +119,7 @@ function create(opts) {
   const ss = {
     getSheetByName: n => sheets.find(s => s.name === n) || null,
     insertSheet: (n, idx) => { const s = makeSheet(n); if (idx === undefined) sheets.push(s); else sheets.splice(idx, 0, s); return s; },
-    getSheets: () => sheets.slice(),
+    getSheets: () => sheets.slice(), getEditors: () => (ctx.__editors || []).map(e => ({ getEmail: () => e })),
     deleteSheet: s => { const i = sheets.indexOf(s); if (i >= 0) sheets.splice(i, 1); },
     getSpreadsheetTimeZone: () => SS_TZ
   };
@@ -124,6 +157,8 @@ function create(opts) {
         showModalDialog: (html, title) => { dialogs.push({html, title}); } }; },
       newDataValidation: () => { const v = { requireValueInList: () => v, setAllowInvalid: () => v, build: () => ({}) }; return v; }
     },
+    Charts: { ChartType: { BAR: 'BAR', COLUMN: 'COLUMN', PIE: 'PIE', LINE: 'LINE' } },
+    LanguageApp: { translate: (text, from, to) => { translations.push({text, from, to}); if (ctx.__translateFail) throw new Error('Translate failed'); return '[' + to + '] ' + text; } },
     Utilities: { formatDate, newBlob: (data, type, name) => ({ data, type, name, getDataAsString: () => data, getName: () => name }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => { cache.set(k, v); }, remove: k => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ waitLock: () => { if (ctx.__lockBusy) throw new Error('Lock timeout'); }, tryLock: () => !ctx.__lockBusy, releaseLock: () => {} }) },
@@ -131,12 +166,12 @@ function create(opts) {
     GmailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}, via: 'GmailApp'}); },
       search: q => { if (ctx.__gmailFail) throw new Error('No Gmail access'); searches.push(q); return inbox.map(m => ({ getMessages: () => [{ getFrom: () => m.from }] })); } },
     CalendarApp: { getDefaultCalendar: () => calendar, getCalendarById: id => id === 'missing' ? null : calendar },
-    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }), getActiveUser: () => ({ getEmail: () => ctx.__activeUser === undefined ? 'owner@example.com' : ctx.__activeUser }) },
     ContentService: { MimeType: { JSON: 'application/json' }, createTextOutput: s => { const o = { content: s, mime: 'text/plain', setMimeType: m => { o.mime = m; return o; } }; return o; } },
     HtmlService: { createHtmlOutput: h => { const o = { html: h, setTitle: () => o, setWidth: () => o, setHeight: () => o }; return o; } },
     PropertiesService: { getDocumentProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => { props.set(k, String(v)); } }) },
     ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
-      newTrigger: fn => { const b = { forSpreadsheet: () => b, onOpen: () => { b.kind = 'onOpen'; return b; }, timeBased: () => b, everyDays: () => b, atHour: () => b, onWeekDay: () => b, nearMinute: () => b, inTimezone: () => b, onMonthDay: () => b,
+      newTrigger: fn => { const b = { forSpreadsheet: () => b, onOpen: () => { b.kind = 'onOpen'; return b; }, timeBased: () => { b.kind = "time"; return b; }, everyDays: () => b, everyHours: h => { b.hours = h; return b; }, everyMinutes: () => b, atHour: () => b, onWeekDay: () => b, nearMinute: () => b, inTimezone: () => b, onMonthDay: () => b,
         create: () => { const t = {fn, kind: b.kind || 'time', getHandlerFunction: () => fn}; triggers.push(t); return t; } }; return b; },
       WeekDay: {MONDAY: 'MONDAY', TUESDAY: 'TUESDAY', WEDNESDAY: 'WEDNESDAY', THURSDAY: 'THURSDAY', FRIDAY: 'FRIDAY', SATURDAY: 'SATURDAY', SUNDAY: 'SUNDAY'} }
   };
@@ -146,7 +181,7 @@ function create(opts) {
   (opts.code || [BOOKING_CODE]).forEach(f => vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: path.basename(f)}));
 
   const sim = {
-    ctx, mails, events, logs, sheets, ss, alerts, prompts, menus, dialogs, triggers, searches, inbox, props,
+    ctx, mails, events, logs, sheets, ss, alerts, prompts, menus, dialogs, triggers, searches, inbox, props, translations,
     setNow: t => { nowMs = new RealDate(t).getTime(); },
     advance: ms => { nowMs += ms; },
     now: () => nowMs,

@@ -20,8 +20,8 @@ function lead(sim, o) {
 }
 function subRow(sim, num) { return sim.sheet('Submissions').data.find(r => r && r[0] === num); }
 function setLead(sim, num, col, v) { subRow(sim, num)[col] = v; }
-function addContact(sim, name, email, group, okToEmail, notes) {
-  sim.sheet('Contacts').appendRow(['', '', name, email, '+254 711 000000', '', 'Kenya', 'Nairobi', group, okToEmail, notes || '', '', '', '']);
+function addContact(sim, name, email, group, okToEmail, notes, lang) {
+  sim.sheet('Contacts').appendRow(['', '', name, email, '+254 711 000000', '', 'Kenya', 'Nairobi', group, okToEmail, notes || '', '', '', '', lang || '']);
 }
 const stagesAll = sim => sim.run('outreachDialogData').stages;
 const statusesAll = sim => sim.run('outreachDialogData').statuses;
@@ -52,11 +52,20 @@ function world() {
   sim.mails.length = 0;
   return { sim, L };
 }
-const allSel = (sim, o) => Object.assign({ campaign: 'Newsletter December 2026', subject: 'News from EFIC for {{FirstName}}',
-  body: 'Hi {{FirstName}},\n\nHere is what is new.\n\n- Machines from Europe\n- Inspections before shipping\n\nRead more: https://eficc.blogspot.com/p/services.html.',
-  btnText: 'Tell us your plans', btnUrl: 'https://eficc.blogspot.com/p/client-interest-form.html',
-  leads: true, contacts: true, stages: stagesAll(sim), statuses: statusesAll(sim).filter(s => s !== 'Lost'),
-  groups: ['School friends', 'LinkedIn', '(no group)'] }, o || {});
+// The draft as the window sends it. subject/body/btnText/headline go into the English version.
+const allSel = (sim, o) => {
+  o = Object.assign({}, o || {});
+  const v = { subject: 'News from EFIC for {{FirstName}}',
+    body: 'Hi {{FirstName}},\n\nHere is what is new.\n\n- Machines from Europe\n- Inspections before shipping\n\nRead more: https://eficc.blogspot.com/p/services.html.',
+    btnText: 'Tell us your plans', headline: '' };
+  ['subject', 'body', 'btnText', 'headline'].forEach(k => { if (k in o) { v[k] = o[k]; delete o[k]; } });
+  return Object.assign({ type: 'news', campaign: 'Newsletter December 2026', main: 'EN', versions: { EN: v },
+    btnUrl: 'https://eficc.blogspot.com/p/client-interest-form.html', videoUrl: '', imageUrl: '', startAt: '',
+    leads: true, contacts: true, stages: stagesAll(sim), statuses: statusesAll(sim).filter(s => s !== 'Lost'),
+    groups: ['School friends', 'LinkedIn', '(no group)'] }, o);
+};
+const store = (sim, key) => { const r = sim.rows('_Outreach').find(x => x && x[0] === key); return r && r.slice(1).join('') ? JSON.parse(r.slice(1).join('')) : null; };
+const contTriggers = sim => sim.triggers.filter(t => t.fn === 'outreachContinue').length;
 
 // 1. Set-up: tabs, menu, trigger, nothing in Code.gs changed
 {
@@ -65,12 +74,12 @@ const allSel = (sim, o) => Object.assign({ campaign: 'Newsletter December 2026',
   ok(['Contacts', 'Email Log', 'Do Not Email', 'Today'].every(n => names.includes(n)), 'set-up adds the Contacts, Email Log, Do Not Email and Today tabs');
   ok(names[0] === 'Today', 'Today is the first tab');
   ok(['Submissions', 'Settings', 'Recipients', 'Marketing'].every(n => names.includes(n) || n === 'Marketing'), 'your own tabs are still there');
-  ok(sim.rows('Contacts')[0].join('|') === 'Contact ID|Added On|Full Name|Email|Phone|Company|Country|City|Group|OK to Email (Yes/No)|Notes / Interests|Client Number|Last Emailed|Emails Sent', 'Contacts tab has 14 clear columns');
+  ok(sim.rows('Contacts')[0].join('|') === 'Contact ID|Added On|Full Name|Email|Phone|Company|Country|City|Group|OK to Email (Yes/No)|Notes / Interests|Client Number|Last Emailed|Emails Sent|Language', 'Contacts tab has 15 clear columns (Language last)');
   ok(sim.triggers.filter(t => t.fn === 'outreachOnOpen').length === 1, 'one open trigger for the EFIC Outreach menu');
   sim.run('setupOutreach');
   ok(sim.triggers.filter(t => t.fn === 'outreachOnOpen').length === 1, 'running set-up again adds no second trigger');
   const m = sim.menus.find(x => x.name === 'EFIC Outreach');
-  ok(m && m.items.map(i => i[1]).join(',') === 'openBatchEmail,refreshTodayMenu,addDoNotEmailMenu,setupOutreach', 'EFIC Outreach menu has 4 items');
+  ok(m && m.items.map(i => i[1]).join(',') === 'openBatchEmail,outreachJobMenu,refreshTodayMenu,addDoNotEmailMenu,setupOutreach', 'EFIC Outreach menu has 5 items (new: Batch Email Status)');
   ok(m.items.every(i => typeof sim.ctx[i[1]] === 'function'), 'every menu item points to a real function');
   ok(/EFIC Outreach is ready/.test(sim.alerts.join('\n')), 'set-up says it is ready');
   sim.run('onOpen');
@@ -94,10 +103,10 @@ const allSel = (sim, o) => Object.assign({ campaign: 'Newsletter December 2026',
   ok(c.map(r => r[0]).join(',') === 'CON-0001,CON-0002,CON-0003,CON-0004,CON-0005,CON-0006', 'new contacts get Contact IDs CON-0001...');
   ok(c.every(r => r[1] instanceof Date), 'and an Added On date');
   ok(c[3][11] === L.eva, 'a contact who filled in the form gets their Client Number (' + c[3][11] + ')');
-  sim.sheet('Contacts').appendRow(['', '', 'Later Person', 'later@example.com', '', '', '', '', 'School friends', 'Yes', '', '', '', '']);
+  sim.sheet('Contacts').appendRow(['', '', 'Later Person', 'later@example.com', '', '', '', '', 'School friends', 'Yes', '', '', '', '', '']);
   sim.run('refreshTodayMenu');
   ok(sim.rows('Contacts')[7][0] === 'CON-0007' && sim.rows('Contacts')[1][0] === 'CON-0001', 'adding someone later keeps the old IDs and gives the next one');
-  sim.sheet('Contacts').appendRow(['', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+  sim.sheet('Contacts').appendRow(['', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
   sim.run('refreshTodayMenu');
   ok(sim.rows('Contacts').length === 8, 'an empty row is left alone');
 }
@@ -138,8 +147,9 @@ const allSel = (sim, o) => Object.assign({ campaign: 'Newsletter December 2026',
   ok(/mailto:owner@example\.com\?subject=Unsubscribe%20EFIC%20emails/.test(p.html) && /Prefer not to get these emails\?/.test(p.html), 'every email has an Unsubscribe link');
   const bad = sim.run('outreachPreview', allSel(sim, { body: '<script>alert(1)</script> & <b>x</b>', btnUrl: 'javascript:alert(1)' }));
   ok(!/<script>alert/.test(bad.html) && /&lt;script&gt;/.test(bad.html) && !/javascript:/.test(bad.html), 'typed HTML is shown as text, and a bad button link is dropped');
-  const d = JSON.parse(sim.props.get('outreachDraft'));
-  ok(d.subject === 'News from EFIC for {{FirstName}}' && d.groups.length === 3, 'your draft is saved, so it is there next time');
+  const d = store(sim, 'draft');
+  ok(d.versions.EN.subject === 'News from EFIC for {{FirstName}}' && d.groups.length === 3, 'your draft is saved (hidden _Outreach tab), so it is there next time');
+  ok(sim.sheet('_Outreach').hidden === true, 'the _Outreach tab is hidden');
   ok(sim.run('outreachDialogData').draft.campaign === 'Newsletter December 2026', 'and comes back when the window opens again');
   ok(sim.run('outreachDialogData').suggested === 'Newsletter December 2026', 'suggested campaign name for a new email: Newsletter December 2026');
 }
@@ -159,15 +169,17 @@ const allSel = (sim, o) => Object.assign({ campaign: 'Newsletter December 2026',
   const { sim } = world();
   sim.ctx.__quota = 14;                       // 14 left today, 10 kept for the form -> 4 now
   let r = sim.run('outreachSend', allSel(sim));
-  ok(r.ok && r.sent === 4 && r.left === 3 && /daily limit/.test(r.msg) && /tomorrow/.test(r.msg), 'sends 4 and keeps 10 for new form enquiries: "' + r.msg + '"');
-  ok(sim.mails.length === 4 && sim.mails.every(m => m.via === 'GmailApp' && m.opts.htmlBody && m.opts.name === 'EFIC Consultancy'), 'sent from your Gmail with your name, as HTML');
-  const to = sim.mails.map(m => m.to);
+  ok(r.ok && r.sent === 4 && r.left === 3 && /daily limit/.test(r.msg) && /carries on by itself/.test(r.msg), 'sends 4 and keeps 10 for new form enquiries: "' + r.msg + '"');
+  const batch = sim.mails.filter(m => m.to !== 'owner@example.com');
+  ok(batch.length === 4 && batch.every(m => m.via === 'GmailApp' && m.opts.htmlBody && m.opts.name === 'EFIC Consultancy'), 'sent from your Gmail with your name, as HTML');
+  const to = batch.map(m => m.to);
   ok(new Set(to).size === 4, 'nobody gets two copies');
   ok(sim.rows('Email Log').slice(1).filter(x => x[6] === 'Sent').length === 4, 'each one is in the Email Log');
   sim.mails.length = 0; sim.ctx.__quota = 100;  // next day
   r = sim.run('outreachSend', allSel(sim));
   ok(r.sent === 3 && r.left === 0 && /Everyone you chose has this email now/.test(r.msg), 'next day, same name: sends only the other 3');
   ok(!sim.mails.some(m => to.includes(m.to)), 'and none of yesterday\'s 4 again');
+  ok(contTriggers(sim) === 0 && store(sim, 'job') === null, 'finished by hand: the waiting batch and its hourly check are cleared');
   sim.mails.length = 0;
   r = sim.run('outreachSend', allSel(sim));
   ok(r.sent === 0 && sim.mails.length === 0, 'third time: sends nothing');
@@ -195,6 +207,7 @@ const allSel = (sim, o) => Object.assign({ campaign: 'Newsletter December 2026',
   const { sim } = world();
   ok(/campaign name/.test(sim.run('outreachSend', allSel(sim, { campaign: '' })).msg), 'needs a campaign name');
   ok(/subject/.test(sim.run('outreachSend', allSel(sim, { subject: ' ' })).msg), 'needs a subject');
+  ok(/main language \(Français\)/.test(sim.run('outreachSend', allSel(sim, { main: 'FR' })).msg), 'needs a version in the main language');
   ok(/Choose who/.test(sim.run('outreachSend', allSel(sim, { leads: false, contacts: false })).msg), 'needs people');
   ok(/https/.test(sim.run('outreachSend', allSel(sim, { btnUrl: 'eficc.blogspot.com' })).msg), 'button link must start with https://');
   sim.ctx.__lockBusy = true;
@@ -205,6 +218,7 @@ const allSel = (sim, o) => Object.assign({ campaign: 'Newsletter December 2026',
   ok(r.failed === 7 && /Failed: 7/.test(r.msg) && sim.rows('Email Log').slice(1).every(x => x[6] === 'Failed' && /quota/i.test(x[7])), 'a failed email is logged with the reason, no crash');
   sim.ctx.__mailFail = false;
   ok(sim.run('outreachSend', allSel(sim)).sent === 7, 'failed ones are tried again next time');
+  ok(/must start with https/.test(sim.run('outreachSend', allSel(sim, { campaign: 'V', type: 'video', videoUrl: '' })).msg), 'a video email needs the video link');
 }
 
 // 9. Unsubscribe replies and the Do Not Email menu
@@ -252,6 +266,7 @@ const allSel = (sim, o) => Object.assign({ campaign: 'Newsletter December 2026',
   const t2 = sim.run('refreshToday', true);
   const rows2 = sim.rows('Today');
   ok(t2.sent30 === 7 && rows2.some(r => r && r[0] === 'Newsletter December 2026' && r[1] === 7), 'after a batch: 7 sent, listed by campaign');
+  ok(!rows2.some(r => r && r[0] === '_Outreach'), 'the hidden _Outreach tab is not counted anywhere');
   ok(rows2.filter(r => r && r[0] === 'Follow-Up Date').length === 1, 'refreshing never doubles anything');
   sim.alerts.length = 0;
   sim.run('refreshTodayMenu');
@@ -268,54 +283,298 @@ const allSel = (sim, o) => Object.assign({ campaign: 'Newsletter December 2026',
   ok(sim.sheet('Marketing') !== null, 'old Marketing list still builds');
 }
 
+
+// 12. Languages: each person gets their own
+{
+  const { sim, L } = world();
+  L.fr = lead(sim, { fullName: 'Amélie Dubois', email: 'amelie@example.com', language: 'FR', country: 'Senegal' });
+  L.ar = lead(sim, { fullName: 'Karim Haddad', email: 'karim@example.com', language: 'AR', country: 'Morocco' });
+  addContact(sim, 'Juma Hamisi', 'juma@example.com', 'School friends', 'Yes', '', 'Kiswahili');
+  addContact(sim, 'Marco Rossi', 'marco@example.com', 'School friends', 'Yes', '', 'italian');
+  ok(['EN', 'en', 'English'].every(x => sim.ctx.outLangCode_(x) === 'EN') && sim.ctx.outLangCode_('Français') === 'FR' && sim.ctx.outLangCode_('french') === 'FR' &&
+    sim.ctx.outLangCode_('sw') === 'SW' && sim.ctx.outLangCode_('Kiswahili') === 'SW' && sim.ctx.outLangCode_('Klingon') === '', 'the Language column understands codes and names (fr, French, Français, Kiswahili ...)');
+  let c = sim.run('outreachCount', allSel(sim));
+  ok(c.ready === 11 && c.byLang.EN === 11, 'with only English written, all 11 get English (' + JSON.stringify(c.byLang) + ')');
+  ok(c.fallback.FR === 1 && c.fallback.AR === 1 && c.fallback.SW === 1 && c.fallback.IT === 1, 'and the window says who has no version in their language yet');
+  const tr = sim.run('outreachTranslate', allSel(sim), 'EN', 'FR');
+  ok(tr.ok && /^\[fr\] News from EFIC for \{\{FirstName\}\}$/.test(tr.subject) && /\{\{FirstName\}\}/.test(tr.body), 'Translate from main: Google translates it and your tokens stay as they are');
+  ok(sim.translations.every(t => !/\{\{/.test(t.text)), 'tokens are hidden from Google Translate, so it cannot change them');
+  const fr = { subject: 'Nouvelles d\'EFIC pour {{FirstName}}', body: 'Bonjour {{FirstName}},\n\nVoici les nouveautés.', btnText: 'Parlez-nous de vos projets' };
+  const ar = { subject: 'أخبار EFIC', body: 'مرحبا {{FirstName}}', btnText: '' };
+  const sel = Object.assign(allSel(sim), {}); sel.versions.FR = fr; sel.versions.AR = ar;
+  c = sim.run('outreachCount', sel);
+  ok(c.byLang.EN === 9 && c.byLang.FR === 1 && c.byLang.AR === 1 && !c.fallback.FR && c.fallback.SW === 1, 'with French and Arabic written: 9 EN, 1 FR, 1 AR');
+  const pf = sim.run('outreachPreview', sel, 'FR');
+  ok(pf.subject === "Nouvelles d'EFIC pour Amélie" && pf.sampleName === 'Amélie Dubois', 'French preview uses a French-speaking lead: "' + pf.subject + '"');
+  ok(/Se désabonner/.test(pf.html) && /Vous recevez cet e-mail/.test(pf.html) && !/Prefer not to get/.test(pf.html), 'the unsubscribe footer is in French too');
+  const pa = sim.run('outreachPreview', sel, 'AR');
+  ok(/dir="rtl"/.test(pa.html) && /text-align:right/.test(pa.html) && /إلغاء الاشتراك/.test(pa.html), 'Arabic is right-to-left, with an Arabic footer');
+  sim.mails.length = 0;
+  const r = sim.run('outreachSend', sel);
+  ok(r.sent === 11, 'sends 11');
+  const m = to => sim.mails.find(x => x.to === to);
+  ok(m('amelie@example.com').subject === "Nouvelles d'EFIC pour Amélie" && m('karim@example.com').subject === 'أخبار EFIC' && m('jane@example.com').subject === 'News from EFIC for Jane', 'everyone got their own language');
+  ok(/Unsubscribe/.test(m('juma@example.com').opts.htmlBody), 'Swahili speaker without a Swahili version gets English, in full');
+  ok(sim.rows('Email Log').slice(1).find(x => x[2] === 'amelie@example.com')[7] === 'FR', 'the Email Log notes the language');
+  // A language without ready-made footer words: Google translates them once, then they are remembered
+  const it = allSel(sim, { campaign: 'IT' }); it.versions.IT = { subject: 'Notizie', body: 'Ciao {{FirstName}}', btnText: '' };
+  const n0 = sim.translations.length;
+  const pi = sim.run('outreachPreview', it, 'IT');
+  ok(/\[it\] Unsubscribe/.test(pi.html), 'other languages (Italian here) get their footer words from Google Translate');
+  sim.run('outreachPreview', it, 'IT');
+  ok(sim.translations.length - n0 === 11, '...only once, then from memory');
+  sim.ctx.__translateFail = true;
+  ok(!sim.run('outreachTranslate', allSel(sim), 'EN', 'DE').ok, 'if Google Translate does not answer, it says so (no crash)');
+}
+
+// 12b. Your website form is public: a visitor can never use Outreach
+{
+  const { sim } = world();
+  const A = allSel(sim);
+  sim.ctx.__activeUser = '';                       // a website visitor (not signed in to your Sheet)
+  const fns = [['outreachDialogData'], ['outreachCount', A], ['outreachPreview', A, 'EN'], ['outreachTranslate', A, 'EN', 'FR'],
+    ['outreachSendTest', A], ['outreachSend', A], ['outreachStop'], ['refreshToday', true], ['openBatchEmail'], ['addDoNotEmailMenu'], ['setupOutreach']];
+  const refused = fns.filter(f => { try { sim.run(f[0], ...f.slice(1)); return false; } catch (e) { return /only be used from the Sheet/.test(e.message); } });
+  ok(refused.length === fns.length && sim.mails.length === 0, 'a website visitor cannot read leads, preview or send anything (' + refused.length + '/' + fns.length + ' refused)');
+  sim.ctx.__activeUser = 'stranger@gmail.com';
+  ok((() => { try { sim.run('outreachDialogData'); return false; } catch (e) { return true; } })(), 'a stranger signed in to Google is refused too');
+  sim.ctx.__activeUser = 'assistant@example.com'; sim.ctx.__editors = ['owner@example.com', 'assistant@example.com'];
+  ok(sim.run('outreachCount', A).ready === 7, 'an editor of your Sheet can use it');
+  sim.ctx.__activeUser = '';
+  sim.run('outreachOnOpen', {}); sim.run('outreachContinue');
+  ok(true, 'the open and hourly triggers still run');
+}
+
+// 13. Tokens: any column of the person's row
+{
+  const { sim, L } = world();
+  setLead(sim, L.jane, 5, 'Jane Coffee Ltd');
+  setLead(sim, L.jane, 12, new Date('2027-01-15T10:00:00+01:00'));
+  const sh = sim.sheet('Contacts');
+  sh.getRange(1, 16).setValue('Favourite Product');                         // a column you add yourself
+  sh.data.forEach((row, i) => { if (row && row[3] === 'peter@example.com') row[15] = 'Coffee roaster'; });
+  const body = 'Hi {{FirstName}} from {{country}}. Company: {{Company}}. Follow-up: {{Follow-Up Date}}. Interest: {{Notes / Interests}}. Product: {{Favourite Product}}. Size: {{Shoe Size}}. From {{OrgName}}.';
+  const sel = allSel(sim, { body });
+  const jane = sim.run('outreachPreview', Object.assign({}, sel, { contacts: false }), 'EN');
+  ok(/from Kenya\. Company: Jane Coffee Ltd\. Follow-up: 15 Jan 2027\./.test(jane.html), 'lead columns work, any spelling ({{country}}), and dates read nicely');
+  ok(/Size: \. From EFIC Consultancy\./.test(jane.html), 'a token with no column stays empty; {{OrgName}} is your brand name');
+  const c = sim.run('outreachCount', sel);
+  ok(c.unknownTokens.length === 1 && c.unknownTokens[0] === 'Shoe Size', 'the window warns about unknown tokens: ' + JSON.stringify(c.unknownTokens));
+  sim.mails.length = 0;
+  sim.run('outreachSend', Object.assign({}, sel, { leads: false, groups: ['School friends'] }));
+  const peter = sim.mails.find(x => x.to === 'peter@example.com');
+  ok(/Interest: Coffee processing\. Product: Coffee roaster\./.test(peter.opts.htmlBody), 'contact columns work too, also one you added yourself ({{Favourite Product}})');
+  ok(/Interest: \. Product: \./.test(sim.mails.find(x => x.to === 'grace@example.com').opts.htmlBody), 'an empty cell gives an empty token');
+  const d = sim.run('outreachDialogData');
+  ok(d.tokens.contact.includes('Favourite Product') && d.tokens.lead.includes('Company') && d.tokens.invoice.includes('Amount'), 'the window lists every token you can use');
+  const evil = sim.run('outreachPreview', allSel(sim, { body: 'X {{Company}} X', contacts: false }), 'EN');
+  setLead(sim, L.jane, 5, '<img src=x onerror=alert(1)>');
+  const evil2 = sim.run('outreachPreview', allSel(sim, { body: 'X {{Company}} X', contacts: false }), 'EN');
+  ok(!/<img src=x/.test(evil2.html) && /&lt;img src=x/.test(evil2.html), 'what someone typed into the form is shown as text, never as code');
+}
+
+// 14. Payment reminders
+{
+  const { sim, L } = world();
+  const inv = sim.sheet('Invoice Log') || (sim.run('getOrCreateInvoiceLogSheet'), sim.sheet('Invoice Log'));
+  inv.appendRow(['INV-2026-001', L.jane, 'Jane Doe', 1250, 'EUR', new Date('2026-12-01T10:00:00+01:00'), 'Active']);
+  inv.appendRow(['INV-2026-002', L.omar, 'Omar Ali', 300, 'USD', new Date('2026-11-01T10:00:00+01:00'), 'Voided']);
+  inv.appendRow(['INV-2026-003', L.eva, 'Eva Karaya', 80, 'KES', new Date('2026-12-20T10:00:00+01:00'), 'Paid']);
+  inv.appendRow(['INV-2026-004', 'EFIC-OLD-1', 'No Consent', 99.5, 'EUR', new Date('2026-12-10T10:00:00+01:00'), 'Active']);
+  const sel = allSel(sim, { type: 'payment', campaign: 'Payment reminder December', subject: 'Reminder: invoice {{Invoice Number}}',
+    body: 'Dear {{FirstName}},\n\nInvoice {{Invoice Number}} for {{Currency}} {{Amount}} from {{Date Issued}} is still open ({{Days Since Invoice}} days).', btnText: '' });
+  sel.statuses = statusesAll(sim);
+  const c = sim.run('outreachCount', sel);
+  ok(c.ready === 2 && c.contacts === 0, 'goes only to leads with an Active invoice: Jane and the old row (' + JSON.stringify(c) + ')');
+  ok(c.skipped.noInvoice >= 3, 'Voided and Paid invoices get no reminder');
+  sim.mails.length = 0;
+  const r = sim.run('outreachSend', sel);
+  const jm = sim.mails.find(x => x.to === 'jane@example.com');
+  ok(r.sent === 2 && jm.subject === 'Reminder: invoice INV-2026-001', 'reminder sent: "' + jm.subject + '"');
+  ok(/EUR 1,250\.00 from 01 Dec 2026 is still open \(23 days\)/.test(jm.opts.htmlBody), 'invoice tokens filled in: EUR 1,250.00, 01 Dec 2026, 23 days');
+  ok(/Payment reminder/.test(jm.opts.htmlBody) && />INV-2026-001</.test(jm.opts.htmlBody) && /Days open/.test(jm.opts.htmlBody), 'with a reminder banner and an invoice box');
+  ok(!/Unsubscribe/.test(jm.opts.htmlBody) && !/#C0392B|#E74C3C|red/i.test(jm.opts.htmlBody.replace(/Reminder|reminder/g, '')), 'no unsubscribe line and no red (a bill is not advertising)');
+  ok(sim.mails.some(x => x.to === 'noconsent@example.com'), 'a client without newsletter consent still gets their payment reminder');
+  const boxSel = JSON.parse(JSON.stringify(sel)); boxSel.versions.EN.body = 'Dear {{FirstName}},\n\nStill open:\n\n{{Invoice Box}}\n\nKind regards';
+  const bx = sim.run('outreachPreview', boxSel, 'EN').html;
+  ok(bx.indexOf('<table') > bx.indexOf('Still open') && bx.indexOf('<table') < bx.indexOf('Kind regards') && !/QQINVOICEBOX/.test(bx), '{{Invoice Box}} puts the invoice box exactly where you write it');
+  ok(/Invoice: INV-2026-001\nAmount: EUR 1,250\.00/.test(sim.ctx.outPlainText_(sim.ctx.outCleanDraft_(boxSel), { name: 'Jane', tokens: { invoicenumber: 'INV-2026-001', amount: '1,250.00', currency: 'EUR', dateissued: '01 Dec 2026' } }, sim.ctx.getEmailBranding())), '...also in the plain-text copy');
+}
+
+// 15. Video emails
+{
+  const { sim } = world();
+  const sel = allSel(sim, { type: 'video', campaign: 'Video January', btnText: '', videoUrl: 'https://youtu.be/dQw4w9WgXcQ', btnUrl: '' });
+  const p = sim.run('outreachPreview', sel, 'EN');
+  ok(/<img src="https:\/\/img\.youtube\.com\/vi\/dQw4w9WgXcQ\/hqdefault\.jpg"/.test(p.html), 'YouTube link: its picture shows by itself');
+  ok(/<a href="https:\/\/youtu\.be\/dQw4w9WgXcQ"[^>]*>\u25B6 Watch the video<\/a>/.test(p.html), 'and a "Watch the video" button');
+  ok(sim.ctx.outYouTubeId_('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10') === 'dQw4w9WgXcQ' && sim.ctx.outYouTubeId_('https://www.youtube.com/shorts/dQw4w9WgXcQ') === 'dQw4w9WgXcQ', 'works with every kind of YouTube link');
+  const v2 = sim.run('outreachPreview', Object.assign({}, sel, { videoUrl: 'https://vimeo.com/123', imageUrl: 'https://example.com/thumb.jpg' }), 'EN');
+  ok(/src="https:\/\/example\.com\/thumb\.jpg"/.test(v2.html) && /href="https:\/\/vimeo\.com\/123"/.test(v2.html), 'other video sites: your own picture link');
+  const fr = Object.assign({}, sel); fr.versions = Object.assign({}, sel.versions, { FR: { subject: 'Vidéo', body: 'Bonjour', btnText: '' } });
+  ok(/Regarder la vidéo/.test(sim.run('outreachPreview', fr, 'FR').html), 'the Watch button speaks French too');
+  const n = sim.run('outreachPreview', allSel(sim, { imageUrl: 'https://example.com/banner.jpg' }), 'EN');
+  ok(/<img src="https:\/\/example\.com\/banner\.jpg"/.test(n.html), 'news emails can have a picture at the top');
+  ok(/<h2[^>]*>Big news, Jane<\/h2>/.test(sim.run('outreachPreview', allSel(sim, { headline: 'Big news, {{FirstName}}' }), 'EN').html), 'optional headline, with tokens');
+}
+
+// 16. Daily limit: pause, tell you, carry on by itself
+{
+  const { sim } = world();
+  const owner = () => sim.mails.filter(x => x.to === 'owner@example.com');
+  sim.ctx.__quota = 14;
+  let r = sim.run('outreachSend', allSel(sim));
+  ok(r.sent === 4 && r.left === 3 && r.stop === 'quota', 'Gmail limit reached after 4');
+  ok(contTriggers(sim) === 1 && store(sim, 'job').campaign === 'Newsletter December 2026', 'the rest waits, with an hourly check');
+  ok(owner().length === 1 && /^Batch email paused: Newsletter December 2026 \(3 still to go\)$/.test(owner()[0].subject) && /carries on by itself/.test(owner()[0].body), 'you get an email: "Batch email paused ... (3 still to go)"');
+  ok(r.job && r.job.left === 3 && r.job.sent === 4, 'the window shows the running batch');
+  sim.advance(3600000); sim.run('outreachContinue');
+  ok(sim.mails.length === 5 && owner().length === 1, 'an hour later, limit still reached: sends nothing and does not email you again');
+  ok(/carries on by itself/.test(sim.run('outreachDialogData').job.text), 'status: 4 sent, 3 still to go');
+  ok(/Another batch is still going/.test(sim.run('outreachSend', allSel(sim, { campaign: 'Something else' })).msg), 'a different batch must wait until this one is finished');
+  sim.run('setupTriggers');
+  ok(contTriggers(sim) === 0, 'known: CRM "Set Up Report Triggers" removes the hourly check...');
+  sim.run('outreachOnOpen', {});
+  ok(contTriggers(sim) === 1, '...and opening the Sheet puts it back while a batch waits');
+  sim.mails.length = 0; sim.ctx.__quota = 100;       // next day: Gmail allows 100 again
+  sim.advance(20 * 3600000); sim.run('outreachContinue');
+  const sent = sim.mails.filter(x => x.to !== 'owner@example.com');
+  ok(sent.length === 3, 'next day it carries on by itself: the other 3 get it');
+  ok(owner().length === 1 && owner()[0].subject === 'Batch email finished: Newsletter December 2026' && /7 sent in total/.test(owner()[0].body), 'and you get "Batch email finished" (7 sent in total)');
+  ok(contTriggers(sim) === 0 && store(sim, 'job') === null, 'then the hourly check removes itself');
+  sim.run('outreachContinue');
+  ok(sim.mails.length === 4, 'nothing more happens after that');
+  // 200 people, 100 a day
+  const big = world().sim;
+  for (let i = 0; i < 200; i++) addContact(big, 'Person ' + i, 'p' + i + '@example.com', 'Big list', 'Yes');
+  const bigSel = allSel(big, { leads: false, groups: ['Big list'], campaign: 'Big' });
+  big.ctx.__quota = 100;
+  r = big.run('outreachSend', bigSel);
+  ok(r.sent === 90 && r.left === 110, '200 people with 100 emails a day: day 1 sends 90 (10 kept for the form)... got ' + r.sent);
+  let days = 1;
+  while (big.run('outreachDialogData').job && days < 6) { big.mails.length = 0; big.ctx.__quota = 100; big.advance(86400000); big.run('outreachContinue'); days++; }
+  const got = new Set(big.rows('Email Log').slice(1).filter(x => x[6] === 'Sent').map(x => x[2]));
+  ok(got.size === 200 && days === 3, 'everyone has it after ' + days + ' days, nobody twice (' + got.size + ' sent)');
+  // Stop
+  const s2 = world().sim; s2.ctx.__quota = 12;
+  s2.run('outreachSend', allSel(s2));
+  const st = s2.run('outreachStop');
+  ok(st.ok && contTriggers(s2) === 0 && store(s2, 'job') === null && /Stopped/.test(st.msg), '"Stop the running batch" stops it');
+  // Test mode never waits or carries on by itself
+  const s3 = world().sim; s3.setSetting('Test Mode Email Override', 'tester@example.com'); s3.ctx.__quota = 12;
+  s3.run('outreachSend', allSel(s3));
+  ok(contTriggers(s3) === 0 && store(s3, 'job') === null, 'test mode never schedules anything');
+}
+
+// 17. Send later
+{
+  const { sim } = world();
+  const r = sim.run('outreachSend', allSel(sim, { startAt: '2026-12-26T09:00' }));
+  ok(r.ok && /Scheduled/.test(r.msg) && /Sat 26 Dec 2026, 09:00/.test(r.msg) && sim.mails.length === 0, 'schedule for Saturday 9:00: nothing sent yet ("' + r.msg + '")');
+  ok(store(sim, 'job').startAt === Date.parse('2026-12-26T08:00:00Z'), '9:00 means 9:00 in your Settings time zone (Berlin)');
+  sim.advance(3600000); sim.run('outreachContinue');
+  ok(sim.mails.length === 0, 'before the time: still nothing');
+  sim.advance(40 * 3600000); sim.run('outreachContinue');
+  ok(sim.mails.filter(x => x.to !== 'owner@example.com').length === 7 && contTriggers(sim) === 0, 'at the time: all 7 sent, then it tidies up');
+  ok(/Choose a start/.test(sim.run('outreachSend', allSel(sim, { campaign: 'X', startAt: 'tomorrow' })).msg), 'a broken date is refused');
+}
+
+// 18. Upgrading from the first Outreach.gs
+{
+  const { sim } = world();
+  sim.sheet('Contacts').data[0][14] = '';                       // old 14-column Contacts tab
+  sim.props.set('outreachDraft', JSON.stringify({ campaign: 'Old draft', subject: 'Old subject', body: 'Old body', leads: true, contacts: true, stages: [], statuses: [], groups: [] }));
+  sim.sheet('Contacts').data[1][14] = undefined;
+  sim.run('setupOutreach');
+  ok(sim.rows('Contacts')[0][14] === 'Language' && sim.rows('Contacts')[1][2] === 'Peter Mwangi', 'the Language column is added at the end; your contacts stay where they are');
+  const d = sim.run('outreachDialogData').draft;
+  ok(d.campaign === 'Old draft' && d.versions.EN.subject === 'Old subject', 'your draft from the first version comes back as the English version');
+}
+
 console.log(R.join('\n'));
 const fails = R.filter(r => r.startsWith('FAIL'));
 console.log('\n' + (R.length - fails.length) + '/' + R.length + ' passed');
 
-// 12. The window in a real browser (google.script.run answered by the stand-in)
+// 19. The window in a real browser (google.script.run answered by the stand-in)
 (async () => {
   const { chromium } = require('playwright');
-  const { sim } = world();
+  const { sim, L } = world();
+  L.fr = lead(sim, { fullName: 'Amélie Dubois', email: 'amelie@example.com', language: 'FR', country: 'Senegal' });
+  sim.mails.length = 0;
   sim.run('openBatchEmail');
   const html = sim.dialogs[0].html.html;
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1000, height: 700 } });
+  const p = await b.newPage({ viewport: { width: 1100, height: 760 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.exposeFunction('__gas', (fn, arg) => JSON.stringify(sim.run(fn, arg === undefined ? undefined : JSON.parse(arg))));
-  const STUB = '<script>(function(){' + "function runner(ok, bad) {       return new Proxy({}, { get: (t, k) => {         if (k === 'withSuccessHandler') return f => runner(f, bad);         if (k === 'withFailureHandler') return f => runner(ok, f);         return arg => window.__gas(k, arg === undefined ? undefined : JSON.stringify(arg)).then(r => ok && ok(JSON.parse(r)), e => bad && bad(e));       } });     }     window.google = { script: { run: runner(), host: { close: () => { window.__closed = true; } } } };" + '})();</script>';
+  await p.exposeFunction('__gas', (fn, args) => JSON.stringify(sim.run(fn, ...JSON.parse(args))));
+  const STUB = '<script>(function(){' + "function runner(ok, bad) { return new Proxy({}, { get: (t, k) => { if (k === 'withSuccessHandler') return f => runner(f, bad); if (k === 'withFailureHandler') return f => runner(ok, f); return (...a) => window.__gas(k, JSON.stringify(a.filter(x => x !== undefined))).then(r => ok && ok(r === undefined ? undefined : JSON.parse(r)), e => bad && bad(e)); } }); } window.google = { script: { run: runner(), host: { close: () => { window.__closed = true; } } } };" + '})();</script>';
   await p.setContent(html.replace('<script>', STUB + '<script>'));
   await p.waitForFunction(() => /people will get this email/.test(document.getElementById('count').textContent));
   const C = []; const chk = (c, m) => C.push((c ? 'PASS ' : 'FAIL ') + m);
+  const count = () => p.textContent('#count');
   chk(/^Hi \{\{FirstName\}\},/.test(await p.inputValue('#body')), 'window: message starts with "Hi {{FirstName}},"');
   chk((await p.inputValue('#campaign')) === 'Newsletter December 2026', 'window: suggested campaign name');
   chk(await p.locator('#statuses input[value="Lost"]').isChecked() === false, 'window: Lost is not ticked at first');
+  chk((await p.locator('.lang').allTextContents()).join(',') === 'EN,FR,DE,SW,AR', 'window: language tabs EN, FR, DE, SW, AR');
+  chk(await p.locator('.tok', { hasText: '{{Company}}' }).count() === 1 && await p.locator('.tok', { hasText: '{{Notes / Interests}}' }).count() === 1, 'window: token buttons for lead and contact columns');
   await p.fill('#subject', 'Something new from EFIC, {{FirstName}}');
-  await p.fill('#body', 'Hi {{FirstName}},\n\nWe now help Kenyan businesses buy checked machines from Europe.\n\n- Coffee roasting and packing lines\n- Inspection before it ships\n- Cargo grouped to Mombasa\n\nWhat are you planning for 2027? Reply to this email or use the button.\n\nKind regards,\nMurdock');
+  await p.fill('#body', 'Hi {{FirstName}},\n\nWe now help businesses in ');
+  await p.click('.tok:text-is("{{Country}}")');
+  await p.type('#body', ' buy checked machines from Europe.\n\n- Coffee roasting and packing lines\n- Inspection before it ships\n- Cargo grouped to Mombasa\n\nWhat are you planning for 2027? Reply to this email or use the button.\n\nKind regards,\nMurdock');
   await p.fill('#btnText', 'Tell us your plans');
   await p.fill('#btnUrl', 'https://eficc.blogspot.com/p/client-interest-form.html');
   await p.waitForTimeout(1500);
+  chk(/businesses in \{\{Country\}\} buy/.test(await p.inputValue('#body')), 'window: clicking a token puts it where you are typing');
   const pv = await p.frameLocator('#pv').locator('body').innerText();
-  chk(/Hi Jane,/.test(pv) && /Coffee roasting/.test(pv) && /Unsubscribe/.test(pv), 'window: live preview shows the personal email');
+  chk(/Hi Jane,/.test(pv) && /businesses in Kenya buy/.test(pv) && /Unsubscribe/.test(pv), 'window: live preview fills in the tokens');
   chk((await p.textContent('#pvSubject')) === 'Something new from EFIC, Jane', 'window: preview subject');
-  chk(/^7 people will get this email \(4 leads, 3 contacts\)/.test(await p.textContent('#count')), 'window: count 7 (4 leads, 3 contacts)');
+  chk(/^8 people will get this email \(5 leads, 3 contacts\)/.test(await count()) && /No version yet in their language: 1 Français/.test(await count()), 'window: count 8, and 1 French speaker without a French version');
   await p.screenshot({ path: path.join(__dirname, '..', 'preview', 'batch-email-window.png') });
-  await p.click('#groups input[value="LinkedIn"]');
-  await p.click('#useLeads');
-  await p.waitForFunction(() => /^3 people/.test(document.getElementById('count').textContent));
-  chk(true, 'window: untick leads and LinkedIn -> 3 people (2 school friends + 1 without a group)');
-  await p.click('#useLeads'); await p.click('#groups input[value="LinkedIn"]');
-  await p.waitForFunction(() => /^7 people/.test(document.getElementById('count').textContent));
+  // French version with one click
+  await p.click('.lang[data-lang="FR"]');
+  chk((await p.inputValue('#subject')) === '' && await p.isVisible('#translate'), 'window: FR tab is empty, with a "Translate" button');
+  await p.click('#translate');
+  await p.waitForFunction(() => /Translated by Google/.test(document.getElementById('msg').textContent));
+  chk(/^\[fr\] Something new from EFIC, \{\{FirstName\}\}$/.test(await p.inputValue('#subject')), 'window: Translate fills in the French version, tokens kept');
+  await p.waitForFunction(() => /In: EN 7, FR 1/.test(document.getElementById('count').textContent));
+  chk(true, 'window: count now says EN 7, FR 1');
+  await p.waitForTimeout(900);
+  chk(/Amélie/.test(await p.textContent('#pvName')) && /Se désabonner/.test(await p.frameLocator('#pv').locator('body').innerText()), 'window: French preview for the French lead, French footer');
+  chk(await p.locator('.lang[data-lang="FR"] .dot').count() === 1, 'window: a dot marks the languages you have written');
+  await p.screenshot({ path: path.join(__dirname, '..', 'preview', 'batch-email-french.png') });
+  await p.click('.lang[data-lang="EN"]');
+  // Payment reminder fills in a template
+  await p.click('.type:has-text("Payment reminder")');
+  await p.waitForTimeout(700);
+  chk((await p.inputValue('#subject')) === 'Something new from EFIC, {{FirstName}}', 'window: switching to payment keeps the text you already wrote');
+  chk(await p.isVisible('#useContacts') === false && await p.locator('.tok', { hasText: '{{Amount}}' }).count() === 1, 'window: payment hides Contacts and shows invoice tokens');
+  await p.click('.type:has-text("News")');
+  await p.waitForTimeout(700);
   await p.click('#test');
-  await p.waitForFunction(() => /Test sent/.test(document.getElementById('msg').textContent));
+  await p.waitForFunction(() => /Test \(English\) sent/.test(document.getElementById('msg').textContent));
   chk(sim.mails.length === 1, 'window: Send a test -> 1 email to you');
   await p.click('#send');
-  chk(/Yes, send to 7 now/.test(await p.textContent('#send')) && sim.mails.length === 1, 'window: first click only asks "Yes, send to 7 now"');
+  chk(/Yes, send to 8 now/.test(await p.textContent('#send')) && sim.mails.length === 1, 'window: first click only asks "Yes, send to 8 now"');
   await p.click('#send');
-  await p.waitForFunction(() => /Sent: 7/.test(document.getElementById('msg').textContent));
-  chk(sim.mails.length === 8, 'window: second click sends 7');
+  await p.waitForFunction(() => /Sent: 8/.test(document.getElementById('msg').textContent));
+  chk(sim.mails.length === 9 && sim.mails.find(m => m.to === 'amelie@example.com').subject.startsWith('[fr]'), 'window: second click sends 8, the French lead gets French');
   await p.waitForFunction(() => /^0 people/.test(document.getElementById('count').textContent));
-  chk(/7 already got this campaign/.test(await p.textContent('#count')), 'window: then shows 0 left, 7 already sent');
+  chk(/8 already got this campaign/.test(await count()), 'window: then shows 0 left, 8 already sent');
   await p.screenshot({ path: path.join(__dirname, '..', 'preview', 'batch-email-sent.png') });
+  // Paused batch, as the window shows it
+  const w2 = world().sim; w2.ctx.__quota = 14; w2.run('outreachSend', allSel(w2)); w2.run('openBatchEmail');
+  const p2 = await b.newPage({ viewport: { width: 1100, height: 760 } });
+  p2.on('pageerror', e => errs.push(e.message));
+  await p2.exposeFunction('__gas', (fn, args) => JSON.stringify(w2.run(fn, ...JSON.parse(args))));
+  await p2.setContent(w2.dialogs[0].html.html.replace('<script>', STUB + '<script>'));
+  await p2.waitForFunction(() => /people will get this email/.test(document.getElementById('count').textContent));
+  await p2.waitForFunction(() => /Jane/.test(document.getElementById('pvName').textContent));
+  chk(await p2.isVisible('#job') && /4 sent, 3 still to go/.test(await p2.textContent('#job')), 'window: shows the paused batch: 4 sent, 3 still to go');
+  await p2.screenshot({ path: path.join(__dirname, '..', 'preview', 'batch-email-paused.png') });
+  await p2.click('#stop');
+  await p2.waitForFunction(() => /Stopped/.test(document.getElementById('msg').textContent));
+  chk(!(await p2.isVisible('#job')) && contTriggers(w2) === 0, 'window: "Stop the running batch" works');
+  await p2.close();
   // Today tab as a picture, so you can see what it shows
   sim.run('refreshToday', true);
   const rows = sim.rows('Today');

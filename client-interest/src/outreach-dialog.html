@@ -1,0 +1,299 @@
+<!DOCTYPE html><html><head><base target="_top"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 Calibri,Arial,sans-serif;color:#14213D;background:#F7F6F2}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:14px;height:100vh}
+.col{overflow:auto;min-width:0}
+.card{background:#fff;border:1px solid #E2DFD6;border-top:3px solid #14213D;padding:14px 16px;margin:0 0 12px}
+h2{font:700 15px Montserrat,Arial,sans-serif;margin:0 0 10px}
+h2 span{display:inline-block;width:22px;height:22px;border-radius:50%;background:#14213D;color:#fff;text-align:center;line-height:22px;font-size:12px;margin-right:6px}
+label{display:block;font-weight:700;font-size:12.5px;margin:10px 0 4px}
+small,.hint{color:#4A5568;font-size:12px;font-weight:400}
+input[type=text],input[type=datetime-local],textarea,select{width:100%;font:15px Calibri,Arial,sans-serif;padding:8px 10px;border:1px solid #CFCBBF;border-radius:3px;color:#14213D;background:#fff}
+input:focus,textarea:focus,select:focus{outline:2px solid #E7B165;border-color:#14213D}
+textarea{height:200px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:5px;border:1px solid #CFCBBF;border-radius:3px;padding:5px 8px;font-size:12.5px;background:#fff;cursor:pointer;font-weight:400;margin:0}
+.chip input{margin:0}
+.box{border-left:3px solid #E7B165;padding:4px 0 4px 10px;margin:8px 0}
+.top{display:flex;align-items:center;gap:8px;font-weight:700;margin:0}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.type{border:2px solid #CFCBBF;border-radius:3px;padding:8px;cursor:pointer;background:#fff;margin:0;font-weight:700}
+.type small{display:block;font-weight:400}
+.type.on{border-color:#14213D;background:#F7F6F2}
+.type input{position:absolute;opacity:0}
+.langs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border-bottom:2px solid #14213D;padding:0 0 6px;margin:4px 0 6px}
+.lang{font:700 12px Montserrat,Arial,sans-serif;padding:6px 9px;border:1px solid #CFCBBF;background:#fff;color:#14213D;border-radius:3px 3px 0 0;cursor:pointer}
+.lang.on{background:#14213D;color:#fff;border-color:#14213D}
+.lang .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#E7B165;margin-left:5px;vertical-align:middle}
+.lang.main:after{content:" (main)";font-weight:400}
+.addlang{width:auto;font-size:12px;padding:5px}
+.row2{display:grid;grid-template-columns:1fr 2fr;gap:6px}
+.tok{font-family:Consolas,monospace;font-size:12px;background:#F7F6F2;border:1px solid #E2DFD6;border-radius:3px;padding:2px 6px;cursor:pointer;color:#14213D}
+.tok:hover,.tok:focus-visible{border-color:#14213D}
+.toks{display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow:auto}
+.tokgroup{font-size:11px;color:#4A5568;font-weight:700;width:100%;margin-top:4px}
+.count{background:#14213D;color:#fff;padding:12px 14px;margin:0 0 10px;font-size:13px}
+.count b{color:#E7B165;font-size:22px;font-family:Montserrat,Arial,sans-serif}
+.job{background:#fff;border:1px solid #C9924A;border-left:4px solid #C9924A;padding:10px 12px;margin:0 0 10px;display:none}
+.job.show{display:block}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:700 14px Montserrat,Arial,sans-serif;padding:11px 16px;border-radius:3px;cursor:pointer;border:2px solid #14213D}
+.gold{background:#E7B165;color:#14213D;border-color:#E7B165}
+.line{background:#fff;color:#14213D}
+.small{padding:6px 10px;font-size:12px}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,.lang:focus-visible{outline:3px solid #14213D;outline-offset:2px}
+.msg{margin:10px 0 0;padding:10px 12px;border:1px solid #C9924A;background:#fff;display:none}
+.msg.show{display:block}
+.msg.bad:before{content:"!";display:inline-block;width:18px;height:18px;border-radius:50%;background:#14213D;color:#fff;text-align:center;font-weight:700;margin-right:6px;line-height:18px}
+.pv{background:#fff;border:1px solid #E2DFD6}
+.pvhead{padding:8px 12px;border-bottom:1px solid #E2DFD6;font-size:12.5px;color:#4A5568}
+.pvhead b{color:#14213D}
+iframe{width:100%;height:440px;border:0;display:block}
+.only{display:none}
+body[data-type=video] .only.video,body[data-type=news] .only.news,body[data-type=payment] .only.payment{display:block}
+body[data-type=payment] .nopay{display:none}
+</style></head><body data-type="news"><div class="wrap"><div class="col">
+
+<div class="card"><h2><span>1</span>What kind of email</h2>
+<div class="types" role="radiogroup" aria-label="Kind of email">
+<label class="type on"><input type="radio" name="type" value="news" checked>News / information<small>Updates, offers, tips</small></label>
+<label class="type"><input type="radio" name="type" value="video">Video<small>Link with a picture and a Watch button</small></label>
+<label class="type"><input type="radio" name="type" value="payment">Payment reminder<small>Clients with an unpaid invoice</small></label>
+</div></div>
+
+<div class="card"><h2><span>2</span>Who gets it</h2>
+<div class="box"><label class="top"><input type="checkbox" id="useLeads" checked> Leads from your website form</label>
+<label>Stage</label><div class="chips" id="stages"></div><label>Status</label><div class="chips" id="statuses"></div>
+<div class="hint nopay">Only leads who ticked the GDPR consent box.</div>
+<div class="hint only payment">Only leads with an "Active" invoice in your Invoice Log. Set an invoice to "Paid" there and it gets no more reminders.</div></div>
+<div class="box nopay"><label class="top"><input type="checkbox" id="useContacts" checked> Contacts tab (potential clients)</label>
+<label>Group</label><div class="chips" id="groups"></div><div class="hint">Only contacts with "OK to Email" = Yes.</div></div></div>
+
+<div class="card"><h2><span>3</span>Your email</h2>
+<label for="campaign">Campaign name <small>(same name = carry on where it stopped; new name = new email for everyone)</small></label>
+<input type="text" id="campaign" maxlength="80">
+<label>Language <small>Each person gets their own language. No version in their language? They get your main one.</small></label>
+<div class="langs" id="langs"></div>
+<div class="btns" style="margin:0 0 4px"><button class="line small" id="translate" type="button">Translate from main language</button>
+<button class="line small" id="makeMain" type="button">Make this my main language</button>
+<button class="line small" id="dropLang" type="button">Remove this version</button></div>
+<label for="headline">Headline <small>(optional, big text at the top)</small></label><input type="text" id="headline" maxlength="120">
+<label for="subject">Subject</label><input type="text" id="subject" maxlength="150">
+<label for="body">Message <small>Blank line = new paragraph. "- " at the start of a line = bullet.</small></label>
+<textarea id="body" maxlength="10000"></textarea>
+<label>Tokens <small>Click to put one into the message. Any column of the person's row works: write its heading in double curly brackets.</small></label>
+<div class="toks" id="toks"></div>
+<div class="only video"><label for="videoUrl">Video link <small>YouTube shows its picture by itself</small></label><input type="text" id="videoUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=..."></div>
+<div class="only news"><label for="imageUrl">Picture link <small>(optional, a photo or banner at the top)</small></label><input type="text" id="imageUrl" maxlength="500" placeholder="https://..."></div>
+<label for="btnText">Button <small>(optional)</small></label>
+<div class="row2"><input type="text" id="btnText" maxlength="40" placeholder="Button text"><input type="text" id="btnUrl" maxlength="500" placeholder="https://... (not needed for a video)"></div>
+<label>When</label>
+<div class="chips"><label class="chip"><input type="radio" name="when" value="now" checked> Now</label>
+<label class="chip"><input type="radio" name="when" value="later"> Later:</label>
+<input type="datetime-local" id="startAt" style="width:auto"></div>
+</div></div>
+
+<div class="col">
+<div class="count" id="count">Counting...</div>
+<div class="job" id="job"><b>Running batch:</b> <span id="jobText"></span><div style="margin-top:8px"><button class="line small" id="stop" type="button">Stop the running batch</button></div></div>
+<div class="pv"><div class="pvhead">Preview (<b id="pvLang"></b>) for <b id="pvName">...</b> &nbsp;|&nbsp; Subject: <b id="pvSubject"></b></div><iframe id="pv" title="Email preview"></iframe></div>
+<div class="card" style="margin-top:12px"><div class="btns"><button class="line" id="test" type="button">Send a test to me</button>
+<button class="gold" id="send" type="button">Send</button><button class="line" id="close" type="button">Close</button></div>
+<div class="msg" id="msg" role="status" aria-live="polite"></div></div>
+</div></div>
+<script>
+(function () {
+  var D = null, lastCount = null, armed = false, tCount = null, tPrev = null;
+  var V = {}, cur = 'EN', main = 'EN', type = 'news', shown = [];
+  var NAMES = {};
+  var TEMPLATES = {
+    news: { subject: '', body: 'Hi {{FirstName}},\n\n', btnText: '' },
+    video: { subject: 'New video: ', body: 'Hi {{FirstName}},\n\nWe made a short video for you about ...\n\n', btnText: 'Watch the video' },
+    payment: { subject: 'Payment reminder: invoice {{Invoice Number}}',
+      body: 'Dear {{FirstName}},\n\nThis is a friendly reminder that invoice {{Invoice Number}} from {{Date Issued}} for {{Currency}} {{Amount}} is still open.\n\n{{Invoice Box}}\n\nIf you have already paid, thank you, and please ignore this email. If you have a question, just reply to this email.\n\nKind regards,\n{{OrgName}}', btnText: '' }
+  };
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function pl(k, one, many) { return k + ' ' + (k === 1 ? one : many); }
+  function call(fn, arg1, arg2, ok) {
+    google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](arg1, arg2);
+  }
+  function chips(el, items, checked) {
+    el.innerHTML = items.map(function (it) {
+      var n = typeof it === 'string' ? it : it.name, c = typeof it === 'string' ? '' : ' (' + it.count + ')';
+      return '<label class="chip"><input type="checkbox" value="' + esc(n) + '"' + (checked(n) ? ' checked' : '') + '> ' + esc(n) + c + '</label>';
+    }).join('') || '<span class="hint">None yet. Add people on the Contacts tab.</span>';
+  }
+  function ticked(el) { return Array.prototype.slice.call(el.querySelectorAll('input:checked')).map(function (i) { return i.value; }); }
+  function save() { V[cur] = { subject: $('subject').value, body: $('body').value, btnText: $('btnText').value, headline: $('headline').value }; }
+  function load() { var v = V[cur] || {}; $('subject').value = v.subject || ''; $('body').value = v.body || ''; $('btnText').value = v.btnText || ''; $('headline').value = v.headline || ''; }
+  function filled(l) { return V[l] && V[l].subject && V[l].body; }
+  function draft() {
+    save();
+    var later = document.querySelector('input[name=when]:checked').value === 'later';
+    return { type: type, campaign: $('campaign').value, main: main, versions: V, btnUrl: $('btnUrl').value, videoUrl: $('videoUrl').value,
+      imageUrl: $('imageUrl').value, startAt: later ? $('startAt').value : '', leads: $('useLeads').checked, contacts: $('useContacts').checked,
+      stages: ticked($('stages')), statuses: ticked($('statuses')), groups: ticked($('groups')) };
+  }
+  function say(t, bad) { var m = $('msg'); m.textContent = t; m.className = 'msg show' + (bad ? ' bad' : ''); }
+  function busy(b) { $('send').disabled = b; $('test').disabled = b; }
+  function disarm() { armed = false; $('send').textContent = lastCount && lastCount.ready ? 'Send to ' + lastCount.ready + ' people' : 'Send'; }
+  function fail(e) { busy(false); say('Something went wrong: ' + (e && e.message ? e.message : e), true); }
+
+  function drawLangs() {
+    var opts = D.langs.filter(function (L) { return shown.indexOf(L.code) === -1; });
+    $('langs').innerHTML = shown.map(function (c) {
+      return '<button type="button" class="lang' + (c === cur ? ' on' : '') + (c === main ? ' main' : '') + '" data-lang="' + c + '" aria-pressed="' + (c === cur) + '" title="' + esc(NAMES[c] || c) + '">' +
+        c + (filled(c) ? '<span class="dot" aria-label="written"></span>' : '') + '</button>';
+    }).join('') + '<select class="addlang" id="addLang" aria-label="Add a language"><option value="">+ language</option>' +
+      opts.map(function (L) { return '<option value="' + L.code + '">' + esc(L.name) + ' (' + L.code + ')</option>'; }).join('') + '</select>';
+    $('translate').style.display = cur === main ? 'none' : '';
+    $('makeMain').style.display = cur === main ? 'none' : '';
+    $('dropLang').style.display = cur === main ? 'none' : '';
+    $('translate').textContent = 'Translate from ' + (NAMES[main] || main);
+  }
+  function drawTokens() {
+    var t = D.tokens, groups = [['Name', t.names], ['Your brand', t.brand]];
+    if (type === 'payment') groups.push(['Invoice', t.invoice]);
+    groups.push(['Lead columns (Submissions)', t.lead]);
+    if (type !== 'payment') groups.push(['Contact columns', t.contact.filter(function (n) { return t.lead.indexOf(n) === -1; })]);
+    $('toks').innerHTML = groups.map(function (g) {
+      return '<span class="tokgroup">' + esc(g[0]) + '</span>' + g[1].map(function (n) {
+        return '<button type="button" class="tok" data-tok="{{' + esc(n) + '}}">{{' + esc(n) + '}}</button>';
+      }).join('');
+    }).join('');
+  }
+  function count() {
+    clearTimeout(tCount);
+    tCount = setTimeout(function () { call('outreachCount', draft(), undefined, showCount); }, 350);
+  }
+  function showCount(c) {
+    lastCount = c;
+    var s = c.skipped, bits = [];
+    if (s.noConsent) bits.push(pl(s.noConsent, 'lead', 'leads') + ' without consent');
+    if (s.notOk) bits.push(pl(s.notOk, 'contact', 'contacts') + ' not marked OK to Email');
+    if (s.unsubscribed) bits.push(s.unsubscribed + ' unsubscribed');
+    if (s.badEmail) bits.push(s.badEmail + ' with no valid email');
+    if (s.duplicate) bits.push(pl(s.duplicate, 'double', 'doubles'));
+    if (s.noInvoice && type === 'payment') bits.push(pl(s.noInvoice, 'lead', 'leads') + ' with no open invoice');
+    var langs = Object.keys(c.byLang).map(function (l) { return l + ' ' + c.byLang[l]; }).join(', ');
+    var fb = Object.keys(c.fallback).map(function (l) { return c.fallback[l] + ' ' + (NAMES[l] || l); });
+    var h = '<b>' + c.ready + '</b> people will get this email (' + pl(c.leads, 'lead', 'leads') + ', ' + pl(c.contacts, 'contact', 'contacts') + ')';
+    if (langs) h += '<br>In: ' + esc(langs) + '.';
+    if (fb.length) h += '<br>No version yet in their language: ' + esc(fb.join(', ')) + ' (they get ' + esc(NAMES[main] || main) + ').';
+    if (c.alreadySent) h += '<br>' + c.alreadySent + ' already got this campaign and are skipped.';
+    if (bits.length) h += '<br>Left out: ' + esc(bits.join(', ')) + '.';
+    if (c.unknownTokens.length) h += '<br>Unknown token(s), they stay empty: ' + esc(c.unknownTokens.map(function (t) { return '{{' + t + '}}'; }).join(' ')) + '.';
+    h += '<br>You can send about ' + c.quota + ' today' + (c.ready > c.quota ? '; the rest goes out by itself when Gmail allows more.' : '.');
+    if (D.testMode) h += '<br>TEST MODE is on: emails go to ' + esc(D.testMode) + '.';
+    $('count').innerHTML = h;
+    showJob(c.job);
+    disarm();
+  }
+  function showJob(j) {
+    $('job').className = 'job' + (j ? ' show' : '');
+    $('jobText').textContent = j ? '"' + j.campaign + '": ' + j.text : '';
+  }
+  function preview() {
+    clearTimeout(tPrev);
+    tPrev = setTimeout(function () {
+      call('outreachPreview', draft(), cur, function (p) {
+        $('pv').srcdoc = p.html || '<p style="font:14px Arial;color:#4A5568;padding:20px">Write a subject and a message to see the preview.</p>';
+        $('pvSubject').textContent = p.subject; $('pvName').textContent = p.sampleName; $('pvLang').textContent = NAMES[p.lang] || p.lang;
+      });
+    }, 600);
+  }
+  function changed() { disarm(); count(); preview(); }
+  function setType(t, fillIn) {
+    type = t; document.body.setAttribute('data-type', t);
+    Array.prototype.forEach.call(document.querySelectorAll('.type'), function (el) { el.className = 'type' + (el.querySelector('input').value === t ? ' on' : ''); });
+    document.querySelector('input[name=type][value=' + t + ']').checked = true;
+    if (fillIn) {
+      var v = V[main] || {}, isTemplate = !v.body || Object.keys(TEMPLATES).some(function (k) { return v.body === TEMPLATES[k].body; });
+      if (isTemplate) { V[main] = { subject: TEMPLATES[t].subject, body: TEMPLATES[t].body, btnText: TEMPLATES[t].btnText, headline: v.headline || '' }; if (cur === main) load(); }
+    }
+    drawTokens(); drawLangs();
+  }
+  function init(d) {
+    D = d;
+    D.langs.forEach(function (L) { NAMES[L.code] = L.name; });
+    var dr = d.draft || {};
+    chips($('stages'), d.stages, function (n) { return dr.stages ? dr.stages.indexOf(n) > -1 : true; });
+    chips($('statuses'), d.statuses, function (n) { return dr.statuses ? dr.statuses.indexOf(n) > -1 : n !== 'Lost'; });
+    chips($('groups'), d.groups, function (n) { return dr.groups ? dr.groups.indexOf(n) > -1 : true; });
+    if (dr.leads === false) $('useLeads').checked = false;
+    if (dr.contacts === false) $('useContacts').checked = false;
+    V = dr.versions || {};
+    main = dr.main || 'EN'; cur = main;
+    shown = ['EN', 'FR', 'DE', 'SW', 'AR'];
+    d.langsInUse.concat(Object.keys(V)).concat([main]).forEach(function (l) { if (shown.indexOf(l) === -1) shown.push(l); });
+    if (!V[main]) V[main] = { subject: '', body: TEMPLATES.news.body, btnText: '', headline: '' };
+    $('campaign').value = dr.campaign || d.suggested;
+    $('btnUrl').value = dr.btnUrl || ''; $('videoUrl').value = dr.videoUrl || ''; $('imageUrl').value = dr.imageUrl || '';
+    if (dr.startAt) { document.querySelector('input[name=when][value=later]').checked = true; $('startAt').value = dr.startAt; }
+    setType(dr.type || 'news', false);
+    load(); drawLangs(); showJob(d.job);
+    changed();
+  }
+
+  document.addEventListener('input', function (e) {
+    if (!e.target.closest('.card')) return;
+    if (e.target.id === 'startAt') document.querySelector('input[name=when][value=later]').checked = true;
+    disarm();
+    if (e.target.type === 'checkbox' || e.target.id === 'campaign' || /subject|body|headline|btnText/.test(e.target.id)) count();
+    preview();
+    if (/subject|body/.test(e.target.id)) { save(); drawLangs(); }
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.name === 'type') { setType(e.target.value, true); changed(); return; }
+    if (e.target.id === 'addLang' && e.target.value) {
+      save(); var l = e.target.value; if (shown.indexOf(l) === -1) shown.push(l); cur = l; load(); drawLangs(); preview(); return;
+    }
+    if (e.target.type === 'checkbox' || e.target.type === 'radio') changed();
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.lang');
+    if (b) { save(); cur = b.getAttribute('data-lang'); load(); drawLangs(); preview(); return; }
+    var t = e.target.closest('.tok');
+    if (t) {
+      var ta = $('body'), tok = t.getAttribute('data-tok'), a = ta.selectionStart || ta.value.length, z = ta.selectionEnd || a;
+      ta.value = ta.value.slice(0, a) + tok + ta.value.slice(z); ta.focus(); ta.selectionStart = ta.selectionEnd = a + tok.length;
+      save(); changed();
+    }
+  });
+  $('translate').addEventListener('click', function () {
+    save(); var target = cur; say('Translating to ' + (NAMES[target] || target) + '...');
+    google.script.run.withSuccessHandler(function (r) {
+      if (!r.ok) { say(r.msg, true); return; }
+      V[target] = { subject: r.subject, body: r.body, btnText: r.btnText, headline: r.headline };
+      if (cur === target) load();
+      drawLangs(); changed(); say('Translated by Google. Please read it once before you send.');
+    }).withFailureHandler(fail).outreachTranslate(draft(), main, target);
+  });
+  $('makeMain').addEventListener('click', function () { save(); if (!filled(cur)) { say('Write a subject and a message in this language first.', true); return; } main = cur; drawLangs(); changed(); });
+  $('dropLang').addEventListener('click', function () { delete V[cur]; cur = main; load(); drawLangs(); changed(); });
+  $('test').addEventListener('click', function () {
+    busy(true); say('Sending a test...');
+    google.script.run.withSuccessHandler(function (r) { busy(false); say(r.msg, !r.ok); }).withFailureHandler(fail).outreachSendTest(draft(), cur);
+  });
+  $('send').addEventListener('click', function () {
+    if (!lastCount || !lastCount.ready) { say('Nobody to send to yet. Tick who gets it in step 2.', true); return; }
+    var later = document.querySelector('input[name=when]:checked').value === 'later';
+    if (!armed) {
+      armed = true;
+      $('send').textContent = later ? 'Yes, schedule it' : 'Yes, send to ' + lastCount.ready + ' now';
+      say('Check the preview' + (Object.keys(V).length > 1 ? ' in each language' : '') + '. Click the gold button again to ' + (later ? 'schedule' : 'send') + '.');
+      return;
+    }
+    busy(true); say(later ? 'Scheduling...' : 'Sending... please keep this window open.');
+    google.script.run.withSuccessHandler(function (r) { busy(false); say(r.msg, !r.ok); count(); }).withFailureHandler(fail).outreachSend(draft());
+  });
+  $('stop').addEventListener('click', function () {
+    google.script.run.withSuccessHandler(function (r) { say(r.msg); showJob(null); count(); }).withFailureHandler(fail).outreachStop();
+  });
+  $('close').addEventListener('click', function () { google.script.host.close(); });
+  google.script.run.withSuccessHandler(init).withFailureHandler(fail).outreachDialogData();
+})();
+</script></body></html>

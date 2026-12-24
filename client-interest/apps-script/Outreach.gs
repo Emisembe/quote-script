@@ -1,33 +1,40 @@
 // ════════════════════════════════════════════════════════════
-//  EFIC OUTREACH  (new file: Outreach.gs)
+//  EFIC OUTREACH  (file: Outreach.gs)
 //
-//  Adds to your Client Leads CRM, without changing Code.gs:
+//  Adds to your Client Leads CRM, without changing how Code.gs works:
 //   • Contacts tab   — potential clients who have not filled in the form
 //                      yet (school friends, people you met, LinkedIn ...)
-//   • Batch emails   — one window: choose who gets it (leads by stage and
-//                      status, contacts by group), write it, preview it,
-//                      send a test to yourself, then send to everyone.
-//                      Same branded header/footer as your other emails.
-//   • Unsubscribe    — every email has an Unsubscribe link. Replies to it
-//                      land on the "Do Not Email" tab automatically.
-//   • Email Log      — who got which email and when. A batch never sends
-//                      the same campaign to the same person twice, so if it
-//                      stops (daily Gmail limit), run it again tomorrow.
-//   • Today tab      — what needs you today: follow-ups that are due or
-//                      overdue, new leads nobody has contacted yet, and
-//                      your email numbers. Refreshes when the sheet opens.
+//   • Batch emails   — one window: choose the kind of email (news, video,
+//                      payment reminder), who gets it (leads by stage and
+//                      status, contacts by group), write it once per
+//                      language or let Google translate it, preview it,
+//                      send a test to yourself, then send.
+//   • Tokens         — {{Any Column Heading}} puts in that person's value,
+//                      also for columns you add yourself.
+//   • Languages      — each person gets the version in their language
+//                      (form language, or the Contacts "Language" column).
+//   • Daily limit    — when Gmail's daily limit is reached, the batch
+//                      pauses, emails you, and carries on by itself when
+//                      Gmail allows more (checked every hour) until everyone
+//                      has it. You can also schedule a start time.
+//   • Unsubscribe    — every newsletter has an Unsubscribe link. Replies to
+//                      it land on the "Do Not Email" tab automatically.
+//   • Email Log      — who got which email and when. Nobody gets the same
+//                      campaign twice.
+//   • Today tab      — follow-ups due or overdue, new leads nobody has
+//                      contacted yet, and your email numbers.
 //
-//  HOW TO ADD IT (one time):
-//   1. Extensions → Apps Script → "+" next to Files → Script → name it
-//      Outreach → paste this whole file → Save.
+//  HOW TO ADD OR UPDATE IT:
+//   1. Extensions → Apps Script → open (or create with "+" → Script) the
+//      file Outreach → select everything → paste this whole file → Save.
 //   2. At the top, pick the function "setupOutreach" → Run → allow access.
-//   3. Go back to the Sheet and reload it. A new menu "EFIC Outreach"
-//      appears next to "CRM Setup".
+//   3. Reload the Sheet. The menu "EFIC Outreach" is next to "CRM Setup".
 //  No new deployment is needed: the website form is not affected.
 //
 //  NOTE: "CRM Setup → 2. Set Up Report Triggers" removes ALL triggers,
 //  including the one that shows the EFIC Outreach menu. If the menu ever
 //  disappears, run setupOutreach once more (step 2 above).
+//  This file is built from client-interest/src (build_outreach.py).
 // ════════════════════════════════════════════════════════════
 
 const OUT_TAB_CONTACTS = 'Contacts';
@@ -36,7 +43,7 @@ const OUT_TAB_DNE      = 'Do Not Email';
 const OUT_TAB_TODAY    = 'Today';
 
 const OUT_CONTACT_HDRS = ['Contact ID', 'Added On', 'Full Name', 'Email', 'Phone', 'Company', 'Country', 'City',
-  'Group', 'OK to Email (Yes/No)', 'Notes / Interests', 'Client Number', 'Last Emailed', 'Emails Sent'];
+  'Group', 'OK to Email (Yes/No)', 'Notes / Interests', 'Client Number', 'Last Emailed', 'Emails Sent', 'Language'];
 const OUT_LOG_HDRS = ['Sent At', 'Campaign', 'Email', 'Name', 'From List', 'Reference', 'Result', 'Note'];
 const OUT_DNE_HDRS = ['Email', 'Added On', 'Reason'];
 
@@ -52,8 +59,9 @@ const OUT_NAVY = '#14213D', OUT_GOLD = '#E7B165', OUT_OFFWHITE = '#F7F6F2', OUT_
 // ── MENU & SET-UP ───────────────────────────────────────────
 
 function setupOutreach() {
+  outGuard_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  outEnsureTab_(ss, OUT_TAB_CONTACTS, OUT_CONTACT_HDRS, [110, 140, 170, 220, 140, 160, 110, 110, 140, 130, 260, 170, 140, 90]);
+  outEnsureTab_(ss, OUT_TAB_CONTACTS, OUT_CONTACT_HDRS, [110, 140, 170, 220, 140, 160, 110, 110, 140, 130, 260, 170, 140, 90, 110]);
   outEnsureTab_(ss, OUT_TAB_LOG, OUT_LOG_HDRS, [150, 200, 220, 160, 90, 170, 90, 260]);
   outEnsureTab_(ss, OUT_TAB_DNE, OUT_DNE_HDRS, [240, 150, 260]);
 
@@ -72,28 +80,32 @@ function setupOutreach() {
   if (!has) ScriptApp.newTrigger('outreachOnOpen').forSpreadsheet(ss).onOpen().create();
 
   try { addOutreachMenu(); } catch (e) { /* run from the editor: the menu shows after a reload */ }
+  if (outStoreGet_('job')) outEnsureContinueTrigger_();
   outSyncContacts_();
-  refreshToday(true);
+  outRefreshToday_(true);
 
   try {
     SpreadsheetApp.getUi().alert(
       'EFIC Outreach is ready\n\n' +
       '• Contacts tab: add potential clients any time (one per row). Set "OK to Email" to Yes once they agree to hear from you.\n' +
       '• Today tab: follow-ups due, new leads waiting, email numbers.\n' +
-      '• Menu "EFIC Outreach → Send Batch Email" sends to leads and contacts.\n\n' +
+      '• Menu "EFIC Outreach → Send Batch Email": news, videos and payment reminders, in any language, with {{column}} tokens.\n' +
+      '• Contacts tab, last column "Language": EN, FR, DE, SW, AR ... (leads use their form language).\n\n' +
       'Reload the Sheet if you do not see the EFIC Outreach menu yet.');
   } catch (e) { /* no UI when run from the editor */ }
 }
 
 function outreachOnOpen(e) {
   try { addOutreachMenu(); } catch (err) { console.warn('Outreach menu: ' + err.message); }
-  try { refreshToday(true); } catch (err) { console.warn('Today tab: ' + err.message); }
+  try { if (outStoreGet_('job')) outEnsureContinueTrigger_(); } catch (err) { console.warn('Batch trigger: ' + err.message); }
+  try { outRefreshToday_(true); } catch (err) { console.warn('Today tab: ' + err.message); }
 }
 
 function addOutreachMenu() {
   SpreadsheetApp.getUi()
     .createMenu('EFIC Outreach')
     .addItem('Send Batch Email...', 'openBatchEmail')
+    .addItem('Batch Email Status', 'outreachJobMenu')
     .addItem('Refresh Today Tab', 'refreshTodayMenu')
     .addSeparator()
     .addItem('Add Email to Do-Not-Email List...', 'addDoNotEmailMenu')
@@ -102,20 +114,23 @@ function addOutreachMenu() {
 }
 
 function openBatchEmail() {
+  outGuard_();
   setupOutreachTabsQuiet_();
   outSyncContacts_();
   outScanUnsubscribes_();
-  const html = HtmlService.createHtmlOutput(OUT_DIALOG_HTML).setWidth(1000).setHeight(700);
+  const html = HtmlService.createHtmlOutput(OUT_DIALOG_HTML).setWidth(1100).setHeight(760);
   SpreadsheetApp.getUi().showModalDialog(html, 'Send Batch Email');
 }
 
 function refreshTodayMenu() {
+  outGuard_();
   outSyncContacts_();
   outScanUnsubscribes_();
-  refreshToday(false);
+  outRefreshToday_(false);
 }
 
 function addDoNotEmailMenu() {
+  outGuard_();
   const ui = SpreadsheetApp.getUi();
   const resp = ui.prompt('Do Not Email', 'Email address that should get no more batch emails:', ui.ButtonSet.OK_CANCEL);
   if (resp.getSelectedButton() !== ui.Button.OK) return;
@@ -136,7 +151,15 @@ function outEnsureTab_(ss, name, hdrs, widths) {
       .setBackground(OUT_NAVY).setFontColor(OUT_GOLD).setFontWeight('bold');
     sh.setFrozenRows(1);
     (widths || []).forEach(function(w, i) { sh.setColumnWidth(i + 1, w); });
+    return sh;
   }
+  // An older tab: add headings that are missing (new columns go at the end), never move data.
+  const have = sh.getRange(1, 1, 1, hdrs.length).getValues()[0];
+  hdrs.forEach(function(h, i) {
+    if (!String(have[i] || '').trim()) {
+      sh.getRange(1, i + 1).setValue(h).setBackground(OUT_NAVY).setFontColor(OUT_GOLD).setFontWeight('bold');
+    }
+  });
   return sh;
 }
 
@@ -260,44 +283,288 @@ function outSyncContacts_() {
 }
 
 
+// ── WHO MAY USE IT ──────────────────────────────────────────
+
+// Your website form is a public web app of this same script, and any page of
+// a script can call its functions. So every Outreach function the window or
+// the menu uses first checks that the person is signed in as you (or as an
+// editor of this Sheet). A website visitor is never signed in here.
+function outGuard_() {
+  let me = '';
+  try { me = outNormEmail_(Session.getActiveUser().getEmail()); } catch (e) { me = ''; }
+  if (me && me === outOwnerEmail_()) return;
+  if (me) {
+    try {
+      const eds = SpreadsheetApp.getActiveSpreadsheet().getEditors().map(function(u) { return outNormEmail_(u.getEmail()); });
+      if (eds.indexOf(me) !== -1) return;
+    } catch (e) { /* fall through */ }
+  }
+  throw new Error('EFIC Outreach can only be used from the Sheet, by its owner or an editor.');
+}
+
+
+// ── LANGUAGES ───────────────────────────────────────────────
+
+// Code → name. The first five are your form's languages. Any of these can be
+// typed in the Contacts "Language" column as a code (fr) or a name (French,
+// Français). Translation uses Google Translate, built into Apps Script.
+const OUT_LANGS = [
+  ['EN', 'English', 'english'], ['FR', 'Français', 'french francais'], ['DE', 'Deutsch', 'german'],
+  ['SW', 'Kiswahili', 'swahili'], ['AR', 'العربية', 'arabic'], ['ES', 'Español', 'spanish espanol'],
+  ['PT', 'Português', 'portuguese portugues'], ['IT', 'Italiano', 'italian'], ['NL', 'Nederlands', 'dutch'],
+  ['ZH', '中文', 'chinese mandarin'], ['HI', 'हिन्दी', 'hindi'], ['AM', 'አማርኛ', 'amharic'],
+  ['SO', 'Soomaali', 'somali'], ['RW', 'Kinyarwanda', 'kinyarwanda rwanda'], ['LG', 'Luganda', 'luganda ganda'],
+  ['ZU', 'isiZulu', 'zulu'], ['YO', 'Yorùbá', 'yoruba'], ['HA', 'Hausa', 'hausa'], ['IG', 'Igbo', 'igbo'],
+  ['TR', 'Türkçe', 'turkish'], ['RU', 'Русский', 'russian'], ['PL', 'Polski', 'polish']
+];
+const OUT_RTL = { AR: true };
+
+// Footer and reminder words, ready-made for the most used languages. Any
+// other language gets them from Google Translate once (then cached).
+const OUT_WORDS = {
+  EN: { why: 'You are getting this email because you contacted {org} or we know each other.', stop: 'Prefer not to get these emails?',
+        link: 'Unsubscribe', after: 'and we will take you off the list.', there: 'there', reminder: 'Payment reminder',
+        invoice: 'Invoice', amount: 'Amount', issued: 'Issued', days: 'Days open', watch: 'Watch the video' },
+  FR: { why: 'Vous recevez cet e-mail parce que vous avez contacté {org} ou parce que nous nous connaissons.', stop: 'Vous ne souhaitez plus recevoir ces e-mails ?',
+        link: 'Se désabonner', after: 'et nous vous retirerons de la liste.', there: 'à vous', reminder: 'Rappel de paiement',
+        invoice: 'Facture', amount: 'Montant', issued: 'Émise le', days: 'Jours ouverts', watch: 'Regarder la vidéo' },
+  DE: { why: 'Sie erhalten diese E-Mail, weil Sie {org} kontaktiert haben oder wir uns kennen.', stop: 'Sie möchten diese E-Mails nicht mehr erhalten?',
+        link: 'Abmelden', after: 'und wir nehmen Sie von der Liste.', there: 'zusammen', reminder: 'Zahlungserinnerung',
+        invoice: 'Rechnung', amount: 'Betrag', issued: 'Ausgestellt am', days: 'Tage offen', watch: 'Video ansehen' },
+  SW: { why: 'Unapokea barua pepe hii kwa sababu uliwasiliana na {org} au tunafahamiana.', stop: 'Hutaki kupokea barua pepe hizi tena?',
+        link: 'Jiondoe', after: 'na tutakuondoa kwenye orodha.', there: 'rafiki', reminder: 'Kikumbusho cha malipo',
+        invoice: 'Ankara', amount: 'Kiasi', issued: 'Tarehe ya ankara', days: 'Siku zilizopita', watch: 'Tazama video' },
+  AR: { why: 'تصلك هذه الرسالة لأنك تواصلت مع {org} أو لأننا نعرف بعضنا.', stop: 'لا ترغب في تلقي هذه الرسائل؟',
+        link: 'إلغاء الاشتراك', after: 'وسنحذفك من القائمة.', there: 'صديقنا العزيز', reminder: 'تذكير بالدفع',
+        invoice: 'الفاتورة', amount: 'المبلغ', issued: 'تاريخ الإصدار', days: 'أيام مفتوحة', watch: 'شاهد الفيديو' },
+  ES: { why: 'Recibes este correo porque contactaste con {org} o porque nos conocemos.', stop: '¿Prefieres no recibir estos correos?',
+        link: 'Darte de baja', after: 'y te quitaremos de la lista.', there: 'a todos', reminder: 'Recordatorio de pago',
+        invoice: 'Factura', amount: 'Importe', issued: 'Emitida el', days: 'Días abierta', watch: 'Ver el vídeo' },
+  PT: { why: 'Você recebe este e-mail porque entrou em contato com {org} ou porque nos conhecemos.', stop: 'Prefere não receber estes e-mails?',
+        link: 'Cancelar inscrição', after: 'e retiraremos você da lista.', there: 'a todos', reminder: 'Lembrete de pagamento',
+        invoice: 'Fatura', amount: 'Valor', issued: 'Emitida em', days: 'Dias em aberto', watch: 'Assistir ao vídeo' }
+};
+
+function outLangCode_(v) {
+  const t = String(v || '').trim().toLowerCase();
+  if (!t) return '';
+  for (let i = 0; i < OUT_LANGS.length; i++) {
+    const L = OUT_LANGS[i];
+    if (t === L[0].toLowerCase() || t === L[1].toLowerCase() || (' ' + L[2] + ' ').indexOf(' ' + t + ' ') !== -1) return L[0];
+  }
+  return '';
+}
+function outLangName_(code) {
+  const L = OUT_LANGS.filter(function(x) { return x[0] === code; })[0];
+  return L ? L[1] : code;
+}
+
+function outWords_(lang) {
+  if (OUT_WORDS[lang]) return OUT_WORDS[lang];
+  const cache = CacheService.getScriptCache();
+  const key = 'outWords-' + lang;
+  const hit = cache.get(key);
+  if (hit) { try { return JSON.parse(hit); } catch (e) { /* fall through */ } }
+  const en = OUT_WORDS.EN, out = {};
+  try {
+    Object.keys(en).forEach(function(k) {
+      out[k] = LanguageApp.translate(en[k].replace('{org}', 'QQORGQQ'), 'en', lang.toLowerCase()).replace(/Q\s*Q\s*O\s*R\s*G\s*Q\s*Q/i, '{org}');
+    });
+    cache.put(key, JSON.stringify(out), 21600);
+    return out;
+  } catch (e) {
+    return en;
+  }
+}
+
+// Google Translate with your tokens kept as they are ({{FirstName}} etc.).
+function outTranslateText_(text, from, to) {
+  const toks = [];
+  const masked = String(text || '').replace(/\{\{[^{}]+\}\}/g, function(m) { toks.push(m); return 'QQ' + (toks.length - 1) + 'QQ'; });
+  if (!masked.trim()) return '';
+  const out = LanguageApp.translate(masked, from.toLowerCase(), to.toLowerCase());
+  return out.replace(/Q\s*Q\s*(\d+)\s*Q\s*Q/gi, function(m, n) { return toks[+n] || ''; });
+}
+
+
+// ── SAVED DRAFT AND RUNNING BATCH  (hidden "_Outreach" tab) ─
+
+function outStoreSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('_Outreach');
+  if (!sh) {
+    sh = ss.insertSheet('_Outreach');
+    sh.getRange(1, 1, 1, 2).setValues([['Key', 'Value (used by Outreach.gs, do not edit)']]);
+    sh.hideSheet();
+  }
+  return sh;
+}
+function outStoreGet_(key) {
+  const sh = outStoreSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return null;
+  const rows = sh.getRange(2, 1, last - 1, 6).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i][0] === key) {
+      const json = rows[i].slice(1).join('');
+      if (!json) return null;
+      try { return JSON.parse(json); } catch (e) { return null; }
+    }
+  }
+  return null;
+}
+function outStoreSet_(key, obj) {
+  const sh = outStoreSheet_();
+  const json = obj === null || obj === undefined ? '' : JSON.stringify(obj);
+  const parts = [];
+  for (let i = 0; i < 5; i++) parts.push(json.slice(i * 45000, (i + 1) * 45000));   // a cell holds 50,000 characters
+  const last = sh.getLastRow();
+  const keys = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function(r) { return r[0]; }) : [];
+  const at = keys.indexOf(key);
+  const row = at === -1 ? Math.max(last, 1) + 1 : at + 2;
+  sh.getRange(row, 1, 1, 6).setNumberFormat('@').setValues([[key].concat(parts)]);
+}
+
+
+// ── TOKENS  ({{Any Column}} from the person's row) ─────────
+
+function outTokenKey_(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, ''); }
+
+function outCellText_(v, tz) {
+  if (v === null || v === undefined) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, tz, 'dd MMM yyyy');
+  return String(v).trim();
+}
+
+function outHeaders_(name) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sh || sh.getLastColumn() < 1) return [];
+  return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function(h) { return String(h).trim(); });
+}
+
+function outAllRows_(name) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(sh.getLastColumn(), 1)).getValues();
+}
+
+const OUT_INVOICE_TOKENS = ['Invoice Box', 'Invoice Number', 'Amount', 'Currency', 'Date Issued', 'Days Since Invoice', 'Invoice Status'];
+const OUT_BOX_RE = /\{\{\s*invoice\s*box\s*\}\}/gi;
+const OUT_BRAND_TOKENS   = ['OrgName', 'Website', 'Phone Number', 'Support Email'];
+const OUT_NAME_TOKENS    = ['FirstName', 'Name'];
+
+// Newest "Active" (unpaid) invoice per Client Number, from your Invoice Log.
+// Set an invoice's Status to "Paid" there and it gets no more reminders.
+function outOpenInvoices_(tz) {
+  const map = {};
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  outAllRows_(typeof SHEET_INVOICE_LOG !== 'undefined' ? SHEET_INVOICE_LOG : 'Invoice Log').forEach(function(r) {
+    if (String(r[6]).trim() !== 'Active') return;
+    const client = String(r[1]).trim();
+    if (!client) return;
+    const issued = outDay_(r[5], tz);
+    const amt = Number(r[3]);
+    map[client] = {
+      'Invoice Number': String(r[0]).trim(),
+      'Amount': isNaN(amt) || r[3] === '' ? String(r[3]) : amt.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','),
+      'Currency': String(r[4]).trim(),
+      'Date Issued': outCellText_(r[5], tz),
+      'Days Since Invoice': issued ? String(Math.max(0, outDaysBetween_(issued, today))) : '',
+      'Invoice Status': 'Active'
+    };
+  });
+  return map;
+}
+
+function outTokenMap_(headers, row, tz, extra) {
+  const map = {};
+  headers.forEach(function(h, i) { if (h) map[outTokenKey_(h)] = outCellText_(row[i], tz); });
+  if (extra) Object.keys(extra).forEach(function(k) { map[outTokenKey_(k)] = extra[k]; });
+  return map;
+}
+
+function outBrandTokens_(brand) {
+  return { orgname: brand.orgName || '', website: brand.website || '', phonenumber: brand.phone || '', supportemail: brand.supportEmail || '' };
+}
+
+function outFill_(s, person, words, brand) {
+  const name  = person && person.name ? person.name : '';
+  const first = name ? name.split(/\s+/)[0] : words.there;
+  const tokens = person && person.tokens ? person.tokens : {};
+  const bt = outBrandTokens_(brand);
+  return String(s || '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, function(m, raw) {
+    const k = outTokenKey_(raw);
+    if (k === 'firstname') return first;
+    if (k === 'name' || k === 'fullname') return name || words.there;
+    if (Object.prototype.hasOwnProperty.call(tokens, k)) return tokens[k];
+    if (Object.prototype.hasOwnProperty.call(bt, k)) return bt[k];
+    return '';
+  });
+}
+
+function outTokensUsed_(d) {
+  const set = {};
+  Object.keys(d.versions).forEach(function(l) {
+    const v = d.versions[l];
+    [v.subject, v.body, v.btnText, v.headline].join('\n').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, function(m, raw) { set[raw.trim()] = true; return m; });
+  });
+  return Object.keys(set);
+}
+
+function outKnownTokens_() {
+  const lead = outHeaders_(SHEET_SUBMISSIONS).filter(Boolean);
+  const contact = outHeaders_(OUT_TAB_CONTACTS).filter(Boolean);
+  return { names: OUT_NAME_TOKENS, lead: lead, contact: contact, invoice: OUT_INVOICE_TOKENS, brand: OUT_BRAND_TOKENS };
+}
+
+
 // ── WHO GETS THE EMAIL ──────────────────────────────────────
 
-// sel: { leads, stages[], statuses[], contacts, groups[] }
-// Returns everyone who would get the email, once each (by email address),
-// plus counts of who was left out and why.
-function outAudience_(sel) {
-  sel = sel || {};
+// d: the cleaned draft. Returns everyone who would get it, once each (by
+// email address), each with their language and their own tokens.
+function outAudience_(d) {
+  const tz = outTz_();
   const blocked = outBlockedSet_();
   const seen = {}, list = [];
-  const skipped = { noConsent: 0, notOk: 0, unsubscribed: 0, badEmail: 0, duplicate: 0 };
+  const skipped = { noConsent: 0, notOk: 0, unsubscribed: 0, badEmail: 0, duplicate: 0, noInvoice: 0 };
   const firstStage = outList_('Pipeline Stages', DEFAULT_PIPELINE_STAGES)[0] || '';
-  const stages   = sel.stages   || [];
-  const statuses = sel.statuses || [];
-  const groups   = sel.groups   || [];
+  const payment = d.type === 'payment';
+  const invoices = payment ? outOpenInvoices_(tz) : null;
 
-  function take(email, name, from, ref, rowNo, consentOk) {
-    if (!outValidEmail_(email))   { skipped.badEmail++; return; }
-    if (!consentOk)               { if (from === 'Lead') skipped.noConsent++; else skipped.notOk++; return; }
-    if (blocked[email])           { skipped.unsubscribed++; return; }
-    if (seen[email])              { skipped.duplicate++; return; }
-    seen[email] = true;
-    list.push({ email: email, name: String(name || '').trim(), from: from, ref: String(ref || ''), row: rowNo });
+  // A payment reminder is about a bill, not advertising: it goes to every
+  // client with an open invoice, also if they unsubscribed from newsletters.
+  function take(p, consentOk) {
+    if (!outValidEmail_(p.email)) { skipped.badEmail++; return; }
+    if (!consentOk && !payment)   { if (p.from === 'Lead') skipped.noConsent++; else skipped.notOk++; return; }
+    if (blocked[p.email] && !payment) { skipped.unsubscribed++; return; }
+    if (seen[p.email])            { skipped.duplicate++; return; }
+    seen[p.email] = true;
+    list.push(p);
   }
 
-  if (sel.leads) {
-    outRows_(SHEET_SUBMISSIONS, 19).forEach(function(r, i) {
+  if (d.leads || payment) {
+    const hdrs = outHeaders_(SHEET_SUBMISSIONS);
+    outAllRows_(SHEET_SUBMISSIONS).forEach(function(r, i) {
       const stage  = String(r[17] || '').trim() || firstStage;
       const status = String(r[18] || '').trim() || 'New';
-      if (stages.indexOf(stage) === -1 || statuses.indexOf(status) === -1) return;   // not chosen
-      take(outNormEmail_(r[3]), r[2], 'Lead', r[0], i + 2, String(r[16]).trim() === 'Yes');
+      if (d.stages.indexOf(stage) === -1 || d.statuses.indexOf(status) === -1) return;   // not chosen
+      let inv = null;
+      if (payment) {
+        inv = invoices[String(r[0]).trim()];
+        if (!inv) { skipped.noInvoice++; return; }
+      }
+      take({ email: outNormEmail_(r[3]), name: String(r[2] || '').trim(), from: 'Lead', ref: String(r[0] || ''), row: i + 2,
+             lang: outLangCode_(r[15]), tokens: outTokenMap_(hdrs, r, tz, inv) }, String(r[16]).trim() === 'Yes');
     });
   }
-  if (sel.contacts) {
-    outRows_(OUT_TAB_CONTACTS, 12).forEach(function(r, i) {
+  if (d.contacts && !payment) {
+    const hdrs = outHeaders_(OUT_TAB_CONTACTS);
+    outAllRows_(OUT_TAB_CONTACTS).forEach(function(r, i) {
       if (!String(r[2]).trim() && !String(r[3]).trim()) return;                     // empty row
       const group = String(r[8] || '').trim() || '(no group)';
-      if (groups.indexOf(group) === -1) return;                                      // not chosen
-      take(outNormEmail_(r[3]), r[2], 'Contact', r[0], i + 2, String(r[9]).trim() === 'Yes');
+      if (d.groups.indexOf(group) === -1) return;                                    // not chosen
+      take({ email: outNormEmail_(r[3]), name: String(r[2] || '').trim(), from: 'Contact', ref: String(r[0] || ''), row: i + 2,
+             lang: outLangCode_(r[14]), tokens: outTokenMap_(hdrs, r, tz) }, String(r[9]).trim() === 'Yes');
     });
   }
   return { list: list, skipped: skipped };
@@ -317,16 +584,31 @@ function outQuotaLeft_() {
 }
 
 
-// ── THE EMAIL ───────────────────────────────────────────────
+// ── THE DRAFT ───────────────────────────────────────────────
 
 function outCleanDraft_(d) {
   d = d || {};
+  const versions = {};
+  const src = d.versions || {};
+  if (!d.versions && (d.subject || d.body)) src.EN = { subject: d.subject, body: d.body, btnText: d.btnText };   // older saved draft
+  Object.keys(src).slice(0, 25).forEach(function(k) {
+    const code = outLangCode_(k);
+    const v = src[k] || {};
+    if (!code) return;
+    const c = { subject: outClean_(v.subject, 150), body: outClean_(v.body, 10000), btnText: outClean_(v.btnText, 40), headline: outClean_(v.headline, 120) };
+    if (c.subject || c.body || c.btnText || c.headline) versions[code] = c;
+  });
+  const main = outLangCode_(d.main) || 'EN';
+  const type = ['news', 'video', 'payment'].indexOf(d.type) !== -1 ? d.type : 'news';
   return {
+    type: type,
     campaign: outClean_(d.campaign, 80),
-    subject:  outClean_(d.subject, 150),
-    body:     outClean_(d.body, 10000),
-    btnText:  outClean_(d.btnText, 40),
+    main: main,
+    versions: versions,
     btnUrl:   outClean_(d.btnUrl, 500),
+    videoUrl: outClean_(d.videoUrl, 500),
+    imageUrl: outClean_(d.imageUrl, 500),
+    startAt:  outClean_(d.startAt, 20),
     leads:    !!d.leads,
     contacts: !!d.contacts,
     stages:   (d.stages   || []).slice(0, 30).map(function(s) { return outClean_(s, 80); }),
@@ -334,6 +616,36 @@ function outCleanDraft_(d) {
     groups:   (d.groups   || []).slice(0, 50).map(function(s) { return outClean_(s, 80); })
   };
 }
+
+function outHasVersion_(d, lang) {
+  const v = d.versions[lang];
+  return !!(v && v.subject && v.body);
+}
+// The language this person's email is written in: theirs if you wrote it, else your main one.
+function outLangFor_(d, person) {
+  const l = person && person.lang;
+  return l && outHasVersion_(d, l) ? l : d.main;
+}
+
+function outUrlOk_(u) { return /^https:\/\/[^\s"'<>]+$/i.test(u || ''); }
+
+function outYouTubeId_(u) {
+  const m = String(u || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : '';
+}
+
+function outCheckDraft_(d) {
+  if (!d.campaign) return 'Give this email a campaign name first.';
+  if (!outHasVersion_(d, d.main)) return 'Write a subject and a message in your main language (' + outLangName_(d.main) + ') first.';
+  if (d.type !== 'payment' && !d.leads && !d.contacts) return 'Choose who gets the email first.';
+  if (d.btnUrl && !outUrlOk_(d.btnUrl)) return 'The button link must start with https://';
+  if (d.type === 'video' && !outUrlOk_(d.videoUrl)) return 'Paste the video link (YouTube, Vimeo, Google Drive ...). It must start with https://';
+  if (d.imageUrl && !outUrlOk_(d.imageUrl)) return 'The picture link must start with https://';
+  return '';
+}
+
+
+// ── THE EMAIL ───────────────────────────────────────────────
 
 // Plain text → email HTML. A blank line starts a new paragraph, lines that
 // start with "- " become a bullet list, and web links become clickable.
@@ -346,7 +658,7 @@ function outTextToHtml_(text) {
     const lines = block.split('\n').filter(function(l) { return l.trim(); });
     if (!lines.length) return '';
     if (lines.every(function(l) { return /^\s*[-*]\s+/.test(l); })) {
-      return '<ul style="margin:0 0 16px;padding-left:22px;">' + lines.map(function(l) {
+      return '<ul style="margin:0 0 16px;padding-left:22px;padding-right:22px;">' + lines.map(function(l) {
         return '<li style="margin:0 0 6px;">' + linkify(outEsc_(l.replace(/^\s*[-*]\s+/, ''))) + '</li>';
       }).join('') + '</ul>';
     }
@@ -354,123 +666,290 @@ function outTextToHtml_(text) {
   }).join('');
 }
 
-function outPersonal_(s, name) {
-  const full  = name || 'there';
-  const first = name ? name.split(/\s+/)[0] : 'there';
-  return String(s).split('{{Name}}').join(full).split('{{FirstName}}').join(first);
+function outButton_(text, url) {
+  return '<div style="text-align:center;margin:26px 0 10px;"><a href="' + outEsc_(url) + '" style="display:inline-block;background:' + OUT_GOLD +
+    ';color:' + OUT_NAVY + ';padding:13px 28px;border-radius:4px;font-weight:bold;font-size:15px;text-decoration:none;">' + outEsc_(text) + '</a></div>';
 }
 
 function outRenderEmail_(d, person, brand) {
-  const name = person ? person.name : '';
-  const body = outTextToHtml_(outPersonal_(d.body, name));
-  const button = d.btnText && /^https?:\/\/\S+$/.test(d.btnUrl)
-    ? '<div style="margin:24px 0 8px;"><a href="' + outEsc_(d.btnUrl) + '" style="display:inline-block;background:' + OUT_GOLD +
-      ';color:' + OUT_NAVY + ';padding:13px 26px;border-radius:4px;font-weight:bold;text-decoration:none;">' + outEsc_(d.btnText) + '</a></div>'
-    : '';
+  const lang  = outLangFor_(d, person);
+  const v     = d.versions[lang] || { subject: '', body: '', btnText: '', headline: '' };
+  const words = outWords_(lang);
+  const fill  = function(s) { return outFill_(s, person, words, brand); };
+  const rtl   = !!OUT_RTL[lang];
+  const parts = [];
+
+  if (d.type === 'payment') {
+    // Brand rule: no red. A calm reminder banner: off-white, dark-gold edge, navy "!" disc.
+    parts.push('<div style="background:' + OUT_OFFWHITE + ';border-' + (rtl ? 'right' : 'left') + ':4px solid #C9924A;padding:16px 22px;margin:0 0 22px;">' +
+      '<div style="display:inline-block;width:30px;height:30px;border-radius:50%;background:' + OUT_NAVY + ';color:#fff;text-align:center;line-height:30px;font-weight:bold;font-size:17px;vertical-align:middle;">!</div>' +
+      '<span style="font-size:19px;font-weight:bold;color:' + OUT_NAVY + ';vertical-align:middle;padding:0 10px;">' + outEsc_(words.reminder) + '</span></div>');
+  }
+  if (v.headline) parts.push('<h2 style="font-size:21px;line-height:1.3;color:' + OUT_NAVY + ';margin:0 0 16px;">' + outEsc_(fill(v.headline)) + '</h2>');
+  if (d.type === 'news' && outUrlOk_(d.imageUrl)) {
+    parts.push('<img src="' + outEsc_(d.imageUrl) + '" alt="" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;margin:0 0 20px;">');
+  }
+  if (d.type === 'video' && outUrlOk_(d.videoUrl)) {
+    const yt = outYouTubeId_(d.videoUrl);
+    const thumb = yt ? 'https://img.youtube.com/vi/' + yt + '/hqdefault.jpg' : (outUrlOk_(d.imageUrl) ? d.imageUrl : '');
+    if (thumb) {
+      parts.push('<a href="' + outEsc_(d.videoUrl) + '" style="display:block;text-decoration:none;margin:0 0 6px;">' +
+        '<img src="' + outEsc_(thumb) + '" alt="' + outEsc_(words.watch) + '" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;"></a>');
+    }
+  }
+  let box = '';
+  if (d.type === 'payment' && person && person.tokens && person.tokens.invoicenumber) {
+    const t = person.tokens;
+    const cell = 'padding:9px 12px;border-bottom:1px solid #ECECEE;';
+    const row = function(label, value) {
+      return '<tr><td style="' + cell + 'font-weight:bold;color:' + OUT_NAVY + ';width:40%;background:#F7F9FB;">' + outEsc_(label) + '</td>' +
+        '<td style="' + cell + 'color:#2D3748;">' + outEsc_(value) + '</td></tr>';
+    };
+    box = '<table style="width:100%;border-collapse:collapse;margin:4px 0 20px;font-size:14px;">' +
+      row(words.invoice, t.invoicenumber) + row(words.amount, (t.currency ? t.currency + ' ' : '') + t.amount) +
+      row(words.issued, t.dateissued) + (t.dayssinceinvoice ? row(words.days, t.dayssinceinvoice) : '') + '</table>';
+  }
+  // {{Invoice Box}} in the message puts the box there; without it, the box goes under the message.
+  const marked = String(v.body || '').replace(OUT_BOX_RE, '\n\nQQINVOICEBOXQQ\n\n');
+  let bodyHtml = outTextToHtml_(fill(marked));
+  const hasBox = bodyHtml.indexOf('QQINVOICEBOXQQ') !== -1;
+  bodyHtml = bodyHtml.replace(/<p style="margin:0 0 16px;">QQINVOICEBOXQQ<\/p>/g, box).replace(/QQINVOICEBOXQQ/g, '');
+  parts.push(bodyHtml);
+  if (box && !hasBox) parts.push(box);
+  if (d.type === 'video' && outUrlOk_(d.videoUrl)) parts.push(outButton_(fill(v.btnText) || ('\u25B6 ' + words.watch), d.videoUrl));
+  else if (v.btnText && outUrlOk_(d.btnUrl)) parts.push(outButton_(fill(v.btnText), d.btnUrl));
+
   const unsubTo = outOwnerEmail_() || brand.supportEmail || '';
   const unsub = unsubTo
     ? '<a href="mailto:' + outEsc_(unsubTo) + '?subject=' + encodeURIComponent(OUT_UNSUB_SUBJECT) +
-      '" style="color:' + OUT_GREY + ';text-decoration:underline;">Unsubscribe</a>'
-    : 'reply with the word Unsubscribe';
-  const optOut =
+      '" style="color:' + OUT_GREY + ';text-decoration:underline;">' + outEsc_(words.link) + '</a>'
+    : outEsc_(words.link);
+  const optOut = d.type === 'payment' ? '' :
     '<div style="padding:14px 30px 18px;border-top:1px solid #ECECEE;font-size:11.5px;line-height:1.5;color:' + OUT_GREY + ';">' +
-    'You are getting this email because you contacted ' + outEsc_(brand.orgName) + ' or we know each other. ' +
-    'Prefer not to get these emails? ' + unsub + ' and we will take you off the list.</div>';
-  const inner = '<div style="padding:32px 30px 20px;font-size:15px;line-height:1.6;color:#2D3748;">' + body + button + '</div>' + optOut;
+    outEsc_(words.why.replace('{org}', brand.orgName)) + ' ' + outEsc_(words.stop) + ' ' + unsub + ' ' + outEsc_(words.after) + '</div>';
+  const dir = rtl ? ' dir="rtl"' : '';
+  const inner = '<div' + dir + ' style="padding:32px 30px 20px;font-size:15px;line-height:1.6;color:#2D3748;text-align:' + (rtl ? 'right' : 'left') + ';">' +
+    parts.join('') + '</div>' + (optOut ? '<div' + dir + '>' + optOut + '</div>' : '');
   return wrapEmail(inner, brand, 600);
 }
 
-function outPlainText_(d, name) {
-  return outPersonal_(d.body, name) + (d.btnText && d.btnUrl ? '\n\n' + d.btnText + ': ' + d.btnUrl : '') +
-    '\n\n--\nPrefer not to get these emails? Reply with the subject "' + OUT_UNSUB_SUBJECT + '".';
+function outSubjectFor_(d, person, brand) {
+  const lang = outLangFor_(d, person);
+  return outFill_(d.versions[lang].subject, person, outWords_(lang), brand);
 }
 
-function outSaveDraft_(d) {
-  try { PropertiesService.getDocumentProperties().setProperty('outreachDraft', JSON.stringify(d)); } catch (e) { /* not important */ }
+function outPlainText_(d, person, brand) {
+  const lang = outLangFor_(d, person);
+  const v = d.versions[lang], w = outWords_(lang);
+  const tk = person && person.tokens ? person.tokens : {};
+  const boxText = tk.invoicenumber ? w.invoice + ': ' + tk.invoicenumber + '\n' + w.amount + ': ' + (tk.currency ? tk.currency + ' ' : '') + tk.amount + '\n' + w.issued + ': ' + tk.dateissued : '';
+  let t = outFill_(String(v.body || '').replace(OUT_BOX_RE, boxText), person, w, brand);
+  if (d.type === 'video' && d.videoUrl) t += '\n\n' + (outFill_(v.btnText, person, w, brand) || w.watch) + ': ' + d.videoUrl;
+  else if (v.btnText && d.btnUrl) t += '\n\n' + outFill_(v.btnText, person, w, brand) + ': ' + d.btnUrl;
+  if (d.type !== 'payment') t += '\n\n--\n' + w.stop + ' ' + w.link + ': mailto:' + outOwnerEmail_() + '?subject=' + encodeURIComponent(OUT_UNSUB_SUBJECT);
+  return t;
 }
 
 
 // ── CALLED FROM THE BATCH EMAIL WINDOW ─────────────────────
 
 function outreachDialogData() {
+  outGuard_();
   const stages   = outList_('Pipeline Stages', DEFAULT_PIPELINE_STAGES);
   const statuses = outList_('Status Options', DEFAULT_STATUS_OPTIONS);
-  const groupCount = {};
-  outRows_(OUT_TAB_CONTACTS, 9).forEach(function(r) {
+  const groupCount = {}, langSeen = {};
+  outAllRows_(OUT_TAB_CONTACTS).forEach(function(r) {
     if (!String(r[2]).trim() && !String(r[3]).trim()) return;
     const g = String(r[8] || '').trim() || '(no group)';
     groupCount[g] = (groupCount[g] || 0) + 1;
+    const l = outLangCode_(r[14]); if (l) langSeen[l] = true;
   });
-  let draft = null;
-  try { draft = JSON.parse(PropertiesService.getDocumentProperties().getProperty('outreachDraft') || 'null'); } catch (e) { draft = null; }
+  outRows_(SHEET_SUBMISSIONS, 16).forEach(function(r) { const l = outLangCode_(r[15]); if (l) langSeen[l] = true; });
+  let draft = outStoreGet_('draft');
+  if (!draft) {   // a draft saved by the first version of Outreach.gs
+    try { const old = PropertiesService.getDocumentProperties().getProperty('outreachDraft'); if (old) draft = JSON.parse(old); } catch (e) { /* none */ }
+  }
   return {
     stages: stages,
     statuses: statuses,
     groups: Object.keys(groupCount).sort().map(function(g) { return { name: g, count: groupCount[g] }; }),
-    draft: draft,
+    langs: OUT_LANGS.map(function(L) { return { code: L[0], name: L[1] }; }),
+    langsInUse: Object.keys(langSeen),
+    tokens: outKnownTokens_(),
+    draft: draft ? outCleanDraft_(draft) : null,
     owner: outOwnerEmail_(),
     testMode: getSettingValue('Test Mode Email Override'),
     quota: outQuotaLeft_(),
-    suggested: 'Newsletter ' + Utilities.formatDate(new Date(), outTz_(), 'MMMM yyyy')
+    suggested: 'Newsletter ' + Utilities.formatDate(new Date(), outTz_(), 'MMMM yyyy'),
+    job: outJobStatus_()
   };
 }
 
-function outreachCount(sel) {
-  const d = outCleanDraft_(sel);
+function outreachCount(draft) {
+  outGuard_();
+  const d = outCleanDraft_(draft);
   const aud = outAudience_(d);
   const sent = d.campaign ? outSentSet_(d.campaign) : {};
   const left = aud.list.filter(function(p) { return !sent[p.email]; });
+  const byLang = {}, fallback = {};
+  left.forEach(function(p) {
+    const l = outLangFor_(d, p);
+    byLang[l] = (byLang[l] || 0) + 1;
+    if (p.lang && p.lang !== l) fallback[p.lang] = (fallback[p.lang] || 0) + 1;
+  });
+  const known = {};
+  const k = outKnownTokens_();
+  [].concat(k.names, k.lead, k.contact, k.invoice, k.brand, ['Full Name', 'Phone']).forEach(function(t) { known[outTokenKey_(t)] = true; });
   return {
     ready: left.length,
     alreadySent: aud.list.length - left.length,
     leads: left.filter(function(p) { return p.from === 'Lead'; }).length,
     contacts: left.filter(function(p) { return p.from === 'Contact'; }).length,
     skipped: aud.skipped,
-    quota: outQuotaLeft_()
+    quota: outQuotaLeft_(),
+    byLang: byLang,
+    fallback: fallback,
+    unknownTokens: outTokensUsed_(d).filter(function(t) { return !known[outTokenKey_(t)]; }),
+    job: outJobStatus_()
   };
 }
 
-function outreachPreview(draft) {
+function outSample_(d, lang) {
+  const list = outAudience_(d).list;
+  return list.filter(function(p) { return outLangFor_(d, p) === lang; })[0] ||
+    { name: 'Jane Doe', lang: lang, tokens: { invoicenumber: 'INV-0001', amount: '1,250.00', currency: 'EUR', dateissued: '01 Dec 2026', dayssinceinvoice: '23' }, sample: true };
+}
+
+function outreachPreview(draft, lang) {
+  outGuard_();
   const d = outCleanDraft_(draft);
-  outSaveDraft_(d);
-  const sample = outAudience_(d).list[0];
+  outStoreSet_('draft', d);
+  lang = outLangCode_(lang) || d.main;
+  if (!outHasVersion_(d, lang)) lang = d.main;
+  if (!d.versions[lang]) return { subject: '', html: '', sampleName: '', lang: lang };
+  const brand = getEmailBranding();
+  const p = outSample_(d, lang);
+  const person = Object.assign({}, p, { lang: lang });
   return {
-    subject: outPersonal_(d.subject, sample ? sample.name : 'Jane Doe'),
-    html: outRenderEmail_(d, sample || { name: 'Jane Doe' }, getEmailBranding()),
-    sampleName: sample ? sample.name || sample.email : 'Jane Doe (example)'
+    subject: outFill_(d.versions[lang].subject, person, outWords_(lang), brand),
+    html: outRenderEmail_(d, person, brand),
+    sampleName: p.sample ? 'Jane Doe (example)' : (p.name || p.email),
+    lang: lang
   };
 }
 
-function outreachSendTest(draft) {
+function outreachTranslate(draft, from, to) {
+  outGuard_();
   const d = outCleanDraft_(draft);
-  if (!d.subject || !d.body) return { ok: false, msg: 'Write a subject and a message first.' };
+  from = outLangCode_(from) || d.main; to = outLangCode_(to);
+  const v = d.versions[from];
+  if (!to || !v) return { ok: false, msg: 'Write the ' + outLangName_(from) + ' version first.' };
+  try {
+    return { ok: true, subject: outTranslateText_(v.subject, from, to), body: outTranslateText_(v.body, from, to),
+             btnText: outTranslateText_(v.btnText, from, to), headline: outTranslateText_(v.headline, from, to) };
+  } catch (e) {
+    return { ok: false, msg: 'Google Translate did not answer (' + e.message + '). Try again in a minute, or write it yourself.' };
+  }
+}
+
+function outreachSendTest(draft, lang) {
+  outGuard_();
+  const d = outCleanDraft_(draft);
+  lang = outLangCode_(lang) || d.main;
+  if (!outHasVersion_(d, lang)) lang = d.main;
+  if (!outHasVersion_(d, lang)) return { ok: false, msg: 'Write a subject and a message first.' };
   const to = getSettingValue('Test Mode Email Override') || outOwnerEmail_();
   if (!to) return { ok: false, msg: 'No address found to send the test to.' };
   const brand = getEmailBranding();
-  const sample = outAudience_(d).list[0] || { name: 'Jane Doe' };
-  GmailApp.sendEmail(to, '[TEST] ' + outPersonal_(d.subject, sample.name), outPlainText_(d, sample.name),
-    { htmlBody: outRenderEmail_(d, sample, brand), name: brand.orgName });
+  const person = Object.assign({}, outSample_(d, lang), { lang: lang });
+  GmailApp.sendEmail(to, '[TEST] ' + outSubjectFor_(d, person, brand), outPlainText_(d, person, brand),
+    { htmlBody: outRenderEmail_(d, person, brand), name: brand.orgName });
+  setupOutreachTabsQuiet_();
   SpreadsheetApp.getActiveSpreadsheet().getSheetByName(OUT_TAB_LOG)
-    .appendRow([new Date(), d.campaign, to, sample.name, 'Test', '', 'Test', 'Test copy']);
-  return { ok: true, msg: 'Test sent to ' + to + '. Check your inbox.' };
+    .appendRow([new Date(), d.campaign, to, person.name, 'Test', '', 'Test', 'Test copy, ' + lang]);
+  return { ok: true, msg: 'Test (' + outLangName_(lang) + ') sent to ' + to + '. Check your inbox.' };
 }
 
+// Send: starts the batch (now, or at the time you chose). If Gmail's daily
+// limit stops it, it carries on by itself later, and emails you about it.
 function outreachSend(draft) {
+  outGuard_();
   const d = outCleanDraft_(draft);
-  if (!d.campaign) return { ok: false, msg: 'Give this email a campaign name first.' };
-  if (!d.subject || !d.body) return { ok: false, msg: 'Write a subject and a message first.' };
-  if (!d.leads && !d.contacts) return { ok: false, msg: 'Choose who gets the email first.' };
-  if (d.btnText && !/^https?:\/\/\S+$/.test(d.btnUrl)) return { ok: false, msg: 'The button link must start with https://' };
+  const problem = outCheckDraft_(d);
+  if (problem) return { ok: false, msg: problem };
+  outStoreSet_('draft', d);
+  const testMode = !!getSettingValue('Test Mode Email Override');
+  const job = outStoreGet_('job');
+  if (job && String(job.campaign).toLowerCase() !== d.campaign.toLowerCase()) {
+    return { ok: false, msg: 'Another batch is still going ("' + job.campaign + '"). Wait until it has finished, or click "Stop the running batch" first.' };
+  }
+  let startAt = 0;
+  if (d.startAt) {
+    const m = d.startAt.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+    if (!m) return { ok: false, msg: 'Choose a start date and time, or "Now".' };
+    startAt = outLocalTime_(+m[1], +m[2], +m[3], +m[4], +m[5]);
+  }
+  const newJob = { campaign: d.campaign, draft: d, createdAt: Date.now(), startAt: startAt, pausedNotified: false, notified: 0 };
+  if (!testMode && startAt > Date.now() + 60000) {
+    outStoreSet_('job', newJob);
+    outEnsureContinueTrigger_();
+    const when = Utilities.formatDate(new Date(startAt), outTz_(), 'EEE dd MMM yyyy, HH:mm');
+    return { ok: true, msg: 'Scheduled: "' + d.campaign + '" starts ' + when + ' (within the hour after). You can close this window.', job: outJobStatus_() };
+  }
+  const r = outRunBatch_(d, testMode);
+  if (testMode || r.stop === 'busy') return r;
+  if (r.left > 0) {
+    newJob.pausedNotified = r.stop === 'quota';
+    outStoreSet_('job', newJob);
+    outEnsureContinueTrigger_();
+    if (r.stop === 'quota') outNotifyOwner_('paused', d, r);
+  } else if (job) {
+    outFinishJob_();
+  }
+  r.job = outJobStatus_();
+  return r;
+}
 
+// The start time you chose, read in your Settings time zone.
+function outLocalTime_(y, mo, da, h, mi) {
+  const tz = outTz_();
+  let t = Date.UTC(y, mo - 1, da, h, mi);
+  for (let i = 0; i < 3; i++) {
+    const shown = Utilities.formatDate(new Date(t), tz, 'yyyy-MM-dd HH:mm').match(/^(\d+)-(\d+)-(\d+) (\d+):(\d+)$/);
+    const diff = Date.UTC(+shown[1], +shown[2] - 1, +shown[3], +shown[4], +shown[5]) - Date.UTC(y, mo - 1, da, h, mi);
+    if (!diff) break;
+    t -= diff;
+  }
+  return t;
+}
+
+function outreachStop() {
+  outGuard_();
+  const job = outStoreGet_('job');
+  outFinishJob_();
+  return { ok: true, msg: job ? 'Stopped "' + job.campaign + '". Nobody else gets it. Sending again with the same name carries on where it stopped.' : 'Nothing was running.', job: null };
+}
+
+function outreachJobMenu() {
+  outGuard_();
+  const s = outJobStatus_();
+  const ui = SpreadsheetApp.getUi();
+  if (!s) { ui.alert('No batch email is running.'); return; }
+  ui.alert('Batch email "' + s.campaign + '"\n\n' + s.text);
+}
+
+
+// ── THE SENDING ENGINE ──────────────────────────────────────
+
+function outRunBatch_(d, testMode) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(5000)) return { ok: false, msg: 'Another batch is sending right now. Try again in a few minutes.' };
+  if (!lock.tryLock(5000)) return { ok: false, msg: 'Another batch is sending right now. Try again in a few minutes.', left: -1, stop: 'busy' };
   try {
-    outSaveDraft_(d);
+    setupOutreachTabsQuiet_();
     const ss    = SpreadsheetApp.getActiveSpreadsheet();
     const log   = ss.getSheetByName(OUT_TAB_LOG);
     const con   = ss.getSheetByName(OUT_TAB_CONTACTS);
     const brand = getEmailBranding();
-    const testMode = !!getSettingValue('Test Mode Email Override');
     const sent  = outSentSet_(d.campaign);
     const todo  = outAudience_(d).list.filter(function(p) { return !sent[p.email]; });
     const start = Date.now();
@@ -482,13 +961,14 @@ function outreachSend(draft) {
       if (quota <= 0) { stop = 'quota'; break; }
       if (Date.now() - start > OUT_TIME_BUDGET_MS) { stop = 'time'; break; }
       const p = todo[i];
+      const lang = outLangFor_(d, p);
       try {
-        sendEmailSafe(p.email, outPersonal_(d.subject, p.name), outPlainText_(d, p.name),
+        sendEmailSafe(p.email, outSubjectFor_(d, p, brand), outPlainText_(d, p, brand),
           { htmlBody: outRenderEmail_(d, p, brand), name: brand.orgName });
         quota--; done++;
         // Test mode: the email went to your override address, so it is logged as a test
         // and the real person will still get it when you send for real.
-        log.appendRow([new Date(), d.campaign, p.email, p.name, p.from, p.ref, testMode ? 'Test' : 'Sent', testMode ? 'Test Mode Override' : '']);
+        log.appendRow([new Date(), d.campaign, p.email, p.name, p.from, p.ref, testMode ? 'Test' : 'Sent', (testMode ? 'Test Mode Override, ' : '') + lang]);
         if (!testMode && p.from === 'Contact' && con) {
           const n = Number(con.getRange(p.row, 14).getValue()) || 0;
           con.getRange(p.row, 13, 1, 2).setValues([[new Date(), n + 1]]);
@@ -500,23 +980,104 @@ function outreachSend(draft) {
     }
 
     const left = todo.length - done - failed;
-    let msg = (testMode ? 'TEST MODE: ' + done + ' email(s) went to your Test Mode Override address, not to clients.' : 'Sent: ' + done + '.');
-    if (failed) msg += ' Failed: ' + failed + ' (see the Email Log tab).';
-    if (left > 0 && stop === 'quota') msg += ' ' + left + ' still to go: Gmail\'s daily limit is reached. Open this window tomorrow and click Send again with the same campaign name; it carries on where it stopped.';
-    if (left > 0 && stop === 'time')  msg += ' ' + left + ' still to go: click Send again (same campaign name) to continue.';
+    let msg = testMode ? 'TEST MODE: ' + done + ' email(s) went to your Test Mode Override address, not to clients.' : 'Sent: ' + done + '.';
+    if (failed) msg += ' Failed: ' + failed + ' (see the Email Log tab; they are tried again next time).';
+    if (left > 0 && stop === 'quota') msg += ' Paused: ' + left + ' still to go, because Gmail\'s daily limit is reached. It carries on by itself when Gmail allows more (it checks every hour), and emails you when it is finished. You can close this window.';
+    if (left > 0 && stop === 'time')  msg += ' ' + left + ' still to go: it carries on by itself within the hour.';
     if (left > 0 && stop === 'test')  msg += ' Clear "Test Mode Email Override" on the Settings tab to send for real.';
     if (left <= 0 && !testMode) msg += ' Everyone you chose has this email now.';
-    try { refreshToday(true); } catch (e) { /* the Today tab can wait */ }
-    return { ok: true, msg: msg, sent: done, failed: failed, left: Math.max(left, 0), testMode: testMode };
+    try { outRefreshToday_(true); } catch (e) { /* the Today tab can wait */ }
+    return { ok: true, msg: msg, sent: done, failed: failed, left: Math.max(left, 0), stop: stop, testMode: testMode, total: todo.length + Object.keys(sent).length };
   } finally {
     lock.releaseLock();
   }
 }
 
+// Runs every hour while a batch is waiting (paused by the daily limit, or scheduled).
+function outreachContinue() {
+  const job = outStoreGet_('job');
+  if (!job) { outDeleteContinueTrigger_(); return; }
+  if (job.startAt && Date.now() < job.startAt) return;              // scheduled for later
+  if (getSettingValue('Test Mode Email Override')) return;          // never auto-send in test mode
+  if (outQuotaLeft_() <= 0) return;                                 // Gmail limit still reached
+  const d = outCleanDraft_(job.draft);
+  const r = outRunBatch_(d, false);
+  if (r.stop === 'busy') return;
+  if (r.left <= 0) {
+    outNotifyOwner_('finished', d, r);
+    outFinishJob_();
+    return;
+  }
+  if (r.stop === 'quota') {
+    if (!job.pausedNotified || r.sent > 0) outNotifyOwner_('paused', d, r);
+    job.pausedNotified = true;
+  }
+  job.startAt = 0;
+  outStoreSet_('job', job);
+}
+
+function outFinishJob_() {
+  outStoreSet_('job', null);
+  outDeleteContinueTrigger_();
+}
+
+function outEnsureContinueTrigger_() {
+  const has = ScriptApp.getProjectTriggers().some(function(t) { return t.getHandlerFunction() === 'outreachContinue'; });
+  if (!has) ScriptApp.newTrigger('outreachContinue').timeBased().everyHours(1).create();
+}
+function outDeleteContinueTrigger_() {
+  ScriptApp.getProjectTriggers().forEach(function(t) { if (t.getHandlerFunction() === 'outreachContinue') ScriptApp.deleteTrigger(t); });
+}
+
+function outJobStatus_() {
+  const job = outStoreGet_('job');
+  if (!job) return null;
+  const d = outCleanDraft_(job.draft);
+  const sentSet = outSentSet_(d.campaign);
+  const sent = Object.keys(sentSet).length;
+  const left = outAudience_(d).list.filter(function(p) { return !sentSet[p.email]; }).length;
+  const tz = outTz_();
+  let text;
+  if (job.startAt && Date.now() < job.startAt) text = 'Scheduled to start ' + Utilities.formatDate(new Date(job.startAt), tz, 'EEE dd MMM yyyy, HH:mm') + '. ' + left + ' people.';
+  else text = sent + ' sent, ' + left + ' still to go. It carries on by itself when Gmail allows more (checked every hour).';
+  return { campaign: job.campaign, sent: sent, left: left, startAt: job.startAt || 0, text: text };
+}
+
+// A short note to you (the Sheet owner) when a batch pauses or finishes.
+function outNotifyOwner_(kind, d, r) {
+  const to = outOwnerEmail_();
+  if (!to) return;
+  const s = outJobStatusFor_(d);
+  const subject = kind === 'finished'
+    ? 'Batch email finished: ' + d.campaign
+    : 'Batch email paused: ' + d.campaign + ' (' + s.left + ' still to go)';
+  const body = kind === 'finished'
+    ? 'Your batch email "' + d.campaign + '" has gone to everyone you chose: ' + s.sent + ' sent in total.' + (r.failed ? ' ' + r.failed + ' failed; see the Email Log tab.' : '')
+    : 'Your batch email "' + d.campaign + '" is paused because Gmail\'s daily sending limit is reached. ' + s.sent + ' sent so far, ' + s.left + ' still to go.\n\n' +
+      'You do not need to do anything: it carries on by itself when Gmail allows more (it checks every hour), and you get another email when it is finished.\n\n' +
+      'To stop it: open the Sheet, EFIC Outreach -> Send Batch Email -> "Stop the running batch".';
+  try {
+    GmailApp.sendEmail(to, subject, body, { name: 'EFIC Outreach' });
+  } catch (e) {
+    console.warn('Owner note not sent: ' + e.message);
+  }
+}
+function outJobStatusFor_(d) {
+  const sentSet = outSentSet_(d.campaign);
+  const left = outAudience_(d).list.filter(function(p) { return !sentSet[p.email]; }).length;
+  return { sent: Object.keys(sentSet).length, left: left };
+}
+
 
 // ── TODAY TAB  (what needs you today) ──────────────────────
 
+// From the window and the menu (checked), and from the open trigger (outRefreshToday_ directly).
 function refreshToday(silent) {
+  outGuard_();
+  return outRefreshToday_(silent);
+}
+
+function outRefreshToday_(silent) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(OUT_TAB_TODAY);
   if (!sh) sh = ss.insertSheet(OUT_TAB_TODAY, 0);
@@ -638,79 +1199,6 @@ function refreshToday(silent) {
 }
 
 
-// ── THE BATCH EMAIL WINDOW (HTML) ──────────────────────────
+// ── THE BATCH EMAIL WINDOW (HTML, from src/outreach-dialog.html) ──
 
-const OUT_DIALOG_HTML = [
-'<!DOCTYPE html><html><head><base target="_top"><meta charset="utf-8">',
-'<style>',
-'*{box-sizing:border-box}body{margin:0;font:14px/1.45 Calibri,Arial,sans-serif;color:#14213D;background:#F7F6F2}',
-'.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:14px;height:100vh}',
-'.col{overflow:auto;min-width:0}.card{background:#fff;border:1px solid #E2DFD6;border-top:3px solid #14213D;padding:14px 16px;margin:0 0 12px}',
-'h2{font:700 15px Montserrat,Arial,sans-serif;margin:0 0 10px}h2 span{display:inline-block;width:22px;height:22px;border-radius:50%;background:#14213D;color:#fff;text-align:center;line-height:22px;font-size:12px;margin-right:6px}',
-'label{display:block;font-weight:700;font-size:12.5px;margin:10px 0 4px}small,.hint{color:#4A5568;font-size:12px;font-weight:400}',
-'input[type=text],textarea{width:100%;font:15px Calibri,Arial,sans-serif;padding:8px 10px;border:1px solid #CFCBBF;border-radius:3px;color:#14213D;background:#fff}',
-'input:focus,textarea:focus{outline:2px solid #E7B165;border-color:#14213D}textarea{height:210px;resize:vertical}',
-'.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{display:flex;align-items:center;gap:5px;border:1px solid #CFCBBF;border-radius:3px;padding:5px 8px;font-size:12.5px;background:#fff;cursor:pointer;font-weight:400;margin:0}',
-'.chip input{margin:0}.box{border-left:3px solid #E7B165;padding:4px 0 4px 10px;margin:8px 0}.top{display:flex;align-items:center;gap:8px;font-weight:700;margin:0}',
-'.count{background:#14213D;color:#fff;padding:12px 14px;margin:0 0 10px;font-size:13px}.count b{color:#E7B165;font-size:22px;font-family:Montserrat,Arial,sans-serif}',
-'.btns{display:flex;gap:8px;flex-wrap:wrap}button{font:700 14px Montserrat,Arial,sans-serif;padding:11px 16px;border-radius:3px;cursor:pointer;border:2px solid #14213D}',
-'.gold{background:#E7B165;color:#14213D;border-color:#E7B165}.line{background:#fff;color:#14213D}button:disabled{opacity:.5;cursor:default}',
-'button:focus-visible{outline:3px solid #14213D;outline-offset:2px}',
-'.msg{margin:10px 0 0;padding:10px 12px;border:1px solid #C9924A;background:#fff;display:none}.msg.show{display:block}.msg.bad:before{content:"!";display:inline-block;width:18px;height:18px;border-radius:50%;background:#14213D;color:#fff;text-align:center;font-weight:700;margin-right:6px;line-height:18px}',
-'.pv{background:#fff;border:1px solid #E2DFD6}.pvhead{padding:8px 12px;border-bottom:1px solid #E2DFD6;font-size:12.5px;color:#4A5568}.pvhead b{color:#14213D}',
-'iframe{width:100%;height:470px;border:0;display:block}.tok{font-family:Consolas,monospace;background:#F7F6F2;padding:0 4px}',
-'</style></head><body><div class="wrap"><div class="col">',
-'<div class="card"><h2><span>1</span>Who gets it</h2>',
-'<div class="box"><label class="top"><input type="checkbox" id="useLeads" checked> Leads from your website form</label>',
-'<label>Stage</label><div class="chips" id="stages"></div><label>Status</label><div class="chips" id="statuses"></div>',
-'<div class="hint">Only leads who ticked the GDPR consent box.</div></div>',
-'<div class="box"><label class="top"><input type="checkbox" id="useContacts" checked> Contacts tab (potential clients)</label>',
-'<label>Group</label><div class="chips" id="groups"></div><div class="hint">Only contacts with "OK to Email" = Yes.</div></div></div>',
-'<div class="card"><h2><span>2</span>Your email</h2>',
-'<label for="campaign">Campaign name <small>(same name = carry on where it stopped; new name = new email for everyone)</small></label><input type="text" id="campaign" maxlength="80">',
-'<label for="subject">Subject</label><input type="text" id="subject" maxlength="150">',
-'<label for="body">Message <small>Blank line = new paragraph. Start a line with "- " for a bullet. <span class="tok">{{FirstName}}</span> or <span class="tok">{{Name}}</span> = the person\'s name.</small></label>',
-'<textarea id="body" maxlength="10000"></textarea>',
-'<label for="btnText">Button <small>(optional)</small></label><div style="display:grid;grid-template-columns:1fr 2fr;gap:6px"><input type="text" id="btnText" maxlength="40" placeholder="Button text"><input type="text" id="btnUrl" maxlength="500" placeholder="https://..."></div>',
-'</div></div><div class="col">',
-'<div class="count" id="count">Counting...</div>',
-'<div class="pv"><div class="pvhead">Preview for <b id="pvName">...</b> &nbsp;|&nbsp; Subject: <b id="pvSubject"></b></div><iframe id="pv" title="Email preview"></iframe></div>',
-'<div class="card" style="margin-top:12px"><div class="btns"><button class="line" id="test">Send a test to me</button><button class="gold" id="send">Send</button><button class="line" id="close">Close</button></div>',
-'<div class="msg" id="msg" role="status" aria-live="polite"></div></div>',
-'</div></div>',
-'<script>',
-'(function(){',
-'var D=null,lastCount=null,confirmArmed=false,tCount=null,tPrev=null;',
-'function $(id){return document.getElementById(id)}',
-'function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}',
-'function chips(el,items,checked){el.innerHTML=items.map(function(it){var n=typeof it==="string"?it:it.name,c=typeof it==="string"?"":" ("+it.count+")";return "<label class=\\"chip\\"><input type=\\"checkbox\\" value=\\""+esc(n)+"\\""+(checked(n)?" checked":"")+"> "+esc(n)+c+"</label>"}).join("")||"<span class=\\"hint\\">None yet. Add people on the Contacts tab.</span>"}',
-'function ticked(el){return Array.prototype.slice.call(el.querySelectorAll("input:checked")).map(function(i){return i.value})}',
-'function draft(){return{campaign:$("campaign").value,subject:$("subject").value,body:$("body").value,btnText:$("btnText").value,btnUrl:$("btnUrl").value,leads:$("useLeads").checked,contacts:$("useContacts").checked,stages:ticked($("stages")),statuses:ticked($("statuses")),groups:ticked($("groups"))}}',
-'function say(t,bad){var m=$("msg");m.textContent=t;m.className="msg show"+(bad?" bad":"")}',
-'function busy(b){$("send").disabled=b;$("test").disabled=b}',
-'function disarm(){confirmArmed=false;$("send").textContent=lastCount&&lastCount.ready?"Send to "+lastCount.ready+" people":"Send"}',
-'function count(){clearTimeout(tCount);tCount=setTimeout(function(){google.script.run.withSuccessHandler(showCount).withFailureHandler(fail).outreachCount(draft())},350)}',
-'function pl(k,one,many){return k+" "+(k===1?one:many)}',
-'function showCount(c){lastCount=c;var s=c.skipped,bits=[];if(s.noConsent)bits.push(pl(s.noConsent,"lead","leads")+" without consent");if(s.notOk)bits.push(pl(s.notOk,"contact","contacts")+" not marked OK to Email");if(s.unsubscribed)bits.push(s.unsubscribed+" unsubscribed");if(s.badEmail)bits.push(s.badEmail+" with no valid email");if(s.duplicate)bits.push(pl(s.duplicate,"double","doubles"));',
-'$("count").innerHTML="<b>"+c.ready+"</b> people will get this email ("+pl(c.leads,"lead","leads")+", "+pl(c.contacts,"contact","contacts")+")"+(c.alreadySent?"<br>"+c.alreadySent+" already got this campaign and are skipped.":"")+(bits.length?"<br>Left out: "+esc(bits.join(", "))+".":"")+"<br>You can send about "+c.quota+" today"+(c.ready>c.quota?"; the rest goes tomorrow with the same campaign name.":".")+(D&&D.testMode?"<br>TEST MODE is on: emails go to "+esc(D.testMode)+".":"");disarm()}',
-'function preview(){clearTimeout(tPrev);tPrev=setTimeout(function(){google.script.run.withSuccessHandler(function(p){$("pv").srcdoc=p.html;$("pvSubject").textContent=p.subject;$("pvName").textContent=p.sampleName}).withFailureHandler(fail).outreachPreview(draft())},600)}',
-'function fail(e){busy(false);say("Something went wrong: "+(e&&e.message?e.message:e),true)}',
-'function changed(){count();preview()}',
-'function init(d){D=d;var dr=d.draft||{};',
-'chips($("stages"),d.stages,function(n){return dr.stages?dr.stages.indexOf(n)>-1:true});',
-'chips($("statuses"),d.statuses,function(n){return dr.statuses?dr.statuses.indexOf(n)>-1:n!=="Lost"});',
-'chips($("groups"),d.groups,function(n){return dr.groups?dr.groups.indexOf(n)>-1:true});',
-'if(dr.leads===false)$("useLeads").checked=false;if(dr.contacts===false)$("useContacts").checked=false;',
-'$("campaign").value=dr.campaign||d.suggested;$("subject").value=dr.subject||"";$("body").value=dr.body||"Hi {{FirstName}},\\n\\n";$("btnText").value=dr.btnText||"";$("btnUrl").value=dr.btnUrl||"";',
-'changed()}',
-'document.addEventListener("input",function(e){if(e.target.closest(".card")){disarm();if(e.target.type==="checkbox"||e.target.id==="campaign")count();preview()}});',
-'document.addEventListener("change",function(e){if(e.target.type==="checkbox")changed()});',
-'$("test").addEventListener("click",function(){busy(true);say("Sending a test...");google.script.run.withSuccessHandler(function(r){busy(false);say(r.msg,!r.ok)}).withFailureHandler(fail).outreachSendTest(draft())});',
-'$("send").addEventListener("click",function(){if(!lastCount||!lastCount.ready){say("Nobody to send to yet. Tick who gets it in step 1.",true);return}',
-'if(!confirmArmed){confirmArmed=true;$("send").textContent="Yes, send to "+Math.min(lastCount.ready,lastCount.quota)+" now";say("Check the preview. Click the gold button again to send.");return}',
-'busy(true);say("Sending... please keep this window open.");google.script.run.withSuccessHandler(function(r){busy(false);say(r.msg,!r.ok);count()}).withFailureHandler(fail).outreachSend(draft())});',
-'$("close").addEventListener("click",function(){google.script.host.close()});',
-'google.script.run.withSuccessHandler(init).withFailureHandler(fail).outreachDialogData();',
-'})();',
-'</script></body></html>'
-].join('\n');
+const OUT_DIALOG_HTML = "<!DOCTYPE html><html><head><base target=\"_top\"><meta charset=\"utf-8\">\n<style>\n*{box-sizing:border-box}\nbody{margin:0;font:14px/1.45 Calibri,Arial,sans-serif;color:#14213D;background:#F7F6F2}\n.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:14px;height:100vh}\n.col{overflow:auto;min-width:0}\n.card{background:#fff;border:1px solid #E2DFD6;border-top:3px solid #14213D;padding:14px 16px;margin:0 0 12px}\nh2{font:700 15px Montserrat,Arial,sans-serif;margin:0 0 10px}\nh2 span{display:inline-block;width:22px;height:22px;border-radius:50%;background:#14213D;color:#fff;text-align:center;line-height:22px;font-size:12px;margin-right:6px}\nlabel{display:block;font-weight:700;font-size:12.5px;margin:10px 0 4px}\nsmall,.hint{color:#4A5568;font-size:12px;font-weight:400}\ninput[type=text],input[type=datetime-local],textarea,select{width:100%;font:15px Calibri,Arial,sans-serif;padding:8px 10px;border:1px solid #CFCBBF;border-radius:3px;color:#14213D;background:#fff}\ninput:focus,textarea:focus,select:focus{outline:2px solid #E7B165;border-color:#14213D}\ntextarea{height:200px;resize:vertical}\n.chips{display:flex;flex-wrap:wrap;gap:6px}\n.chip{display:flex;align-items:center;gap:5px;border:1px solid #CFCBBF;border-radius:3px;padding:5px 8px;font-size:12.5px;background:#fff;cursor:pointer;font-weight:400;margin:0}\n.chip input{margin:0}\n.box{border-left:3px solid #E7B165;padding:4px 0 4px 10px;margin:8px 0}\n.top{display:flex;align-items:center;gap:8px;font-weight:700;margin:0}\n.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}\n.type{border:2px solid #CFCBBF;border-radius:3px;padding:8px;cursor:pointer;background:#fff;margin:0;font-weight:700}\n.type small{display:block;font-weight:400}\n.type.on{border-color:#14213D;background:#F7F6F2}\n.type input{position:absolute;opacity:0}\n.langs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border-bottom:2px solid #14213D;padding:0 0 6px;margin:4px 0 6px}\n.lang{font:700 12px Montserrat,Arial,sans-serif;padding:6px 9px;border:1px solid #CFCBBF;background:#fff;color:#14213D;border-radius:3px 3px 0 0;cursor:pointer}\n.lang.on{background:#14213D;color:#fff;border-color:#14213D}\n.lang .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#E7B165;margin-left:5px;vertical-align:middle}\n.lang.main:after{content:\" (main)\";font-weight:400}\n.addlang{width:auto;font-size:12px;padding:5px}\n.row2{display:grid;grid-template-columns:1fr 2fr;gap:6px}\n.tok{font-family:Consolas,monospace;font-size:12px;background:#F7F6F2;border:1px solid #E2DFD6;border-radius:3px;padding:2px 6px;cursor:pointer;color:#14213D}\n.tok:hover,.tok:focus-visible{border-color:#14213D}\n.toks{display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow:auto}\n.tokgroup{font-size:11px;color:#4A5568;font-weight:700;width:100%;margin-top:4px}\n.count{background:#14213D;color:#fff;padding:12px 14px;margin:0 0 10px;font-size:13px}\n.count b{color:#E7B165;font-size:22px;font-family:Montserrat,Arial,sans-serif}\n.job{background:#fff;border:1px solid #C9924A;border-left:4px solid #C9924A;padding:10px 12px;margin:0 0 10px;display:none}\n.job.show{display:block}\n.btns{display:flex;gap:8px;flex-wrap:wrap}\nbutton{font:700 14px Montserrat,Arial,sans-serif;padding:11px 16px;border-radius:3px;cursor:pointer;border:2px solid #14213D}\n.gold{background:#E7B165;color:#14213D;border-color:#E7B165}\n.line{background:#fff;color:#14213D}\n.small{padding:6px 10px;font-size:12px}\nbutton:disabled{opacity:.5;cursor:default}\nbutton:focus-visible,.lang:focus-visible{outline:3px solid #14213D;outline-offset:2px}\n.msg{margin:10px 0 0;padding:10px 12px;border:1px solid #C9924A;background:#fff;display:none}\n.msg.show{display:block}\n.msg.bad:before{content:\"!\";display:inline-block;width:18px;height:18px;border-radius:50%;background:#14213D;color:#fff;text-align:center;font-weight:700;margin-right:6px;line-height:18px}\n.pv{background:#fff;border:1px solid #E2DFD6}\n.pvhead{padding:8px 12px;border-bottom:1px solid #E2DFD6;font-size:12.5px;color:#4A5568}\n.pvhead b{color:#14213D}\niframe{width:100%;height:440px;border:0;display:block}\n.only{display:none}\nbody[data-type=video] .only.video,body[data-type=news] .only.news,body[data-type=payment] .only.payment{display:block}\nbody[data-type=payment] .nopay{display:none}\n</style></head><body data-type=\"news\"><div class=\"wrap\"><div class=\"col\">\n\n<div class=\"card\"><h2><span>1</span>What kind of email</h2>\n<div class=\"types\" role=\"radiogroup\" aria-label=\"Kind of email\">\n<label class=\"type on\"><input type=\"radio\" name=\"type\" value=\"news\" checked>News / information<small>Updates, offers, tips</small></label>\n<label class=\"type\"><input type=\"radio\" name=\"type\" value=\"video\">Video<small>Link with a picture and a Watch button</small></label>\n<label class=\"type\"><input type=\"radio\" name=\"type\" value=\"payment\">Payment reminder<small>Clients with an unpaid invoice</small></label>\n</div></div>\n\n<div class=\"card\"><h2><span>2</span>Who gets it</h2>\n<div class=\"box\"><label class=\"top\"><input type=\"checkbox\" id=\"useLeads\" checked> Leads from your website form</label>\n<label>Stage</label><div class=\"chips\" id=\"stages\"></div><label>Status</label><div class=\"chips\" id=\"statuses\"></div>\n<div class=\"hint nopay\">Only leads who ticked the GDPR consent box.</div>\n<div class=\"hint only payment\">Only leads with an \"Active\" invoice in your Invoice Log. Set an invoice to \"Paid\" there and it gets no more reminders.</div></div>\n<div class=\"box nopay\"><label class=\"top\"><input type=\"checkbox\" id=\"useContacts\" checked> Contacts tab (potential clients)</label>\n<label>Group</label><div class=\"chips\" id=\"groups\"></div><div class=\"hint\">Only contacts with \"OK to Email\" = Yes.</div></div></div>\n\n<div class=\"card\"><h2><span>3</span>Your email</h2>\n<label for=\"campaign\">Campaign name <small>(same name = carry on where it stopped; new name = new email for everyone)</small></label>\n<input type=\"text\" id=\"campaign\" maxlength=\"80\">\n<label>Language <small>Each person gets their own language. No version in their language? They get your main one.</small></label>\n<div class=\"langs\" id=\"langs\"></div>\n<div class=\"btns\" style=\"margin:0 0 4px\"><button class=\"line small\" id=\"translate\" type=\"button\">Translate from main language</button>\n<button class=\"line small\" id=\"makeMain\" type=\"button\">Make this my main language</button>\n<button class=\"line small\" id=\"dropLang\" type=\"button\">Remove this version</button></div>\n<label for=\"headline\">Headline <small>(optional, big text at the top)</small></label><input type=\"text\" id=\"headline\" maxlength=\"120\">\n<label for=\"subject\">Subject</label><input type=\"text\" id=\"subject\" maxlength=\"150\">\n<label for=\"body\">Message <small>Blank line = new paragraph. \"- \" at the start of a line = bullet.</small></label>\n<textarea id=\"body\" maxlength=\"10000\"></textarea>\n<label>Tokens <small>Click to put one into the message. Any column of the person's row works: write its heading in double curly brackets.</small></label>\n<div class=\"toks\" id=\"toks\"></div>\n<div class=\"only video\"><label for=\"videoUrl\">Video link <small>YouTube shows its picture by itself</small></label><input type=\"text\" id=\"videoUrl\" maxlength=\"500\" placeholder=\"https://www.youtube.com/watch?v=...\"></div>\n<div class=\"only news\"><label for=\"imageUrl\">Picture link <small>(optional, a photo or banner at the top)</small></label><input type=\"text\" id=\"imageUrl\" maxlength=\"500\" placeholder=\"https://...\"></div>\n<label for=\"btnText\">Button <small>(optional)</small></label>\n<div class=\"row2\"><input type=\"text\" id=\"btnText\" maxlength=\"40\" placeholder=\"Button text\"><input type=\"text\" id=\"btnUrl\" maxlength=\"500\" placeholder=\"https://... (not needed for a video)\"></div>\n<label>When</label>\n<div class=\"chips\"><label class=\"chip\"><input type=\"radio\" name=\"when\" value=\"now\" checked> Now</label>\n<label class=\"chip\"><input type=\"radio\" name=\"when\" value=\"later\"> Later:</label>\n<input type=\"datetime-local\" id=\"startAt\" style=\"width:auto\"></div>\n</div></div>\n\n<div class=\"col\">\n<div class=\"count\" id=\"count\">Counting...</div>\n<div class=\"job\" id=\"job\"><b>Running batch:</b> <span id=\"jobText\"></span><div style=\"margin-top:8px\"><button class=\"line small\" id=\"stop\" type=\"button\">Stop the running batch</button></div></div>\n<div class=\"pv\"><div class=\"pvhead\">Preview (<b id=\"pvLang\"></b>) for <b id=\"pvName\">...</b> &nbsp;|&nbsp; Subject: <b id=\"pvSubject\"></b></div><iframe id=\"pv\" title=\"Email preview\"></iframe></div>\n<div class=\"card\" style=\"margin-top:12px\"><div class=\"btns\"><button class=\"line\" id=\"test\" type=\"button\">Send a test to me</button>\n<button class=\"gold\" id=\"send\" type=\"button\">Send</button><button class=\"line\" id=\"close\" type=\"button\">Close</button></div>\n<div class=\"msg\" id=\"msg\" role=\"status\" aria-live=\"polite\"></div></div>\n</div></div>\n<script>\n(function () {\n  var D = null, lastCount = null, armed = false, tCount = null, tPrev = null;\n  var V = {}, cur = 'EN', main = 'EN', type = 'news', shown = [];\n  var NAMES = {};\n  var TEMPLATES = {\n    news: { subject: '', body: 'Hi {{FirstName}},\\n\\n', btnText: '' },\n    video: { subject: 'New video: ', body: 'Hi {{FirstName}},\\n\\nWe made a short video for you about ...\\n\\n', btnText: 'Watch the video' },\n    payment: { subject: 'Payment reminder: invoice {{Invoice Number}}',\n      body: 'Dear {{FirstName}},\\n\\nThis is a friendly reminder that invoice {{Invoice Number}} from {{Date Issued}} for {{Currency}} {{Amount}} is still open.\\n\\n{{Invoice Box}}\\n\\nIf you have already paid, thank you, and please ignore this email. If you have a question, just reply to this email.\\n\\nKind regards,\\n{{OrgName}}', btnText: '' }\n  };\n  function $(id) { return document.getElementById(id); }\n  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n  function pl(k, one, many) { return k + ' ' + (k === 1 ? one : many); }\n  function call(fn, arg1, arg2, ok) {\n    google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](arg1, arg2);\n  }\n  function chips(el, items, checked) {\n    el.innerHTML = items.map(function (it) {\n      var n = typeof it === 'string' ? it : it.name, c = typeof it === 'string' ? '' : ' (' + it.count + ')';\n      return '<label class=\"chip\"><input type=\"checkbox\" value=\"' + esc(n) + '\"' + (checked(n) ? ' checked' : '') + '> ' + esc(n) + c + '</label>';\n    }).join('') || '<span class=\"hint\">None yet. Add people on the Contacts tab.</span>';\n  }\n  function ticked(el) { return Array.prototype.slice.call(el.querySelectorAll('input:checked')).map(function (i) { return i.value; }); }\n  function save() { V[cur] = { subject: $('subject').value, body: $('body').value, btnText: $('btnText').value, headline: $('headline').value }; }\n  function load() { var v = V[cur] || {}; $('subject').value = v.subject || ''; $('body').value = v.body || ''; $('btnText').value = v.btnText || ''; $('headline').value = v.headline || ''; }\n  function filled(l) { return V[l] && V[l].subject && V[l].body; }\n  function draft() {\n    save();\n    var later = document.querySelector('input[name=when]:checked').value === 'later';\n    return { type: type, campaign: $('campaign').value, main: main, versions: V, btnUrl: $('btnUrl').value, videoUrl: $('videoUrl').value,\n      imageUrl: $('imageUrl').value, startAt: later ? $('startAt').value : '', leads: $('useLeads').checked, contacts: $('useContacts').checked,\n      stages: ticked($('stages')), statuses: ticked($('statuses')), groups: ticked($('groups')) };\n  }\n  function say(t, bad) { var m = $('msg'); m.textContent = t; m.className = 'msg show' + (bad ? ' bad' : ''); }\n  function busy(b) { $('send').disabled = b; $('test').disabled = b; }\n  function disarm() { armed = false; $('send').textContent = lastCount && lastCount.ready ? 'Send to ' + lastCount.ready + ' people' : 'Send'; }\n  function fail(e) { busy(false); say('Something went wrong: ' + (e && e.message ? e.message : e), true); }\n\n  function drawLangs() {\n    var opts = D.langs.filter(function (L) { return shown.indexOf(L.code) === -1; });\n    $('langs').innerHTML = shown.map(function (c) {\n      return '<button type=\"button\" class=\"lang' + (c === cur ? ' on' : '') + (c === main ? ' main' : '') + '\" data-lang=\"' + c + '\" aria-pressed=\"' + (c === cur) + '\" title=\"' + esc(NAMES[c] || c) + '\">' +\n        c + (filled(c) ? '<span class=\"dot\" aria-label=\"written\"></span>' : '') + '</button>';\n    }).join('') + '<select class=\"addlang\" id=\"addLang\" aria-label=\"Add a language\"><option value=\"\">+ language</option>' +\n      opts.map(function (L) { return '<option value=\"' + L.code + '\">' + esc(L.name) + ' (' + L.code + ')</option>'; }).join('') + '</select>';\n    $('translate').style.display = cur === main ? 'none' : '';\n    $('makeMain').style.display = cur === main ? 'none' : '';\n    $('dropLang').style.display = cur === main ? 'none' : '';\n    $('translate').textContent = 'Translate from ' + (NAMES[main] || main);\n  }\n  function drawTokens() {\n    var t = D.tokens, groups = [['Name', t.names], ['Your brand', t.brand]];\n    if (type === 'payment') groups.push(['Invoice', t.invoice]);\n    groups.push(['Lead columns (Submissions)', t.lead]);\n    if (type !== 'payment') groups.push(['Contact columns', t.contact.filter(function (n) { return t.lead.indexOf(n) === -1; })]);\n    $('toks').innerHTML = groups.map(function (g) {\n      return '<span class=\"tokgroup\">' + esc(g[0]) + '</span>' + g[1].map(function (n) {\n        return '<button type=\"button\" class=\"tok\" data-tok=\"{{' + esc(n) + '}}\">{{' + esc(n) + '}}</button>';\n      }).join('');\n    }).join('');\n  }\n  function count() {\n    clearTimeout(tCount);\n    tCount = setTimeout(function () { call('outreachCount', draft(), undefined, showCount); }, 350);\n  }\n  function showCount(c) {\n    lastCount = c;\n    var s = c.skipped, bits = [];\n    if (s.noConsent) bits.push(pl(s.noConsent, 'lead', 'leads') + ' without consent');\n    if (s.notOk) bits.push(pl(s.notOk, 'contact', 'contacts') + ' not marked OK to Email');\n    if (s.unsubscribed) bits.push(s.unsubscribed + ' unsubscribed');\n    if (s.badEmail) bits.push(s.badEmail + ' with no valid email');\n    if (s.duplicate) bits.push(pl(s.duplicate, 'double', 'doubles'));\n    if (s.noInvoice && type === 'payment') bits.push(pl(s.noInvoice, 'lead', 'leads') + ' with no open invoice');\n    var langs = Object.keys(c.byLang).map(function (l) { return l + ' ' + c.byLang[l]; }).join(', ');\n    var fb = Object.keys(c.fallback).map(function (l) { return c.fallback[l] + ' ' + (NAMES[l] || l); });\n    var h = '<b>' + c.ready + '</b> people will get this email (' + pl(c.leads, 'lead', 'leads') + ', ' + pl(c.contacts, 'contact', 'contacts') + ')';\n    if (langs) h += '<br>In: ' + esc(langs) + '.';\n    if (fb.length) h += '<br>No version yet in their language: ' + esc(fb.join(', ')) + ' (they get ' + esc(NAMES[main] || main) + ').';\n    if (c.alreadySent) h += '<br>' + c.alreadySent + ' already got this campaign and are skipped.';\n    if (bits.length) h += '<br>Left out: ' + esc(bits.join(', ')) + '.';\n    if (c.unknownTokens.length) h += '<br>Unknown token(s), they stay empty: ' + esc(c.unknownTokens.map(function (t) { return '{{' + t + '}}'; }).join(' ')) + '.';\n    h += '<br>You can send about ' + c.quota + ' today' + (c.ready > c.quota ? '; the rest goes out by itself when Gmail allows more.' : '.');\n    if (D.testMode) h += '<br>TEST MODE is on: emails go to ' + esc(D.testMode) + '.';\n    $('count').innerHTML = h;\n    showJob(c.job);\n    disarm();\n  }\n  function showJob(j) {\n    $('job').className = 'job' + (j ? ' show' : '');\n    $('jobText').textContent = j ? '\"' + j.campaign + '\": ' + j.text : '';\n  }\n  function preview() {\n    clearTimeout(tPrev);\n    tPrev = setTimeout(function () {\n      call('outreachPreview', draft(), cur, function (p) {\n        $('pv').srcdoc = p.html || '<p style=\"font:14px Arial;color:#4A5568;padding:20px\">Write a subject and a message to see the preview.</p>';\n        $('pvSubject').textContent = p.subject; $('pvName').textContent = p.sampleName; $('pvLang').textContent = NAMES[p.lang] || p.lang;\n      });\n    }, 600);\n  }\n  function changed() { disarm(); count(); preview(); }\n  function setType(t, fillIn) {\n    type = t; document.body.setAttribute('data-type', t);\n    Array.prototype.forEach.call(document.querySelectorAll('.type'), function (el) { el.className = 'type' + (el.querySelector('input').value === t ? ' on' : ''); });\n    document.querySelector('input[name=type][value=' + t + ']').checked = true;\n    if (fillIn) {\n      var v = V[main] || {}, isTemplate = !v.body || Object.keys(TEMPLATES).some(function (k) { return v.body === TEMPLATES[k].body; });\n      if (isTemplate) { V[main] = { subject: TEMPLATES[t].subject, body: TEMPLATES[t].body, btnText: TEMPLATES[t].btnText, headline: v.headline || '' }; if (cur === main) load(); }\n    }\n    drawTokens(); drawLangs();\n  }\n  function init(d) {\n    D = d;\n    D.langs.forEach(function (L) { NAMES[L.code] = L.name; });\n    var dr = d.draft || {};\n    chips($('stages'), d.stages, function (n) { return dr.stages ? dr.stages.indexOf(n) > -1 : true; });\n    chips($('statuses'), d.statuses, function (n) { return dr.statuses ? dr.statuses.indexOf(n) > -1 : n !== 'Lost'; });\n    chips($('groups'), d.groups, function (n) { return dr.groups ? dr.groups.indexOf(n) > -1 : true; });\n    if (dr.leads === false) $('useLeads').checked = false;\n    if (dr.contacts === false) $('useContacts').checked = false;\n    V = dr.versions || {};\n    main = dr.main || 'EN'; cur = main;\n    shown = ['EN', 'FR', 'DE', 'SW', 'AR'];\n    d.langsInUse.concat(Object.keys(V)).concat([main]).forEach(function (l) { if (shown.indexOf(l) === -1) shown.push(l); });\n    if (!V[main]) V[main] = { subject: '', body: TEMPLATES.news.body, btnText: '', headline: '' };\n    $('campaign').value = dr.campaign || d.suggested;\n    $('btnUrl').value = dr.btnUrl || ''; $('videoUrl').value = dr.videoUrl || ''; $('imageUrl').value = dr.imageUrl || '';\n    if (dr.startAt) { document.querySelector('input[name=when][value=later]').checked = true; $('startAt').value = dr.startAt; }\n    setType(dr.type || 'news', false);\n    load(); drawLangs(); showJob(d.job);\n    changed();\n  }\n\n  document.addEventListener('input', function (e) {\n    if (!e.target.closest('.card')) return;\n    if (e.target.id === 'startAt') document.querySelector('input[name=when][value=later]').checked = true;\n    disarm();\n    if (e.target.type === 'checkbox' || e.target.id === 'campaign' || /subject|body|headline|btnText/.test(e.target.id)) count();\n    preview();\n    if (/subject|body/.test(e.target.id)) { save(); drawLangs(); }\n  });\n  document.addEventListener('change', function (e) {\n    if (e.target.name === 'type') { setType(e.target.value, true); changed(); return; }\n    if (e.target.id === 'addLang' && e.target.value) {\n      save(); var l = e.target.value; if (shown.indexOf(l) === -1) shown.push(l); cur = l; load(); drawLangs(); preview(); return;\n    }\n    if (e.target.type === 'checkbox' || e.target.type === 'radio') changed();\n  });\n  document.addEventListener('click', function (e) {\n    var b = e.target.closest('.lang');\n    if (b) { save(); cur = b.getAttribute('data-lang'); load(); drawLangs(); preview(); return; }\n    var t = e.target.closest('.tok');\n    if (t) {\n      var ta = $('body'), tok = t.getAttribute('data-tok'), a = ta.selectionStart || ta.value.length, z = ta.selectionEnd || a;\n      ta.value = ta.value.slice(0, a) + tok + ta.value.slice(z); ta.focus(); ta.selectionStart = ta.selectionEnd = a + tok.length;\n      save(); changed();\n    }\n  });\n  $('translate').addEventListener('click', function () {\n    save(); var target = cur; say('Translating to ' + (NAMES[target] || target) + '...');\n    google.script.run.withSuccessHandler(function (r) {\n      if (!r.ok) { say(r.msg, true); return; }\n      V[target] = { subject: r.subject, body: r.body, btnText: r.btnText, headline: r.headline };\n      if (cur === target) load();\n      drawLangs(); changed(); say('Translated by Google. Please read it once before you send.');\n    }).withFailureHandler(fail).outreachTranslate(draft(), main, target);\n  });\n  $('makeMain').addEventListener('click', function () { save(); if (!filled(cur)) { say('Write a subject and a message in this language first.', true); return; } main = cur; drawLangs(); changed(); });\n  $('dropLang').addEventListener('click', function () { delete V[cur]; cur = main; load(); drawLangs(); changed(); });\n  $('test').addEventListener('click', function () {\n    busy(true); say('Sending a test...');\n    google.script.run.withSuccessHandler(function (r) { busy(false); say(r.msg, !r.ok); }).withFailureHandler(fail).outreachSendTest(draft(), cur);\n  });\n  $('send').addEventListener('click', function () {\n    if (!lastCount || !lastCount.ready) { say('Nobody to send to yet. Tick who gets it in step 2.', true); return; }\n    var later = document.querySelector('input[name=when]:checked').value === 'later';\n    if (!armed) {\n      armed = true;\n      $('send').textContent = later ? 'Yes, schedule it' : 'Yes, send to ' + lastCount.ready + ' now';\n      say('Check the preview' + (Object.keys(V).length > 1 ? ' in each language' : '') + '. Click the gold button again to ' + (later ? 'schedule' : 'send') + '.');\n      return;\n    }\n    busy(true); say(later ? 'Scheduling...' : 'Sending... please keep this window open.');\n    google.script.run.withSuccessHandler(function (r) { busy(false); say(r.msg, !r.ok); count(); }).withFailureHandler(fail).outreachSend(draft());\n  });\n  $('stop').addEventListener('click', function () {\n    google.script.run.withSuccessHandler(function (r) { say(r.msg); showJob(null); count(); }).withFailureHandler(fail).outreachStop();\n  });\n  $('close').addEventListener('click', function () { google.script.host.close(); });\n  google.script.run.withSuccessHandler(init).withFailureHandler(fail).outreachDialogData();\n})();\n</script></body></html>\n";
