@@ -229,7 +229,67 @@ function outTokensUsed_(d) {
 function outKnownTokens_() {
   const lead = outHeaders_(SHEET_SUBMISSIONS).filter(Boolean);
   const contact = outHeaders_(OUT_TAB_CONTACTS).filter(Boolean);
-  return { names: OUT_NAME_TOKENS, lead: lead, contact: contact, invoice: OUT_INVOICE_TOKENS, brand: OUT_BRAND_TOKENS };
+  const charts = OUT_CHARTS.filter(function(c) { return !!outFindChart_(c[0]); }).map(function(c) { return 'Chart: ' + c[0]; });
+  return { names: OUT_NAME_TOKENS, lead: lead, contact: contact, invoice: OUT_INVOICE_TOKENS, brand: OUT_BRAND_TOKENS, charts: charts };
+}
+
+
+// ── DASHBOARD CHARTS IN AN EMAIL  ({{Chart: Pipeline}}) ─────
+
+// Name in the token → the chart's titles on the Dashboard tab (new, then older).
+const OUT_CHARTS = [
+  ['Weekly',         ['New leads per week (last 16 weeks)', 'Submissions Per Week (KW)']],
+  ['Daily',          ['New leads per day (last 30 days)', 'Leads Per Day — Last 30 Days']],
+  ['Pipeline',       ['Active leads by pipeline stage', 'Pipeline Stage']],
+  ['Status',         ['All leads by status', 'Status Overview']],
+  ['Services',       ['Services leads asked about', 'Services of Interest']],
+  ['Sources',        ['How leads found EFIC', 'Lead Source']],
+  ['Countries',      ['Leads by country (top 10)', 'Top 10 Countries']],
+  ['Contact Method', ['How leads want to be contacted', 'Preferred Communication']],
+  ['Languages',      ['Language leads used on the form', 'Form Language Used']]
+];
+const OUT_CHART_RE = /\{\{\s*chart\s*:\s*([^{}]+?)\s*\}\}/gi;
+
+function outChartSpec_(name) {
+  const k = outTokenKey_(name);
+  return OUT_CHARTS.filter(function(c) { return outTokenKey_(c[0]) === k; })[0] || null;
+}
+function outFindChart_(name) {
+  const spec = outChartSpec_(name);
+  const dash = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(typeof SHEET_DASHBOARD !== 'undefined' ? SHEET_DASHBOARD : 'Dashboard');
+  if (!spec || !dash) return null;
+  let charts = [];
+  try { charts = dash.getCharts(); } catch (e) { return null; }
+  for (let t = 0; t < spec[1].length; t++) {
+    for (let i = 0; i < charts.length; i++) {
+      try { if (charts[i].getOptions().get('title') === spec[1][t]) return charts[i]; } catch (e) { /* skip */ }
+    }
+  }
+  return null;
+}
+
+// The charts this draft uses, as pictures. how = 'data' (preview: picture
+// inside the page) or 'cid' (sending: picture attached inside the email).
+function outChartsFor_(d, how) {
+  const used = {};
+  Object.keys(d.versions).forEach(function(l) {
+    String(d.versions[l].body || '').replace(OUT_CHART_RE, function(m, name) { const sp = outChartSpec_(name); if (sp) used[sp[0]] = true; return m; });
+  });
+  const out = { byKey: {}, inline: {} };
+  Object.keys(used).forEach(function(name, i) {
+    const chart = outFindChart_(name);
+    if (!chart) return;
+    let blob;
+    try { blob = chart.getAs('image/png'); } catch (e) { return; }
+    const cid = 'chart' + (i + 1);
+    blob.setName(cid + '.png');
+    out.byKey[outTokenKey_(name)] = {
+      title: String(chart.getOptions().get('title') || outChartSpec_(name)[1][0]),
+      src: how === 'data' ? 'data:image/png;base64,' + Utilities.base64Encode(blob.getBytes()) : 'cid:' + cid
+    };
+    out.inline[cid] = blob;
+  });
+  return out;
 }
 
 
@@ -386,7 +446,7 @@ function outButton_(text, url) {
     ';color:' + OUT_NAVY + ';padding:13px 28px;border-radius:4px;font-weight:bold;font-size:15px;text-decoration:none;">' + outEsc_(text) + '</a></div>';
 }
 
-function outRenderEmail_(d, person, brand) {
+function outRenderEmail_(d, person, brand, charts) {
   const lang  = outLangFor_(d, person);
   const v     = d.versions[lang] || { subject: '', body: '', btnText: '', headline: '' };
   const words = outWords_(lang);
@@ -425,10 +485,18 @@ function outRenderEmail_(d, person, brand) {
       row(words.issued, t.dateissued) + (t.dayssinceinvoice ? row(words.days, t.dayssinceinvoice) : '') + '</table>';
   }
   // {{Invoice Box}} in the message puts the box there; without it, the box goes under the message.
-  const marked = String(v.body || '').replace(OUT_BOX_RE, '\n\nQQINVOICEBOXQQ\n\n');
+  const marked = String(v.body || '').replace(OUT_BOX_RE, '\n\nQQINVOICEBOXQQ\n\n')
+    .replace(OUT_CHART_RE, function(m, name) { return '\n\nQQCHART' + outTokenKey_(name) + 'QQ\n\n'; });
   let bodyHtml = outTextToHtml_(fill(marked));
   const hasBox = bodyHtml.indexOf('QQINVOICEBOXQQ') !== -1;
   bodyHtml = bodyHtml.replace(/<p style="margin:0 0 16px;">QQINVOICEBOXQQ<\/p>/g, box).replace(/QQINVOICEBOXQQ/g, '');
+  // {{Chart: ...}}: the Dashboard chart as a picture (600px wide, fits the email).
+  const byKey = charts && charts.byKey ? charts.byKey : {};
+  bodyHtml = bodyHtml.replace(/(?:<p style="margin:0 0 16px;">)?QQCHART([a-z0-9\u00c0-\uffff]+)QQ(?:<\/p>)?/g, function(m, key) {
+    const c = byKey[key];
+    return c ? '<div style="margin:6px 0 20px;"><img src="' + outEsc_(c.src) + '" alt="' + outEsc_(c.title) + '" width="536" ' +
+      'style="display:block;width:100%;max-width:536px;height:auto;border:1px solid #ECECEE;"></div>' : '';
+  });
   parts.push(bodyHtml);
   if (box && !hasBox) parts.push(box);
   if (d.type === 'video' && outUrlOk_(d.videoUrl)) parts.push(outButton_(fill(v.btnText) || ('\u25B6 ' + words.watch), d.videoUrl));
@@ -440,10 +508,10 @@ function outRenderEmail_(d, person, brand) {
       '" style="color:' + OUT_GREY + ';text-decoration:underline;">' + outEsc_(words.link) + '</a>'
     : outEsc_(words.link);
   const optOut = d.type === 'payment' ? '' :
-    '<div style="padding:14px 30px 18px;border-top:1px solid #ECECEE;font-size:11.5px;line-height:1.5;color:' + OUT_GREY + ';">' +
+    '<div style="padding:14px 24px 18px;border-top:1px solid #ECECEE;font-size:11.5px;line-height:1.5;color:' + OUT_GREY + ';">' +
     outEsc_(words.why.replace('{org}', brand.orgName)) + ' ' + outEsc_(words.stop) + ' ' + unsub + ' ' + outEsc_(words.after) + '</div>';
   const dir = rtl ? ' dir="rtl"' : '';
-  const inner = '<div' + dir + ' style="padding:32px 30px 20px;font-size:15px;line-height:1.6;color:#2D3748;text-align:' + (rtl ? 'right' : 'left') + ';">' +
+  const inner = '<div' + dir + ' style="padding:28px 24px 20px;font-size:15px;line-height:1.6;color:#2D3748;text-align:' + (rtl ? 'right' : 'left') + ';">' +
     parts.join('') + '</div>' + (optOut ? '<div' + dir + '>' + optOut + '</div>' : '');
   return wrapEmail(inner, brand, 600);
 }
@@ -458,7 +526,9 @@ function outPlainText_(d, person, brand) {
   const v = d.versions[lang], w = outWords_(lang);
   const tk = person && person.tokens ? person.tokens : {};
   const boxText = tk.invoicenumber ? w.invoice + ': ' + tk.invoicenumber + '\n' + w.amount + ': ' + (tk.currency ? tk.currency + ' ' : '') + tk.amount + '\n' + w.issued + ': ' + tk.dateissued : '';
-  let t = outFill_(String(v.body || '').replace(OUT_BOX_RE, boxText), person, w, brand);
+  let t = outFill_(String(v.body || '').replace(OUT_BOX_RE, boxText).replace(OUT_CHART_RE, function(m, name) {
+    const sp = outChartSpec_(name); return sp ? '[Chart: ' + sp[0] + ']' : '';
+  }), person, w, brand);
   if (d.type === 'video' && d.videoUrl) t += '\n\n' + (outFill_(v.btnText, person, w, brand) || w.watch) + ': ' + d.videoUrl;
   else if (v.btnText && d.btnUrl) t += '\n\n' + outFill_(v.btnText, person, w, brand) + ': ' + d.btnUrl;
   if (d.type !== 'payment') t += '\n\n--\n' + w.stop + ' ' + w.link + ': mailto:' + outOwnerEmail_() + '?subject=' + encodeURIComponent(OUT_UNSUB_SUBJECT);
@@ -514,7 +584,7 @@ function outreachCount(draft) {
   });
   const known = {};
   const k = outKnownTokens_();
-  [].concat(k.names, k.lead, k.contact, k.invoice, k.brand, ['Full Name', 'Phone']).forEach(function(t) { known[outTokenKey_(t)] = true; });
+  [].concat(k.names, k.lead, k.contact, k.invoice, k.brand, k.charts, ['Full Name', 'Phone']).forEach(function(t) { known[outTokenKey_(t)] = true; });
   return {
     ready: left.length,
     alreadySent: aud.list.length - left.length,
@@ -547,7 +617,7 @@ function outreachPreview(draft, lang) {
   const person = Object.assign({}, p, { lang: lang });
   return {
     subject: outFill_(d.versions[lang].subject, person, outWords_(lang), brand),
-    html: outRenderEmail_(d, person, brand),
+    html: outRenderEmail_(d, person, brand, outChartsFor_(d, 'data')),
     sampleName: p.sample ? 'Jane Doe (example)' : (p.name || p.email),
     lang: lang
   };
@@ -577,8 +647,10 @@ function outreachSendTest(draft, lang) {
   if (!to) return { ok: false, msg: 'No address found to send the test to.' };
   const brand = getEmailBranding();
   const person = Object.assign({}, outSample_(d, lang), { lang: lang });
-  GmailApp.sendEmail(to, '[TEST] ' + outSubjectFor_(d, person, brand), outPlainText_(d, person, brand),
-    { htmlBody: outRenderEmail_(d, person, brand), name: brand.orgName });
+  const charts = outChartsFor_(d, 'cid');
+  const opts = { htmlBody: outRenderEmail_(d, person, brand, charts), name: brand.orgName };
+  if (Object.keys(charts.inline).length) opts.inlineImages = charts.inline;
+  GmailApp.sendEmail(to, '[TEST] ' + outSubjectFor_(d, person, brand), outPlainText_(d, person, brand), opts);
   setupOutreachTabsQuiet_();
   SpreadsheetApp.getActiveSpreadsheet().getSheetByName(OUT_TAB_LOG)
     .appendRow([new Date(), d.campaign, to, person.name, 'Test', '', 'Test', 'Test copy, ' + lang]);
@@ -668,6 +740,8 @@ function outRunBatch_(d, testMode) {
     const sent  = outSentSet_(d.campaign);
     const todo  = outAudience_(d).list.filter(function(p) { return !sent[p.email]; });
     const start = Date.now();
+    const charts = outChartsFor_(d, 'cid');                // the same chart pictures for everyone
+    const hasCharts = Object.keys(charts.inline).length > 0;
     let quota = outQuotaLeft_();
     let done = 0, failed = 0, stop = '';
 
@@ -678,8 +752,9 @@ function outRunBatch_(d, testMode) {
       const p = todo[i];
       const lang = outLangFor_(d, p);
       try {
-        sendEmailSafe(p.email, outSubjectFor_(d, p, brand), outPlainText_(d, p, brand),
-          { htmlBody: outRenderEmail_(d, p, brand), name: brand.orgName });
+        const opts = { htmlBody: outRenderEmail_(d, p, brand, charts), name: brand.orgName };
+        if (hasCharts) opts.inlineImages = charts.inline;
+        sendEmailSafe(p.email, outSubjectFor_(d, p, brand), outPlainText_(d, p, brand), opts);
         quota--; done++;
         // Test mode: the email went to your override address, so it is logged as a test
         // and the real person will still get it when you send for real.

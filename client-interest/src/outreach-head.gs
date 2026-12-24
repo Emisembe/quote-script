@@ -3,7 +3,8 @@
 //
 //  Adds to your Client Leads CRM, without changing how Code.gs works:
 //   • Contacts tab   — potential clients who have not filled in the form
-//                      yet (school friends, people you met, LinkedIn ...)
+//                      yet (school friends, people you met, LinkedIn ...).
+//                      Menu "Add a Contact" opens a form, so no typing in the tab.
 //   • Batch emails   — one window: choose the kind of email (news, video,
 //                      payment reminder), who gets it (leads by stage and
 //                      status, contacts by group), write it once per
@@ -89,6 +90,7 @@ function setupOutreach() {
       'EFIC Outreach is ready\n\n' +
       '• Contacts tab: add potential clients any time (one per row). Set "OK to Email" to Yes once they agree to hear from you.\n' +
       '• Today tab: follow-ups due, new leads waiting, email numbers.\n' +
+      '• Menu "EFIC Outreach → Add a Contact": a form for one person at a time.\n' +
       '• Menu "EFIC Outreach → Send Batch Email": news, videos and payment reminders, in any language, with {{column}} tokens.\n' +
       '• Contacts tab, last column "Language": EN, FR, DE, SW, AR ... (leads use their form language).\n\n' +
       'Reload the Sheet if you do not see the EFIC Outreach menu yet.');
@@ -104,6 +106,7 @@ function outreachOnOpen(e) {
 function addOutreachMenu() {
   SpreadsheetApp.getUi()
     .createMenu('EFIC Outreach')
+    .addItem('Add a Contact...', 'openAddContact')
     .addItem('Send Batch Email...', 'openBatchEmail')
     .addItem('Batch Email Status', 'outreachJobMenu')
     .addItem('Refresh Today Tab', 'refreshTodayMenu')

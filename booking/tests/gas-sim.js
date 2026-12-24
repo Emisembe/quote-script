@@ -96,7 +96,8 @@ function create(opts) {
       setNumHeaders: n => { st.numHeaders = n; return b; }, setOption: (k, v) => { st.options[k] = JSON.parse(JSON.stringify(v)); return b; },
       setPosition: (row, col, ox, oy) => { st.pos = {row, col}; return b; },
       build: () => { const c = {__id: id || ++chartSeq, type: st.type, ranges: st.ranges, pos: st.pos, options: st.options, numHeaders: st.numHeaders,
-        getOptions: () => ({get: k => st.options[k]}), modify: () => chartBuilder(st, c.__id)}; return c; }
+        getOptions: () => ({get: k => st.options[k]}), modify: () => chartBuilder(st, c.__id),
+        getAs: type => { const bl = { name: '', type, bytes: [137, 80, 78, 71, c.__id], getBytes: () => bl.bytes, getContentType: () => type, setName: n => { bl.name = n; return bl; }, getName: () => bl.name }; return bl; }}; return c; }
     };
     return b;
   }
@@ -108,7 +109,7 @@ function create(opts) {
       setValues: (vals) => { vals.forEach((row, i) => row.forEach((v, j) => { const rr = r - 1 + i; sh.data[rr] = sh.data[rr] || []; sh.data[rr][c - 1 + j] = store(sh, rr + 1, c + j, v); })); return rg; },
       getValue: () => rg.getValues()[0][0],
       setValue: (v) => { sh.data[r - 1] = sh.data[r - 1] || []; sh.data[r - 1][c - 1] = store(sh, r, c, v); return rg; },
-      setNumberFormat: () => rg, setBackground: () => rg, setFontColor: () => rg, setFontWeight: () => rg, setFontFamily: () => rg,
+      setNumberFormat: () => rg, setFontStyle: () => rg, setBackground: () => rg, setFontColor: () => rg, setFontWeight: () => rg, setFontFamily: () => rg,
       setDataValidation: () => rg, setFontSize: () => rg, setWrap: () => rg, setHorizontalAlignment: () => rg, merge: () => rg,
       clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) { const row = sh.data[r - 1 + i]; if (row) row[c - 1 + j] = ''; } return rg; },
       offset: (dr, dc, nr2, nc2) => range(sh, r + dr, c + dc, nr2 || nr, nc2 || nc), getA1: () => [r, c, nr, nc]
@@ -159,7 +160,7 @@ function create(opts) {
     },
     Charts: { ChartType: { BAR: 'BAR', COLUMN: 'COLUMN', PIE: 'PIE', LINE: 'LINE' } },
     LanguageApp: { translate: (text, from, to) => { translations.push({text, from, to}); if (ctx.__translateFail) throw new Error('Translate failed'); return '[' + to + '] ' + text; } },
-    Utilities: { formatDate, newBlob: (data, type, name) => ({ data, type, name, getDataAsString: () => data, getName: () => name }) },
+    Utilities: { formatDate, base64Encode: bytes => Buffer.from(bytes).toString('base64'), newBlob: (data, type, name) => ({ data, type, name, getDataAsString: () => data, getName: () => name }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => { cache.set(k, v); }, remove: k => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ waitLock: () => { if (ctx.__lockBusy) throw new Error('Lock timeout'); }, tryLock: () => !ctx.__lockBusy, releaseLock: () => {} }) },
     MailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}}); }, getRemainingDailyQuota: () => ctx.__quota === undefined ? 100 : ctx.__quota - mails.length },

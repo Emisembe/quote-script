@@ -407,12 +407,12 @@ function sendClientConfirmation(data, clientNumber) {
   const m = messages[lang] || messages.EN;
 
   const bodyHtml = `
-    <div style="padding:32px 30px;">
+    <div style="padding:28px 24px;">
       <p style="margin:0 0 18px;color:#333;font-size:14px;">${m.greeting}</p>
       <p style="margin:0 0 18px;color:#333;font-size:14px;">${m.thanks}</p>
-      <div style="background:${brand.primaryColor};border-radius:8px;padding:20px;text-align:center;margin:0 0 20px;">
-        <p style="color:${brand.accentColor};margin:0 0 6px;font-size:12px;letter-spacing:2px;">${m.refLabel}</p>
-        <p style="color:#fff;margin:0;font-size:28px;font-weight:bold;letter-spacing:4px;">${clientNumber}</p>
+      <div style="background:${brand.primaryColor};border-radius:8px;padding:16px 10px;text-align:center;margin:0 0 20px;">
+        <p style="color:${brand.accentColor};margin:0 0 6px;font-size:11px;letter-spacing:1.5px;">${m.refLabel}</p>
+        <p style="color:#fff;margin:0;font-size:20px;line-height:1.3;font-weight:bold;letter-spacing:.5px;white-space:nowrap;">${clientNumber}</p>
       </div>
       <p style="margin:0 0 12px;color:#555;font-size:13.5px;">${m.followUp}</p>
       <p style="margin:0 0 24px;color:#555;font-size:13.5px;">${m.services} <strong>${(data.services||[]).join(', ')}</strong></p>
@@ -542,20 +542,23 @@ function sendDailyReport() {
       <p style="color:${brand.primaryColor};margin:0;font-size:14px;font-weight:700;">Daily Lead Report — ${reportDate}</p>
     </div>
 
-    <div style="display:flex;gap:0;margin-top:16px;border-top:1px solid #EEE;border-bottom:3px solid ${brand.accentColor};">
-      <div style="flex:1;background:${brand.primaryColor};padding:20px;text-align:center;">
-        <div style="font-size:36px;font-weight:bold;color:${brand.accentColor};">${newLeads.length}</div>
-        <div style="color:#9AAABF;font-size:12px;margin-top:4px;">New Leads Yesterday</div>
-      </div>
-      <div style="flex:1;background:#0F1A30;padding:20px;text-align:center;">
-        <div style="font-size:36px;font-weight:bold;color:#fff;">${totalAllTime}</div>
-        <div style="color:#9AAABF;font-size:12px;margin-top:4px;">Total All-Time Leads</div>
-      </div>
-      <div style="flex:1;background:${brand.accentColor};padding:20px;text-align:center;">
-        <div style="font-size:36px;font-weight:bold;color:${brand.primaryColor};">${Object.keys(svcCount).length}</div>
-        <div style="color:${brand.primaryColor};font-size:12px;margin-top:4px;">Services Requested</div>
-      </div>
-    </div>
+    <!-- Three numbers side by side. A table, not flex: Gmail removes display:flex. -->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:16px;border-top:1px solid #EEE;border-bottom:3px solid ${brand.accentColor};">
+      <tr>
+        <td style="padding:16px 6px;text-align:center;vertical-align:top;width:33%;background:${brand.primaryColor};">
+          <div style="font-size:28px;line-height:1.1;font-weight:bold;white-space:nowrap;color:${brand.accentColor};">${newLeads.length}</div>
+          <div style="font-size:11px;line-height:1.3;margin-top:4px;color:#C9D2E0;">New Leads Yesterday</div>
+        </td>
+        <td style="padding:16px 6px;text-align:center;vertical-align:top;width:33%;background:#0F1A30;">
+          <div style="font-size:28px;line-height:1.1;font-weight:bold;white-space:nowrap;color:#fff;">${totalAllTime}</div>
+          <div style="font-size:11px;line-height:1.3;margin-top:4px;color:#C9D2E0;">Total All-Time Leads</div>
+        </td>
+        <td style="padding:16px 6px;text-align:center;vertical-align:top;width:33%;background:${brand.accentColor};">
+          <div style="font-size:28px;line-height:1.1;font-weight:bold;white-space:nowrap;color:${brand.primaryColor};">${Object.keys(svcCount).length}</div>
+          <div style="font-size:11px;line-height:1.3;margin-top:4px;color:${brand.primaryColor};">Services Requested</div>
+        </td>
+      </tr>
+    </table>
 
     <div style="padding:28px 30px;background:#FAFAFA;">
       <h2 style="color:${brand.primaryColor};font-size:15px;margin:0 0 16px;border-left:4px solid ${brand.accentColor};padding-left:10px;">
@@ -640,20 +643,23 @@ function sendWeeklyReport() {
       <p style="color:${brand.primaryColor};margin:0;font-size:14px;font-weight:700;">Weekly Lead Report — ${weekStartStr} to ${weekEndStr}</p>
     </div>
 
-    <div style="display:flex;gap:0;margin-top:16px;border-top:1px solid #EEE;border-bottom:3px solid ${brand.accentColor};">
-      <div style="flex:1;background:${brand.primaryColor};padding:20px;text-align:center;">
-        <div style="font-size:36px;font-weight:bold;color:${brand.accentColor};">${weekLeads.length}</div>
-        <div style="color:#9AAABF;font-size:12px;margin-top:4px;">Leads This Week</div>
-      </div>
-      <div style="flex:1;background:#0F1A30;padding:20px;text-align:center;">
-        <div style="font-size:36px;font-weight:bold;color:#fff;">${allData.length}</div>
-        <div style="color:#9AAABF;font-size:12px;margin-top:4px;">All-Time Leads</div>
-      </div>
-      <div style="flex:1;background:${brand.accentColor};padding:20px;text-align:center;">
-        <div style="font-size:36px;font-weight:bold;color:${brand.primaryColor};">${Object.keys(cntryCount).length}</div>
-        <div style="color:${brand.primaryColor};font-size:12px;margin-top:4px;">Countries</div>
-      </div>
-    </div>
+    <!-- Three numbers side by side. A table, not flex: Gmail removes display:flex. -->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:16px;border-top:1px solid #EEE;border-bottom:3px solid ${brand.accentColor};">
+      <tr>
+        <td style="padding:16px 6px;text-align:center;vertical-align:top;width:33%;background:${brand.primaryColor};">
+          <div style="font-size:28px;line-height:1.1;font-weight:bold;white-space:nowrap;color:${brand.accentColor};">${weekLeads.length}</div>
+          <div style="font-size:11px;line-height:1.3;margin-top:4px;color:#C9D2E0;">Leads This Week</div>
+        </td>
+        <td style="padding:16px 6px;text-align:center;vertical-align:top;width:33%;background:#0F1A30;">
+          <div style="font-size:28px;line-height:1.1;font-weight:bold;white-space:nowrap;color:#fff;">${allData.length}</div>
+          <div style="font-size:11px;line-height:1.3;margin-top:4px;color:#C9D2E0;">All-Time Leads</div>
+        </td>
+        <td style="padding:16px 6px;text-align:center;vertical-align:top;width:33%;background:${brand.accentColor};">
+          <div style="font-size:28px;line-height:1.1;font-weight:bold;white-space:nowrap;color:${brand.primaryColor};">${Object.keys(cntryCount).length}</div>
+          <div style="font-size:11px;line-height:1.3;margin-top:4px;color:${brand.primaryColor};">Countries</div>
+        </td>
+      </tr>
+    </table>
 
     <div style="padding:28px 30px;background:#FAFAFA;">
       <h2 style="color:${brand.primaryColor};font-size:15px;margin:0 0 12px;border-left:4px solid ${brand.accentColor};padding-left:10px;">Services of Interest</h2>
@@ -1098,6 +1104,17 @@ function setupDashboard() {
   });
   dash.setColumnWidths(1, 17, 90);
 
+  // Scorecards: light boxes, dark numbers; "Overdue" in orange so it stands out.
+  scorecards.concat(actionCards).forEach(function(sc) {
+    dash.getRange(sc[0]).setBackground('#F3F4F6').setFontColor('#4B5563').setFontSize(10).setFontWeight('bold');
+    dash.getRange(sc[1]).setBackground('#F3F4F6').setFontSize(26).setFontWeight('bold')
+      .setFontColor(sc[2] === 'Overdue Follow-Ups' ? '#C2410C' : '#111827');
+  });
+  dash.getRange('A1').setFontColor('#111827').setFontSize(18).setFontWeight('bold');
+  dash.getRange('A6').setValue('Source: ' + dashOrgName() + ' client leads (Submissions tab). Updates after every new lead and once a day. ' +
+    'To use a chart elsewhere: click it, then the 3 dots, then Download (PNG), or use {{Chart: ...}} in an EFIC Outreach email.')
+    .setFontSize(9).setFontStyle('italic').setFontColor('#6B7280');
+
   // Adds only charts that don't exist yet (matched by title) — safe to
   // call on every run, and it's how new chart types get added to a
   // Dashboard tab that was set up before they existed.
@@ -1148,88 +1165,115 @@ function buildChartPalette(primary, accent, count) {
 // Shared by buildDashboardCharts() and refreshDashboard() (which needs it
 // to retarget axis ticks whenever the underlying max value changes).
 function findChartByTitle(dash, title) {
+  const titles = Array.isArray(title) ? title : [title];
   let charts = [];
   try { charts = dash.getCharts(); } catch (e) { return null; }
-  for (let i = 0; i < charts.length; i++) {
-    try {
-      if (charts[i].getOptions().get('title') === title) return charts[i];
-    } catch (e) { /* skip */ }
+  for (let t = 0; t < titles.length; t++) {
+    for (let i = 0; i < charts.length; i++) {
+      try {
+        if (charts[i].getOptions().get('title') === titles[t]) return charts[i];
+      } catch (e) { /* skip */ }
+    }
   }
   return null;
+}
+
+// ── DASHBOARD CHARTS: one list, used to build, find and refresh them ──
+// Each chart: its own clear colour (the colour only tells charts apart; one
+// colour per chart), a title that says what is counted, and older titles so
+// an existing Dashboard is updated in place instead of getting doubles.
+// All charts are 600px wide, so the same picture fits a 600px email.
+const DASH_CHARTS = {
+  weekly:    { title: 'New leads per week (last 16 weeks)',         old: ['Submissions Per Week (KW)'],    color: '#2563EB', type: 'COLUMN', range: 'V1:W17', row: 7,  col: 1, h: 300, axis: 'vAxis' },
+  daily:     { title: 'New leads per day (last 30 days)',           old: ['Leads Per Day — Last 30 Days'], color: '#2563EB', type: 'COLUMN', range: 'S1:T31', row: 7,  col: 8, h: 300, axis: 'vAxis', noLabels: true },
+  pipeline:  { title: 'Active leads by pipeline stage',             old: ['Pipeline Stage'],               color: '#0F766E', type: 'BAR',    range: 'P1:Q16', row: 22, col: 1, h: 320, axis: 'hAxis' },
+  status:    { title: 'All leads by status',                        old: ['Status Overview'],              color: '#7C3AED', type: 'BAR',    range: 'Y1:Z16', row: 22, col: 8, h: 320, axis: 'hAxis' },
+  services:  { title: 'Services leads asked about',                 old: ['Services of Interest'],         color: '#EA580C', type: 'BAR',    range: 'A1:B16', row: 39, col: 1, h: 340, axis: 'hAxis' },
+  sources:   { title: 'How leads found EFIC',                       old: ['Lead Source'],                  color: '#DB2777', type: 'BAR',    range: 'D1:E16', row: 39, col: 8, h: 340, axis: 'hAxis' },
+  countries: { title: 'Leads by country (top 10)',                  old: ['Top 10 Countries'],             color: '#16A34A', type: 'BAR',    range: 'G1:H11', row: 57, col: 1, h: 320, axis: 'hAxis' },
+  comm:      { title: 'How leads want to be contacted',             old: ['Preferred Communication'],      color: '#0891B2', type: 'BAR',    range: 'M1:N16', row: 57, col: 8, h: 320, axis: 'hAxis' },
+  language:  { title: 'Language leads used on the form',            old: ['Form Language Used'],           color: '#B45309', type: 'BAR',    range: 'J1:K16', row: 74, col: 1, h: 300, axis: 'hAxis' }
+};
+const DASH_CHART_WIDTH = 600;
+const SOURCE_LABELS = { social: 'Social Media', website: 'Website', linkedin: 'LinkedIn', whatsapp: 'WhatsApp', referral: 'Referral', other: 'Other' };
+
+function dashOrgName() {
+  return getSettingValue('Organisation Name') || 'EFIC Consultancy';
+}
+function dashChartTitles(key) {
+  const c = DASH_CHARTS[key];
+  return [c.title].concat(c.old);
+}
+// Shown under each chart title, so a chart copied into an email or a
+// document always says where it comes from and how fresh it is.
+function dashCredit(tz) {
+  return 'Source: ' + dashOrgName() + ' client leads, ' + Utilities.formatDate(new Date(), tz, 'dd MMM yyyy');
+}
+function dashAxis(maxValue) {
+  const max = Math.max(1, Math.ceil(maxValue));
+  const step = max <= 10 ? 1 : Math.ceil(max / 10);
+  const ticks = [];
+  for (let i = 0; i <= max + step - 1; i += step) ticks.push(i);
+  return { format: '0', ticks: ticks, viewWindow: { min: 0, max: ticks[ticks.length - 1] },
+           gridlines: { color: '#E5E7EB' }, baselineColor: '#9CA3AF', textStyle: { color: '#374151', fontSize: 11 } };
 }
 
 // format:'0' only controls how a tick's number is *displayed* — it doesn't
 // move where Charts decides to draw ticks, so 0.5/1.5 kept appearing on
 // small ranges regardless. This forces the actual tick positions to be
 // whole numbers, recomputed from the live max value on every refresh.
+// title: a chart key from DASH_CHARTS (e.g. 'pipeline') or a chart title.
+// Also renews the "Source: ..." line with today's date.
 function setIntegerAxisTicks(dash, title, axisKey, maxValue) {
-  const chart = findChartByTitle(dash, title);
+  const spec = DASH_CHARTS[title];
+  const chart = findChartByTitle(dash, spec ? dashChartTitles(title) : title);
   if (!chart) return;
-  const max = Math.max(1, Math.ceil(maxValue));
-  const ticks = [];
-  for (let i = 0; i <= max; i++) ticks.push(i);
-  const axisOptions = { format: '0', ticks: ticks, viewWindow: { min: 0, max: max } };
-  dash.updateChart(chart.modify().setOption(axisKey, axisOptions).build());
+  const tz = getSettingValue('Timezone') || 'Europe/Berlin';
+  dash.updateChart(chart.modify().setOption(axisKey, dashAxis(maxValue)).setOption('subtitle', dashCredit(tz)).build());
 }
 
 function buildDashboardCharts(dash, data) {
-  function findChart(title) { return findChartByTitle(dash, title); }
+  const tz = getSettingValue('Timezone') || 'Europe/Berlin';
 
-  const primary = getSettingValue('Primary Color') || '#14213D';
-  const BAR = Charts.ChartType.BAR, COLUMN = Charts.ChartType.COLUMN;
-
-  // Every chart here has one series, so: one brand colour, no legend, and the
-  // number at the end of each bar. Bars instead of pies: a pie only reads with
-  // two or three slices, while bars keep long names (services) readable and
-  // put the biggest first.
-  function applyOptions(builder, type, title, width, height, extra) {
+  // One series per chart: one colour, no legend, the number on each bar,
+  // axis from 0, light grid lines, the biggest bar on top (the data is
+  // sorted that way), and a "Source: ..." line under the title.
+  function applyOptions(builder, spec) {
+    const type = Charts.ChartType[spec.type];
     builder
       .setChartType(type)
       .setNumHeaders(1) // row 1 of each block is a label ("Stage","Week",...), not data
-      .setOption('title', title)
-      .setOption('titleTextStyle', { color: primary, fontSize: 13, bold: true })
-      .setOption('width', width)
-      .setOption('height', height)
-      .setOption('colors', [primary])
+      .setOption('title', spec.title)
+      .setOption('titleTextStyle', { color: '#111827', fontSize: 15, bold: true })
+      .setOption('subtitle', dashCredit(tz))
+      .setOption('subtitleTextStyle', { color: '#6B7280', fontSize: 11, italic: true })
+      .setOption('width', DASH_CHART_WIDTH)
+      .setOption('height', spec.h)
+      .setOption('colors', [spec.color])
       .setOption('legend', { position: 'none' })
-      .setOption('series', { 0: { dataLabel: 'value' } })
-      .setOption('backgroundColor', '#FFFFFF');
-    // Lead counts are always whole numbers — without this, Sheets' auto
-    // ticks can land on fractions like 0.5 leads, which means nothing.
-    if (type === COLUMN) builder.setOption('vAxis', { format: '0', minValue: 0 });
-    if (type === BAR)    builder.setOption('hAxis', { format: '0', minValue: 0 });
-    if (extra) Object.keys(extra).forEach(function(k) { builder.setOption(k, extra[k]); });
+      .setOption('fontName', 'Arial')
+      .setOption('bar', { groupWidth: spec.type === 'BAR' ? '70%' : '75%' })
+      .setOption('series', spec.noLabels ? { 0: {} } : { 0: { dataLabel: 'value', dataLabelTextStyle: { color: '#111827', fontSize: 12, bold: true } } })
+      .setOption('backgroundColor', '#FFFFFF')
+      .setOption(spec.axis, dashAxis(1))
+      .setOption(spec.axis === 'vAxis' ? 'hAxis' : 'vAxis', { textStyle: { color: '#111827', fontSize: 12 } });
+    if (spec.type === 'COLUMN') {
+      builder.setOption('hAxis', { textStyle: { color: '#374151', fontSize: 10 }, slantedText: true, slantedTextAngle: 45, showTextEvery: spec.noLabels ? 3 : 1 });
+    }
     return builder;
   }
 
-  // Adds a chart that doesn't exist yet (matched by title). A chart that is
-  // already there gets the new type, size and place, so an older Dashboard
-  // (pie charts, smaller grid) is brought up to date without duplicates.
-  function addChart(type, range, title, anchorRow, anchorCol, width, height, extra) {
-    const existing = findChart(title);
+  // A chart that is already there (by its title or an older title) gets the
+  // new look, size and place; a missing one is added. No doubles.
+  Object.keys(DASH_CHARTS).forEach(function(key) {
+    const spec = DASH_CHARTS[key];
+    const existing = findChartByTitle(dash, dashChartTitles(key));
     if (existing) {
-      dash.updateChart(applyOptions(existing.modify(), type, title, width, height, extra)
-        .setPosition(anchorRow, anchorCol, 0, 0).build());
-      return;
+      dash.updateChart(applyOptions(existing.modify(), spec).setPosition(spec.row, spec.col, 0, 0).build());
+    } else {
+      dash.insertChart(applyOptions(dash.newChart().addRange(data.getRange(spec.range)), spec).setPosition(spec.row, spec.col, 0, 0).build());
     }
-    dash.insertChart(applyOptions(dash.newChart().addRange(range), type, title, width, height, extra)
-      .setPosition(anchorRow, anchorCol, 0, 0).build());
-  }
-
-  // Grid: the weekly trend across the top, then two charts per row.
-  // Columns are 90px wide, so column 8 starts 630px in (600px chart + gap).
-  const FULL = 1230, HALF = 600;
-  const dailyAxis = { hAxis: { showTextEvery: 3, slantedText: true, slantedTextAngle: 30 } };
-
-  addChart(COLUMN, data.getRange('V1:W17'), 'Submissions Per Week (KW)',     7, 1, FULL, 280);
-  addChart(BAR,    data.getRange('P1:Q16'), 'Pipeline Stage',               22, 1, HALF, 300);
-  addChart(BAR,    data.getRange('Y1:Z16'), 'Status Overview',              22, 8, HALF, 300);
-  addChart(BAR,    data.getRange('A1:B16'), 'Services of Interest',         38, 1, HALF, 340);
-  addChart(BAR,    data.getRange('D1:E16'), 'Lead Source',                  38, 8, HALF, 340);
-  addChart(BAR,    data.getRange('G1:H11'), 'Top 10 Countries',             56, 1, HALF, 300);
-  addChart(BAR,    data.getRange('M1:N16'), 'Preferred Communication',      56, 8, HALF, 300);
-  addChart(COLUMN, data.getRange('S1:T31'), 'Leads Per Day — Last 30 Days', 72, 1, HALF, 300, dailyAxis);
-  addChart(BAR,    data.getRange('J1:K16'), 'Form Language Used',           72, 8, HALF, 300);
+  });
 }
 
 // ISO 8601 calendar week ("KW" in German business usage): Monday-start weeks,
@@ -1307,7 +1351,7 @@ function refreshDashboard() {
   const activeStages = computeBreakdowns(activeRows).stages;
 
   writeBlock(1,  b.services,    15); // A:B
-  writeBlock(4,  b.sources,     15); // D:E
+  writeBlock(4,  relabel(b.sources, SOURCE_LABELS), 15); // D:E
   writeBlock(7,  b.countries,   10); // G:H — top 10 by count
   writeBlock(10, b.languages,   15); // J:K
   writeBlock(13, relabel(b.commMethods, COMM_METHOD_LABELS), 15); // M:N
@@ -1333,13 +1377,13 @@ function refreshDashboard() {
     const vals = Object.keys(obj).map(function(k) { return obj[k]; });
     return vals.length ? Math.max.apply(null, vals) : 0;
   };
-  setIntegerAxisTicks(dash, 'Top 10 Countries', 'hAxis', maxOf(b.countries));
-  setIntegerAxisTicks(dash, 'Pipeline Stage',   'hAxis', maxOf(activeStages));
-  setIntegerAxisTicks(dash, 'Status Overview',         'hAxis', maxOf(b.statuses));
-  setIntegerAxisTicks(dash, 'Services of Interest',    'hAxis', maxOf(b.services));
-  setIntegerAxisTicks(dash, 'Lead Source',             'hAxis', maxOf(b.sources));
-  setIntegerAxisTicks(dash, 'Preferred Communication', 'hAxis', maxOf(relabel(b.commMethods, COMM_METHOD_LABELS)));
-  setIntegerAxisTicks(dash, 'Form Language Used',      'hAxis', maxOf(b.languages));
+  setIntegerAxisTicks(dash, 'countries', 'hAxis', maxOf(b.countries));
+  setIntegerAxisTicks(dash, 'pipeline',  'hAxis', maxOf(activeStages));
+  setIntegerAxisTicks(dash, 'status',    'hAxis', maxOf(b.statuses));
+  setIntegerAxisTicks(dash, 'services',  'hAxis', maxOf(b.services));
+  setIntegerAxisTicks(dash, 'sources',   'hAxis', maxOf(b.sources));
+  setIntegerAxisTicks(dash, 'comm',      'hAxis', maxOf(relabel(b.commMethods, COMM_METHOD_LABELS)));
+  setIntegerAxisTicks(dash, 'language',  'hAxis', maxOf(b.languages));
 
   // ── Second row of scorecards: what needs doing ──
   // (only once "Create / Update Dashboard" has added them)
@@ -1372,7 +1416,7 @@ function refreshDashboard() {
     dash.getRange('M5').setValue(rows.filter(r => monthKey(r[1]) === lastMonth).length);
     dash.getRange('P5').setValue(doneCount);
   }
-  dash.getRange('A1').setValue('CRM Dashboard  |  updated ' + Utilities.formatDate(now, tz, 'dd MMM yyyy, HH:mm'));
+  dash.getRange('A1').setValue(dashOrgName() + '  |  Client Leads Dashboard  |  updated ' + Utilities.formatDate(now, tz, 'dd MMM yyyy, HH:mm'));
 
   // ── Daily trend, last 30 calendar days ──
   const dayCounts = {};
@@ -1387,7 +1431,7 @@ function refreshDashboard() {
     trendRows.push([Utilities.formatDate(d, tz, 'dd MMM'), dayCounts[key] || 0]);
   }
   data.getRange(2, 19, 30, 2).setValues(trendRows); // S:T — always exactly 30 rows
-  setIntegerAxisTicks(dash, 'Leads Per Day — Last 30 Days', 'vAxis',
+  setIntegerAxisTicks(dash, 'daily', 'vAxis',
     Math.max.apply(null, trendRows.map(function(r) { return r[1]; }).concat([0])));
 
   // ── Weekly trend by ISO calendar week ("KW"), last 16 weeks ──
@@ -1406,7 +1450,7 @@ function refreshDashboard() {
     weekRows.push([label, weekCounts[key] || 0]);
   }
   data.getRange(2, 22, 16, 2).setValues(weekRows); // V:W — always exactly 16 rows
-  setIntegerAxisTicks(dash, 'Submissions Per Week (KW)', 'vAxis',
+  setIntegerAxisTicks(dash, 'weekly', 'vAxis',
     Math.max.apply(null, weekRows.map(function(r) { return r[1]; }).concat([0])));
 }
 

@@ -156,6 +156,7 @@ body[data-type=payment] .nopay{display:none}
   }
   function drawTokens() {
     var t = D.tokens, groups = [['Name', t.names], ['Your brand', t.brand]];
+    if (t.charts && t.charts.length) groups.push(['Dashboard charts (as a picture)', t.charts]);
     if (type === 'payment') groups.push(['Invoice', t.invoice]);
     groups.push(['Lead columns (Submissions)', t.lead]);
     if (type !== 'payment') groups.push(['Contact columns', t.contact.filter(function (n) { return t.lead.indexOf(n) === -1; })]);

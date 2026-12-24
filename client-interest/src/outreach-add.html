@@ -1,0 +1,121 @@
+<!DOCTYPE html><html><head><base target="_top"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 Calibri,Arial,sans-serif;color:#14213D;background:#F7F6F2}
+form{padding:16px 18px 18px}
+.card{background:#fff;border:1px solid #E2DFD6;border-top:3px solid #14213D;padding:14px 16px;margin:0 0 12px}
+h2{font:700 15px Montserrat,Arial,sans-serif;margin:0 0 4px}
+label{display:block;font-weight:700;font-size:13px;margin:10px 0 4px}
+label small,.hint{color:#4A5568;font-size:12px;font-weight:400}
+input[type=text],input[type=email],input[type=tel],select,textarea{width:100%;font:15px Calibri,Arial,sans-serif;padding:8px 10px;border:1px solid #CFCBBF;border-radius:3px;color:#14213D;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid #E7B165;border-color:#14213D}
+#name{font-size:19px;padding:10px 12px}
+textarea{height:64px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.yn{display:flex;gap:8px}
+.yn label{flex:1;margin:0;border:2px solid #CFCBBF;border-radius:3px;padding:9px 10px;cursor:pointer;background:#fff;font-size:14px}
+.yn label small{display:block}
+.yn input{margin:0 6px 0 0}
+.yn label.on{border-color:#14213D;background:#F7F6F2}
+.bad input,.bad select,.yn.bad label{border-color:#C9924A;background:#FFFDF8}
+.btns{display:flex;gap:8px}
+button{font:700 15px Montserrat,Arial,sans-serif;padding:12px 18px;border-radius:3px;cursor:pointer;border:2px solid #14213D}
+.gold{background:#E7B165;color:#14213D;border-color:#E7B165;flex:1}
+.line{background:#fff;color:#14213D}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:3px solid #14213D;outline-offset:2px}
+.msg{margin:10px 0 0;padding:10px 12px;border:1px solid #C9924A;background:#fff;display:none}
+.msg.show{display:block}
+.msg.good{border-color:#14213D;border-left:4px solid #E7B165}
+.msg.bad:before{content:"!";display:inline-block;width:18px;height:18px;border-radius:50%;background:#14213D;color:#fff;text-align:center;font-weight:700;margin-right:6px;line-height:18px}
+.count{font-size:12.5px;color:#4A5568;margin:6px 0 0}
+</style></head><body>
+<form id="f" novalidate autocomplete="off">
+<div class="card">
+<h2>Who are you adding?</h2>
+<label for="name">Full name</label>
+<input type="text" id="name" maxlength="120" placeholder="e.g. Peter Mwangi" required>
+<div class="two">
+<div><label for="email">Email</label><input type="email" id="email" maxlength="200" placeholder="name@example.com" inputmode="email"></div>
+<div><label for="phone">Phone / WhatsApp</label><input type="tel" id="phone" maxlength="40" placeholder="+254 700 000000"></div>
+</div>
+<div class="hint">Email or phone: at least one.</div>
+</div>
+
+<div class="card">
+<h2>Where they work and live <small class="hint">(optional)</small></h2>
+<label for="company">Company</label><input type="text" id="company" maxlength="120">
+<div class="two">
+<div><label for="country">Country</label><input type="text" id="country" maxlength="80" list="countries"></div>
+<div><label for="city">City</label><input type="text" id="city" maxlength="80"></div>
+</div>
+<datalist id="countries"></datalist>
+</div>
+
+<div class="card">
+<h2>For your emails</h2>
+<div class="two">
+<div><label for="group">Group <small>pick one or type a new one</small></label><input type="text" id="group" maxlength="80" list="groups" placeholder="e.g. School friends"></div>
+<div><label for="lang">Language</label><select id="lang"></select></div>
+</div>
+<datalist id="groups"></datalist>
+<label id="okLabel">Has this person agreed to get your emails?</label>
+<div class="yn" role="radiogroup" aria-labelledby="okLabel" id="okBox">
+<label><input type="radio" name="ok" value="Yes">Yes<small>They said yes (WhatsApp, a call, a reply)</small></label>
+<label><input type="radio" name="ok" value="No">Not yet<small>Saved, but no batch emails</small></label>
+</div>
+<label for="notes">Notes / interests <small>(optional; you can use it as {{Notes / Interests}})</small></label>
+<textarea id="notes" maxlength="1000" placeholder="e.g. Coffee processing, wants machines from Europe"></textarea>
+</div>
+
+<div class="btns"><button class="gold" id="save" type="submit">Save contact</button><button class="line" id="close" type="button">Close</button></div>
+<div class="msg" id="msg" role="status" aria-live="polite"></div>
+<div class="count" id="count"></div>
+</form>
+<script>
+(function () {
+  var added = 0;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function say(t, kind) { var m = $('msg'); m.textContent = t; m.className = 'msg show ' + (kind || ''); }
+  function mark(field) {
+    Array.prototype.forEach.call(document.querySelectorAll('.bad'), function (el) { el.classList.remove('bad'); });
+    if (!field) return;
+    var el = field === 'ok' ? $('okBox') : $(field);
+    if (!el) return;
+    (field === 'ok' ? el : el.parentNode).classList.add('bad');
+    var focus = field === 'ok' ? el.querySelector('input') : el;
+    focus.focus();
+  }
+  function ok() { var r = document.querySelector('input[name=ok]:checked'); return r ? r.value : ''; }
+  function drawYN() {
+    Array.prototype.forEach.call(document.querySelectorAll('.yn label'), function (l) { l.className = l.querySelector('input').checked ? 'on' : ''; });
+  }
+  function fill(d) {
+    $('groups').innerHTML = d.groups.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('');
+    $('countries').innerHTML = d.countries.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('');
+    $('lang').innerHTML = d.langs.map(function (L) { return '<option value="' + L.code + '"' + (L.code === 'EN' ? ' selected' : '') + '>' + esc(L.name) + ' (' + L.code + ')</option>'; }).join('');
+  }
+  document.addEventListener('change', function (e) { if (e.target.name === 'ok') { drawYN(); mark(''); } });
+  $('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var c = { name: $('name').value, email: $('email').value, phone: $('phone').value, company: $('company').value, country: $('country').value,
+      city: $('city').value, group: $('group').value, ok: ok(), notes: $('notes').value, lang: $('lang').value };
+    $('save').disabled = true; say('Saving...');
+    google.script.run.withSuccessHandler(function (r) {
+      $('save').disabled = false;
+      if (!r.ok) { say(r.msg, 'bad'); mark(r.field); return; }
+      mark(''); say(r.msg + ' Add the next one, or click Close.', 'good');
+      added++; $('count').textContent = added + ' added in this window.';
+      // Keep group, country, language and Yes/No for the next person of the same list.
+      ['name', 'email', 'phone', 'company', 'city', 'notes'].forEach(function (k) { $(k).value = ''; });
+      google.script.run.withSuccessHandler(fill).outreachAddData();
+      $('name').focus();
+    }).withFailureHandler(function (err) {
+      $('save').disabled = false; say('Something went wrong: ' + (err && err.message ? err.message : err), 'bad');
+    }).outreachAddContact(c);
+  });
+  $('close').addEventListener('click', function () { google.script.host.close(); });
+  google.script.run.withSuccessHandler(function (d) { fill(d); $('name').focus(); }).withFailureHandler(function (err) { say(String(err && err.message || err), 'bad'); }).outreachAddData();
+})();
+</script></body></html>

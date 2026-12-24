@@ -6,9 +6,11 @@ import json, os, sys
 D = os.path.dirname(os.path.abspath(__file__))
 def rd(p): return open(os.path.join(D, p), encoding='utf-8').read()
 html = rd('src/outreach-dialog.html')
-out = (rd('src/outreach-head.gs') + rd('src/outreach-core.gs') + '\n\n' + rd('src/outreach-today.gs') +
+out = (rd('src/outreach-head.gs') + rd('src/outreach-core.gs') + '\n\n' + rd('src/outreach-add.gs') + '\n' + rd('src/outreach-today.gs') +
        '// ── THE BATCH EMAIL WINDOW (HTML, from src/outreach-dialog.html) ──\n\nconst OUT_DIALOG_HTML = ' +
-       json.dumps(html, ensure_ascii=False) + ';\n')
+       json.dumps(html, ensure_ascii=False) + ';\n\n' +
+       '// ── THE ADD A CONTACT WINDOW (HTML, from src/outreach-add.html) ──\n\nconst OUT_ADD_HTML = ' +
+       json.dumps(rd('src/outreach-add.html'), ensure_ascii=False) + ';\n')
 target = os.path.join(D, 'apps-script', 'Outreach.gs')
 if '--check' in sys.argv:
     same = os.path.exists(target) and open(target, encoding='utf-8').read() == out

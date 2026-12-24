@@ -8,12 +8,12 @@ Your working Client Interest Form (Apps Script + Google Sheet) now also lives as
 |---|---|
 | `efic-client-interest-page.html` | The Blogger page: paste it into a new page. |
 | `apps-script/WebsiteBridge.gs` | The one new script file to add to your project. |
-| `apps-script/Code.gs` | Your Code.gs with a better **Dashboard** (bar charts in navy, pipeline in stage order, a second row of numbers: overdue follow-ups, leads this month ...). Only the Dashboard part changed. See [Dashboard](#dashboard). |
+| `apps-script/Code.gs` | Your Code.gs with a clearer **Dashboard** and emails that fit a phone. See [Dashboard](#dashboard). |
 | `apps-script/Outreach.gs` | Optional add-on for the CRM: Contacts tab, batch emails (news, video, payment reminders) in any language with `{{column}}` tokens, auto-pause at Gmail's daily limit, unsubscribes, Today tab. See [Outreach](#outreach-contacts-batch-emails-and-the-today-tab). Built from `src/outreach-*` by `build_outreach.py`. |
 | `apps-script/original/` | Your Code.gs and Index.html as you sent them (kept for the tests and as a backup; nothing to paste). |
 | `src/page.src.html`, `build.py` | The page's source. `build.py` copies your texts, countries and services from `original/Index.html` into it, so the Sheet gets exactly the same words as from your old form. |
 | `preview/` | Screenshots from the tests. |
-| `tests/` | `bridgetest.js` runs your real Code.gs with the bridge (45 checks), `pagetest.js` runs the page in the EFIC theme against it (76 checks), `outreachtest.js` runs Code.gs + bridge + Outreach together and opens the Batch Email window in a browser (179 checks), `dashboardtest.js` checks the new Dashboard, also as an upgrade of your current one (39 checks). |
+| `tests/` | `bridgetest.js` runs your real Code.gs with the bridge (45 checks), `pagetest.js` runs the page in the EFIC theme against it (76 checks), `outreachtest.js` runs Code.gs + bridge + Outreach together and opens the Batch Email window in a browser (214 checks), `dashboardtest.js` checks the new Dashboard, also as an upgrade of your current one, and the emails on a 375px phone (52 checks). |
 
 **Why a bridge file:** your form talks to the script with `google.script.run`, which only works on pages Apps Script serves itself. A Blogger page has to send the answers over the web link instead. `WebsiteBridge.gs` receives them (`doPost`), checks them again and passes them to your own `submitForm()`.
 
@@ -78,6 +78,7 @@ Nothing changes. Leads arrive in **Submissions** as before, with the same column
 
 | Tab or menu | What it does |
 |---|---|
+| **EFIC Outreach → Add a Contact** | A form: "Who are you adding?" Name, email, phone, company, country, city, group, language, "agreed to get your emails?" Yes / Not yet, notes. Save puts the person on the Contacts tab (with a Contact ID), then the form is ready for the next one and keeps the group. It refuses an email that is already there, and links someone who already filled in your website form. |
 | **Contacts** tab | Potential clients who have not filled in the form yet: school friends, people you met, LinkedIn. One person per row. Contact ID and date fill in by themselves. When a contact later fills in the form, their Client Number appears in the row. |
 | **EFIC Outreach → Send Batch Email** | One window: choose the kind of email (**News**, **Video**, **Payment reminder**), tick who gets it (leads by Stage and Status, contacts by Group), write it, see a live preview, send a test to yourself, then send now or at a time you choose. Uses your branded header and footer. |
 | **Batch Email Status** (menu) | Shows a batch that is waiting for Gmail's limit or a start time. |
@@ -87,7 +88,9 @@ Nothing changes. Leads arrive in **Submissions** as before, with the same column
 
 **Languages:** each person gets the email in their language: leads in the language they used on the form, contacts in the language in the last column of the Contacts tab (write `FR`, `French` or `Français`; most languages work). In the window, a tab per language: write each version yourself, or click **Translate from English** (Google Translate, your `{{tokens}}` are kept) and read it once. People whose language has no version get your main language. The Unsubscribe line and the payment and video words come in their language too. Arabic is set right to left.
 
-**Tokens:** `{{Any Column Heading}}` puts in that person's value from their row: Submissions for leads, Contacts for contacts, for example `{{Company}}`, `{{Country}}`, `{{Services of Interest}}`, `{{Notes / Interests}}`. A column you add yourself works too, just write its heading in double curly brackets. Spelling and capitals don't matter (`{{country}}` works). Also: `{{FirstName}}`, `{{Name}}`, `{{OrgName}}`, `{{Website}}`, and for payment reminders `{{Invoice Number}}`, `{{Amount}}`, `{{Currency}}`, `{{Date Issued}}`, `{{Days Since Invoice}}` and `{{Invoice Box}}` (a small table with the invoice). The window lists them all (click one to put it in) and warns about a token that matches no column.
+**Tokens:** `{{Any Column Heading}}` puts in that person's value from their row: Submissions for leads, Contacts for contacts, for example `{{Company}}`, `{{Country}}`, `{{Services of Interest}}`, `{{Notes / Interests}}`. A column you add yourself works too, just write its heading in double curly brackets. Spelling and capitals don't matter (`{{country}}` works). **Charts in an email:** `{{Chart: Pipeline}}` puts that Dashboard chart into the email as a picture, exactly where you write it. Names: `Weekly`, `Daily`, `Pipeline`, `Status`, `Services`, `Sources`, `Countries`, `Contact Method`, `Languages`. The pictures are your real numbers of the moment, so use them only where you are happy to share them. To use a chart somewhere else: click it on the Dashboard, then the 3 dots, then Download (PNG).
+
+Also: `{{FirstName}}`, `{{Name}}`, `{{OrgName}}`, `{{Website}}`, and for payment reminders `{{Invoice Number}}`, `{{Amount}}`, `{{Currency}}`, `{{Date Issued}}`, `{{Days Since Invoice}}` and `{{Invoice Box}}` (a small table with the invoice). The window lists them all (click one to put it in) and warns about a token that matches no column.
 
 **Kinds of email**
 - **News / information:** text, optional picture at the top, optional headline and button.
@@ -117,7 +120,11 @@ If you ever run **CRM Setup → 2. Set Up Report Triggers**, it removes all trig
 
 ## Dashboard
 
-`apps-script/Code.gs` is your Code.gs with only the Dashboard part improved: every pie chart is now a bar chart in navy with the number on each bar, the pipeline is shown in your stage order (also stages with 0), a full-width weekly chart, and a second row of numbers: Overdue Follow-Ups, Follow-Ups Next 7 Days, Waiting for First Reply, Leads This Month, Leads Last Month, Won. To use it: replace all of Code.gs with it, Save, then **CRM Setup → 3. Create / Update Dashboard**. Your old charts are changed in place, nothing else in the Sheet moves.
+`apps-script/Code.gs` is your Code.gs with these changes, and nothing else:
+- **Dashboard:** no pie charts. Every chart is a bar chart in its own clear colour, with the number on each bar, the axis from 0 and the biggest bar on top. Titles say what is counted ("Active leads by pipeline stage", "How leads found EFIC"), and every chart shows "Source: EFIC Consultancy client leads, <date>". All charts are 600px wide, the size of an email. The pipeline is in your stage order (stages with 0 too). Lead sources read "LinkedIn", not "linkedin". A second row of numbers: Overdue Follow-Ups (in orange), Follow-Ups Next 7 Days, Waiting for First Reply, Leads This Month, Leads Last Month, Won.
+- **Emails on a phone:** the reference number in the confirmation email stays on one line, and the three numbers in the daily and weekly reports sit side by side in a table (Gmail removes the old flex layout).
+
+To use it: replace all of Code.gs with it, Save, then **CRM Setup → 3. Create / Update Dashboard**. Your current charts are changed in place (found by their old titles), nothing else in the Sheet moves. Then Deploy → Manage deployments → Edit → New version, so emails from the website form get the phone layout too.
 
 ## Tests
 ```

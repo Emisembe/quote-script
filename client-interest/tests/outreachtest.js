@@ -79,7 +79,7 @@ const contTriggers = sim => sim.triggers.filter(t => t.fn === 'outreachContinue'
   sim.run('setupOutreach');
   ok(sim.triggers.filter(t => t.fn === 'outreachOnOpen').length === 1, 'running set-up again adds no second trigger');
   const m = sim.menus.find(x => x.name === 'EFIC Outreach');
-  ok(m && m.items.map(i => i[1]).join(',') === 'openBatchEmail,outreachJobMenu,refreshTodayMenu,addDoNotEmailMenu,setupOutreach', 'EFIC Outreach menu has 5 items (new: Batch Email Status)');
+  ok(m && m.items.map(i => i[1]).join(',') === 'openAddContact,openBatchEmail,outreachJobMenu,refreshTodayMenu,addDoNotEmailMenu,setupOutreach', 'EFIC Outreach menu has 6 items (new: Add a Contact, Batch Email Status)');
   ok(m.items.every(i => typeof sim.ctx[i[1]] === 'function'), 'every menu item points to a real function');
   ok(/EFIC Outreach is ready/.test(sim.alerts.join('\n')), 'set-up says it is ready');
   sim.run('onOpen');
@@ -333,7 +333,7 @@ const contTriggers = sim => sim.triggers.filter(t => t.fn === 'outreachContinue'
   const A = allSel(sim);
   sim.ctx.__activeUser = '';                       // a website visitor (not signed in to your Sheet)
   const fns = [['outreachDialogData'], ['outreachCount', A], ['outreachPreview', A, 'EN'], ['outreachTranslate', A, 'EN', 'FR'],
-    ['outreachSendTest', A], ['outreachSend', A], ['outreachStop'], ['refreshToday', true], ['openBatchEmail'], ['addDoNotEmailMenu'], ['setupOutreach']];
+    ['outreachSendTest', A], ['outreachSend', A], ['outreachStop'], ['refreshToday', true], ['openBatchEmail'], ['addDoNotEmailMenu'], ['setupOutreach'], ['openAddContact'], ['outreachAddData'], ['outreachAddContact', { name: 'Spam', email: 'spam@example.com', ok: 'Yes' }]];
   const refused = fns.filter(f => { try { sim.run(f[0], ...f.slice(1)); return false; } catch (e) { return /only be used from the Sheet/.test(e.message); } });
   ok(refused.length === fns.length && sim.mails.length === 0, 'a website visitor cannot read leads, preview or send anything (' + refused.length + '/' + fns.length + ' refused)');
   sim.ctx.__activeUser = 'stranger@gmail.com';
@@ -418,6 +418,36 @@ const contTriggers = sim => sim.triggers.filter(t => t.fn === 'outreachContinue'
   ok(/<h2[^>]*>Big news, Jane<\/h2>/.test(sim.run('outreachPreview', allSel(sim, { headline: 'Big news, {{FirstName}}' }), 'EN').html), 'optional headline, with tokens');
 }
 
+// 15b. Dashboard charts inside an email
+{
+  const { sim } = world();
+  let c0 = sim.run('outreachCount', allSel(sim, { body: 'Hi {{FirstName}}\n\n{{Chart: Pipeline}}' }));
+  ok(c0.unknownTokens.join() === 'Chart: Pipeline', 'no Dashboard yet: the window warns that {{Chart: Pipeline}} has no chart');
+  sim.alerts.length = 0; sim.run('setupDashboard');
+  ok(sim.run('outreachDialogData').tokens.charts.length === 9 && sim.run('outreachDialogData').tokens.charts.includes('Chart: Pipeline'), 'with a Dashboard, the window lists 9 chart tokens');
+  const sel = allSel(sim, { body: 'Hi {{FirstName}},\n\nHere is where our clients are:\n\n{{Chart: Countries}}\n\nAnd what they ask for:\n\n{{chart: services}}\n\n{{Chart: Profit}}\n\nKind regards' });
+  const c = sim.run('outreachCount', sel);
+  ok(c.unknownTokens.join() === 'Chart: Profit', 'known charts are fine, any spelling; an unknown one is warned about');
+  const pv = sim.run('outreachPreview', sel, 'EN');
+  const imgs = pv.html.match(/<img src="data:image\/png;base64,[^"]+" alt="[^"]+"/g) || [];
+  ok(imgs.length === 2 && /alt="(Top 10 Countries|Leads by country \(top 10\))"/.test(imgs[0]) && /alt="(Services of Interest|Services leads asked about)"/.test(imgs[1]), 'preview shows the 2 charts as pictures, where you wrote them');
+  const at = pv.html.indexOf(imgs[0]);
+  ok(pv.html.indexOf('where our clients are') < at && at < pv.html.indexOf('And what they ask for'), '...in the right place in the text');
+  ok(!/QQCHART|\{\{Chart/i.test(pv.html), 'no leftover token text');
+  sim.mails.length = 0;
+  sim.run('outreachSend', sel);
+  const m = sim.mails[0];
+  ok(m && m.opts.inlineImages && Object.keys(m.opts.inlineImages).join() === 'chart1,chart2' && /src="cid:chart1"/.test(m.opts.htmlBody) && /src="cid:chart2"/.test(m.opts.htmlBody), 'sent emails carry the charts inside (not as attachments to open)');
+  ok(sim.mails.every(x => x.opts.inlineImages), 'every person gets the pictures');
+  ok(/\[Chart: Countries\]/.test(m.body), 'the plain-text copy names the chart');
+  sim.mails.length = 0;
+  sim.run('outreachSendTest', sel);
+  ok(sim.mails[0].opts.inlineImages && Object.keys(sim.mails[0].opts.inlineImages).length === 2, 'the test email has the charts too');
+  sim.mails.length = 0;
+  sim.run('outreachSend', allSel(sim, { campaign: 'No charts' }));
+  ok(sim.mails.every(x => !x.opts.inlineImages), 'emails without a chart token carry no pictures');
+}
+
 // 16. Daily limit: pause, tell you, carry on by itself
 {
   const { sim } = world();
@@ -477,6 +507,49 @@ const contTriggers = sim => sim.triggers.filter(t => t.fn === 'outreachContinue'
   sim.advance(40 * 3600000); sim.run('outreachContinue');
   ok(sim.mails.filter(x => x.to !== 'owner@example.com').length === 7 && contTriggers(sim) === 0, 'at the time: all 7 sent, then it tidies up');
   ok(/Choose a start/.test(sim.run('outreachSend', allSel(sim, { campaign: 'X', startAt: 'tomorrow' })).msg), 'a broken date is refused');
+}
+
+// 18b. Add a Contact (a form instead of typing into the tab)
+{
+  const { sim, L } = world();
+  sim.run('openAddContact');
+  ok(sim.dialogs.slice(-1)[0].title === 'Add a Contact' && /Who are you adding\?/.test(sim.dialogs.slice(-1)[0].html.html), 'menu "Add a Contact" opens the form "Who are you adding?"');
+  const d = sim.run('outreachAddData');
+  ok(d.groups.join(',') === 'LinkedIn,School friends' && d.countries.includes('Kenya') && d.langs[1].code === 'FR', 'the form suggests your groups and countries, and offers the languages');
+  const before = sim.rows('Contacts').length;
+  let r = sim.run('outreachAddContact', { name: '  Amina Yusuf ', email: ' Amina@Example.com ', phone: '+254 722 333444', company: 'Yusuf Foods', country: 'Kenya', city: 'Mombasa',
+    group: 'School friends', ok: 'Yes', notes: 'Wants a juice line', lang: 'SW' });
+  const row = sim.rows('Contacts').slice(-1)[0];
+  ok(r.ok && /^Added Amina Yusuf \(CON-0007\)\.$/.test(r.msg) && sim.rows('Contacts').length === before + 1, 'Save adds one row: "' + r.msg + '"');
+  ok(row[0] === 'CON-0007' && row[1] instanceof Date && row[2] === 'Amina Yusuf' && row[3] === 'amina@example.com' && row[4] === '+254 722 333444' &&
+    row[5] === 'Yusuf Foods' && row[6] === 'Kenya' && row[7] === 'Mombasa' && row[8] === 'School friends' && row[9] === 'Yes' && row[10] === 'Wants a juice line' && row[14] === 'SW',
+    'every answer lands in the right column (ID, date, name, email, phone with +, company, country, city, group, OK, notes, language)');
+  ok(sim.run('outreachCount', allSel(sim, { leads: false, groups: ['School friends'] })).ready === 3, 'she is in the next batch email to School friends');
+  r = sim.run('outreachAddContact', { name: 'Amina Again', email: 'AMINA@example.com', ok: 'Yes' });
+  ok(!r.ok && r.field === 'email' && /already on the Contacts tab: Amina Yusuf \(CON-0007, row 8\)/.test(r.msg), 'the same email twice is refused: "' + r.msg + '"');
+  ok(!sim.run('outreachAddContact', { name: '', email: 'x@example.com', ok: 'Yes' }).ok, 'a name is needed');
+  ok(sim.run('outreachAddContact', { name: 'No Contact', ok: 'Yes' }).field === 'email', 'an email or a phone is needed');
+  ok(/does not look right/.test(sim.run('outreachAddContact', { name: 'Typo', email: 'typo@example', ok: 'Yes' }).msg), 'a typo in the email is refused');
+  ok(sim.run('outreachAddContact', { name: 'Undecided', email: 'u@example.com' }).field === 'ok', 'Yes or No must be chosen');
+  r = sim.run('outreachAddContact', { name: 'Phone Only', phone: '0711 222333', ok: 'No', group: 'Market' });
+  ok(r.ok && /OK to Email" is No/.test(r.msg) && sim.rows('Contacts').slice(-1)[0][4] === '0711 222333', 'phone only and "Not yet" is fine (the 0 stays), and it says they get no batch emails yet');
+  r = sim.run('outreachAddContact', { name: 'Eva Karaya', email: 'eva.k@example.com', ok: 'Yes' });
+  sim.sheet('Contacts').data.slice(-1)[0][3] = 'eva@example.com';
+  r = sim.run('outreachAddContact', { name: 'Omar Ali', email: 'omar@example.com', ok: 'Yes' });
+  ok(r.ok && r.msg.indexOf('They also filled in your form: ' + L.omar) !== -1, 'someone who already filled in your form is linked to their Client Number');
+  sim.sheet('Do Not Email').appendRow(['blocked@example.com', new Date(), 'test']);
+  ok(/Do Not Email list/.test(sim.run('outreachAddContact', { name: 'Blocked', email: 'blocked@example.com', ok: 'Yes' }).msg), 'it warns if the email unsubscribed before');
+  r = sim.run('outreachAddContact', { name: '=HYPERLINK("http://evil")', email: 'f@example.com', ok: 'Yes', notes: '@import', group: '+1' });
+  const fr = sim.rows('Contacts').slice(-1)[0];
+  ok(r.ok && fr[2] === '=HYPERLINK("http://evil")' && fr[10] === '@import' && fr[8] === '+1' && /^Added =HYPERLINK/.test(r.msg), 'text that looks like a formula is saved as plain text (the Sheet shows it, never runs it)');
+  // Someone typed into a row further down by hand: the form never writes over them
+  sim.sheet('Contacts').appendRow(['', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+  sim.sheet('Contacts').appendRow(['', '', 'Typed By Hand', 'hand@example.com', '', '', '', '', '', 'Yes', '', '', '', '', '']);
+  const n = sim.rows('Contacts').length;
+  sim.run('outreachAddContact', { name: 'After Hand', email: 'after@example.com', ok: 'Yes' });
+  ok(sim.rows('Contacts').length === n + 1 && sim.rows('Contacts').slice(-2)[0][2] === 'Typed By Hand' && sim.rows('Contacts').slice(-1)[0][2] === 'After Hand', 'it adds below the last person, never over someone');
+  sim.ctx.__lockBusy = true;
+  ok(/busy/.test(sim.run('outreachAddContact', { name: 'Busy', email: 'busy@example.com', ok: 'Yes' }).msg), 'if the Sheet is busy, it says so');
 }
 
 // 18. Upgrading from the first Outreach.gs
@@ -575,6 +648,30 @@ console.log('\n' + (R.length - fails.length) + '/' + R.length + ' passed');
   await p2.waitForFunction(() => /Stopped/.test(document.getElementById('msg').textContent));
   chk(!(await p2.isVisible('#job')) && contTriggers(w2) === 0, 'window: "Stop the running batch" works');
   await p2.close();
+  // Add a Contact window
+  const w3 = world().sim; w3.run('openAddContact');
+  const p3 = await b.newPage({ viewport: { width: 560, height: 720 } });
+  p3.on('pageerror', e => errs.push(e.message));
+  await p3.exposeFunction('__gas', (fn, args) => JSON.stringify(w3.run(fn, ...JSON.parse(args))));
+  await p3.setContent(w3.dialogs.slice(-1)[0].html.html.replace('<script>', STUB + '<script>'));
+  await p3.waitForFunction(() => document.getElementById('lang').options.length > 5);
+  chk(await p3.evaluate(() => document.activeElement.id) === 'name', 'add form: the cursor starts in "Full name"');
+  await p3.fill('#name', 'Amina Yusuf'); await p3.fill('#email', 'amina@example.com'); await p3.fill('#phone', '+254 722 333444');
+  await p3.fill('#company', 'Yusuf Foods'); await p3.fill('#country', 'Kenya'); await p3.fill('#city', 'Mombasa');
+  await p3.fill('#group', 'School friends'); await p3.selectOption('#lang', 'SW'); await p3.fill('#notes', 'Wants a juice line');
+  await p3.screenshot({ path: path.join(__dirname, '..', 'preview', 'add-contact-form.png') });
+  await p3.click('#save');
+  await p3.waitForFunction(() => /Yes or No/.test(document.getElementById('msg').textContent));
+  chk(await p3.evaluate(() => document.activeElement.name) === 'ok', 'add form: forgot Yes/No -> it asks and points there');
+  await p3.click('.yn label:has-text("Yes")');
+  await p3.click('#save');
+  await p3.waitForFunction(() => /Added Amina Yusuf \(CON-0007\)/.test(document.getElementById('msg').textContent));
+  const last = w3.rows('Contacts').slice(-1)[0];
+  chk(last[2] === 'Amina Yusuf' && last[4] === '+254 722 333444' && last[8] === 'School friends' && last[14] === 'SW', 'add form: Save puts her on the Contacts tab');
+  chk((await p3.inputValue('#name')) === '' && (await p3.inputValue('#group')) === 'School friends' && await p3.evaluate(() => document.activeElement.id) === 'name',
+    'add form: ready for the next person (name empty, same group kept)');
+  await p3.screenshot({ path: path.join(__dirname, '..', 'preview', 'add-contact-saved.png') });
+  await p3.close();
   // Today tab as a picture, so you can see what it shows
   sim.run('refreshToday', true);
   const rows = sim.rows('Today');
