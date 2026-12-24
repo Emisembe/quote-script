@@ -54,6 +54,69 @@
     say(`camera picture ${cam.videoWidth}x${cam.videoHeight}, track ${st.width}x${st.height}, frame callback ${!!cam.requestVideoFrameCallback}`);
 
     // Two Macs can share the work: one tests the picture, one the microphones.
+    if (window.TESTPART === 'interview') {
+      // The app's own recorder with two pretend cameras: blue = front (F), red = back (b).
+      // After each take the app prints what is really in the finished file.
+      say('app can film with two cameras: ' + TeleprompterNative.dualCamera);
+      const events = []; const pass = window.teleprompterDual;
+      window.teleprompterDual = (what, d) => { events.push(what); if (what === 'failed' || what === 'recordFailed') say('FAIL ' + what + ' ' + d.why); pass(what, d); };
+      const up = () => until('both cameras', () => !$('cam-record').disabled && $('cam-duo').classList.contains('on'), 60000);
+      const film = async (name, ms, middle) => {
+        $('cam-record').click();
+        await until('recording', () => $('cam-record').classList.contains('rec'), 15000);
+        const freeze = longestFreeze(ms);
+        await wait(ms / 2); if (middle) middle(); await wait(ms / 2);
+        const stop = performance.now(); $('cam-record').click();
+        await until('the finished video', () => $('cam-review').classList.contains('show'), 30000);
+        const text = $('cam-size').textContent;
+        check(name, /1080 × 1920|1920 × 1080/.test(text) && /Sound: /.test(text) && $('cam-still').querySelector('img').src.length > 2000,
+          `${text} Longest pause ${await freeze} ms, stop ${Math.round(performance.now() - stop)} ms`);
+        await wait(2500); // the app reads the file back
+        $('cam-retake').click(); await wait(500);
+      };
+      // The steady test tone as the chosen microphone.
+      $('cam-duo').click(); await up();
+      check('both cameras open', events.includes('ready'), events.join());
+      say('microphone: ' + $('mic-status').textContent);
+      $('duo-me').click(); $('cam-duo').click(); await wait(1500);
+      say('ready for a picture'); await wait(5000);
+      const dual = TeleprompterNative.dual;
+      TeleprompterNative.dual = (what, d = {}) => dual(what, 'mic' in d ? { ...d, mic: 'Test tone' } : d);
+      $('cam-panel').classList.add('show');
+      [...$('mic-choices').children].pop()?.click();
+      await wait(1500); await up(); say('microphone: ' + $('mic-status').textContent);
+      $('cam-panel').classList.remove('show');
+      say('EXPECT guest big, me in the corner, swapped in the middle');
+      await film('take 1', 5000, () => $('cam-flip').click());
+      $('cam-flip').click(); await wait(300);
+      $('duo-split').click(); await wait(500);
+      say('EXPECT split, me on top');
+      await film('take 2', 4000);
+      [...document.querySelectorAll('#look-chips button')].find(c => c.textContent === 'Golden').click(); await wait(500);
+      say('EXPECT split with Golden, warmer and brighter');
+      await film('take 3', 4000);
+      // Watching: the app opens its own player and gives the microphone back afterwards.
+      $('cam-record').click(); await until('recording', () => $('cam-record').classList.contains('rec'), 15000); await wait(2500);
+      $('cam-record').click(); await until('the finished video', () => $('cam-review').classList.contains('show'), 30000);
+      $('cam-watch').click(); await wait(6000);
+      say('player: ' + (events.includes('watched') ? 'closed by itself' : 'open'));
+      dual('unwatch'); await until('watched', () => events.includes('watched'), 15000); await up();
+      check('after watching the microphone is back', /is on/.test($('mic-status').textContent), $('mic-status').textContent);
+      $('cam-retake').click(); await wait(500);
+      // Off and on again: the cameras must change hands each time.
+      for (let i = 0; i < 4; i++) {
+        $('duo-off').click();
+        await until('one camera again', () => cam.srcObject && cam.videoWidth > 0 && !$('cam-record').disabled, 60000);
+        const at = cam.currentTime; await wait(700);
+        if (cam.currentTime <= at) say('FAIL the single camera stands still');
+        $('cam-duo').click(); await up();
+      }
+      check('off and on again 4 times', true);
+      $('cam-close').click(); await wait(800);
+      check('closing goes back to the script', $('editor-view').classList.contains('active'));
+      $('start-camera-btn').click(); await until('camera', () => cam.videoWidth > 0 && !$('cam-record').disabled, 60000);
+      check('and the usual camera works', !$('cam-duo').classList.contains('on'));
+    }
     if (window.TESTPART === 'buttons') {
       say('ready signal for looks: ' + !!document.createElement('canvas').getContext('webgl').getExtension('KHR_parallel_shader_compile'));
       $('cam-settings').click(); await wait(800);
@@ -92,7 +155,7 @@
       }
       check('no freeze in 14 rounds', worst < 400, `slowest ${Math.round(worst)} ms`);
     }
-    if (window.TESTPART !== 'microphone' && window.TESTPART !== 'buttons') {
+    if (!['microphone', 'buttons', 'interview'].includes(window.TESTPART)) {
     $('cam-look').click();
     const chips = [...document.querySelectorAll('#look-chips button')];
     for (const chip of chips) {
@@ -217,7 +280,7 @@
       await wait(800);
     }
     }
-    if (window.TESTPART !== 'picture' && window.TESTPART !== 'buttons') {
+    if (!['picture', 'buttons', 'interview'].includes(window.TESTPART)) {
     // The app's own microphone, with a steady tone instead of a real one.
     const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
     navigator.mediaDevices.enumerateDevices = async () => [...await list(), { kind: 'audioinput', deviceId: 'tone', label: 'Test tone' }];

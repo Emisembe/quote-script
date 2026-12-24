@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [microphone, picture, buttons]
+        part: [interview, microphone, picture, buttons]
     runs-on: macos-15-intel
     timeout-minutes: 45
     # The result is read from the log; a busy Mac should not send failure emails.

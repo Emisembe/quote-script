@@ -26,6 +26,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     // The page calls the first three to save a file, piece by piece. `mic` opens a
     // microphone by name in the app itself, or closes it when the name is empty.
+    // `dual` films with both cameras at once.
     private static let bridge = """
     window.TeleprompterNative = {
       begin: (name, type) => { webkit.messageHandlers.save.postMessage({ step: 'begin', name, type }); },
@@ -33,6 +34,8 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
       end: (soundDelay) => { webkit.messageHandlers.save.postMessage({ step: 'end', soundDelay: soundDelay || 0 }); },
       mic: (name, quick) => { webkit.messageHandlers.save.postMessage({ step: 'mic', name, quick: !!quick }); },
       micShare: () => { webkit.messageHandlers.save.postMessage({ step: 'micShare' }); },
+      dualCamera: \(DualCamera.isPossible),
+      dual: (what, details) => { webkit.messageHandlers.save.postMessage({ ...details, step: 'dual', what }); },
       remoteButtons: (on) => { webkit.messageHandlers.save.postMessage({ step: 'remote', on }); }
     };
     """
@@ -64,6 +67,10 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.navigationDelegate = self
         web.uiDelegate = self
+        dual.screen.frame = view.bounds
+        dual.screen.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        dual.screen.isHidden = true
+        view.addSubview(dual.screen)
         view.addSubview(web)
 
         if CommandLine.arguments.contains("-bundled") {
@@ -110,6 +117,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         microphone.stop()
+        closeDual()
         webView.reload()
     }
 
@@ -186,6 +194,8 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             if name.isEmpty { microphone.stop() } else { microphone.start(name, quick: (body["quick"] as? Bool) ?? false) }
         case "micShare":
             microphone.share()
+        case "dual":
+            dualStep(body)
         case "remote":
             setRemoteButtons((body["on"] as? Bool) ?? false)
         default:
@@ -193,16 +203,100 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         }
     }
 
-    private func share(_ url: URL) {
+    private func share(_ url: URL, keep: Bool = false) {
         let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         share.popoverPresentationController?.sourceView = view
         share.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 80, width: 1, height: 1)
         share.completionWithItemsHandler = { [weak self] activity, done, _, _ in
             // Closed without choosing: warn again before the video is deleted.
             if !done { self?.web.evaluateJavaScript("window.teleprompterNotSaved && window.teleprompterNotSaved()") }
-            if done || activity == nil { self?.discardFile() }
+            if !keep, done || activity == nil { self?.discardFile() }
         }
         present(share, animated: true)
+    }
+
+    // MARK: Both cameras at once
+
+    private lazy var dual: DualCamera = {
+        let dual = DualCamera()
+        dual.tell = { [weak self] what, details in
+            guard let data = try? JSONSerialization.data(withJSONObject: details) else { return }
+            self?.web.evaluateJavaScript("window.teleprompterDual && teleprompterDual('\(what)', \(String(decoding: data, as: UTF8.self)))")
+        }
+        return dual
+    }()
+
+    private func dualStep(_ body: [String: Any]) {
+        switch (body["what"] as? String) ?? "" {
+        case "open":
+            // The page draws only words and buttons now; the picture lies behind it.
+            dual.screen.isHidden = false
+            web.backgroundColor = .clear
+            web.scrollView.backgroundColor = .clear
+            microphone.listener = { [weak self] samples, rate, time in self?.dual.hear(samples, rate: rate, at: time) }
+            microphone.start((body["mic"] as? String) ?? "", quick: false)
+            dual.open(layout(body))
+        case "mic":
+            microphone.start((body["mic"] as? String) ?? "", quick: false)
+        case "layout":
+            dual.change(layout(body))
+        case "record":
+            dual.record()
+        case "stop":
+            dual.stop()
+        case "watch":
+            let at = (body["at"] as? Double) ?? 0
+            microphone.stop { [weak self] in
+                guard let self = self else { return }
+                self.dual.watch(from: self, at: at) { [weak self] in
+                    self?.web.evaluateJavaScript("window.teleprompterDual && teleprompterDual('watched', {})")
+                }
+            }
+        case "share":
+            if let file = dual.file { share(file, keep: true) }
+        #if DEBUG
+        case "unwatch":
+            print("TEST player shown: \(presentedViewController != nil), sound goes to \(AVAudioSession.sharedInstance().currentRoute.outputs.map { $0.portType.rawValue })")
+            fflush(stdout)
+            dismiss(animated: true)
+        #endif
+        case "discard":
+            dual.discard()
+        case "close":
+            closeDual()
+        default:
+            break
+        }
+    }
+
+    private func closeDual() {
+        guard !dual.screen.isHidden else { return }
+        dual.shut()
+        dual.screen.isHidden = true
+        web.backgroundColor = .black
+        web.scrollView.backgroundColor = .black
+        microphone.stop()
+        microphone.listener = nil
+    }
+
+    private func layout(_ body: [String: Any]) -> DualCamera.Layout {
+        func numbers(_ key: String) -> [CGFloat] { ((body[key] as? [NSNumber]) ?? []).map { CGFloat(truncating: $0) } }
+        var layout = DualCamera.Layout()
+        let size = numbers("size"), front = numbers("front"), back = numbers("back")
+        guard size.count == 2, front.count == 4, back.count == 4 else { return layout }
+        layout.size = CGSize(width: size[0], height: size[1])
+        layout.front = CGRect(x: front[0], y: front[1], width: front[2], height: front[3])
+        layout.back = CGRect(x: back[0], y: back[1], width: back[2], height: back[3])
+        layout.frontIsSmall = (body["small"] as? String) != "back"
+        layout.framed = (body["framed"] as? Bool) ?? false
+        let look = numbers("look")
+        if look.count == 5 { layout.look = look }
+        switch view.window?.windowScene?.interfaceOrientation {
+        case .landscapeLeft: layout.orientation = .landscapeLeft
+        case .landscapeRight: layout.orientation = .landscapeRight
+        default: layout.orientation = .portrait
+        }
+        return layout
     }
 
     // MARK: Microphone
@@ -260,6 +354,11 @@ final class Microphone {
     private var engine: AVAudioEngine?
     private var name = ""
     private var run = 0 // a newer start or stop ends an older one
+    /// Takes the sound inside the app instead of the page, with the moment it was heard.
+    /// Set it before starting. An empty name then means the iPhone's own microphone.
+    var listener: (([Int16], Double, CMTime) -> Void)?
+    private var ownOne = false
+    private var lastLevel = 0.0
     private var observers: [NSObjectProtocol] = []
     private var session: AVAudioSession { AVAudioSession.sharedInstance() }
 
@@ -278,7 +377,12 @@ final class Microphone {
     }
 
     func start(_ wanted: String, quick: Bool) { queue.async { self.begin(wanted, quick) } }
-    func stop() { queue.async { self.halt() } }
+    func stop(then: (() -> Void)? = nil) {
+        queue.async {
+            self.halt()
+            if let then = then { DispatchQueue.main.async(execute: then) }
+        }
+    }
     func share() { queue.async { self.mixIn() } }
 
     private func note(_ what: @autoclosure () -> String) {
@@ -293,6 +397,7 @@ final class Microphone {
         shared = false
         waysNow = quick ? 2 : Self.ways.count
         name = wanted
+        ownOne = wanted.isEmpty
         let current = run
         #if DEBUG
         if wanted == "Test tone" { testTone(current); return }
@@ -344,6 +449,8 @@ final class Microphone {
     private let calls = CXCallObserver()
 
     private func open(_ current: Int) {
+        // The iPhone's own microphone has to be asked for by name when another is plugged in.
+        if ownOne { attempt(current, order: [1, 0], notes: []); return }
         attempt(current, order: [bestWay] + (0..<waysNow).filter { $0 != bestWay }, notes: [])
     }
 
@@ -360,6 +467,7 @@ final class Microphone {
         coolDown()
         try? session.setActive(false)
         step("category") { try session.setCategory(.playAndRecord, mode: way.mode, options: options) }
+        if ownOne, let port = session.availableInputs?.first(where: { $0.portType == .builtInMic }) { name = port.portName }
         if way.detour {
             step("active") { try session.setActive(true) }
             if let other = session.availableInputs?.first(where: { $0.portName != name }) {
@@ -381,7 +489,7 @@ final class Microphone {
             guard let self = self else { return }
             self.coolDown()
             if arrived {
-                self.bestWay = index
+                if !self.ownOne { self.bestWay = index }
                 self.listen(current)
             } else {
                 let stayed = self.inUse.isEmpty ? "none" : self.inUse
@@ -446,10 +554,23 @@ final class Microphone {
             return
         }
         let latency = session.inputLatency
-        input.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
-            guard let samples = buffer.floatChannelData?[0] else { return }
+        let listener = self.listener
+        input.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, when in
+            guard let channels = buffer.floatChannelData else { return }
             let rate = buffer.format.sampleRate
-            let sound = (0..<Int(buffer.frameLength)).map { Int16(max(-1, min(1, samples[$0])) * 32767) }
+            // Two wireless microphones on one receiver can arrive as left and right.
+            let count = Int(buffer.format.channelCount), step = buffer.stride
+            let sound = (0..<Int(buffer.frameLength)).map { i -> Int16 in
+                var sum: Float = 0
+                for c in 0..<count { sum += channels[c][i * step] }
+                return Int16(max(-1, min(1, sum / Float(count))) * 32767)
+            }
+            if let listener = listener {
+                let heard = when.isHostTimeValid ? CMClockMakeHostTimeFromSystemUnits(when.hostTime) : CMClockGetTime(CMClockGetHostTimeClock())
+                listener(sound, rate, heard - CMTime(seconds: latency, preferredTimescale: 1_000_000_000))
+                self?.level(sound, current)
+                return
+            }
             let text = sound.withUnsafeBytes { Data($0) }.base64EncodedString()
             self?.queue.async {
                 guard let self = self, self.run == current else { return }
@@ -467,6 +588,17 @@ final class Microphone {
         self.engine = engine
         report()
         watch(engine, current)
+    }
+
+    /// The page only needs to show that something is heard.
+    private func level(_ sound: [Int16], _ current: Int) {
+        let peak = sound.reduce(0) { max($0, abs(Int($1))) }
+        queue.async {
+            let now = ProcessInfo.processInfo.systemUptime
+            guard self.run == current, now - self.lastLevel > 0.09 else { return }
+            self.lastLevel = now
+            self.tell("level(\(Double(peak) / 32768))")
+        }
     }
 
     /// Starts again after a call, an unplugged cable or another change.
@@ -514,7 +646,12 @@ final class Microphone {
             report()
         }
         let sound = (0..<1600).map { Int16(sin(Double(start + $0) * 2 * .pi * 440 / 16000) * 12000) }
-        tell("sound('\(sound.withUnsafeBytes { Data($0) }.base64EncodedString())', 16000, 0)")
+        if let listener = listener {
+            listener(sound, 16000, CMClockGetTime(CMClockGetHostTimeClock()))
+            level(sound, current)
+        } else {
+            tell("sound('\(sound.withUnsafeBytes { Data($0) }.base64EncodedString())', 16000, 0)")
+        }
         // By the clock, because a real microphone is never late either.
         let next = start + 1600
         queue.asyncAfter(deadline: since + Double(next) / 16000) { [weak self] in self?.testTone(current, at: next, since: since) }

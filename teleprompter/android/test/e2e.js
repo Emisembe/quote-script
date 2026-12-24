@@ -51,6 +51,31 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   await page.waitForTimeout(2500);
   await page.waitForFunction(() => !document.getElementById('cam-record').disabled, null, { timeout: 15000 });
   check('chosen microphone is on', await page.evaluate(() => document.getElementById('camera-bg').srcObject.getAudioTracks()[0].readyState === 'live'));
+  // Interview: both cameras in one video where the phone can do it. Where it can't,
+  // it has to say so and go on with one camera.
+  await page.evaluate(() => document.getElementById('cam-duo').click());
+  const outcome = await page.waitForFunction(() => {
+    if (document.getElementById('camera-error').classList.contains('show')) return 'no: ' + document.getElementById('camera-error').textContent;
+    return document.getElementById('duo-canvas').classList.contains('on') && !document.getElementById('cam-record').disabled && 'both';
+  }, null, { timeout: 30000 }).then(h => h.jsonValue(), () => 'no answer');
+  await page.waitForTimeout(1500);
+  await shot('2d-interview');
+  check('interview answers', outcome === 'both' || /cannot use both|two cameras/.test(outcome), outcome);
+  if (outcome === 'both') {
+    await page.evaluate(() => document.getElementById('cam-record').click());
+    await page.waitForSelector('#cam-record.rec', { timeout: 15000 });
+    await page.waitForTimeout(4000);
+    await page.evaluate(() => document.getElementById('cam-record').click());
+    await page.waitForSelector('#cam-review.show', { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    const film = await page.evaluate(() => { const v = document.getElementById('cam-playback'); return [v.videoWidth, v.videoHeight].join('x'); });
+    check('interview video has a picture', film === '1080x1920' || film === '1920x1080', film);
+    page.once('dialog', d => d.accept());
+    await page.evaluate(() => { window.confirm = () => true; document.getElementById('cam-retake').click(); });
+    await page.evaluate(() => document.getElementById('duo-off').click());
+  }
+  await page.waitForFunction(() => document.getElementById('camera-bg').videoWidth > 0 && !document.getElementById('cam-record').disabled, null, { timeout: 30000 });
+  check('one camera goes on afterwards', true);
   // A Bluetooth selfie button presses "volume up".
   await sh('input keyevent 24');
   await page.waitForTimeout(1500);

@@ -1,0 +1,683 @@
+import AVFoundation
+import AVKit
+import CoreImage
+import UIKit
+
+/// Interview mode: films with the front and the back camera at once and joins both
+/// pictures into one video. A web page on iOS can only open one camera, so the app
+/// does it, and shows the joined picture behind the page, which adds the words.
+final class DualCamera: NSObject {
+    /// Shows exactly the picture that is recorded.
+    let screen = PictureView()
+    /// Called on the main thread: what happened, and its details.
+    var tell: (String, [String: Any]) -> Void = { _, _ in }
+
+    /// Where each camera goes in the video, in points of the video from the top left.
+    struct Layout {
+        var size = CGSize(width: 1080, height: 1920)
+        var front = CGRect.zero
+        var back = CGRect(x: 0, y: 0, width: 1080, height: 1920)
+        var frontIsSmall = true // drawn last, with a frame around it
+        var framed = false
+        var look: [CGFloat] = [0, 0, 0, 0, 0] // lift, haze, warm, rich, soft, as in the page
+        var orientation = AVCaptureVideoOrientation.portrait
+    }
+
+    static var isPossible: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["SELFTEST"] != nil { return true }
+        #endif
+        return AVCaptureMultiCamSession.isMultiCamSupported
+    }
+
+    // Everything about pictures and the video file happens on this queue.
+    private let queue = DispatchQueue(label: "dual camera", qos: .userInitiated)
+    private var session: AVCaptureMultiCamSession?
+    private var frontOutput: AVCaptureVideoDataOutput?
+    private var backOutput: AVCaptureVideoDataOutput?
+    private var observers: [NSObjectProtocol] = []
+    private var layout = Layout()
+    private var run = 0
+    private var announced = false
+
+    private var frontPicture: CVPixelBuffer?
+    private var backPicture: CVPixelBuffer?
+    private var lastBig = CMTime.invalid
+    private let painter = CIContext(options: [.workingColorSpace: NSNull(), .cacheIntermediates: false])
+    private var pool: CVPixelBufferPool?
+    private var poolSize = CGSize.zero
+    private var mask: CIImage?
+    private var frame: CIImage?
+
+    // MARK: Opening and closing
+
+    func open(_ wanted: Layout) {
+        queue.async {
+            self.close()
+            self.run += 1
+            self.announced = false
+            self.use(wanted)
+            #if DEBUG
+            if !AVCaptureMultiCamSession.isMultiCamSupported { self.pretend(self.run); return }
+            #endif
+            let current = self.run
+            AVCaptureDevice.requestAccess(for: .video) { allowed in
+                self.queue.async {
+                    guard self.run == current else { return }
+                    guard allowed else { self.say("failed", ["why": "The camera is not allowed. Allow it for Teleprompter in Settings, Apps."]); return }
+                    do { try self.start() } catch {
+                        self.close()
+                        self.say("failed", ["why": (error as? Problem)?.text ?? error.localizedDescription])
+                    }
+                }
+            }
+        }
+    }
+
+    func change(_ wanted: Layout) { queue.async { self.use(wanted) } }
+
+    func shut() {
+        queue.async {
+            self.run += 1
+            self.finish()
+            self.close()
+            self.say("closed")
+        }
+    }
+
+    private struct Problem: Error { let text: String }
+
+    private func start() throws {
+        guard AVCaptureMultiCamSession.isMultiCamSupported else {
+            throw Problem(text: "This iPhone cannot use both cameras at once.")
+        }
+        let session = AVCaptureMultiCamSession()
+        // The sound comes from Microphone, which knows how to hold on to the chosen one.
+        session.automaticallyConfiguresApplicationAudioSession = false
+        session.automaticallyConfiguresCaptureDeviceForWideColor = false
+        session.beginConfiguration()
+        let front = try add(.front, to: session)
+        let back = try add(.back, to: session)
+        session.commitConfiguration()
+        // Too much work for this iPhone: smaller pictures until it fits.
+        for width in [Int32(1280), 960, 640] where session.hardwareCost > 1 || session.systemPressureCost > 1 {
+            session.beginConfiguration()
+            // The smaller picture of the two goes first.
+            try setFormat(front.device, most: width)
+            if session.hardwareCost > 1 || width < 1280 { try setFormat(back.device, most: width) }
+            session.commitConfiguration()
+        }
+        if session.hardwareCost > 1 { throw Problem(text: "This iPhone cannot use both cameras at once.") }
+        self.session = session
+        frontOutput = front.output
+        backOutput = back.output
+        turn()
+        watch(session)
+        session.startRunning()
+        guard session.isRunning else { throw Problem(text: "The two cameras did not start. Close other apps that use the camera and try again.") }
+    }
+
+    private func add(_ position: AVCaptureDevice.Position, to session: AVCaptureMultiCamSession) throws -> (device: AVCaptureDevice, output: AVCaptureVideoDataOutput) {
+        let name = position == .front ? "front" : "back"
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position) else {
+            throw Problem(text: "No \(name) camera was found.")
+        }
+        let input = try AVCaptureDeviceInput(device: device)
+        guard session.canAddInput(input) else { throw Problem(text: "The \(name) camera cannot be used now.") }
+        session.addInputWithNoConnections(input)
+        try setFormat(device, most: 1920)
+        let output = AVCaptureVideoDataOutput()
+        output.alwaysDiscardsLateVideoFrames = true
+        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        output.setSampleBufferDelegate(self, queue: queue)
+        guard session.canAddOutput(output),
+              let port = input.ports(for: .video, sourceDeviceType: device.deviceType, sourceDevicePosition: position).first else {
+            throw Problem(text: "The \(name) camera cannot be used now.")
+        }
+        session.addOutputWithNoConnections(output)
+        let connection = AVCaptureConnection(inputPorts: [port], output: output)
+        guard session.canAddConnection(connection) else { throw Problem(text: "The \(name) camera cannot be used now.") }
+        session.addConnection(connection)
+        return (device, output)
+    }
+
+    /// The largest 16:9 picture up to this width that both cameras can give together.
+    private func setFormat(_ device: AVCaptureDevice, most: Int32) throws {
+        func size(_ f: AVCaptureDevice.Format) -> CMVideoDimensions { CMVideoFormatDescriptionGetDimensions(f.formatDescription) }
+        let fit = device.formats.filter { f in
+            let s = size(f)
+            return f.isMultiCamSupported && s.width <= most && s.width * 9 == s.height * 16
+                && CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+                && f.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }
+        }
+        // Of equal sizes, the binned one costs less and is better in the dark.
+        guard let best = fit.max(by: { (size($0).width, $0.isVideoBinned ? 1 : 0) < (size($1).width, $1.isVideoBinned ? 1 : 0) }) else { return }
+        try device.lockForConfiguration()
+        device.activeFormat = best
+        device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
+        device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+        device.unlockForConfiguration()
+    }
+
+    private func turn() {
+        for output in [frontOutput, backOutput] {
+            guard let connection = output?.connection(with: .video) else { continue }
+            if connection.isVideoOrientationSupported { connection.videoOrientation = layout.orientation }
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = false // text on a shirt stays readable
+            }
+        }
+    }
+
+    private func watch(_ session: AVCaptureMultiCamSession) {
+        let current = run
+        func on(_ name: Notification.Name, _ work: @escaping (Notification) -> Void) {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: session, queue: nil) { [weak self] note in
+                self?.queue.async { if self?.run == current { work(note) } }
+            })
+        }
+        on(.AVCaptureSessionWasInterrupted) { [weak self] _ in
+            // Another app, or this one in the background: keep what has been filmed.
+            self?.finish()
+        }
+        on(.AVCaptureSessionRuntimeError) { [weak self] note in
+            guard let self = self else { return }
+            self.finish()
+            let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
+            if error?.code == .mediaServicesWereReset { self.session?.startRunning(); return }
+            self.close()
+            self.say("failed", ["why": "The two cameras stopped. \(error?.localizedDescription ?? "")"])
+        }
+    }
+
+    private func close() {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
+        frontOutput?.setSampleBufferDelegate(nil, queue: nil)
+        backOutput?.setSampleBufferDelegate(nil, queue: nil)
+        session?.stopRunning()
+        session = nil
+        frontOutput = nil
+        backOutput = nil
+        frontPicture = nil
+        backPicture = nil
+        lastBig = .invalid
+        DispatchQueue.main.async { self.screen.clear() }
+    }
+
+    private func say(_ what: String, _ details: [String: Any] = [:]) {
+        DispatchQueue.main.async { self.tell(what, details) }
+    }
+
+    // MARK: Joining the pictures
+
+    private func use(_ wanted: Layout) {
+        var wanted = wanted
+        // The size of a video cannot change while it is being recorded.
+        if writer != nil {
+            if wanted.size != layout.size { return }
+            wanted.orientation = layout.orientation
+        }
+        if wanted.size.width < 16 || wanted.size.height < 16 { wanted.size = layout.size }
+        let turned = wanted.orientation != layout.orientation
+        layout = wanted
+        if turned {
+            frontPicture = nil
+            backPicture = nil
+            turn()
+        }
+        mask = nil
+        frame = nil
+        guard wanted.framed else { return }
+        let small = wanted.frontIsSmall ? wanted.front : wanted.back
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let round = small.width * 0.09
+        func draw(_ paint: @escaping () -> Void) -> CIImage? {
+            let image = UIGraphicsImageRenderer(size: small.size, format: format).image { _ in paint() }
+            return CIImage(image: image)?.transformed(by: place(small))
+        }
+        let inside = CGRect(origin: .zero, size: small.size)
+        mask = draw {
+            UIColor.white.setFill()
+            UIBezierPath(roundedRect: inside, cornerRadius: round).fill()
+        }
+        frame = draw {
+            UIColor.white.setStroke()
+            let line = UIBezierPath(roundedRect: inside.insetBy(dx: 2, dy: 2), cornerRadius: round - 2)
+            line.lineWidth = 4
+            line.stroke()
+        }
+    }
+
+    /// Core Image counts from the bottom left.
+    private func flipped(_ r: CGRect) -> CGRect {
+        CGRect(x: r.minX, y: layout.size.height - r.maxY, width: r.width, height: r.height)
+    }
+    private func place(_ r: CGRect) -> CGAffineTransform {
+        let to = flipped(r)
+        return CGAffineTransform(translationX: to.minX, y: to.minY)
+    }
+
+    /// Fills the place completely and cuts off what is too much at the sides.
+    private func fit(_ picture: CVPixelBuffer, _ to: CGRect) -> CIImage {
+        let image = CIImage(cvPixelBuffer: picture)
+        let to = flipped(to), from = image.extent
+        let scale = max(to.width / from.width, to.height / from.height)
+        return image
+            .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            .transformed(by: CGAffineTransform(translationX: to.midX - from.midX * scale, y: to.midY - from.midY * scale))
+            .cropped(to: to)
+    }
+
+    private func arrived(front isFront: Bool, _ picture: CVPixelBuffer, at time: CMTime) {
+        if isFront { frontPicture = picture } else { backPicture = picture }
+        // The big picture sets the pace. If it ever stands still, the other one does.
+        if isFront == layout.frontIsSmall {
+            if lastBig.isValid, (time - lastBig).seconds < 0.2 { return }
+        } else {
+            lastBig = time
+        }
+        guard let front = frontPicture, let back = backPicture, let joined = join(front, back) else { return }
+        screen.show(joined, at: time)
+        if !announced {
+            announced = true
+            say("ready", ["width": Int(layout.size.width), "height": Int(layout.size.height)])
+        }
+        write(joined, at: time)
+    }
+
+    private func join(_ front: CVPixelBuffer, _ back: CVPixelBuffer) -> CVPixelBuffer? {
+        if pool == nil || poolSize != layout.size {
+            poolSize = layout.size
+            pool = nil
+            CVPixelBufferPoolCreate(nil, nil, [
+                kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey: Int(poolSize.width),
+                kCVPixelBufferHeightKey: Int(poolSize.height),
+                kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
+                kCVPixelBufferMetalCompatibilityKey: true
+            ] as CFDictionary, &pool)
+        }
+        guard let pool = pool else { return nil }
+        var made: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
+        guard let joined = made else { return nil }
+        CVBufferSetAttachment(joined, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(joined, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(joined, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+
+        let big = layout.frontIsSmall ? fit(back, layout.back) : fit(front, layout.front)
+        var small = layout.frontIsSmall ? fit(front, layout.front) : fit(back, layout.back)
+        if let mask = mask {
+            small = small.applyingFilter("CIBlendWithAlphaMask", parameters: [
+                kCIInputBackgroundImageKey: big, kCIInputMaskImageKey: mask])
+        }
+        var all = small.composited(over: big)
+        if layout.look.contains(where: { $0 != 0 }), let looks = Self.looks {
+            let whole = CGRect(origin: .zero, size: layout.size)
+            all = looks.apply(extent: whole, roiCallback: { _, part in part.insetBy(dx: -10, dy: -10) },
+                              arguments: [all.clampedToExtent()] + layout.look.map { $0 as Any }) ?? all
+        }
+        if let frame = frame { all = frame.composited(over: all) }
+        painter.render(all, to: joined, bounds: CGRect(origin: .zero, size: layout.size), colorSpace: nil)
+        return joined
+    }
+
+    /// The page's looks, with the same sums, so a look is the same with one camera or two.
+    private static let looks = CIKernel(source: """
+    kernel vec4 look(sampler img, float lift, float haze, float warm, float rich, float soft) {
+        vec3 W = vec3(0.2126, 0.7152, 0.0722);
+        vec2 here = destCoord();
+        vec3 c = sample(img, samplerTransform(img, here)).rgb;
+        vec3 sum = c;
+        float total = 1.0;
+        for (int i = 0; i < 8; i++) {
+            float f = float(i);
+            float a = f * 2.39996;
+            vec2 there = here + vec2(cos(a), sin(a)) * sqrt(f + 1.0) * 2.8;
+            vec3 n = sample(img, samplerTransform(img, there)).rgb;
+            vec3 d = n - c;
+            float w = exp(-dot(d, d) * 180.0);
+            sum += n * w;
+            total += w;
+        }
+        c = mix(c, sum / total, soft);
+        float veil = 0.12 * haze;
+        c = max(c - veil, vec3(0.0)) / (1.0 - veil);
+        float l = max(dot(c, W), 0.001);
+        float k = 2.0 * lift;
+        c *= (1.0 + k) / (1.0 + k * l);
+        float before = dot(c, W);
+        c *= vec3(1.0 + 0.14 * warm, 1.0, 1.0 - 0.22 * warm);
+        c *= before / max(dot(c, W), 0.001);
+        c = mix(vec3(before), c, 1.0 + 0.6 * rich);
+        return vec4(clamp(c, vec3(0.0), vec3(1.0)), 1.0);
+    }
+    """)
+
+    // MARK: Recording
+
+    private var writer: AVAssetWriter?
+    private var pictures: AVAssetWriterInput?
+    private var adaptor: AVAssetWriterInputPixelBufferAdaptor?
+    private var sound: AVAssetWriterInput?
+    private var began = CMTime.invalid
+    private var lastPicture = CMTime.invalid
+    private var soundEnd = CMTime.invalid
+    private var soundRate = 0.0
+    private var soundFormat: CMAudioFormatDescription?
+    private var hadSound = false
+    private(set) var file: URL? // main thread: the last finished video
+
+    func record() {
+        queue.async {
+            guard self.writer == nil else { return }
+            let stamp = DateFormatter()
+            stamp.locale = Locale(identifier: "en_US_POSIX")
+            stamp.dateFormat = "yyyy-MM-dd-HHmmss"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("interview-\(stamp.string(from: Date())).mp4")
+            try? FileManager.default.removeItem(at: url)
+            do {
+                let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+                let pictures = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                    AVVideoCodecKey: AVVideoCodecType.h264,
+                    AVVideoWidthKey: Int(self.layout.size.width),
+                    AVVideoHeightKey: Int(self.layout.size.height),
+                    AVVideoCompressionPropertiesKey: [
+                        AVVideoAverageBitRateKey: 12_000_000,
+                        AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                        AVVideoMaxKeyFrameIntervalDurationKey: 1
+                    ]
+                ])
+                pictures.expectsMediaDataInRealTime = true
+                let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000,
+                    AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 128_000
+                ])
+                sound.expectsMediaDataInRealTime = true
+                guard writer.canAdd(pictures), writer.canAdd(sound) else { throw Problem(text: "The video could not be set up.") }
+                writer.add(pictures)
+                writer.add(sound)
+                guard writer.startWriting() else { throw writer.error ?? Problem(text: "Is the iPhone out of storage?") }
+                self.adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: pictures, sourcePixelBufferAttributes: nil)
+                self.writer = writer
+                self.pictures = pictures
+                self.sound = sound
+                self.began = .invalid
+                self.lastPicture = .invalid
+                self.soundEnd = .invalid
+                self.hadSound = false
+            } catch {
+                self.say("recordFailed", ["why": (error as? Problem)?.text ?? error.localizedDescription])
+            }
+        }
+    }
+
+    func stop() { queue.async { self.finish() } }
+
+    private func write(_ picture: CVPixelBuffer, at time: CMTime) {
+        guard let writer = writer, let pictures = pictures, let adaptor = adaptor else { return }
+        if writer.status == .failed {
+            finish()
+            return
+        }
+        if !began.isValid {
+            writer.startSession(atSourceTime: time)
+            began = time
+            say("recording")
+        }
+        guard pictures.isReadyForMoreMediaData, !lastPicture.isValid || time > lastPicture else { return }
+        if adaptor.append(picture, withPresentationTime: time) { lastPicture = time }
+    }
+
+    /// Sound from Microphone: one channel, with the moment its first sample was heard.
+    func hear(_ samples: [Int16], rate: Double, at heard: CMTime) {
+        queue.async {
+            guard self.writer?.status == .writing, let sound = self.sound, self.began.isValid, !samples.isEmpty else { return }
+            if self.soundFormat == nil || self.soundRate != rate {
+                var kind = AudioStreamBasicDescription(
+                    mSampleRate: rate, mFormatID: kAudioFormatLinearPCM,
+                    mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
+                    mBytesPerPacket: 2, mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0)
+                self.soundFormat = nil
+                CMAudioFormatDescriptionCreate(allocator: nil, asbd: &kind, layoutSize: 0, layout: nil, magicCookieSize: 0,
+                                               magicCookie: nil, extensions: nil, formatDescriptionOut: &self.soundFormat)
+                self.soundRate = rate
+                self.soundEnd = .invalid
+            }
+            guard let format = self.soundFormat else { return }
+            // The clock trembles a little; follow on exactly unless something is really missing.
+            var at = CMTimeConvertScale(heard, timescale: 1_000_000_000, method: .default)
+            if self.soundEnd.isValid {
+                let gap = (at - self.soundEnd).seconds
+                if gap < -0.06 { return }
+                if gap < 0.06 { at = self.soundEnd }
+            }
+            if at < self.began { return }
+            guard sound.isReadyForMoreMediaData else { return }
+            let bytes = samples.count * 2
+            var block: CMBlockBuffer?
+            CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes, blockAllocator: nil,
+                                               customBlockSource: nil, offsetToData: 0, dataLength: bytes, flags: 0, blockBufferOut: &block)
+            guard let data = block, samples.withUnsafeBytes({
+                CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: data, offsetIntoDestination: 0, dataLength: bytes)
+            }) == kCMBlockBufferNoErr else { return }
+            var piece: CMSampleBuffer?
+            CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: data, formatDescription: format,
+                                                                 sampleCount: samples.count, presentationTimeStamp: at,
+                                                                 packetDescriptions: nil, sampleBufferOut: &piece)
+            guard let ready = piece, sound.append(ready) else { return }
+            self.hadSound = true
+            self.soundEnd = at + CMTime(seconds: Double(samples.count) / rate, preferredTimescale: 1_000_000_000)
+        }
+    }
+
+    private func finish() {
+        guard let writer = writer else { return }
+        self.writer = nil
+        let filmed = began.isValid && lastPicture.isValid && writer.status == .writing
+        let heard = hadSound
+        guard filmed else {
+            writer.cancelWriting()
+            say("recordFailed", ["why": writer.error?.localizedDescription ?? "Nothing was recorded. Please try again."])
+            return
+        }
+        // Leaving the app must not cut the end of the video off.
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(task) }
+        pictures?.markAsFinished()
+        sound?.markAsFinished()
+        let seconds = (lastPicture - began).seconds, size = layout.size
+        writer.finishWriting {
+            let good = writer.status == .completed
+            var details: [String: Any] = ["why": writer.error?.localizedDescription ?? ""]
+            if good {
+                let url = writer.outputURL
+                let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                details = ["seconds": seconds, "width": Int(size.width), "height": Int(size.height),
+                           "bytes": bytes, "sound": heard, "picture": Self.still(url)]
+                #if DEBUG
+                Self.examine(url)
+                #endif
+            }
+            DispatchQueue.main.async {
+                if good { self.discard(); self.file = writer.outputURL }
+                self.tell(good ? "finished" : "recordFailed", details)
+                UIApplication.shared.endBackgroundTask(task)
+            }
+        }
+    }
+
+    /// A small still from the video, for the page to show.
+    private static func still(_ url: URL) -> String {
+        let maker = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        maker.maximumSize = CGSize(width: 720, height: 720)
+        guard let image = try? maker.copyCGImage(at: .zero, actualTime: nil),
+              let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.7) else { return "" }
+        return "data:image/jpeg;base64," + data.base64EncodedString()
+    }
+
+    func discard() {
+        if let file = file { try? FileManager.default.removeItem(at: file) }
+        file = nil
+    }
+
+    // MARK: Watching
+
+    /// Plays the video through the iPhone's own speaker, also with a microphone's
+    /// receiver plugged in, which would otherwise swallow the sound.
+    func watch(from host: UIViewController, at seconds: Double, done: @escaping () -> Void) {
+        guard let file = file else { done(); return }
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+        try? audio.setActive(true)
+        let wired: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .airPlay]
+        if !audio.currentRoute.outputs.contains(where: { wired.contains($0.portType) }) {
+            try? audio.overrideOutputAudioPort(.speaker)
+        }
+        let player = Player()
+        player.player = AVPlayer(url: file)
+        player.closed = {
+            try? audio.overrideOutputAudioPort(.none)
+            done()
+        }
+        if seconds > 0 { player.player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) }
+        host.present(player, animated: true) { player.player?.play() }
+    }
+
+    private final class Player: AVPlayerViewController {
+        var closed: () -> Void = {}
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            guard isBeingDismissed || presentingViewController == nil else { return }
+            player?.pause()
+            closed()
+            closed = {}
+        }
+    }
+
+    // MARK: For the automatic test only
+
+    #if DEBUG
+    /// The simulator has no cameras: a blue picture for the front and a red one for the back.
+    private func pretend(_ current: Int) {
+        func plain(_ blue: UInt8, _ green: UInt8, _ red: UInt8) -> CVPixelBuffer? {
+            var made: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 1080, 1920, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &made)
+            guard let picture = made else { return nil }
+            CVPixelBufferLockBaseAddress(picture, [])
+            let row = CVPixelBufferGetBytesPerRow(picture), base = CVPixelBufferGetBaseAddress(picture)!.assumingMemoryBound(to: UInt8.self)
+            for y in 0..<1920 { for x in 0..<1080 { let p = base + y * row + x * 4; p[0] = blue; p[1] = green; p[2] = red; p[3] = 255 } }
+            CVPixelBufferUnlockBaseAddress(picture, [])
+            return picture
+        }
+        guard let front = plain(220, 40, 30), let back = plain(30, 40, 200) else { return }
+        func tick() {
+            guard run == current else { return }
+            let now = CMClockGetTime(CMClockGetHostTimeClock())
+            arrived(front: true, front, at: now)
+            arrived(front: false, back, at: now)
+            queue.asyncAfter(deadline: .now() + 1.0 / 30, execute: tick)
+        }
+        tick()
+    }
+
+    /// Reads the finished file back: where is which camera, and is the sound whole?
+    private static func examine(_ url: URL) {
+        let asset = AVURLAsset(url: url)
+        let maker = AVAssetImageGenerator(asset: asset)
+        maker.requestedTimeToleranceBefore = .zero
+        maker.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 10)
+        func look(_ seconds: Double) -> String {
+            guard let image = try? maker.copyCGImage(at: CMTime(seconds: seconds, preferredTimescale: 600), actualTime: nil) else { return "no picture" }
+            var dots = [UInt8](repeating: 0, count: 12 * 12 * 4)
+            let space = CGColorSpaceCreateDeviceRGB()
+            dots.withUnsafeMutableBytes { raw in
+                CGContext(data: raw.baseAddress, width: 12, height: 12, bitsPerComponent: 8, bytesPerRow: 48, space: space,
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(image, in: CGRect(x: 0, y: 0, width: 12, height: 12))
+            }
+            return (0..<12).map { y in (0..<12).map { x in dots[(y * 12 + x) * 4] > dots[(y * 12 + x) * 4 + 2] ? "b" : "F" }.joined() }.joined(separator: "/")
+        }
+        let long = asset.duration.seconds
+        var good = 0, parts = 0, gaps: [String] = []
+        if let track = asset.tracks(withMediaType: .audio).first, let reader = try? AVAssetReader(asset: asset) {
+            let output = AVAssetReaderTrackOutput(track: track, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false])
+            reader.add(output)
+            reader.startReading()
+            var all: [Int16] = []
+            while let piece = output.copyNextSampleBuffer(), let block = CMSampleBufferGetDataBuffer(piece) {
+                var some = [Int16](repeating: 0, count: CMBlockBufferGetDataLength(block) / 2)
+                _ = some.withUnsafeMutableBytes { CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
+                all += some
+            }
+            let step = 2400
+            for at in stride(from: 0, to: all.count - step, by: step) {
+                parts += 1
+                let loud = all[at..<at + step].reduce(0.0) { $0 + Double($1) * Double($1) }
+                if sqrt(loud / Double(step)) > 4000 { good += 1 } else { gaps.append(String(format: "%.2f", Double(at) / 48000)) }
+            }
+        }
+        let size = asset.tracks(withMediaType: .video).first?.naturalSize ?? .zero
+        let frames = asset.tracks(withMediaType: .video).first?.nominalFrameRate ?? 0
+        print("TEST film \(Int(size.width))x\(Int(size.height)) \(String(format: "%.2f", long)) s, \(frames) pictures/s, sound \(good) of \(parts) parts, gaps \(gaps.prefix(8).joined(separator: " "))")
+        print("TEST film looks \(looks == nil ? "missing" : "there")")
+        print("TEST film start \(look(0.5))")
+        print("TEST film end \(look(max(0, long - 0.5)))")
+        fflush(stdout)
+    }
+    #endif
+}
+
+extension DualCamera: AVCaptureVideoDataOutputSampleBufferDelegate {
+    func captureOutput(_ output: AVCaptureOutput, didOutput piece: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let picture = CMSampleBufferGetImageBuffer(piece), let clock = session?.synchronizationClockForPictures else { return }
+        // The same clock as the sound, or lips and voice drift apart.
+        let time = CMSyncConvertTime(CMSampleBufferGetPresentationTimeStamp(piece), from: clock, to: CMClockGetHostTimeClock())
+        arrived(front: output === frontOutput, picture, at: time)
+    }
+}
+
+private extension AVCaptureSession {
+    var synchronizationClockForPictures: CMClock? {
+        if #available(iOS 15.4, *) { return synchronizationClock }
+        return masterClock
+    }
+}
+
+/// Draws finished pictures straight from the graphics chip, filling the screen.
+final class PictureView: UIView {
+    override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
+    private var pictures: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
+    private lazy var target: AVSampleBufferDisplayLayer = pictures
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .black
+        target.videoGravity = .resizeAspectFill
+        isUserInteractionEnabled = false
+    }
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ picture: CVPixelBuffer, at time: CMTime) {
+        var format: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: picture, formatDescriptionOut: &format)
+        guard let kind = format else { return }
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: time, decodeTimeStamp: .invalid)
+        var piece: CMSampleBuffer?
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: picture, formatDescription: kind, sampleTiming: &timing, sampleBufferOut: &piece)
+        guard let ready = piece else { return }
+        if let notes = CMSampleBufferGetSampleAttachmentsArray(ready, createIfNecessary: true), CFArrayGetCount(notes) > 0 {
+            let first = unsafeBitCast(CFArrayGetValueAtIndex(notes, 0), to: CFMutableDictionary.self)
+            CFDictionarySetValue(first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
+                                 Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+        }
+        if target.status == .failed { target.flush() }
+        if target.isReadyForMoreMediaData { target.enqueue(ready) }
+    }
+
+    func clear() { target.flushAndRemoveImage() }
+}
