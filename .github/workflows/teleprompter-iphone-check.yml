@@ -72,4 +72,6 @@ jobs:
           done
           xcrun simctl io "$ID" screenshot b.png
           for f in a b; do [ -f $f.png ] && sips -Z 700 -s format jpeg -s formatOptions 50 $f.png --out $f.jpg >/dev/null && echo "SHOT $f.png $(base64 -i $f.jpg | tr -d '\n')"; done
+          # Left running, it can hold up the Mac so long that the log is lost.
+          xcrun simctl shutdown "$ID" & sleep 20
           grep -aq "TEST DONE" "$LOG" && ! grep -aq "TEST FAIL" "$LOG"
