@@ -1118,12 +1118,13 @@ function setupDashboard() {
   // Adds only charts that don't exist yet (matched by title) — safe to
   // call on every run, and it's how new chart types get added to a
   // Dashboard tab that was set up before they existed.
-  buildDashboardCharts(dash, data);
+  const failed = buildDashboardCharts(dash, data);
 
   refreshDashboard();
 
   SpreadsheetApp.getUi().alert(
-    'Dashboard ready!\n\n' +
+    (failed.length ? 'Dashboard updated, but ' + failed.length + ' chart(s) could not be drawn:\n' + failed.join('\n') +
+      '\n\nRun "Create / Update Dashboard" once more; it usually works the second time.\n\n' : 'Dashboard ready!\n\n') +
     'Open the "Dashboard" tab for live KPIs and charts. It refreshes automatically after every form submission and once a day — use "Refresh Dashboard Now" to update it on demand.'
   );
 }
@@ -1263,17 +1264,28 @@ function buildDashboardCharts(dash, data) {
     return builder;
   }
 
-  // A chart that is already there (by its title or an older title) gets the
-  // new look, size and place; a missing one is added. No doubles.
+  // Each Dashboard chart is drawn fresh: the old one (found by its title or
+  // an older title, every copy of it) is removed and a new one is added.
+  // Changing an old pie chart into a bar chart is refused by Google
+  // ("Service Spreadsheets failed"), so it is never changed, only replaced.
+  // Charts you made yourself (other titles) are left alone. If one chart
+  // fails, the others are still done, and the failed ones are returned.
+  const failed = [];
   Object.keys(DASH_CHARTS).forEach(function(key) {
     const spec = DASH_CHARTS[key];
-    const existing = findChartByTitle(dash, dashChartTitles(key));
-    if (existing) {
-      dash.updateChart(applyOptions(existing.modify(), spec).setPosition(spec.row, spec.col, 0, 0).build());
-    } else {
+    const titles = dashChartTitles(key);
+    try {
+      dash.getCharts().forEach(function(c) {
+        let t = '';
+        try { t = c.getOptions().get('title'); } catch (e) { /* no title */ }
+        if (titles.indexOf(t) !== -1) dash.removeChart(c);
+      });
       dash.insertChart(applyOptions(dash.newChart().addRange(data.getRange(spec.range)), spec).setPosition(spec.row, spec.col, 0, 0).build());
+    } catch (e) {
+      failed.push(spec.title + ' (' + e.message + ')');
     }
   });
+  return failed;
 }
 
 // ISO 8601 calendar week ("KW" in German business usage): Monday-start weeks,

@@ -119,10 +119,17 @@ function checkLayout(sim, label) {
   sim.sheets.length = 0; old.sheets.forEach(s => sim.sheets.push(s));   // same Sheet, new code
   sim.run('refreshDashboard');
   ok(sim.sheet('Dashboard').getRange('A5').getValue() === '', 'before "Create / Update Dashboard", the new numbers stay off your Dashboard (no stray values)');
+  // A chart you made yourself, and an old chart that was there twice
+  const own = sim.sheet('Dashboard').newChart().setChartType('LINE').setOption('title', 'My own chart').setPosition(90, 1, 0, 0).build();
+  sim.sheet('Dashboard').insertChart(own);
+  sim.sheet('Dashboard').insertChart(sim.sheet('Dashboard').newChart().setChartType('PIE').setOption('title', 'Lead Source').setPosition(90, 8, 0, 0).build());
   sim.run('setupDashboard');
+  ok(sim.sheet('Dashboard').charts.some(c => c.options.title === 'My own chart'), 'upgraded: a chart you made yourself stays');
+  sim.sheet('Dashboard').charts = sim.sheet('Dashboard').charts.filter(c => c.options.title !== 'My own chart');
   checkLayout(sim, 'upgraded');
-  const ids = new Set(sim.sheet('Dashboard').charts.map(c => c.__id));
-  ok(oldCharts.every(c => ids.has(c.__id)), 'upgraded: your existing charts are changed in place, not deleted and re-made');
+  ok(/^Dashboard ready/.test(sim.alerts.slice(-1)[0]), 'upgraded: no error (your old pie charts are replaced, not changed: Google refuses to turn a pie into a bar)');
+  sim.run('setupDashboard');
+  checkLayout(sim, 'upgraded twice');
   ok(sim.sheet('Dashboard').getRange('A4').getValue() === 'Overdue Follow-Ups' && sim.sheet('Dashboard').getRange('A5').getValue() === 1, 'upgraded: second row of scorecards added and filled');
 }
 

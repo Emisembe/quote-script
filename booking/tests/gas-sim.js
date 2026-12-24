@@ -63,7 +63,7 @@ function create(opts) {
       getMaxRows: () => Math.max(sh.maxRows, sh.data.length),
       getRange: (r, c, nr = 1, nc = 1) => { if (typeof r === 'string') { const a = a1(r, sh); return range(sh, a[0], a[1], a[2], a[3]); } return range(sh, r, c, nr, nc); },
       charts: [], hidden: false,
-      getCharts: () => sh.charts.slice(),
+      getCharts: () => sh.charts.slice(), removeChart: c => { const i = sh.charts.indexOf(c); if (i >= 0) sh.charts.splice(i, 1); },
       newChart: () => chartBuilder({type: null, ranges: [], options: {}, pos: null}, null),
       insertChart: c => { sh.charts.push(c); },
       updateChart: c => { const i = sh.charts.findIndex(x => x.__id === c.__id); if (i < 0) throw new Error('chart not on sheet'); sh.charts[i] = c; },
@@ -95,7 +95,8 @@ function create(opts) {
       setChartType: t => { st.type = t; return b; }, addRange: r => { st.ranges.push(r); return b; },
       setNumHeaders: n => { st.numHeaders = n; return b; }, setOption: (k, v) => { st.options[k] = JSON.parse(JSON.stringify(v)); return b; },
       setPosition: (row, col, ox, oy) => { st.pos = {row, col}; return b; },
-      build: () => { const c = {__id: id || ++chartSeq, type: st.type, ranges: st.ranges, pos: st.pos, options: st.options, numHeaders: st.numHeaders,
+      build: () => { if (id && state.type === 'PIE' && st.type !== 'PIE') throw new Error('Exception: Service Spreadsheets failed while accessing document'); // like Google: a pie cannot be changed into a bar
+        const c = {__id: id || ++chartSeq, type: st.type, ranges: st.ranges, pos: st.pos, options: st.options, numHeaders: st.numHeaders,
         getOptions: () => ({get: k => st.options[k]}), modify: () => chartBuilder(st, c.__id),
         getAs: type => { const bl = { name: '', type, bytes: [137, 80, 78, 71, c.__id], getBytes: () => bl.bytes, getContentType: () => type, setName: n => { bl.name = n; return bl; }, getName: () => bl.name }; return bl; }}; return c; }
     };
