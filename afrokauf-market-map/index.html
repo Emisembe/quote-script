@@ -66,7 +66,7 @@ tr.go{cursor:pointer}tr.go:hover td{background:var(--sand)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
 @media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
 label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
-textarea,input{width:100%;font:16px/1.45 Inter,Arial,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+textarea,input,select{width:100%;font:16px/1.45 Inter,Arial,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
 textarea{min-height:170px;resize:vertical}
 textarea:focus,input:focus,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -87,6 +87,10 @@ footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
 .cmpwrap th{position:sticky;top:0;background:var(--card);z-index:1}
 .track{position:relative;height:10px;border-radius:5px;background:var(--sand);min-width:90px}.track i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--green)}.track i.over{background:var(--clay)}
 .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}.tag.room{background:var(--c1);color:var(--ink)}.tag.full{background:var(--n1);color:var(--ink)}.tag.over{background:var(--clay);color:#fff}
+.exp{align-items:center}.exp label{margin:0}.exp select{width:auto;min-height:44px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:50;padding:16px}.modal[hidden]{display:none}
+.modal .card{max-width:760px;width:100%;max-height:92vh;overflow:auto}.modal img{display:block;width:100%;border:1px solid var(--line);border-radius:8px;margin:8px 0}
 @media(prefers-reduced-motion:no-preference){.dist{transition:fill .25s}}
 </style>
 </head>
@@ -116,6 +120,13 @@ footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
       <svg id="map" viewBox="0 0 1000 1188" role="img" aria-label="Map of Germany's districts"></svg>
       <div class="legend" id="legend"></div>
     </div>
+    <div class="row exp">
+      <label for="expSize">Image size</label>
+      <select id="expSize"><option value="1.25">2,000 px wide – WhatsApp, social media</option><option value="2.5" selected>4,000 px wide – slides, high resolution</option><option value="3.75">6,000 px wide – print, poster</option></select>
+      <button class="btn" id="expPng">Download image (PNG)</button>
+      <button class="btn ghost" id="expSvg">For Inkscape (SVG)</button>
+    </div>
+    <div class="status" id="expStatus" role="status"></div>
   </div>
   <div class="side">
     <div class="card info" id="info">
@@ -178,12 +189,18 @@ footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
     <button id="cAll" aria-pressed="false">All 401 places</button>
   </div>
   <div class="cmpwrap"><table><thead><tr><th>Place</th><th class="n">Possible</th><th class="n">There now</th><th class="n">Gap</th><th style="min-width:110px">Filled</th><th>What it means</th></tr></thead><tbody id="cmpBody"></tbody></table></div>
-  <div class="row"><button class="btn ghost" id="cmpCopy">Copy table for Excel or Sheets</button></div>
+  <div class="row"><button class="btn ghost" id="cmpCopy">Copy table for Excel or Sheets</button><button class="btn ghost" id="cmpCsv">Download table (CSV)</button></div>
   <div class="status" id="cmpStatus" role="status"></div>
 </div>
 </main>
+<div class="modal" id="expBox" hidden role="dialog" aria-modal="true" aria-labelledby="expT"><div class="card">
+  <h3 id="expT">Your image is ready</h3><p class="note" id="expInfo" style="margin:0"></p>
+  <img id="expImg" alt="Exported market map">
+  <div class="row"><a class="btn" id="expLink" download>Download</a><button class="btn ghost" id="expClose" type="button">Close</button></div>
+  <p class="note">If the download does not start, right-click the picture (on a phone: press and hold) and choose "Save image".</p>
+</div></div>
 <footer><div>
-<p>Sources: Eurostat population on 1 January 2025 (712,899 African citizens); Eurostat and German Census 2022, African citizens per district (dataset cens_21ctzha_r3); district outlines © EuroGeographics / Eurostat GISCO (NUTS 2021); towns from GeoNames, postcodes from the Federal Statistical Office list. These counts include only people with an African passport. The real community is bigger. Shop numbers are estimates from AfroKauf assumptions, not a promise.</p>
+<p id="srcText">Sources: Eurostat population on 1 January 2025 (712,899 African citizens); Eurostat and German Census 2022, African citizens per district (dataset cens_21ctzha_r3); district outlines © EuroGeographics / Eurostat GISCO (NUTS 2021); towns from GeoNames, postcodes from the Federal Statistical Office list. These counts include only people with an African passport. The real community is bigger. Shop numbers are estimates from AfroKauf assumptions, not a promise.</p>
 </div></footer>
 
 <script>
@@ -367,9 +384,13 @@ $('cmpBody').onclick=e=>{const r=e.target.closest('tr.go');if(!r)return;const i=
   if(i>=0){pick(i);$('map').scrollIntoView({behavior:'smooth',block:'center'});return}
   const s=+r.dataset.s;document.querySelectorAll('.dist').forEach(p=>p.classList.toggle('inst',D.districts[+p.dataset.i].s===s));
   $('cmpStatus').textContent=D.states[s]+' is outlined in gold on the map.';$('map').scrollIntoView({behavior:'smooth',block:'center'})};
+const cmpTable=()=>[[cBy==='state'?'State':'Place','State','Possible (shops the market can carry)','There now (your list)','Gap','Filled %']]
+    .concat(cRows.map(r=>[r.name,r.st||r.name,r.p.toFixed(1),r.n,(r.p-r.n).toFixed(1),r.p>0?(r.n/r.p*100).toFixed(0):''])).map(a=>cBy==='state'?a.filter((_,k)=>k!==1):a);
+$('cmpCsv').onclick=async()=>{const q=v=>/[",;\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+  const blob=new Blob(['\ufeff'+cmpTable().map(a=>a.map(q).join(',')).join('\r\n')],{type:'text/csv'}),name='AfroKauf-possible-vs-there-now-'+cBy+'.csv';
+  if(await saveFile(blob,name,$('cmpStatus')))return;const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();$('cmpStatus').textContent='Downloaded: '+name};
 $('cmpCopy').onclick=async()=>{
-  const t=[[cBy==='state'?'State':'Place','State','Possible (shops the market can carry)','There now (your list)','Gap','Filled %']]
-    .concat(cRows.map(r=>[r.name,r.st||r.name,r.p.toFixed(1),r.n,(r.p-r.n).toFixed(1),r.p>0?(r.n/r.p*100).toFixed(0):''])).map(a=>a.join('\t')).join('\n');
+  const t=cmpTable().map(a=>a.join('\t')).join('\n');
   let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
   if(!ok){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(e){}ta.remove()}
   $('cmpStatus').textContent=ok?`Copied ${cRows.length} rows. Paste into Excel or Google Sheets.`:'Your browser blocked copying. Select the table with the mouse and copy it.'};
@@ -380,6 +401,65 @@ function setTheme(t){if(t)document.documentElement.dataset.theme=t;else delete d
 try{setTheme(localStorage.getItem(TH))}catch(e){setTheme(null)}
 $('theme').onclick=()=>{const t=isDark()?'light':'dark';setTheme(t);try{localStorage.setItem(TH,t)}catch(e){}};
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(!document.documentElement.dataset.theme)setTheme(null)});
+const cv=n=>{const e=document.createElement('i');e.style.color=`var(${n})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c};
+function wrapT(t,max,fs){const w=String(t).split(/\s+/),L=[];let l='';w.forEach(x=>{if(l&&(l+' '+x).length*fs*.52>max){L.push(l);l=x}else l=l?l+' '+x:x});if(l)L.push(l);return L}
+function fontCSS(){let c='';for(const sh of document.styleSheets){let r;try{r=sh.cssRules}catch(e){continue}for(const x of r)if(x.type===5&&/url\(["']?data:/.test(x.cssText))c+=x.cssText}return c}
+function buildExport(){
+  const C={bg:cv('--bg'),card:cv('--card'),ink:cv('--ink'),muted:cv('--muted'),line:cv('--line'),green:cv('--green'),sand:cv('--sand'),clay:cv('--clay'),gold:'#E9A23B'};
+  const W=1600,M=40,mapW=1000,mapH=Math.round(mapW*D.h/D.w),top=330,H=top+mapH+40+150;
+  const HF=`'Bricolage Grotesque',Arial,sans-serif`,BF='Inter,Arial,sans-serif';
+  const T=(x,y,t,fs,o={})=>`<text x="${x}" y="${y}" font-family="${o.h?HF:BF}" font-size="${fs}" font-weight="${o.w||400}" fill="${o.c||C.ink}"${o.a?` text-anchor="${o.a}"`:''}>${esc(t)}</text>`;
+  const o=[`<rect width="${W}" height="${H}" fill="${C.bg}"/>`,`<rect width="${W}" height="165" fill="#0E4D3A"/>`,
+    T(M,92,'AfroKauf Market Map',66,{h:1,w:800,c:'#FBF6EE'})];
+  const vl=document.querySelector('.views button[aria-pressed=true]').textContent;
+  o.push(T(M,138,vl+(A.wide?' · wider circle on (estimate)':'')+' · '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),24,{w:600,c:C.gold}));
+  const kw=(W-2*M-30)/4;
+  [['kPeople',null],['kMarket','kMarketL'],['kCarry',null],['kShops','kShopsL']].forEach(([v,l],j)=>{const x=M+j*(kw+10),lab=l?$(l).textContent:$(v).nextElementSibling.textContent;
+    o.push(`<rect x="${x}" y="190" width="${kw}" height="115" rx="14" fill="${C.card}" stroke="${C.line}"/>`,T(x+18,245,$(v).textContent,38,{h:1,w:800,c:C.green}));
+    wrapT(lab,kw-36,17).slice(0,2).forEach((t,k)=>o.push(T(x+18,274+k*21,t,17,{c:C.muted})))});
+  o.push(`<rect x="${M}" y="${top}" width="${mapW+20}" height="${mapH+20}" rx="14" fill="${C.card}" stroke="${C.line}"/>`);
+  const src=$('map'),cl=src.cloneNode(true),a=src.querySelectorAll('*'),b=cl.querySelectorAll('*');
+  const PR=['fill','stroke','stroke-width','stroke-opacity','opacity','paint-order','stroke-linejoin','stroke-linecap','font-family','font-size','font-weight','text-anchor'];
+  a.forEach((e,k)=>{const cs=getComputedStyle(e),t=b[k];PR.forEach(q=>{const v=cs.getPropertyValue(q);if(v)t.setAttribute(q,/width|size/.test(q)?v.replace(/px$/,''):v)});t.removeAttribute('class');t.removeAttribute('style')});
+  cl.querySelectorAll('title').forEach(t=>t.remove());['id','role','aria-label','class','style'].forEach(x=>cl.removeAttribute(x));
+  cl.setAttribute('x',M+10);cl.setAttribute('y',top+10);cl.setAttribute('width',mapW);cl.setAttribute('height',mapH);
+  o.push(new XMLSerializer().serializeToString(cl));
+  const rx=M+mapW+50,rw=W-M-rx;let y=top+8;
+  if(shops.length){const Pp=A.cit*A.spend*F()*A.share/100/A.shop,N=shops.length;
+    [['Possible',fmt(Pp),C.green],['There now',fmt(N),C.green],['Gap',fmt(Math.max(0,Pp-N)),C.clay]].forEach(([l,v,c],j)=>{const bw=(rw-20)/3,x=rx+j*(bw+10);
+      o.push(`<rect x="${x}" y="${y}" width="${bw}" height="88" rx="12" fill="${C.sand}"/>`,T(x+14,y+44,v,32,{h:1,w:800,c}),T(x+14,y+72,l,16,{c:C.muted}))});y+=118}
+  const has=shops.length>0;
+  const rows=D.districts.map((d,i)=>({i,c:carry(i),s:shopsIn(i).length})).map(r=>({...r,v:has?r.c-r.s:r.c})).sort((p,q)=>q.v-p.v).slice(0,12);
+  const mx=Math.max(1,...rows.map(r=>r.v));
+  o.push(T(rx,y+26,has?'Biggest white spots':'Biggest markets',30,{h:1,w:800}),T(rx+rw,y+26,has?'Room for more shops':'Shops it can carry',15,{a:'end',c:C.muted}));y+=50;
+  rows.forEach(r=>{o.push(T(rx,y+24,D.districts[r.i].n.replace(/^(Region|Städteregion)\s+/,''),20),T(rx+rw,y+24,fmt(r.v)+(has?` (${r.s} now)`:''),20,{a:'end',w:600}),
+    `<rect x="${rx}" y="${y+33}" width="${Math.max(4,r.v/mx*rw*.72).toFixed(1)}" height="7" rx="3.5" fill="${C.gold}"/>`,`<line x1="${rx}" x2="${rx+rw}" y1="${y+50}" y2="${y+50}" stroke="${C.line}"/>`);y+=54});
+  y+=30;const lg=$('legend'),lt=(lg.firstChild&&lg.firstChild.nodeType===3?lg.firstChild.textContent:'').trim().replace(/:$/,'');
+  wrapT(lt,rw,20).forEach(t=>{o.push(T(rx,y,t,20,{w:600}));y+=26});y+=6;
+  lg.querySelectorAll('span').forEach(sp=>{const i=sp.querySelector('i'),cs=getComputedStyle(i),txt=sp.textContent.trim();
+    if(cs.borderTopWidth!=='0px'&&cs.backgroundColor==='rgba(0, 0, 0, 0)')o.push(`<line x1="${rx}" x2="${rx+26}" y1="${y-6}" y2="${y-6}" stroke="${cs.borderTopColor}" stroke-width="3"/>`);
+    else o.push(i.classList.contains('dot')?`<circle cx="${rx+12}" cy="${y-6}" r="8" fill="${cs.backgroundColor}"/>`:`<rect x="${rx}" y="${y-16}" width="26" height="18" rx="3" fill="${cs.backgroundColor}" stroke="${C.line}"/>`);
+    o.push(T(rx+38,y,txt,18,{c:C.muted}));y+=28});
+  let fy=top+mapH+70;wrapT($('srcText').textContent,W-2*M,15).forEach(t=>{o.push(T(M,fy,t,15,{c:C.muted}));fy+=21});
+  const Hh=Math.max(H,fy+20,y+40);o[0]=`<rect width="${W}" height="${Hh}" fill="${C.bg}"/>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><style>${fontCSS()}</style>${o.join('')}</svg>`;
+  return {svg,W,H:Hh};
+}
+const expName=ext=>'AfroKauf-Market-Map-'+view+(shops.length?'-with-shops':'')+'-'+new Date().toISOString().slice(0,10)+'.'+ext;
+let DL=null,cur=null;(async()=>{try{DL=await (window.claude?.use?.('downloads')??null)}catch(e){DL=null}})();
+async function saveFile(blob,name,st){if(!DL)return false;try{await DL.save({filename:name,data:blob});st.textContent='Saved: '+name}catch(e){st.textContent=e&&e.code==='declined'?'Download cancelled.':e&&e.code==='rate_limited'?'Please wait a moment and try again.':'Download is not possible here. Right-click the picture and choose "Save image".'}return true}
+function showExport(blob,name,info){cur={blob,name};const u=URL.createObjectURL(blob);$('expImg').src=u;$('expLink').href=u;$('expLink').download=name;$('expInfo').textContent=info;$('expBox').hidden=false;$('expLink').focus()}
+$('expLink').onclick=async e=>{if(DL&&cur){e.preventDefault();await saveFile(cur.blob,cur.name,$('expInfo'))}};
+$('expClose').onclick=()=>{$('expBox').hidden=true;$('expPng').focus()};
+$('expBox').addEventListener('keydown',e=>{if(e.key==='Escape')$('expClose').click()});
+$('expPng').onclick=async()=>{const st=$('expStatus');st.textContent='Making the image…';
+  try{const x=buildExport(),sc=+$('expSize').value,u=URL.createObjectURL(new Blob([x.svg],{type:'image/svg+xml'})),img=new Image();img.src=u;await img.decode();
+    const c=document.createElement('canvas');c.width=Math.round(x.W*sc);c.height=Math.round(x.H*sc);const g=c.getContext('2d');
+    for(let k=0;k<2;k++){await new Promise(r=>setTimeout(r,150));g.clearRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height)}
+    URL.revokeObjectURL(u);const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw 0;
+    showExport(blob,expName('png'),`PNG, ${fmt(c.width)} × ${fmt(c.height)} pixels, ${(blob.size/1e6).toFixed(1)} MB. It shows the map as you see it now.`);st.textContent=''}
+  catch(e){st.innerHTML='<span class="warn">The image could not be made in this browser. Try "For Inkscape (SVG)", or use Chrome or Edge.</span>'}};
+$('expSvg').onclick=()=>{const x=buildExport();showExport(new Blob([x.svg],{type:'image/svg+xml'}),expName('svg'),'SVG vector file: sharp at any size. Open it in Inkscape to change it, or export any resolution from there.')};
 function setView(v){view=v;[['people','vPeople'],['carry','vCarry'],['room','vRoom']].forEach(([k,id])=>$(id).setAttribute('aria-pressed',k===v));draw()}
 $('wide').onchange=e=>{A.wide=e.target.checked;draw();$('numStatus').textContent=A.wide?'Wider circle on.':'Wider circle off: verified market only.';store('numbers',numbersDoc())};
 $('vPeople').onclick=()=>setView('people');$('vCarry').onclick=()=>setView('carry');$('vRoom').onclick=()=>setView('room');
