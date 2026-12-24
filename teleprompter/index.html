@@ -3699,7 +3699,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     clearTimeout(mine.slow);
     mine.slow = setTimeout(() => {
       if (duo === mine) duoFailed(mine.solo ? 'no answer' : 'The two cameras did not open. Close other camera apps and try again.');
-    }, 15000);
+    }, mine.solo ? 40000 : 15000); // the first time, the iPhone asks whether the camera is allowed
   }
 
   function duoFailed(why) {
