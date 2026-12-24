@@ -1,0 +1,30 @@
+# Which ways of writing a video survive late or missing sound? Runs straight on a Mac.
+name: Teleprompter video writing check
+
+on:
+  push:
+    branches: [claude/teleprompter-web-app-qi98hj]
+    paths:
+      - 'teleprompter/test/writer.swift'
+      - '.github/workflows/teleprompter-writer-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: teleprompter-writer-check
+  cancel-in-progress: true
+
+jobs:
+  writer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftc -O teleprompter/test/writer.swift -o writer 2>errors.txt || cat errors.txt
+      - run: seq 0 26 | xargs -P 5 -I{} ./writer {} || true
