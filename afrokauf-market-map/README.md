@@ -11,3 +11,7 @@ Model (same as the Market Data Sheet): citizens today per place = census count /
 
 Data: Eurostat cens_21ctzha_r3 (Census 2022); Eurostat Nuts2json (NUTS 2021, © EuroGeographics); GeoNames via all-the-cities (towns); german-zip-codes + WZB plz_geocoord (postcodes).
 The scripts in `build/` rebuild the data files from those downloads.
+
+## Offline version
+`python3 build/offline.py` writes `AfroKauf-Market-Map-offline.html`: one file with the data and fonts inside.
+Open it in any browser without internet. Saved numbers and shop lists stay in that browser (localStorage) and do not sync with the online map.

@@ -39,7 +39,7 @@ def table(rows):
     return s+'</table>'
 P=[]
 P.append(f'<h1 style="color:{G}">AfroKauf Find a Doc – where everything is</h1>')
-P.append('<p><b>Updated:</b> 24 December 2026 (video script added). Click any blue link to open the file.</p>')
+P.append('<p><b>Updated:</b> 24 December 2026 (offline market map added). Click any blue link to open the file.</p>')
 P.append(f'<p><b>How this doc stays up to date:</b> every time we change or add something, I make a new Find a Doc. The old one is not deleted: it moves to the "Old versions" folder inside. So the link to this doc can change, but the folder {FL("finder","00 AfroKauf Find a Doc (start here)")} always has the newest one on top. Bookmark that folder.</p>')
 P.append(f'<p><b>Main folder:</b> {FL("root","AfroKauf (everything)")} &nbsp;·&nbsp; <b>Market map:</b> <a href="https://claude.ai/artifact/FUvVTVusPbZ4E45yHsfe37">AfroKauf Market Map</a> &nbsp;·&nbsp; <b>Code:</b> <a href="https://github.com/emisembe/quote-script/tree/claude/vibrant-faraday-5zgzq9">GitHub</a></p>')
 P.append('<p><b>Contents:</b> 1 Live show · 2 Talk to shops (pitch and vision) · 3 Market data and map · 4 Events and tickets · 5 Shop Manager and app · 6 Website · 7 Brand and Inkscape · 8 Video and streaming · 9 Older versions · 10 Open points</p>')
@@ -99,6 +99,7 @@ P.append(table([
 P.append(h2('3. Market data and the market map'))
 P.append(table([
  ['Market map (live page)', '<a href="https://claude.ai/artifact/FUvVTVusPbZ4E45yHsfe37">AfroKauf Market Map</a>', 'Shops, primary market and white spots per district. You can change the numbers and paste your shop list.'],
+ ['Market map – offline version', L('AfroKauf Market Map – offline version (open in browser).html','Download the HTML file'), 'Download it, then double-click to open in your browser. No internet needed. What you save offline stays on that computer and does not change the online map.'],
  ['All market data files', FL('17','17 Market data and advice folder'), ''],
  ['Market Data Sheet code (newest, v1.5)', L('AfroKauf Market Data – Code.gs v1.5 (paste into Apps Script).txt','Code.gs v1.5'), 'Paste into Apps Script to build or update the sheet.'],
  ['Setup guide and advisory handbook', L('AfroKauf Market Data – setup guide and advisory handbook','Open'), 'How to set up the sheet and give advice.'],
