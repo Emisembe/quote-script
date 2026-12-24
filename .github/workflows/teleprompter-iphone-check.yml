@@ -64,7 +64,7 @@ jobs:
               grep -aq "TEST " "$LOG" && break
               echo "The app did not open on try $try"
             done
-            for i in $(seq 1 220); do sleep 2; grep -aq "TEST DONE" "$LOG" && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
+            for i in $(seq 1 220); do sleep 2; grep -aq "TEST DONE" "$LOG" && break; if [ ! -f a.png ] && { [ $i = 60 ] || grep -aq "ready for a picture" "$LOG"; }; then xcrun simctl io "$ID" screenshot a.png; fi; done
             echo "TEST ===== run $run of $RUNS"
             grep -a TEST "$LOG" || tail -40 "$LOG"
           done

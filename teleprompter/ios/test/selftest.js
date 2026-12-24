@@ -56,6 +56,22 @@
     // Two Macs can share the work: one tests the picture, one the microphones.
     if (window.TESTPART === 'buttons') {
       say('ready signal for looks: ' + !!document.createElement('canvas').getContext('webgl').getExtension('KHR_parallel_shader_compile'));
+      $('cam-settings').click(); await wait(800);
+      const layout = (() => {
+        const p = document.getElementById('cam-panel'), r = p.getBoundingClientRect(), v = document.getElementById('camera-bg'), b = v.getBoundingClientRect();
+        const k = Math.max(b.width / v.videoWidth, b.height / v.videoHeight), m = document.querySelector('#cam-grid path').getScreenCTM();
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom), screen: innerHeight, room: p.scrollHeight - p.clientHeight, at: Math.round(p.scrollTop),
+          off: Math.max(Math.abs(m.a * v.videoWidth / 3 + m.e - (b.left + b.width / 2 - v.videoWidth * k / 6)), Math.abs(m.d * v.videoHeight / 3 + m.f - (b.top + b.height / 2 - v.videoHeight * k / 6))),
+          grid: getComputedStyle(document.getElementById('cam-grid')).display };
+      });
+      const first = layout();
+      check('settings fit on the screen', first.top >= 0 && first.bottom <= first.screen, JSON.stringify(first));
+      check('grid on the thirds of the picture', first.grid === 'block' && first.off < 2);
+      $('cam-panel').scrollTop = 9999; await wait(300);
+      const last = layout();
+      check('settings scroll to the end', last.room > 0 && last.at >= last.room - 2, JSON.stringify(last));
+      say('ready for a picture'); await wait(5000);
+      $('cam-settings').click(); await wait(300);
       // Presses everything again and again.
       const looks = [...document.querySelectorAll('#look-chips button')];
       const gold = looks.find(c => c.textContent === 'Golden');

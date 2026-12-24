@@ -27,6 +27,22 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   await page.evaluate(() => document.getElementById('cam-settings').click());
   await page.waitForTimeout(800);
   await shot('2b-settings');
+  const layout = () => page.evaluate((() => {
+    const p = document.getElementById('cam-panel'), r = p.getBoundingClientRect(), v = document.getElementById('camera-bg'), b = v.getBoundingClientRect();
+    const k = Math.max(b.width / v.videoWidth, b.height / v.videoHeight), m = document.querySelector('#cam-grid path').getScreenCTM();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), screen: innerHeight, room: p.scrollHeight - p.clientHeight, at: Math.round(p.scrollTop),
+      off: Math.max(Math.abs(m.a * v.videoWidth / 3 + m.e - (b.left + b.width / 2 - v.videoWidth * k / 6)), Math.abs(m.d * v.videoHeight / 3 + m.f - (b.top + b.height / 2 - v.videoHeight * k / 6))),
+      grid: getComputedStyle(document.getElementById('cam-grid')).display };
+  }));
+  const before = await layout();
+  check('settings fit on the screen', before.top >= 0 && before.bottom <= before.screen, JSON.stringify(before));
+  check('grid on the thirds of the picture', before.grid === 'block' && before.off < 2);
+  // A real finger, up the middle of the screen.
+  const [, wide, high] = (await sh('wm size')).match(/(\d+)x(\d+)\s*$/).map(Number);
+  for (let i = 0; i < 6; i++) { await sh(`input swipe ${wide >> 1} ${Math.round(high * 0.6)} ${wide >> 1} ${Math.round(high * 0.25)} 300`); await page.waitForTimeout(500); }
+  const after = await layout();
+  await shot('2c-scrolled');
+  check('settings scroll to the end by finger', after.room <= 0 || after.at >= after.room - 2, JSON.stringify(after));
   const mics = await page.evaluate(() => document.getElementById('mic-pick').hidden ? [] : [...document.getElementById('mic-choices').children].map(o => o.textContent));
   check('microphone list shown', mics.length > 0, mics.join(' | '));
   await page.evaluate(() => {

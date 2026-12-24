@@ -615,6 +615,14 @@ footer.hint {
   border-radius: 14px;
   padding: 8px 14px;
   z-index: 8;
+  /* Never taller than the free part of the screen: the rest is reached by scrolling. */
+  --around: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px) + 164px);
+  max-height: calc(100vh - var(--around));
+  max-height: calc(100dvh - var(--around));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .cam-panel.show { display: block; }
 .cam-panel label { display: grid; grid-template-columns: 84px 1fr 48px; align-items: center; gap: 10px; min-height: 40px; font-size: 0.9rem; }
@@ -650,6 +658,13 @@ footer.hint {
 #cam-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
 #cam-canvas.on { display: block; }
 #cam-canvas.selfie { transform: scaleX(-1); }
+
+/* Thirds of the recorded picture, which is a little wider than the screen shows.
+   Only on the screen, never in the video. */
+#cam-grid { display: none; position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; fill: none; }
+.cam-mode #cam-grid.on { display: block; }
+#cam-grid path { vector-effect: non-scaling-stroke; stroke: rgba(255,255,255,0.55); stroke-width: 1px; }
+#cam-grid path:first-child { stroke: rgba(0,0,0,0.3); stroke-width: 3px; }
 
 /* Screen light: a bright warm frame that lights the face like a small lamp. */
 #cam-light {
@@ -904,6 +919,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   <video id="camera-bg" autoplay playsinline muted></video>
   <canvas id="cam-canvas"></canvas>
   <div id="scrim"></div>
+  <svg id="cam-grid" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path/><path/></svg>
   <div id="cam-light"></div>
   <div id="camera-error"></div>
 
@@ -941,6 +957,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <label>Text height <input type="range" id="cam-area" min="15" max="70"><output id="cam-area-out"></output></label>
       <label class="check"><input type="checkbox" id="near-lens"> Keep text close to the camera</label>
       <label class="check"><input type="checkbox" id="mark-pauses"> Mark my pauses in the video</label>
+      <label class="check"><input type="checkbox" id="show-grid"> Grid lines (not in the video)</label>
+      <small class="note">Eyes on the upper line, body in the middle.</small>
       <div class="pick" id="quality-pick"><span>Video quality</span><div class="chips"><button type="button" id="q-hd">Full HD</button><button type="button" id="q-4k">4K</button></div><small id="quality-note"></small></div>
       <div class="pick" id="cam-pick" hidden><span>Camera</span><div class="chips" id="cam-choices"></div></div>
       <div class="pick" id="mic-pick" hidden><span>Microphone</span><div class="chips" id="mic-choices"></div><div id="mic-level" hidden aria-hidden="true"><i></i></div><small id="mic-status" role="status" hidden></small><small id="mic-note">Connect another microphone and it appears here to choose. Not there after a few seconds? Check that the phone itself is connected to it, then tap Look again.</small><div class="chips" id="mic-again" hidden><button type="button">Look again</button></div><div class="chips" id="bt-ask" hidden><button type="button">Use a Bluetooth microphone</button></div></div>
@@ -1188,6 +1206,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     camShade: 0,
     beforeNear: null, // the text size and shape to return to when "close to the camera" is switched off
     markPauses: false,
+    camGrid: true,
     remoteKeys: {}, // buttons learned from the user's own remote: { pause, back, record }
     camWidth: 74,
     phraseWords: 5, // most words shown together; 2 = the script as it was written
@@ -2627,6 +2646,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     });
     $('near-lens').checked = !!settings.beforeNear;
     $('mark-pauses').checked = settings.markPauses;
+    $('show-grid').checked = settings.camGrid;
+    showGrid();
     prompterView.style.setProperty('--cam-area', settings.camArea + '%');
     prompterView.style.setProperty('--cam-width', settings.camWidth + '%');
     scriptTrack.style.fontSize = settings.camFontSize + 'px';
@@ -2667,6 +2688,35 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     applyCamSettings();
   });
+  // A finger that starts on a slider and then scrolls the panel must not change it.
+  document.querySelectorAll('.cam-panel input[type="range"]').forEach(slider => {
+    let before = null;
+    slider.addEventListener('pointerdown', () => { before = slider.value; });
+    slider.addEventListener('pointerup', () => { before = null; });
+    slider.addEventListener('pointercancel', () => {
+      const back = before;
+      before = null;
+      if (back === null || slider.value === back) return;
+      slider.value = back;
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+
+  // Two lines each way, a third apart, laid over the picture exactly as it is recorded.
+  function showGrid() {
+    const w = cameraBg.videoWidth, h = cameraBg.videoHeight;
+    $('cam-grid').classList.toggle('on', settings.camGrid && !!cameraStream && !!w);
+    if (!w) return;
+    $('cam-grid').setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const lines = [1, 2].map(i => `M${w * i / 3} 0V${h}M0 ${h * i / 3}H${w}`).join('');
+    document.querySelectorAll('#cam-grid path').forEach(path => path.setAttribute('d', lines));
+  }
+  $('show-grid').addEventListener('change', () => {
+    settings.camGrid = $('show-grid').checked;
+    saveSettings();
+    showGrid();
+  });
+  ['resize', 'playing', 'emptied'].forEach(e => cameraBg.addEventListener(e, showGrid));
   $('mark-pauses').addEventListener('change', () => {
     settings.markPauses = $('mark-pauses').checked;
     saveSettings();
