@@ -56,17 +56,18 @@ jobs:
           # everything it does for the first time. The second run is the one that counts.
           RUNS=1; [ "${{ matrix.part }}" = picture ] && RUNS=2
           for run in $(seq 1 $RUNS); do
+            LOG=test$run.log
             # A slow Mac sometimes never opens the app: then once more.
             for try in 1 2 3; do
-              xcrun simctl launch --terminate-running-process --console-pty "$ID" io.github.emisembe.teleprompter -bundled > test.log 2>&1 &
-              for i in $(seq 1 60); do sleep 2; grep -q "TEST " test.log && break; done
-              grep -q "TEST " test.log && break
+              xcrun simctl launch --terminate-running-process --console-pty "$ID" io.github.emisembe.teleprompter -bundled > "$LOG" 2>&1 &
+              for i in $(seq 1 60); do sleep 2; grep -aq "TEST " "$LOG" && break; done
+              grep -aq "TEST " "$LOG" && break
               echo "The app did not open on try $try"
             done
-            for i in $(seq 1 220); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
+            for i in $(seq 1 220); do sleep 2; grep -aq "TEST DONE" "$LOG" && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
             echo "TEST ===== run $run of $RUNS"
-            grep TEST test.log || tail -40 test.log
+            grep -a TEST "$LOG" || tail -40 "$LOG"
           done
           xcrun simctl io "$ID" screenshot b.png
           for f in a b; do [ -f $f.png ] && sips -Z 700 -s format jpeg -s formatOptions 50 $f.png --out $f.jpg >/dev/null && echo "SHOT $f.png $(base64 -i $f.jpg | tr -d '\n')"; done
-          grep -q "TEST DONE" test.log && ! grep -q "TEST FAIL" test.log
+          grep -aq "TEST DONE" "$LOG" && ! grep -aq "TEST FAIL" "$LOG"
