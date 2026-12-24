@@ -31,7 +31,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
       begin: (name, type) => { webkit.messageHandlers.save.postMessage({ step: 'begin', name, type }); },
       chunk: (data) => { webkit.messageHandlers.save.postMessage({ step: 'chunk', data }); },
       end: (soundDelay) => { webkit.messageHandlers.save.postMessage({ step: 'end', soundDelay: soundDelay || 0 }); },
-      mic: (name) => { webkit.messageHandlers.save.postMessage({ step: 'mic', name }); },
+      mic: (name, quick) => { webkit.messageHandlers.save.postMessage({ step: 'mic', name, quick: !!quick }); },
       micShare: () => { webkit.messageHandlers.save.postMessage({ step: 'micShare' }); },
       remoteButtons: (on) => { webkit.messageHandlers.save.postMessage({ step: 'remote', on }); }
     };
@@ -183,7 +183,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             }
         case "mic":
             let name = (body["name"] as? String) ?? ""
-            if name.isEmpty { microphone.stop() } else { microphone.start(name) }
+            if name.isEmpty { microphone.stop() } else { microphone.start(name, quick: (body["quick"] as? Bool) ?? false) }
         case "micShare":
             microphone.share()
         case "remote":
@@ -277,7 +277,7 @@ final class Microphone {
         self.tell = { script in DispatchQueue.main.async { tell(script) } }
     }
 
-    func start(_ wanted: String) { queue.async { self.begin(wanted) } }
+    func start(_ wanted: String, quick: Bool) { queue.async { self.begin(wanted, quick) } }
     func stop() { queue.async { self.halt() } }
     func share() { queue.async { self.mixIn() } }
 
@@ -288,9 +288,10 @@ final class Microphone {
         #endif
     }
 
-    private func begin(_ wanted: String) {
+    private func begin(_ wanted: String, _ quick: Bool) {
         halt()
         shared = false
+        waysNow = quick ? 2 : Self.ways.count
         name = wanted
         let current = run
         #if DEBUG
@@ -326,21 +327,24 @@ final class Microphone {
         var mode = AVAudioSession.Mode.default
         var options: AVAudioSession.CategoryOptions = [.allowBluetooth]
         var detour = false // go to another microphone first, so the change is a real one
+        var named = true // false: the iPhone picks the connected microphone, as for a camera app
         var patience = 10 // quarters of a second
     }
     private static let ways = [
-        Way(label: "alone", patience: 16),
+        Way(label: "by itself", named: false, patience: 20),
+        Way(label: "alone", patience: 12),
         Way(label: "as a call", mode: .voiceChat),
         Way(label: "by a detour", detour: true),
         Way(label: "shared", options: [.allowBluetooth, .mixWithOthers])
     ]
     private var bestWay = 0
+    private var waysNow = 0 // how many of them to try
     private var shared = false // the page needs to play sound beside it
     private var warmUp: AVAudioEngine?
     private let calls = CXCallObserver()
 
     private func open(_ current: Int) {
-        attempt(current, order: [bestWay] + Self.ways.indices.filter { $0 != bestWay }, notes: [])
+        attempt(current, order: [bestWay] + (0..<waysNow).filter { $0 != bestWay }, notes: [])
     }
 
     private func attempt(_ current: Int, order: [Int], notes: [String]) {
@@ -362,9 +366,9 @@ final class Microphone {
                 try? session.setPreferredInput(other)
             }
         }
-        step("choice") { try choose() }
+        if way.named { step("choice") { try choose() } } else { try? session.setPreferredInput(nil) }
         step("active") { try session.setActive(true) }
-        step("choice") { try choose() } // some routes accept the choice only once active
+        if way.named { step("choice") { try choose() } } // some routes accept the choice only once active
         // Some Bluetooth microphones only connect once sound is really running.
         let engine = AVAudioEngine()
         if session.isInputAvailable, !inUse.isEmpty, engine.inputNode.inputFormat(forBus: 0).sampleRate > 0 {
@@ -399,7 +403,7 @@ final class Microphone {
         let ports = session.availableInputs ?? []
         let kind = ports.first(where: { $0.portName == name })?.portType.rawValue ?? "not offered"
         let onCall = calls.calls.contains { !$0.hasEnded }
-        fail("\(notes.joined(separator: ", ")); \(name) is \(kind); call: \(onCall ? "yes" : "no")", onCall ? "call" : "")
+        fail("\(notes.joined(separator: ", ")); \(name) is \(kind); call: \(onCall ? "yes" : "no"), other sound: \(session.isOtherAudioPlaying ? "yes" : "no")", onCall ? "call" : "")
     }
 
     /// Lets the page play sound beside this microphone, when it could not otherwise.
@@ -421,8 +425,10 @@ final class Microphone {
     private func waitForRoute(_ current: Int, tries: Int, limit: Int, then: @escaping (Bool) -> Void) {
         guard run == current else { return }
         if inUse == name { then(true); return }
-        if tries >= limit { then(false); return }
-        if tries % 4 == 3 { try? choose() }
+        let listed = session.availableInputs?.contains { $0.portName == name } ?? false
+        if tries >= (listed ? limit : 8) { then(false); return }
+        // Once more, but no oftener: each time can start the connection from the beginning.
+        if tries == limit * 3 / 5 { try? choose() }
         queue.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             self?.waitForRoute(current, tries: tries + 1, limit: limit, then: then)
         }

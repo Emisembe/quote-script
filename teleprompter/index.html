@@ -1946,17 +1946,17 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
   }
 
-  function requestCamera() {
+  function requestCamera(sound) {
     const size = camMode ? { width: { ideal: settings.fourK ? 3840 : 1920 }, height: { ideal: settings.fourK ? 2160 : 1080 }, frameRate: { ideal: 30 } } : {};
     return navigator.mediaDevices.getUserMedia({
       video: settings.cameraId ? { ...size, deviceId: { exact: settings.cameraId } } : { ...size, facingMode },
-      audio: camMode // the usual microphone; useMic then switches to the chosen one
+      audio: sound // the usual microphone; useMic then switches to the chosen one
     });
   }
 
-  async function openCamera() {
+  async function openCamera(sound = camMode && !appOwnsMic(settings.micName)) {
     try {
-      return await requestCamera();
+      return await requestCamera(sound);
     } catch (err) {
       if (!settings.cameraId || err.name === 'NotAllowedError') throw err;
     }
@@ -1966,7 +1966,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     settings.cameraId = '';
     let usual;
     try {
-      usual = await requestCamera();
+      usual = await requestCamera(sound);
     } catch (err) {
       settings.cameraId = saved;
       throw err;
@@ -1977,10 +1977,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (!settings.cameraId) return usual;
     usual.getTracks().forEach(t => t.stop());
     try {
-      return await requestCamera();
+      return await requestCamera(sound);
     } catch {
       settings.cameraId = '';
-      return requestCamera();
+      return requestCamera(sound);
     }
   }
 
@@ -2005,6 +2005,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   // The iPhone app can open a microphone itself, which the browser part cannot do reliably.
   const APP_WAY = 'app';
   const appHasMic = (name) => !!window.TeleprompterNative?.mic && !/^(iphone|ipad)/i.test(name);
+  // The browser part must stay away from the sound then: it picks a microphone of
+  // its own and may take the choice back from the app.
+  const appOwnsMic = (name) => !!name && appHasMic(name) && !!window.TeleprompterNative.micShare;
+  const APP_FRESH = 'app-fresh'; // the same with the camera closed too, as if just started
+  const isAppWay = (w) => w === APP_WAY || w === APP_FRESH;
   let micJob = 0; // a newer choice, or closing the camera, ends an older attempt
   let micBusy = false;
   let micRescues = 0;
@@ -2068,7 +2073,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       else if (navigator.audioSession.type === 'ambient') navigator.audioSession.type = 'auto';
     } catch { /* not offered here */ }
   }
-  async function openAppMic(id, name) {
+  async function openAppMic(id, name, quick) {
     if (window.TeleprompterNative.micShare) mixIn(true);
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const mine = { level: 0, delay: 0, sound() {}, state() {} };
@@ -2128,7 +2133,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           clearTimeout(tooLong);
           resolve();
         };
-        window.TeleprompterNative.mic(name);
+        window.TeleprompterNative.mic(name, quick);
       });
       // The page has to be playing too, otherwise the video would be silent.
       const plays = async () => {
@@ -2215,6 +2220,24 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     return 'stopped';
   }
+  // Closes the camera picture and returns what opens it again.
+  function closePicture(stream) {
+    stream.getVideoTracks().forEach(t => { t.stop(); stream.removeTrack(t); });
+    return async (over) => {
+      if (over()) return;
+      try {
+        const t = (await openCamera(false)).getVideoTracks()[0];
+        if (over()) { t.stop(); return; }
+        stream.addTrack(t);
+        t.addEventListener('ended', () => { if (cameraStream === stream && stream.getTracks().includes(t)) stopRecording(); });
+        cameraBg.srcObject = null;
+        cameraBg.srcObject = stream;
+        cameraBg.play().catch(() => {});
+      } catch (err) {
+        if (!over()) showCameraError(cameraErrorText(err));
+      }
+    };
+  }
   async function useMic(id, name) {
     const stream = cameraStream;
     if (!stream || recorder) return;
@@ -2243,21 +2266,24 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const order = [first, ...micWays.keys()].filter((w, i, all) => all.indexOf(w) === i);
     if (appHasMic(name)) {
       // The browser part cannot hold these microphones, the newer app can.
-      if (window.TeleprompterNative.micShare) order.length = 0;
-      order.unshift(APP_WAY);
+      if (appOwnsMic(name)) order.splice(0, order.length, APP_WAY, APP_FRESH);
+      else order.unshift(APP_WAY);
     }
     let done = false, listed = false, onCall = false;
     const report = [];
     for (const [n, w] of order.entries()) {
-      const { pause = 0, alone, hold, detour, extra } = w === APP_WAY ? { pause: 600, alone: true } : micWays[w];
+      const { pause = 0, alone, hold, detour, extra } = isAppWay(w) ? { pause: w === APP_FRESH ? 1000 : 600, alone: true } : micWays[w];
       micStatus(`Opening ${name}…${n ? ` Try ${n + 1} of ${order.length}.` : ''}`);
       let mics = [];
       try { mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch { /* go on with what we know */ }
       if (over()) return;
       let found = mics.find(d => d.deviceId === id) || mics.find(d => d.label && d.label === name);
+      const known = !!found;
+      if (!found && isAppWay(w)) found = { deviceId: id }; // the app looks for itself
       if (!found && !pause) continue;
       holdSoundSession(!!hold);
       if (alone && found) letGo();
+      const reopen = w === APP_FRESH && closePicture(stream);
       if (pause) {
         await pauseFor(pause);
         if (over()) return;
@@ -2268,7 +2294,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           if (alone) letGo();
         }
       }
-      listed = true;
+      listed = listed || known;
       id = found.deviceId;
       let between = null, track = null, why = '';
       try {
@@ -2277,13 +2303,18 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           between = await openMic({ deviceId: { exact: other.deviceId } });
           await pauseFor(400);
         }
-        if (!over()) track = await (w === APP_WAY ? openAppMic(id, name) : openMic({ deviceId: { exact: id }, ...extra }));
+        if (!over()) track = await (isAppWay(w) ? openAppMic(id, name, w === APP_WAY) : openMic({ deviceId: { exact: id }, ...extra }));
       } catch (err) {
         why = err.name && err.name !== 'Error' ? err.name : err.message;
         onCall = onCall || !!err.onCall;
         // Only the browser part knows this one, so let it try after all.
-        if (w === APP_WAY && order.length === 1 && /not offered/.test(why)) order.push(first);
+        if (appOwnsMic(name) && isAppWay(w)) {
+          if (/not offered/.test(why)) order.splice(n + 1, 9, first);
+          else listed = true;
+          if (err.onCall) order.length = n + 1;
+        }
       }
+      if (reopen) await reopen(over);
       if (between) between.stop();
       if (over()) {
         if (track) track.stop();
@@ -2296,11 +2327,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         if (over()) return;
         if (!why) {
           done = true;
-          if (w !== APP_WAY) settings.micWay = w;
+          if (!isAppWay(w)) settings.micWay = w;
           break;
         }
       }
-      report.push(`${w === APP_WAY ? 'app' : w + 1}: ${why}`);
+      report.push(`${isAppWay(w) ? w : w + 1}: ${why}`);
       if (why === 'NotAllowedError') break;
     }
     if (done) {
@@ -2326,7 +2357,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       if (listed) {
         settings.micId = settings.micName = '';
         const light = /\bdji\b/i.test(name) ? ` Look at the small light on it: blue means it is linked to this phone, green means it is linked to its own receiver instead.` : '';
-        const app = order[0] === APP_WAY && order.length === 1;
+        const app = appOwnsMic(name) && order.every(isAppWay);
         micStatus(onCall
           ? `A call is running on this iPhone, and a call keeps the microphone for itself. End the call, then tap ${name} again. ${instead} (${report.join('; ')})`
           : app ? `The iPhone lists ${name} but will not use it. ${instead}${light} Then tap it again. (${report.join('; ')})`
@@ -2383,6 +2414,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     startCamera();
   }));
 
+  const USUAL_MIC = 'usual';
   let shownDevices = '';
   // Lists the cameras and microphones on this device, so one can be chosen.
   // Their names are only known once the camera has been allowed.
@@ -2399,6 +2431,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     };
     const cams = listOf('videoinput', 'Camera');
     const mics = listOf('audioinput', 'Microphone');
+    // While the app holds the microphone, the browser may not list any. Then this
+    // is still the way back to the phone's own.
+    if (appOwnsMic(settings.micName) && !mics.some(m => m.name !== settings.micName)) {
+      if (!mics.length) mics.push({ id: settings.micId, name: settings.micName, on: isMic(micTrack(), settings.micId, settings.micName) });
+      mics.unshift({ id: USUAL_MIC, name: 'iPhone Microphone', on: !mics[0].on });
+    }
     // Only touch the page when something changed, so a tap is never lost.
     const now = JSON.stringify([cams, mics]);
     if (now === shownDevices) return;
@@ -2511,6 +2549,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   flipCamBtn.addEventListener('click', flipCamera);
 
   function chooseDevice(kind, id, name) {
+    if (id === USUAL_MIC) {
+      settings.micId = settings.micName = '';
+      saveSettings();
+      stopCamera();
+      startCamera();
+      return;
+    }
     settings[kind + 'Id'] = id;
     settings[kind + 'Name'] = name;
     saveSettings();

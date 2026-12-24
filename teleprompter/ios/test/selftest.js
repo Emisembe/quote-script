@@ -246,8 +246,8 @@
     await until('an answer', () => none, 30000);
     say(`answer after ${Math.round(performance.now() - answered + 1500)} ms, longest pause ${froze} ms`);
     TeleprompterNative.mic('');
-    check('a missing microphone is refused with a reason', !none.ok && /alone:.*not offered/.test(none.why), JSON.stringify(none));
-    const real = (/alone: ([^,;]*)/.exec(none.why) || [])[1];
+    check('a missing microphone is refused with a reason', !none.ok && /by itself:.*not offered/.test(none.why), JSON.stringify(none));
+    const real = (/by itself: ([^,;]*)/.exec(none.why) || [])[1];
     if (real && real !== 'none') {
       const got = await ask(real);
       TeleprompterNative.mic('');
