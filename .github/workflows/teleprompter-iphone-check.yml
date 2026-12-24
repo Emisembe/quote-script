@@ -25,10 +25,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: interview, os: macos-15 }
-          - { part: microphone, os: macos-15 }
-          - { part: picture, os: macos-15 }
+          - { part: buttons, os: macos-15-intel }
+          - { part: picture, os: macos-15-intel }
+          - { part: microphone, os: macos-15-intel }
           - { part: buttons, os: macos-15 }
+          - { part: picture, os: macos-15 }
+          - { part: microphone, os: macos-15 }
+          - { part: interview, os: macos-15 }
     name: check (${{ matrix.part }}) ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
