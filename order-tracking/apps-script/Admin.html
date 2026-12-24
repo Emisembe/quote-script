@@ -413,7 +413,7 @@ function saveOrder() {
   api({ action: 'saveOrder', pin: PIN, data: JSON.stringify(order) },
     function(res) {
       busy('saveOrderBtn', false, 'Save order');
-      setMsg('orderMsg', 'Order ' + res.action + ': ' + res.reference, true);
+      setMsg('orderMsg', 'Order ' + res.action + ': ' + res.reference + '.' + (res.mailNote ? ' ' + res.mailNote : ''), true);
     },
     function(err) { busy('saveOrderBtn', false, 'Save order'); setMsg('orderMsg', err.message || 'Error', false); }
   );

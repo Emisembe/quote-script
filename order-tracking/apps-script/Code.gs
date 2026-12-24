@@ -20,6 +20,13 @@
      from the Submissions tab of the Client Leads Sheet. Steps you add in
      the Events tab (or with "Add event" on the Admin page) show too.
 
+   Automatic emails:
+     When the Status of an order changes to one of the statuses in the
+     Settings row "Auto Email Statuses" (Dispatched, Out for Delivery,
+     Delivered, On Hold, Cancelled to start with), the client gets the
+     status email by itself. This works when you pick the Status in the
+     Orders tab and when you save on the Admin page. One email per change.
+
    First-time setup:
    1. Extensions > Apps Script > paste each file.
    2. Run  authorizeMailApp  ONCE from the editor to grant email permission.
@@ -88,6 +95,8 @@ function setupTracking() {
   // Use "Recreate Guide tab" from the menu to force a fresh rebuild.
   if (!ss.getSheetByName('Guide')) _ensureGuide_(ss);
   _applyDropdowns_(ss);
+  _ensureEditTrigger_(ss);
+  var auto = _autoEmailStatuses_();
   ui.alert(
     'Settings tab is ready.\n' +
     'Fill in your brand name, contact details, and colours there.\n' +
@@ -98,7 +107,11 @@ function setupTracking() {
     'Change the PIN 1234 now if you have not done so.\n\n' +
     'Orders and Events tabs are ready.\n\n' +
     'Guide tab is ready: full documentation for the system.\n\n' +
-    'Dropdowns and date pickers applied to the Orders and Events tabs.'
+    'Dropdowns and date pickers applied to the Orders and Events tabs.\n\n' +
+    (auto.length
+      ? 'Automatic emails are on. The client gets an email when the Status changes to: ' + auto.join(', ') + '.\n' +
+        'Change this list in the "Auto Email Statuses" row in Settings.'
+      : 'Automatic emails are off (the "Auto Email Statuses" row in Settings is empty).')
   );
 }
 
@@ -296,7 +309,8 @@ function getSettings_() {
     'Enquiry Title':       'Your enquiry',
     'Enquiry Status Labels': 'New=Received, Lost=Closed',
     'Show Enquiry Stage':  'No',
-    'Enquiry Subject Prefix': 'Enquiry update:'
+    'Enquiry Subject Prefix': 'Enquiry update:',
+    'Auto Email Statuses': 'Dispatched, Out for Delivery, Delivered, On Hold, Cancelled'
   };
   try {
     var ss    = SpreadsheetApp.getActiveSpreadsheet();
@@ -487,6 +501,15 @@ function _ensureGuide_(ss) {
     ['Emails', '"Send notification" also works for client numbers. The email goes to the address in the Client Leads Sheet.'],
     ['', ''],
 
+    ['AUTOMATIC EMAILS', ''],
+    ['What it does', 'When an order\'s Status changes to one of the statuses in the "Auto Email Statuses" row in Settings, the client gets the status email by itself.'],
+    ['When', 'When you pick a Status in the Orders tab, when you save an order on the Admin page, and when "Also set status to" changes it in Add event.'],
+    ['One email per change', 'Picking the same status again for the same order sends nothing. A note on the Status cell says when the email went out (or why it did not).'],
+    ['Daily limit', 'Google lets a free Gmail account send about 100 emails a day. If none are left, no email goes out and the note on the cell says so. Use "Send notification" the next day.'],
+    ['Big pastes', 'Pasting more than 50 Status cells at once sends no emails, so a big paste can never email everyone.'],
+    ['Switch off', 'Empty the "Auto Email Statuses" row in Settings.'],
+    ['', ''],
+
     ['SETTINGS TAB: KEY GUIDE', ''],
     ['Brand Name', 'Shown in the page header, email header, and browser tab title.'],
     ['Tagline', 'Shown under the brand name in the header and email.'],
@@ -513,6 +536,7 @@ function _ensureGuide_(ss) {
     ['Enquiry Status Labels', 'Friendlier words for some statuses, e.g. "New=Received, Lost=Closed". Any status not listed shows as it is.'],
     ['Show Enquiry Stage', '"Yes" also shows the pipeline Stage to the client. Default: No (stages are internal words).'],
     ['Enquiry Subject Prefix', 'Prefix for enquiry email subjects. Default: "Enquiry update:".'],
+    ['Auto Email Statuses', 'Comma-separated statuses that email the client by themselves when an order changes to them. Default: Dispatched, Out for Delivery, Delivered, On Hold, Cancelled. Empty = off.'],
     ['', ''],
 
     ['USERS TAB: COLUMN GUIDE', ''],
@@ -546,7 +570,7 @@ function _ensureGuide_(ss) {
     ['', ''],
 
     ['MENU ITEMS (Tracking menu in Google Sheets)', ''],
-    ['Set up / update all tabs', 'Creates the Orders, Events, Settings, Users, and Guide tabs if missing. Appends any missing Settings keys. Re-applies dropdowns. Safe to run at any time.'],
+    ['Set up / update all tabs', 'Creates the Orders, Events, Settings, Users, and Guide tabs if missing. Appends any missing Settings keys. Re-applies dropdowns. Switches on the automatic emails. Safe to run at any time.'],
     ['Apply dropdowns & date pickers', 'Rebuilds the Status dropdown from the "Order Statuses" setting and re-applies date pickers on the Orders (Updated) and Events (Date) columns.'],
     ['Check a reference', 'Asks for a reference and shows exactly what the client would see. Use it to test the Client Leads link.'],
     ['Send order notification', 'Asks for a reference, finds the client\'s email (Orders tab or Client Leads Sheet), and sends a branded status email. No Admin page login needed.']
@@ -648,7 +672,8 @@ function _ensureSettings_(ss) {
     ['Enquiry Title',       'Your enquiry'],
     ['Enquiry Status Labels','New=Received, Lost=Closed'],
     ['Show Enquiry Stage',  'No'],
-    ['Enquiry Subject Prefix','Enquiry update:']
+    ['Enquiry Subject Prefix','Enquiry update:'],
+    ['Auto Email Statuses', 'Dispatched, Out for Delivery, Delivered, On Hold, Cancelled']
   ];
   var sheet = ss.getSheetByName(SETTINGS_SHEET);
   if (!sheet) {
@@ -1025,13 +1050,27 @@ function _saveOrder_(order) {
     if (ci !== undefined) rowVals[ci] = order[key];
   });
 
+  var statusCol = idx['status'];
+  var oldStatus = (targetRow > 0 && statusCol !== undefined) ? String(data[targetRow - 1][statusCol] || '').trim() : '';
+  var action;
   if (targetRow > 0) {
     sheet.getRange(targetRow, 1, 1, headers.length).setValues([rowVals]);
-    return { ok: true, action: 'updated', reference: order.Reference };
+    action = 'updated';
   } else {
     sheet.appendRow(rowVals);
-    return { ok: true, action: 'added', reference: order.Reference };
+    targetRow = sheet.getLastRow();
+    action = 'added';
   }
+
+  // A changed Status can email the client (see "Auto Email Statuses").
+  var mailNote = '';
+  if (statusCol !== undefined) {
+    var newStatus = String(rowVals[statusCol] || '').trim();
+    if (newStatus && newStatus.toLowerCase() !== oldStatus.toLowerCase()) {
+      mailNote = _autoEmail_(order.Reference, newStatus, sheet.getRange(targetRow, statusCol + 1));
+    }
+  }
+  return { ok: true, action: action, reference: order.Reference, mailNote: mailNote };
 }
 
 function adminAddEvent(pin, ev) {
@@ -1068,7 +1107,7 @@ function adminAddEvent(pin, ev) {
         var patch = { Reference: ev.Reference };
         if (ev.SetStatus) patch.Status = ev.SetStatus;
         patch.Updated = ev.Date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy');
-        _saveOrder_(patch);
+        note = _saveOrder_(patch).mailNote || '';
       } catch (err) { /* non-fatal */ }
     } else {
       var lead = null;
@@ -1082,7 +1121,7 @@ function adminAddEvent(pin, ev) {
           var p2 = { Reference: ev.Reference };
           if (ev.SetStatus) p2.Status = ev.SetStatus;
           p2.Updated = ev.Date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy');
-          _saveOrder_(p2);
+          note = _saveOrder_(p2).mailNote || '';
         } catch (err) { /* non-fatal */ }
       }
     }
@@ -1097,6 +1136,72 @@ function adminLogin(pin) {
 
 function requirePin_(pin) {
   if (!checkPin_(pin)) throw new Error('Wrong PIN. Access denied.');
+}
+
+/* -- AUTOMATIC EMAILS ---------------------------------------- */
+
+// The statuses that email the client by themselves.
+function _autoEmailStatuses_() {
+  return String(getSettings_()['Auto Email Statuses'] || '')
+    .split(',').map(function(v) { return v.trim(); }).filter(Boolean);
+}
+
+// Setup switches the automatic emails on: one "on edit" trigger for the Sheet.
+// (A plain onEdit cannot send email, so it has to be an installed trigger.)
+function _ensureEditTrigger_(ss) {
+  var has = ScriptApp.getProjectTriggers().some(function(t) {
+    return t.getHandlerFunction() === 'onTrackingEdit';
+  });
+  if (!has) ScriptApp.newTrigger('onTrackingEdit').forSpreadsheet(ss).onEdit().create();
+}
+
+// Runs when someone edits the Sheet. Only acts on the Status column of the
+// Orders tab, and only when Google itself started it (a web visitor cannot).
+function onTrackingEdit(e) {
+  if (!e || !e.range || !e.triggerUid) return;
+  var ours = ScriptApp.getProjectTriggers().some(function(t) { return t.getUniqueId() === String(e.triggerUid); });
+  if (!ours) return;
+  var sh = e.range.getSheet();
+  if (sh.getName() !== ORDERS_SHEET) return;
+  var statusCol = _getColNum_(sh, 'Status'), refCol = _getColNum_(sh, 'Reference');
+  if (!statusCol || !refCol) return;
+  var c0 = e.range.getColumn(), nc = e.range.getNumColumns();
+  if (statusCol < c0 || statusCol > c0 + nc - 1) return;
+  var first = Math.max(e.range.getRow(), 2), last = e.range.getRow() + e.range.getNumRows() - 1;
+  if (last < first || last - first + 1 > 50) return;   // a big paste never emails everyone
+  var refs = sh.getRange(first, refCol, last - first + 1, 1).getValues();
+  var sts  = sh.getRange(first, statusCol, last - first + 1, 1).getValues();
+  for (var i = 0; i < refs.length; i++) {
+    _autoEmail_(refs[i][0], sts[i][0], sh.getRange(first + i, statusCol));
+  }
+}
+
+// Emails the client if this status is on the list and was not the last one emailed.
+// Writes a note on the Status cell. Returns the note ('' if nothing to do).
+function _autoEmail_(ref, status, cell) {
+  ref = String(ref || '').trim(); status = String(status || '').trim();
+  if (!ref || !status) return '';
+  var wanted = _autoEmailStatuses_().map(function(v) { return v.toLowerCase(); });
+  if (wanted.indexOf(status.toLowerCase()) < 0) return '';
+  var props = PropertiesService.getDocumentProperties();
+  var key   = 'autoMail:' + ref.toLowerCase();
+  if ((props.getProperty(key) || '') === status.toLowerCase()) return '';   // already emailed for this status
+
+  var when = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy HH:mm');
+  var note;
+  try {
+    if (MailApp.getRemainingDailyQuota() < 1) {
+      note = 'Not emailed (' + status + '): no emails left today. Use Send notification tomorrow.';
+    } else {
+      var sent = _sendNotification_(ref);
+      props.setProperty(key, status.toLowerCase());
+      note = 'Emailed ' + sent.to + ' (' + status + ') on ' + when;
+    }
+  } catch (err) {
+    note = 'Not emailed (' + status + '): ' + String((err && err.message) || err);
+  }
+  if (cell) { try { cell.setNote(note); } catch (e2) { /* the note is a nice-to-have */ } }
+  return note;
 }
 
 /* -- EMAIL NOTIFICATION -------------------------------------- */

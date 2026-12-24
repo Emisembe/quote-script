@@ -146,7 +146,8 @@ ok(r.ok && has(r.note, 'Client Leads Sheet'), 'adding a step to a client number 
 ok(!sim.rows('Orders').some(x => x[0] === 'EFIC-20261224-183458'), 'no Orders row made for a client number');
 ok(sim.get({ ref: 'EFIC-20261224-183458' }).events.length === 3, 'the new step shows for the client');
 r = sim.get({ action: 'addEvent', pin: '1234', data: JSON.stringify({ Reference: 'EFIC-1001', Date: '24 Dec 2026', Description: 'Delivered', SetStatus: 'Delivered' }) });
-ok(r.ok && !r.note && sim.get({ ref: 'EFIC-1001' }).status === 'Delivered', 'adding a step to an order still sets its status');
+ok(r.ok && sim.get({ ref: 'EFIC-1001' }).status === 'Delivered', 'adding a step to an order still sets its status');
+ok(has(r.note, 'Emailed dana@example.com (Delivered)'), 'setting Delivered in Add event emails the client by itself (' + r.note + ')');
 sim.setSetting('Tracking Page URL', 'https://script.google.com/macros/s/LIVE/exec');
 r = sim.get({ action: 'sendNotification', pin: '1234', ref: 'EFIC-20261224-183458' });
 let m = sim.mails[sim.mails.length - 1];
@@ -179,6 +180,54 @@ ok(has(sim.alerts[sim.alerts.length - 1], 'To: ada@example.com'), 'menu notifica
   ok(!r.ok, 'no Users tab yet: 1234 is not a PIN');
 }
 
+// ---- 10. Automatic emails when the Status changes ----
+{
+  const s4 = setup(make());
+  s4.run('setupTracking');
+  const trigs = s4.triggers.filter(x => x.fn === 'onTrackingEdit');
+  ok(trigs.length === 1 && trigs[0].kind === 'onEdit', 'setup switches on one edit trigger (even when run twice)');
+  ok(s4.alerts.some(a => has(a, 'Automatic emails are on') && has(a, 'Out for Delivery')), 'setup message says which statuses email');
+  const uid = trigs[0].uid, orders = s4.sheet('Orders');
+  const last = () => s4.mails[s4.mails.length - 1];
+  const edit = (row, val, extra) => { orders.getRange(row, 3).setValue(val); s4.run('onTrackingEdit', Object.assign({ range: orders.getRange(row, 3), value: val, triggerUid: uid }, extra || {})); };
+  let n = s4.mails.length;
+  edit(2, 'Packed');
+  ok(s4.mails.length === n, 'Packed is not on the list: no email');
+  edit(2, 'Out for Delivery');
+  ok(s4.mails.length === n + 1 && last().to.to === 'dana@example.com' && has(last().to.subject, 'Out for Delivery'), 'Out for Delivery picked in the Sheet emails the client');
+  ok(has(orders.getRange(2, 3).getNote(), 'Emailed dana@example.com (Out for Delivery)'), 'a note on the Status cell says it was emailed');
+  edit(2, 'Out for Delivery');
+  ok(s4.mails.length === n + 1, 'picking the same status again sends nothing');
+  edit(2, 'Delivered');
+  ok(s4.mails.length === n + 2 && has(last().to.subject, 'Delivered'), 'Delivered emails again');
+  n = s4.mails.length;
+  orders.getRange(2, 3).setValue('Cancelled');
+  s4.run('onTrackingEdit', { range: orders.getRange(2, 3) });
+  s4.run('onTrackingEdit', { range: orders.getRange(2, 3), triggerUid: 'made-up' });
+  ok(s4.mails.length === n, 'not started by our trigger (e.g. a web visitor): nothing sent');
+  s4.run('onTrackingEdit', { range: orders.getRange(2, 1), triggerUid: uid });
+  ok(s4.mails.length === n, 'editing another column sends nothing');
+  s4.run('onTrackingEdit', { range: orders.getRange(1, 3, 60, 1), triggerUid: uid });
+  ok(s4.mails.length === n, 'a big paste (60 rows) sends nothing');
+  orders.appendRow(['EFIC-2000', 'Desk', 'Order Received', 'Eve', 'Bonn', '', '', '']);
+  edit(3, 'Dispatched');
+  ok(s4.mails.length === n && has(orders.getRange(3, 3).getNote(), 'No email address'), 'order without email: note explains, nothing sent');
+  s4.ctx.__quota = s4.mails.length;
+  edit(2, 'On Hold');
+  ok(s4.mails.length === n && has(orders.getRange(2, 3).getNote(), 'no emails left today'), 'no emails left today: note says so');
+  delete s4.ctx.__quota;
+  edit(2, 'On Hold');
+  ok(s4.mails.length === n + 1, 'next try (emails left again) sends it');
+  n = s4.mails.length;
+  r = s4.get({ action: 'saveOrder', pin: '1234', data: JSON.stringify({ Reference: 'EFIC-1001', Status: 'Dispatched' }) });
+  ok(s4.mails.length === n + 1 && has(r.mailNote, 'Emailed'), 'saving a new status on the Admin page emails the client');
+  r = s4.get({ action: 'saveOrder', pin: '1234', data: JSON.stringify({ Reference: 'EFIC-1001', Status: 'Dispatched', Note: 'Gate 2' }) });
+  ok(s4.mails.length === n + 1 && !r.mailNote, 'saving without a status change sends nothing');
+  s4.setSetting('Auto Email Statuses', '');
+  edit(2, 'Delivered');
+  ok(s4.mails.length === n + 1, 'empty "Auto Email Statuses" switches it off');
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 
 // ---- 10. In a real browser (Playwright) ----
@@ -201,10 +250,35 @@ console.log(pass + ' passed, ' + fail + ' failed');
   bok(await p.textContent('#tkStatus') === 'Received', 'browser: opened from the email link, the enquiry shows "Received"');
   bok((await p.textContent('#tkSum')).indexOf('Website, Branding') >= 0, 'browser: services shown');
   bok((await p.$$('.tk-ev')).length === 3, 'browser: three steps in the history');
+  bok(await p.$$eval('#tkProg li', ls => ls.length + ':' + ls.findIndex(l => l.classList.contains('tk-now'))) === '3:0', 'browser: enquiry track has 3 steps, at "Received"');
   if (shots) await p.screenshot({ path: path.join(shots, 'tracking-enquiry.png'), fullPage: true });
   await p.fill('#tkRef', 'EFIC-1001'); await p.click('#tkBtn');
   await p.waitForFunction(() => document.getElementById('tkStatus').textContent === 'Delivered', null, { timeout: 5000 }).catch(() => {});
   bok(await p.textContent('#tkStatus') === 'Delivered', 'browser: an order still tracks');
+  bok(await p.$$eval('#tkProg li', ls => ls.map(l => l.className).join('|')) === 'tk-done|tk-done|tk-done|tk-now tk-end', 'browser: Delivered fills the whole track');
+  const ord = sim.sheet('Orders');
+  ord.appendRow(['EFIC-1002', 'Office desk', 'In Transit', 'Dana Buyer', 'Main St 1, Berlin', '23 Dec 2026', '', 'dana@example.com']);
+  ord.appendRow(['EFIC-1003', 'Lamp', 'On Hold', 'Dana Buyer', 'Main St 1, Berlin', '23 Dec 2026', 'Waiting for stock', 'dana@example.com']);
+  ord.appendRow(['EFIC-1004', 'Shelf', 'Packed', 'Dana Buyer', 'Main St 1, Berlin', '23 Dec 2026', '', 'dana@example.com']);
+  sim.sheet('Events').appendRow(['EFIC-1002', '23 Dec 2026', '08:10', 'Hamburg hub', 'Left the warehouse']);
+  const look = async ref => { await p.fill('#tkRef', ref); await p.click('#tkBtn'); await p.waitForFunction(r => document.getElementById('tkRefOut').textContent === r, ref, { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(1200); };
+  await look('EFIC-1002');
+  bok(await p.$$eval('#tkProg li', ls => ls.findIndex(l => l.classList.contains('tk-now'))) === 2, 'browser: In Transit puts the truck on step 3');
+  bok(await p.$eval('#tkProg .tk-now .tk-node', n => n.classList.contains('tk-drive')), 'browser: the truck moves');
+  bok(await p.$eval('#tkFill', f => Math.round(f.getBoundingClientRect().width / f.parentElement.getBoundingClientRect().width * 100)) === 67, 'browser: track filled two thirds');
+  if (shots) await p.screenshot({ path: path.join(shots, 'tracking-transit.png'), clip: { x: 0, y: 0, width: 760, height: 620 } });
+  await look('EFIC-1004');
+  bok(await p.$$eval('#tkProg li', ls => ls.findIndex(l => l.classList.contains('tk-now'))) === 1, 'browser: Packed is "In the warehouse"');
+  await look('EFIC-1003');
+  bok(await p.$('#tkProg .tk-hold-note') && !(await p.$('#tkProg .tk-now')), 'browser: On Hold shows the amber note, no step lit');
+  if (shots) await p.screenshot({ path: path.join(shots, 'tracking-hold.png'), clip: { x: 0, y: 0, width: 760, height: 620 } });
+  const ph = await b.newPage({ viewport: { width: 375, height: 760 }, deviceScaleFactor: shots ? 2 : 1 });
+  await ph.route(/^https?:\/\//, async route => { const u = route.request().url(); if (u.indexOf('script.google.com') < 0) return route.fulfill({ status: 200, body: '' }); await route.fulfill({ status: 200, contentType: /callback=/.test(u) ? 'application/javascript' : 'text/html', body: sim.handle(u, 'GET') }); });
+  await ph.goto('https://script.google.com/macros/s/TEST/exec?track=EFIC-1002');
+  await ph.waitForSelector('.tk-result.tk-show', { timeout: 5000 }).catch(() => {}); await ph.waitForTimeout(1200);
+  bok(await ph.evaluate(() => document.documentElement.scrollWidth <= 375), 'browser: phone, nothing sticks out sideways');
+  if (shots) await ph.screenshot({ path: path.join(shots, 'tracking-phone.png'), clip: { x: 0, y: 0, width: 375, height: 640 } });
+  await ph.close();
   await p.fill('#tkRef', 'EFIC-00000000-000000'); await p.click('#tkBtn');
   await p.waitForSelector('.tk-msg.tk-none', { timeout: 5000 }).catch(() => {});
   bok(/Nothing found/.test(await p.textContent('#tkMsg')), 'browser: unknown number gives a clear message');

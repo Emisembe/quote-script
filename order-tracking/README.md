@@ -36,3 +36,27 @@ confirmation email (e.g. `EFIC-20261224-183458`) on the tracking page.
 
 `node order-tracking/tests/trackingtest.js` (add `--shots DIR` for pictures):
 78 checks in the Apps Script stand-in (`booking/tests/gas-sim.js`) plus 7 in a real browser.
+
+## Automatic emails and the picture track (added later)
+
+**Automatic emails.** When an order's Status changes to one of the statuses in the
+Settings row **Auto Email Statuses** (to start: Dispatched, Out for Delivery,
+Delivered, On Hold, Cancelled), the client gets the status email by itself.
+
+- Works when the Status is picked in the Orders tab (an installed "on edit"
+  trigger, `onTrackingEdit`, switched on by *Set up / update all tabs*), when an
+  order is saved on the Admin page, and when "Also set status to" changes it.
+- One email per change: picking the same status again sends nothing.
+- A note on the Status cell says when the email went out, or why not
+  (no email address, no emails left today).
+- Pasting more than 50 Status cells at once sends nothing.
+- Only Google's own trigger can start it, so a web visitor cannot.
+- Empty the Settings row to switch it off.
+
+**Picture track.** The tracking page shows a progress track drawn in SVG:
+box (Order received) - warehouse (In the warehouse) - truck (On the way) -
+house (Delivered). The bar grows to the current step, the current step pulses,
+and the truck moves while in transit. On Hold or Cancelled show an amber note
+and no lit step. Enquiries from the Client Leads Sheet get a 3-step track
+(Received - We are working on it - Done). Your own status words are matched by
+keywords, so new statuses still land on a sensible step.

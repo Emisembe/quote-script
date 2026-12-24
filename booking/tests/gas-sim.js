@@ -114,7 +114,9 @@ function create(opts) {
       setNumberFormat: () => rg, setFontStyle: () => rg, setBackground: () => rg, setFontColor: () => rg, setFontWeight: () => rg, setFontFamily: () => rg,
       setDataValidation: () => rg, setFontSize: () => rg, setWrap: () => rg, setHorizontalAlignment: () => rg, merge: () => rg, setVerticalAlignment: () => rg, setBorder: () => rg,
       clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) { const row = sh.data[r - 1 + i]; if (row) row[c - 1 + j] = ''; } return rg; },
-      offset: (dr, dc, nr2, nc2) => range(sh, r + dr, c + dc, nr2 || nr, nc2 || nc), getA1: () => [r, c, nr, nc]
+      offset: (dr, dc, nr2, nc2) => range(sh, r + dr, c + dc, nr2 || nr, nc2 || nc), getA1: () => [r, c, nr, nc],
+      getSheet: () => sh, getRow: () => r, getColumn: () => c, getNumRows: () => nr, getNumColumns: () => nc,
+      setNote: n => { sh.notes = sh.notes || {}; sh.notes[r + ',' + c] = n; return rg; }, getNote: () => ((sh.notes || {})[r + ',' + c] || '')
     };
     return rg;
   }
@@ -186,7 +188,7 @@ function create(opts) {
     PropertiesService: { getDocumentProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => { props.set(k, String(v)); } }),
       getScriptProperties: () => ({ getProperty: k => props.has('script:' + k) ? props.get('script:' + k) : null, setProperty: (k, v) => { props.set('script:' + k, String(v)); } }) },
     ScriptApp: { getService: () => ({ getUrl: () => opts.execUrl || 'https://script.google.com/macros/s/TEST/exec' }), getProjectTriggers: () => triggers.slice(), deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
-      newTrigger: fn => { const b = { forSpreadsheet: () => b, onOpen: () => { b.kind = 'onOpen'; return b; }, timeBased: () => { b.kind = "time"; return b; }, everyDays: () => b, everyHours: h => { b.hours = h; return b; }, everyMinutes: () => b, atHour: () => b, onWeekDay: () => b, nearMinute: () => b, inTimezone: () => b, onMonthDay: () => b,
+      newTrigger: fn => { const b = { forSpreadsheet: () => b, onOpen: () => { b.kind = 'onOpen'; return b; }, onEdit: () => { b.kind = 'onEdit'; return b; }, timeBased: () => { b.kind = "time"; return b; }, everyDays: () => b, everyHours: h => { b.hours = h; return b; }, everyMinutes: () => b, atHour: () => b, onWeekDay: () => b, nearMinute: () => b, inTimezone: () => b, onMonthDay: () => b,
         create: () => { const uid = 'trig-' + (triggers.length + 1) + '-' + Math.random().toString(36).slice(2, 8); const t = {fn, kind: b.kind || 'time', uid, getHandlerFunction: () => fn, getUniqueId: () => uid}; triggers.push(t); return t; } }; return b; },
       WeekDay: {MONDAY: 'MONDAY', TUESDAY: 'TUESDAY', WEDNESDAY: 'WEDNESDAY', THURSDAY: 'THURSDAY', FRIDAY: 'FRIDAY', SATURDAY: 'SATURDAY', SUNDAY: 'SUNDAY'} }
   };
