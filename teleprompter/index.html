@@ -4423,17 +4423,21 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     return pics.length > from;
   }
   async function showPic(i) {
-    if (!pics.length) { picShown = null; picAt = 0; picMade = {}; showPics(); return; }
+    if (!pics.length) { picShown = null; picAt = 0; forgetMade(); showPics(); return; }
     picAt = Math.max(0, Math.min(pics.length - 1, i));
     showPics();
     const job = ++picJob, img = await readPicture(pics[picAt].url).catch(() => null);
     if (job !== picJob || !img) return; // pressed again meanwhile
     picShown = img;
-    picMade = {};
+    forgetMade();
     sendPic();
     showGroup();
   }
   const stepPic = (by) => { if (picsOn() && pics[picAt + by]) showPic(picAt + by); };
+  function forgetMade() {
+    if (picMade.canvas) picMade.canvas.width = picMade.canvas.height = 0; // phones give the memory back only this way
+    picMade = {};
+  }
   // The picture as it goes into its place: whole, with itself blurred around it, or filling it.
   function picFor(w, h) {
     w = Math.round(w); h = Math.round(h);
@@ -4461,6 +4465,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         }
         put(pen, picShown, vw, vh, w, h, whole);
       }
+      forgetMade();
       picMade = { key, canvas };
     }
     return canvas;
@@ -4581,7 +4586,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     [...$('pic-thumbs').children].forEach((b, i) => { b.disabled = false; b.classList.toggle('on', i === picAt); });
     $('pic-note').textContent = !pics.length ? 'Choose photos, or slides and pages saved as pictures.'
-      : `${pics.length > 1 ? `Change the picture with ‹ and ›${computer ? ' or the keys B and N' : ' or by swiping sideways'}, also while recording. ` : ''}${computer ? '"Cameras" has the other ways the video can look.' : 'Flip chooses the front or back camera.'}`;
+      : `${pics.length > 1 ? `Change the picture with ‹ and ›${computer ? ' or the keys B and N' : ' or by swiping sideways'}, also while recording. ` : ''}${computer ? '"Cameras" has the other ways the video can look.' : 'Flip chooses the front or back camera.'}${window.TeleprompterNative?.mic && !window.TeleprompterNative.slides ? ' Install Teleprompter 2.2, then the app itself films this mode and it runs smoother.' : ''}`;
   }
   // The question for the files has to follow the press directly.
   let picStart = false; // from the first page: opens the studio afterwards
