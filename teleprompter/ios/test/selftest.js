@@ -56,9 +56,7 @@
     // Two Macs can share the work: one tests the picture, one the microphones.
     if (window.TESTPART === 'buttons') {
       say('ready signal for looks: ' + !!document.createElement('canvas').getContext('webgl').getExtension('KHR_parallel_shader_compile'));
-      // Presses everything again and again. The Mac outside listens to the beat, and
-      // looks into the browser when it stops.
-      setInterval(() => say('beat'), 300);
+      // Presses everything again and again.
       const looks = [...document.querySelectorAll('#look-chips button')];
       const gold = looks.find(c => c.textContent === 'Golden');
       let worst = 0;
@@ -79,15 +77,6 @@
       check('no freeze in 14 rounds', worst < 400, `slowest ${Math.round(worst)} ms`);
     }
     if (window.TESTPART !== 'microphone' && window.TESTPART !== 'buttons') {
-    // Which upload format is slow here?
-    const gl = document.createElement('canvas').getContext('webgl');
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    for (const f of ['RGB', 'RGBA']) {
-      const t = performance.now();
-      for (let i = 0; i < 10; i++) { gl.texImage2D(gl.TEXTURE_2D, 0, gl[f], gl[f], gl.UNSIGNED_BYTE, cam); gl.finish(); }
-      say(`upload ${f}: ${((performance.now() - t) / 10).toFixed(1)} ms each, error ${gl.getError()}`);
-    }
-
     $('cam-look').click();
     const chips = [...document.querySelectorAll('#look-chips button')];
     for (const chip of chips) {

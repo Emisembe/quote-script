@@ -2048,8 +2048,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         if (data.rate !== this.rate) { this.rate = data.rate; this.at = this.end; this.on = false; }
         for (const v of data.sound) this.ring[this.end++ % this.ring.length] = v;
         let left = (this.end - this.at) / this.rate;
-        if (left > 0.6) { this.at = this.end - Math.round(0.2 * this.rate); left = 0.2; }
-        if (!this.on && left >= 0.15) this.on = true;
+        // A busy phone delivers late. A reserve of 0.35 s bridges that; the delay is
+        // taken out again when the video is saved.
+        if (left > 1.2) { this.at = this.end - Math.round(0.35 * this.rate); left = 0.35; }
+        if (!this.on && left >= 0.35) this.on = true;
         this.port.postMessage(left);
       };
     }

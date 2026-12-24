@@ -59,35 +59,8 @@ jobs:
             grep -q "TEST " test.log && break
             echo "The app did not open on try $try"
           done
-          # When the page stops answering: what is it waiting for?
-          if [ "${{ matrix.part }}" = buttons ]; then
-            (
-              last=0; still=0; shots=0
-              while sleep 1; do
-                now=$(grep -c "TEST beat" test.log || true)
-                if [ "$now" = "$last" ] && [ "$now" -gt 0 ]; then still=$((still+1)); else still=0; fi
-                last=$now
-                if [ $still = 3 ] && [ $shots -lt 3 ]; then
-                  shots=$((shots+1))
-                  for p in $(pgrep -f "WebKit.WebContent|WebKit.GPU|Teleprompter.app/Teleprompter"); do
-                    sudo sample "$p" 1 -file "$PWD/s$shots.$p.txt" 2>&1 | tail -1 &
-                  done
-                  wait
-                fi
-              done
-            ) &
-            WATCH=$!
-          fi
           for i in $(seq 1 220); do sleep 2; grep -q "TEST DONE" test.log && break; [ $i = 20 ] && xcrun simctl io "$ID" screenshot a.png; done
-          grep TEST test.log | grep -v "TEST beat" || tail -40 test.log
-          [ -n "${WATCH:-}" ] && kill $WATCH || true
-          ls -l s[0-9].*.txt || true
-          for f in s[0-9].*.txt; do
-            [ -f "$f" ] || continue
-            echo "STACK $f $(grep -m1 '^Process:' "$f")"
-            # The busiest line of the first (main) thread, without the addresses.
-            awk '/^Call graph:/{on=1;next} on&&/^ +[0-9]+ Thread_/{n++} n==1' "$f" | sed -E 's/  \[0x.*//; s/ \+ [0-9]+$//' | head -75 | sed 's/^/STACK /'
-          done
+          grep TEST test.log || tail -40 test.log
           xcrun simctl io "$ID" screenshot b.png
           for f in a b; do [ -f $f.png ] && sips -Z 700 -s format jpeg -s formatOptions 50 $f.png --out $f.jpg >/dev/null && echo "SHOT $f.png $(base64 -i $f.jpg | tr -d '\n')"; done
           grep -q "TEST DONE" test.log && ! grep -q "TEST FAIL" test.log
