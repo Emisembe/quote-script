@@ -2356,7 +2356,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const instead = using ? `Using ${using.label || 'the usual microphone'} for now.` : 'There is no sound now: close the camera and open it again.';
       if (listed) {
         settings.micId = settings.micName = '';
-        const light = /\bdji\b/i.test(name) ? ` Look at the small light on it: blue means it is linked to this phone, green means it is linked to its own receiver instead.` : '';
+        const cable = / is (USB|Headset|Line)/i.test(report.join());
+        const light = cable ? ' Unplug its receiver and plug it in again.'
+          : /\bdji\b/i.test(name) ? ' The surest way is its receiver: plug it into this phone. Without the receiver, the small light on the microphone must be blue, not green.' : '';
         const app = appOwnsMic(name) && order.every(isAppWay);
         micStatus(onCall
           ? `A call is running on this iPhone, and a call keeps the microphone for itself. End the call, then tap ${name} again. ${instead} (${report.join('; ')})`
