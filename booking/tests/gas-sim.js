@@ -11,7 +11,8 @@ function create(opts) {
   opts = opts || {};
   let nowMs = new Date(opts.now || Date.now()).getTime();
   const SS_TZ = opts.spreadsheetTz || 'Europe/Berlin';
-  const mails = [], events = [], logs = [], alerts = [];
+  const mails = [], events = [], logs = [], alerts = [], prompts = [], menus = [], dialogs = [], triggers = [], searches = [], inbox = [];
+  const props = new Map();
 
   // ----- clock -----
   const RealDate = Date;
@@ -63,7 +64,8 @@ function create(opts) {
       getRange: (r, c, nr = 1, nc = 1) => range(sh, r, c, nr, nc),
       getDataRange: () => range(sh, 1, 1, Math.max(sh.getLastRow(), 1), Math.max(sh.getLastColumn(), 1)),
       appendRow: (vals) => { const r = sh.getLastRow() + 1; sh.data[r - 1] = vals.map(v => store(sh, r, null, v)); return sh; },
-      setColumnWidth: () => sh, setFrozenRows: () => sh
+      setColumnWidth: () => sh, setFrozenRows: () => sh, setRowHeight: () => sh,
+      clear: () => { sh.data = []; return sh; }
     };
     return sh;
   }
@@ -76,7 +78,7 @@ function create(opts) {
       getValue: () => rg.getValues()[0][0],
       setValue: (v) => { sh.data[r - 1] = sh.data[r - 1] || []; sh.data[r - 1][c - 1] = store(sh, r, c, v); return rg; },
       setNumberFormat: () => rg, setBackground: () => rg, setFontColor: () => rg, setFontWeight: () => rg, setFontFamily: () => rg,
-      setDataValidation: () => rg
+      setDataValidation: () => rg, setFontSize: () => rg, setWrap: () => rg, setHorizontalAlignment: () => rg, merge: () => rg
     };
     return rg;
   }
@@ -116,18 +118,27 @@ function create(opts) {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss, flush: () => {},
       // opts.ui: run menu functions that show alerts (alerts are collected); otherwise like a web app, where there is no UI.
-      getUi: () => { if (!opts.ui) throw new Error('No UI in a web app'); return { alert: (...a) => { alerts.push(a.join(' ')); return 'OK'; }, Button: {OK: 'OK', YES: 'YES'}, ButtonSet: {OK_CANCEL: 1, YES_NO: 2} }; },
+      getUi: () => { if (!opts.ui) throw new Error('No UI in a web app'); return { alert: (...a) => { alerts.push(a.join(' ')); return 'OK'; }, Button: {OK: 'OK', YES: 'YES', CANCEL: 'CANCEL'}, ButtonSet: {OK_CANCEL: 1, YES_NO: 2},
+        prompt: (...a) => { alerts.push('PROMPT ' + a.join(' ')); const ans = prompts.shift() || {button: 'CANCEL', text: ''}; return {getSelectedButton: () => ans.button, getResponseText: () => ans.text}; },
+        createMenu: name => { const m = {name, items: [], addItem: (l, f) => { m.items.push([l, f]); return m; }, addSeparator: () => m, addToUi: () => { menus.push(m); } }; return m; },
+        showModalDialog: (html, title) => { dialogs.push({html, title}); } }; },
       newDataValidation: () => { const v = { requireValueInList: () => v, setAllowInvalid: () => v, build: () => ({}) }; return v; }
     },
     Utilities: { formatDate, newBlob: (data, type, name) => ({ data, type, name, getDataAsString: () => data, getName: () => name }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => { cache.set(k, v); }, remove: k => cache.delete(k) }) },
-    LockService: { getScriptLock: () => ({ waitLock: () => { if (ctx.__lockBusy) throw new Error('Lock timeout'); }, releaseLock: () => {} }) },
-    MailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}}); }, getRemainingDailyQuota: () => 100 },
-    GmailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}, via: 'GmailApp'}); } },
+    LockService: { getScriptLock: () => ({ waitLock: () => { if (ctx.__lockBusy) throw new Error('Lock timeout'); }, tryLock: () => !ctx.__lockBusy, releaseLock: () => {} }) },
+    MailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}}); }, getRemainingDailyQuota: () => ctx.__quota === undefined ? 100 : ctx.__quota - mails.length },
+    GmailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}, via: 'GmailApp'}); },
+      search: q => { if (ctx.__gmailFail) throw new Error('No Gmail access'); searches.push(q); return inbox.map(m => ({ getMessages: () => [{ getFrom: () => m.from }] })); } },
     CalendarApp: { getDefaultCalendar: () => calendar, getCalendarById: id => id === 'missing' ? null : calendar },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
     ContentService: { MimeType: { JSON: 'application/json' }, createTextOutput: s => { const o = { content: s, mime: 'text/plain', setMimeType: m => { o.mime = m; return o; } }; return o; } },
-    HtmlService: { createHtmlOutput: h => { const o = { html: h, setTitle: () => o }; return o; } }
+    HtmlService: { createHtmlOutput: h => { const o = { html: h, setTitle: () => o, setWidth: () => o, setHeight: () => o }; return o; } },
+    PropertiesService: { getDocumentProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => { props.set(k, String(v)); } }) },
+    ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
+      newTrigger: fn => { const b = { forSpreadsheet: () => b, onOpen: () => { b.kind = 'onOpen'; return b; }, timeBased: () => b, everyDays: () => b, atHour: () => b, onWeekDay: () => b, nearMinute: () => b, inTimezone: () => b, onMonthDay: () => b,
+        create: () => { const t = {fn, kind: b.kind || 'time', getHandlerFunction: () => fn}; triggers.push(t); return t; } }; return b; },
+      WeekDay: {MONDAY: 'MONDAY', TUESDAY: 'TUESDAY', WEDNESDAY: 'WEDNESDAY', THURSDAY: 'THURSDAY', FRIDAY: 'FRIDAY', SATURDAY: 'SATURDAY', SUNDAY: 'SUNDAY'} }
   };
   if (opts.advancedCalendar) ctx.Calendar = advancedCalendar;
   vm.createContext(ctx);
@@ -135,7 +146,7 @@ function create(opts) {
   (opts.code || [BOOKING_CODE]).forEach(f => vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: path.basename(f)}));
 
   const sim = {
-    ctx, mails, events, logs, sheets, ss, alerts,
+    ctx, mails, events, logs, sheets, ss, alerts, prompts, menus, dialogs, triggers, searches, inbox, props,
     setNow: t => { nowMs = new RealDate(t).getTime(); },
     advance: ms => { nowMs += ms; },
     now: () => nowMs,

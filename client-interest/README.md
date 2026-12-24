@@ -8,10 +8,11 @@ Your working Client Interest Form (Apps Script + Google Sheet) now also lives as
 |---|---|
 | `efic-client-interest-page.html` | The Blogger page: paste it into a new page. |
 | `apps-script/WebsiteBridge.gs` | The one new script file to add to your project. |
+| `apps-script/Outreach.gs` | Optional add-on for the CRM: Contacts tab, batch emails, unsubscribes, Today tab. See [Outreach](#outreach-contacts-batch-emails-and-the-today-tab). |
 | `apps-script/original/` | Your Code.gs and Index.html as you sent them (kept for the tests and as a backup; nothing to paste). |
 | `src/page.src.html`, `build.py` | The page's source. `build.py` copies your texts, countries and services from `original/Index.html` into it, so the Sheet gets exactly the same words as from your old form. |
 | `preview/` | Screenshots from the tests. |
-| `tests/` | `bridgetest.js` runs your real Code.gs with the bridge (45 checks), `pagetest.js` runs the page in the EFIC theme against it (76 checks). |
+| `tests/` | `bridgetest.js` runs your real Code.gs with the bridge (45 checks), `pagetest.js` runs the page in the EFIC theme against it (76 checks), `outreachtest.js` runs Code.gs + bridge + Outreach together and opens the Batch Email window in a browser (100 checks). |
 
 **Why a bridge file:** your form talks to the script with `google.script.run`, which only works on pages Apps Script serves itself. A Blogger page has to send the answers over the web link instead. `WebsiteBridge.gs` receives them (`doPost`), checks them again and passes them to your own `submitForm()`.
 
@@ -68,10 +69,42 @@ Nothing changes. Leads arrive in **Submissions** as before, with the same column
 - **Confirmation email languages:** your script writes the confirmation email in English, German or Swahili. French and Arabic visitors get the English one, the same as with your old form.
 - **Email limits:** a free Google account can send 100 emails a day. Each enquiry sends one confirmation plus one alert per recipient.
 
+## Outreach: contacts, batch emails and the Today tab
+
+`apps-script/Outreach.gs` is one more file for the same Apps Script project. **Code.gs stays as it is**, and no new deployment is needed (the website form is not affected).
+
+**What it adds**
+
+| Tab or menu | What it does |
+|---|---|
+| **Contacts** tab | Potential clients who have not filled in the form yet: school friends, people you met, LinkedIn. One person per row. Contact ID and date fill in by themselves. When a contact later fills in the form, their Client Number appears in the row. |
+| **EFIC Outreach → Send Batch Email** | One window: tick who gets it (leads by Stage and Status, contacts by Group), write the email, see a live preview, send a test to yourself, then send. Uses your branded header and footer. `{{FirstName}}` / `{{Name}}` put in each person's name. |
+| **Email Log** tab | Every email sent: when, which campaign, to whom, and whether it worked. |
+| **Do Not Email** tab | People who unsubscribed. Every email has an Unsubscribe link; when someone uses it, their reply (subject "Unsubscribe EFIC emails") is found in your Gmail and they go on this tab by themselves. You can add someone by hand from the menu. Your old Marketing tab's "Unsubscribed = Yes" is respected too. |
+| **Today** tab (first tab) | What needs you today: follow-ups overdue, due today and in the next 7 days; new leads still on Status "New"; active leads without a follow-up date; contacts OK to email; emails sent in 30 days. Updates when you open the Sheet. |
+
+**Who gets a batch email:** leads who ticked the GDPR consent box, and contacts whose "OK to Email" is **Yes**. Set Yes only when the person has agreed to hear from you (for example they said yes on WhatsApp, or replied to your personal email). In the EU, advertising emails need that agreement, and every email must make it easy to stop them: the Unsubscribe link does that.
+
+**Safety**
+- One email per person per campaign, even if they are a lead and a contact, or filled in the form twice. Sending again with the **same campaign name** only reaches the people who did not get it yet. A **new name** is a new email for everyone.
+- Gmail's daily limit (100 a day on a free account) is respected, and **10 a day are kept for the website form**, so new enquiries still get their confirmation. If the limit is reached, open the window the next day and click Send again with the same campaign name.
+- With **Test Mode Email Override** set on your Settings tab, a batch sends at most 3 emails, all to that address, and nobody is marked as sent.
+- The phone columns (Contacts and Submissions) are set to plain text, so new numbers keep their + and leading 0.
+
+**Set-up (5 minutes, once)**
+1. Sheet → **Extensions → Apps Script**. Next to **Files**, click **+ → Script**, name it `Outreach`, delete the empty `function myFunction() {}` in it, paste all of `Outreach.gs`, click **Save**.
+2. At the top, choose **setupOutreach** in the function list, click **Run**, and allow access when Google asks.
+3. Go back to the Sheet and reload it. The menu **EFIC Outreach** appears next to **CRM Setup**.
+
+If you ever run **CRM Setup → 2. Set Up Report Triggers**, it removes all triggers, including the one for the EFIC Outreach menu. Then do step 2 again.
+
+**Adding contacts:** type them on the Contacts tab, or bring in a list from a file: **File → Import → Upload** your CSV file, then choose **Append to current sheet** while the Contacts tab is open. Columns in this order: Contact ID (leave empty), Added On (leave empty), Full Name, Email, Phone, Company, Country, City, Group, OK to Email, Notes.
+
 ## Tests
 ```
 python3 blogger-theme/scripts/preview.py            # theme preview the page test runs in
 python3 client-interest/build.py --check             # page is up to date and ASCII-only
 node client-interest/tests/bridgetest.js
 node client-interest/tests/pagetest.js
+node client-interest/tests/outreachtest.js
 ```
