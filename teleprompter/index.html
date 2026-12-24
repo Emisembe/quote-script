@@ -3451,6 +3451,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   camRecordBtn.addEventListener('click', () => {
     if (recorder) { stopRecording(); return; }
+    if (clip) return; // first decide about the last video
     if (cancelCountdown()) return;
     setPlaying(false);
     runCountdown(startRecording);
@@ -3709,6 +3710,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('cam-size').textContent = `${d.width} × ${d.height}, ${fmtTime(Math.round(d.seconds))}, ${Math.max(1, Math.round(d.bytes / 1e6))} MB. ${d.sound ? `Sound: ${mic}` : 'This video has no sound.'}`;
     if (d.note) {
       showCameraError(d.note === 'full' ? 'The iPhone is almost out of storage, so the recording was stopped. This video is complete until then.'
+        : d.note === 'battery' ? 'The battery is almost empty, so the recording was stopped. Save this video now.'
         : 'The recording broke off. This is everything until then.');
     }
     showMarks();

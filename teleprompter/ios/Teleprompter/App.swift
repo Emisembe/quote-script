@@ -281,8 +281,8 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         #if DEBUG
         case "hold", "go":
             dual.hold = (body["what"] as? String) == "hold"
-        case "halfway":
-            dual.halfway()
+        case "leave":
+            dual.leaveBehind()
         case "offer":
             offerLeftover()
         case "unwatch":

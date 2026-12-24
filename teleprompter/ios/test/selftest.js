@@ -109,10 +109,10 @@
       dual('hold'); await until('the message', () => /stands still/.test($('camera-error').textContent) && $('camera-error').classList.contains('show'), 15000);
       dual('go'); await until('the message to go', () => !$('camera-error').classList.contains('show'), 15000);
       check('a picture that stands still is noticed', events.includes('still') && events.includes('moving'));
-      // What would be left if the app were closed in the middle.
-      $('cam-record').click(); await until('recording', () => $('cam-record').classList.contains('rec'), 15000); await wait(14000);
-      dual('halfway'); await wait(1500);
+      // A longer take, left behind as if the app had been closed before it was saved.
+      $('cam-record').click(); await until('recording', () => $('cam-record').classList.contains('rec'), 15000); await wait(15000);
       $('cam-record').click(); await until('the finished video', () => $('cam-review').classList.contains('show'), 30000); await wait(2500);
+      dual('leave');
       check('long take is whole', last.seconds > 13 && !last.note, `${last.seconds} s ${last.note}`);
       $('cam-retake').click(); await wait(500);
       // Watching: the app opens its own player and gives the microphone back afterwards.

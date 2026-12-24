@@ -61,6 +61,7 @@ final class DualCamera: NSObject {
 
     func open(_ wanted: Layout) {
         DispatchQueue.global(qos: .utility).async { _ = Self.looks } // read from the app before it is needed
+        watchBattery()
         queue.async {
             self.close()
             self.run += 1
@@ -80,6 +81,24 @@ final class DualCamera: NSObject {
                         self.close()
                         self.say("failed", ["why": (error as? Problem)?.text ?? error.localizedDescription])
                     }
+                }
+            }
+        }
+    }
+
+    /// An iPhone that switches itself off would take the unfinished video with it.
+    private func watchBattery() {
+        DispatchQueue.main.async {
+            guard self.batteryLow == nil else { return }
+            let phone = UIDevice.current
+            phone.isBatteryMonitoringEnabled = true
+            self.batteryLow = NotificationCenter.default.addObserver(forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                let phone = UIDevice.current
+                guard phone.batteryState == .unplugged, phone.batteryLevel >= 0, phone.batteryLevel <= 0.031 else { return }
+                self?.queue.async {
+                    guard let self = self, self.writer != nil else { return }
+                    self.cut = "battery"
+                    self.finish()
                 }
             }
         }
@@ -256,7 +275,7 @@ final class DualCamera: NSObject {
                 }
             }
             if self.writer != nil, second % 5 == 0, Self.freeSpace < 150_000_000 {
-                self.full = true
+                self.cut = "full"
                 self.finish()
             }
             self.mind(current, second: second + 1, again: again)
@@ -432,13 +451,14 @@ final class DualCamera: NSObject {
     private var heardRate = 48000.0
     private var soundFormat: CMAudioFormatDescription?
     private var hadSound = false
-    private var full = false // stopped because the storage ran out
+    private var cut = "" // why the recording was stopped without asking: full, battery
+    private var batteryLow: NSObjectProtocol?
     private(set) var file: URL? // main thread: the last finished video
 
     func record() {
         queue.async {
             guard self.writer == nil else { return }
-            self.full = false
+            self.cut = ""
             guard Self.freeSpace > 300_000_000 else {
                 self.say("recordFailed", ["why": "The iPhone's storage is full. Free some space and try again: a minute needs about 100 MB."])
                 return
@@ -450,9 +470,8 @@ final class DualCamera: NSObject {
             try? FileManager.default.removeItem(at: url)
             do {
                 let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-                // The file is made playable every few seconds, so a crash or an empty
-                // battery costs those seconds and not the whole interview.
-                writer.movieFragmentInterval = CMTime(seconds: 5, preferredTimescale: 600)
+                // No movieFragmentInterval: it would keep a video through a crash, but it breaks
+                // recordings off (error -16341) when sound or pictures come late. See test/writer.swift.
                 let pictures = AVAssetWriterInput(mediaType: .video, outputSettings: [
                     AVVideoCodecKey: AVVideoCodecType.h264,
                     AVVideoWidthKey: Int(self.layout.size.width),
@@ -592,8 +611,8 @@ final class DualCamera: NSObject {
         #if DEBUG
         print("TEST film ends: \(writer.status.rawValue) \(String(describing: writer.error)) free \(Self.freeSpace / 1_000_000) MB")
         #endif
-        let note = full ? "full" : ""
-        full = false
+        let note = cut
+        cut = ""
         guard filmed else {
             // Broken off, but what was written until then can often still be played.
             let length = writer.status == .failed ? AVURLAsset(url: writer.outputURL).duration.seconds : 0
@@ -754,16 +773,12 @@ final class DualCamera: NSObject {
         tick()
     }
 
-    /// A copy of the unfinished file is what a crash would leave behind.
-    func halfway() {
-        queue.async {
-            guard let url = self.writer?.outputURL else { return }
-            let copy = url.deletingLastPathComponent().appendingPathComponent("interview-2000-01-01-000000.mp4")
-            try? FileManager.default.removeItem(at: copy)
-            try? FileManager.default.copyItem(at: url, to: copy)
-            print("TEST unfinished file: \(AVURLAsset(url: copy).duration.seconds) s can be played")
-            fflush(stdout)
-        }
+    /// As if the app had been closed before the last video was saved.
+    func leaveBehind() {
+        guard let url = file else { return }
+        let copy = url.deletingLastPathComponent().appendingPathComponent("interview-2000-01-01-000000.mp4")
+        try? FileManager.default.removeItem(at: copy)
+        try? FileManager.default.copyItem(at: url, to: copy)
     }
 
     /// Reads the finished file back: where is which camera, and is the sound whole?
