@@ -17,7 +17,10 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
 h1,h2,h3,.big{font-family:"Bricolage Grotesque",Inter,Arial,sans-serif}
 header{background:var(--band);color:#FBF6EE;padding:22px 16px 18px}
-header div,main,footer{max-width:1240px;margin:0 auto}
+header>div,main,footer{max-width:1240px;margin:0 auto}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.themebtn{flex:none;background:transparent;color:#FBF6EE;border:1.5px solid #E9A23B;border-radius:999px;padding:8px 14px;min-height:40px;font:600 14px Inter,Arial,sans-serif;cursor:pointer}
+.themebtn:hover{background:#E9A23B;color:#0E4D3A}
 h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
 header p{margin:0;max-width:760px;color:#e8ddc6}
 header b{color:var(--gold)}
@@ -33,7 +36,9 @@ main{padding:16px}
 svg{display:block;width:100%;height:auto;touch-action:manipulation}
 .dist{stroke:var(--card);stroke-width:.5;cursor:pointer}
 .dist:hover,.dist.sel{stroke:var(--gold);stroke-width:2}
-.slines{fill:none;stroke:var(--ink);stroke-opacity:.55;stroke-width:1.1;pointer-events:none}
+.shalo{fill:none;stroke:var(--card);stroke-width:5;stroke-linejoin:round;stroke-linecap:round;pointer-events:none;opacity:.85}
+.slines{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+.dist.inst{stroke:var(--gold);stroke-width:1.2}
 .lab{font:600 13px Inter,Arial,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 .pin{stroke:#fff;stroke-width:1.2;pointer-events:none}
 .pin.m{fill:var(--gold);stroke:#0E4D3A;stroke-width:1.6}.pin.o{fill:var(--clay)}
@@ -74,14 +79,21 @@ textarea:focus,input:focus,button:focus-visible{outline:3px solid var(--gold);ou
 details summary{cursor:pointer;color:var(--green);font-weight:600;margin-top:8px}
 footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+.cmpk{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0}
+.cmpk div{background:var(--sand);border-radius:10px;padding:10px 12px}.cmpk b{display:block;font:800 24px "Bricolage Grotesque",Inter,sans-serif;color:var(--green)}.cmpk span{font-size:13px;color:var(--muted)}
+.cmpk .gap b{color:var(--clay)}
+.cmpwrap{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.cmpwrap th{position:sticky;top:0;background:var(--card);z-index:1}
+.track{position:relative;height:10px;border-radius:5px;background:var(--sand);min-width:90px}.track i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--green)}.track i.over{background:var(--clay)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}.tag.room{background:var(--c1);color:var(--ink)}.tag.full{background:var(--n1);color:var(--ink)}.tag.over{background:var(--clay);color:#fff}
 @media(prefers-reduced-motion:no-preference){.dist{transition:fill .25s}}
 </style>
 </head>
 <body>
-<header><div>
+<header><div class="hd"><div>
 <h1>AfroKauf Market Map</h1>
 <p>Where our primary market lives, where our shops are, and <b>where shops are still missing</b>. If you do business, you have to know where the market is.</p><p style="font-size:14px;opacity:.85">Offline version. Works without internet. What you save here stays in this browser on this computer, and does not change the online map.</p>
-</div></header>
+</div><button class="themebtn" id="theme" type="button">Light mode</button></div></header>
 <main>
 <div class="kpis">
   <div class="kpi"><b class="big" id="kPeople">–</b><span>Primary market: African citizens in Germany today</span></div>
@@ -154,6 +166,19 @@ footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
     </div>
     <div class="status" id="numStatus" role="status"></div>
   </div>
+</div>
+<div class="card" id="cmpCard" style="margin-top:14px">
+  <h2>What is possible – and what is there now</h2>
+  <p class="note" style="margin-top:0" id="cmpNote">Possible = small African shops the market can carry. There now = the shops on your list. Paste your shops above to fill the "there now" column.</p>
+  <div class="cmpk" id="cmpK"></div>
+  <div class="views" role="group" aria-label="Compare by">
+    <button id="cState" aria-pressed="true">By state</button>
+    <button id="cPlace" aria-pressed="false">Places with your shops</button>
+    <button id="cAll" aria-pressed="false">All 401 places</button>
+  </div>
+  <div class="cmpwrap"><table><thead><tr><th>Place</th><th class="n">Possible</th><th class="n">There now</th><th class="n">Gap</th><th style="min-width:110px">Filled</th><th>What it means</th></tr></thead><tbody id="cmpBody"></tbody></table></div>
+  <div class="row"><button class="btn ghost" id="cmpCopy">Copy table for Excel or Sheets</button></div>
+  <div class="status" id="cmpStatus" role="status"></div>
 </div>
 </main>
 <footer><div>
@@ -24922,8 +24947,8 @@ function draw(){
     leg='Room for more shops: <span><i style="background:var(--n2)"></i>more shops than the market carries</span><span><i style="background:var(--n1)"></i>about full</span>'+b.map((x,j)=>`<span><i style="background:var(${SEQ[j+1]})"></i>room for ${fmt(Math.max(1,x))}+</span>`).join('');
   }
   if(!svg.dataset.done){
-    let h=D.districts.map((d,i)=>`<path class="dist" data-i="${i}" d="${d.d}"><title>${esc(d.n)}</title></path>`).join('');
-    h+=`<path class="slines" d="${D.stateLines}"/>`;
+    let h=D.districts.map((d,i)=>`<path class="dist" data-i="${i}" d="${d.d}"><title>${esc(d.n)} – ${esc(D.states[d.s])}</title></path>`).join('');
+    h+=`<path class="shalo" d="${D.stateLines}"/><path class="slines" d="${D.stateLines}"/>`;
     h+='<g id="labs"></g><g id="pins"></g>';
     svg.innerHTML=h; svg.dataset.done=1;
     svg.addEventListener('click',e=>{const p=e.target.closest('.dist');if(p)pick(+p.dataset.i)});
@@ -24934,8 +24959,9 @@ function draw(){
   const g=new Map();shops.forEach(s=>{const k=s.x+','+s.y;if(!g.has(k))g.set(k,{x:s.x,y:s.y,n:0,m:0});const o=g.get(k);o.n++;if(s.member)o.m++});
   $('pins').innerHTML=[...g.values()].map(o=>{const r=6+Math.sqrt(o.n-1)*4;return `<circle class="pin ${o.m?'m':'o'}" cx="${o.x}" cy="${o.y}" r="${r.toFixed(1)}"/>`+(o.n>1?`<text class="pinn" x="${o.x}" y="${o.y+4}">${o.n}</text>`:'')}).join('');
   leg+=shops.length?' <span><i class="dot" style="background:var(--gold)"></i>member</span><span><i class="dot" style="background:var(--clay)"></i>other shop</span>':'';
+  leg+=' <span><i style="background:none;border:0;border-top:2.5px solid var(--ink);height:0;vertical-align:3px"></i>state border</span>';
   $('legend').innerHTML=leg;
-  kpis();list();if(sel>=0)pick(sel,true);
+  kpis();list();cmp();if(sel>=0)pick(sel,true);
 }
 function kpis(){
   const n=D.districts.length;let c=0;for(let i=0;i<n;i++)c+=carry(i);
@@ -24960,7 +24986,7 @@ function list(){
 }
 function pick(i,quiet){
   sel=i;const d=D.districts[i],sh=shopsIn(i),c=carry(i),room=c-sh.length,m=sh.filter(s=>s.member).length;
-  document.querySelectorAll('.dist').forEach(p=>p.classList.toggle('sel',+p.dataset.i===i));
+  document.querySelectorAll('.dist').forEach(p=>{p.classList.toggle('sel',+p.dataset.i===i);p.classList.remove('inst')});
   let say;
   if(!shops.length) say=`${esc(d.n)} can carry about ${fmt(c)} small African shop${Math.round(c)===1?'':'s'}`+(supers(i)>=.95?` – or about ${fmt(supers(i))} supermarket${Math.round(supers(i))===1?'':'s'}.`:'.');
   else if(room>=1) say=`Room for about ${fmt(room)} more shop${Math.round(room)===1?'':'s'} here.`;
@@ -25008,6 +25034,43 @@ async function store(key,val){
 function applyNumbers(v){if(!v)return;if(v.A)A={...DEF,...v.A};if(v.pop){D.districts.forEach((d,i)=>{if(d.c in v.pop)pop[i]=v.pop[d.c]})}}
 function numbersDoc(){const p={};D.districts.forEach((d,i)=>{if(pop[i]!==base0[i])p[d.c]=pop[i]});return {A,pop:p}}
 
+let cBy='state',cRows=[];
+function cmpTag(p,n){const g=p-n;if(n===0&&p<0.5)return '<span class="tag full">too small for a shop</span>';
+  if(g>=1)return `<span class="tag room">room for ${fmt(g)} more</span>`;if(g<-1)return '<span class="tag over">more shops than the market carries</span>';return '<span class="tag full">about full</span>'}
+function cmp(){
+  const n=D.districts.length,has=shops.length>0;const P=A.cit*A.spend*F()*A.share/100/A.shop,N=shops.length;
+  $('cmpK').innerHTML=`<div><b>${fmt(P)}</b><span>Possible: small shops the market can carry</span></div><div><b>${fmt(N)}</b><span>There now: shops on your list</span></div>`+
+    `<div class="gap"><b>${fmt(Math.max(0,P-N))}</b><span>Gap: shops still missing</span></div><div><b>${P?(N/P*100).toFixed(1):0}%</b><span>Filled so far</span></div>`;
+  $('cmpNote').textContent=has?'Possible = small African shops the market can carry. There now = the shops on your list. Gap = possible minus there now.'
+    :'Possible = small African shops the market can carry. There now = the shops on your list. Paste your shops above to fill the "there now" column.';
+  let rows;
+  if(cBy==='state'){rows=D.states.map((nm,s)=>({name:nm,p:0,n:0,i:-1,s}));D.districts.forEach((d,i)=>{rows[d.s].p+=carry(i);rows[d.s].n+=shopsIn(i).length})}
+  else{rows=D.districts.map((d,i)=>({name:d.n,st:D.states[d.s],p:carry(i),n:shopsIn(i).length,i}));if(cBy==='place')rows=rows.filter(r=>r.n>0)}
+  rows.sort((a,b)=>(b.p-b.n)-(a.p-a.n));cRows=rows;
+  $('cmpBody').innerHTML=rows.length?rows.map(r=>{const f=r.p>0?r.n/r.p:(r.n?2:0),w=Math.min(1,f)*100;
+    return `<tr class="go" data-i="${r.i}" data-s="${r.s??''}"><td>${esc(r.name)}${r.st?'<div class="note" style="margin:0">'+esc(r.st)+'</div>':''}</td><td class="n">${round2(r.p)}</td><td class="n">${fmt(r.n)}</td><td class="n">${r.p-r.n>=0?fmt(r.p-r.n):'−'+fmt(r.n-r.p)}</td>`+
+    `<td><div class="track" title="${(f*100).toFixed(0)}% filled"><i class="${f>1?'over':''}" style="width:${Math.max(r.n?3:0,w).toFixed(0)}%"></i></div><span class="note">${r.p>0?(f*100).toFixed(f<.1?1:0)+'%':'–'}</span></td><td>${cmpTag(r.p,r.n)}</td></tr>`}).join('')
+    :'<tr><td colspan="6" class="note">No shops on your list yet. Paste them in "Your shops" and press "Put on map and save".</td></tr>';
+}
+function cmpBy(v){cBy=v;[['state','cState'],['place','cPlace'],['all','cAll']].forEach(([k,id])=>$(id).setAttribute('aria-pressed',k===v));cmp()}
+$('cState').onclick=()=>cmpBy('state');$('cPlace').onclick=()=>cmpBy('place');$('cAll').onclick=()=>cmpBy('all');
+$('cmpBody').onclick=e=>{const r=e.target.closest('tr.go');if(!r)return;const i=+r.dataset.i;
+  if(i>=0){pick(i);$('map').scrollIntoView({behavior:'smooth',block:'center'});return}
+  const s=+r.dataset.s;document.querySelectorAll('.dist').forEach(p=>p.classList.toggle('inst',D.districts[+p.dataset.i].s===s));
+  $('cmpStatus').textContent=D.states[s]+' is outlined in gold on the map.';$('map').scrollIntoView({behavior:'smooth',block:'center'})};
+$('cmpCopy').onclick=async()=>{
+  const t=[[cBy==='state'?'State':'Place','State','Possible (shops the market can carry)','There now (your list)','Gap','Filled %']]
+    .concat(cRows.map(r=>[r.name,r.st||r.name,r.p.toFixed(1),r.n,(r.p-r.n).toFixed(1),r.p>0?(r.n/r.p*100).toFixed(0):''])).map(a=>a.join('\t')).join('\n');
+  let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
+  if(!ok){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(e){}ta.remove()}
+  $('cmpStatus').textContent=ok?`Copied ${cRows.length} rows. Paste into Excel or Google Sheets.`:'Your browser blocked copying. Select the table with the mouse and copy it.'};
+const TH='afrokauf-map-theme';
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+function setTheme(t){if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
+  $('theme').textContent=isDark()?'Light mode':'Dark mode';$('theme').setAttribute('aria-label',isDark()?'Switch to light mode':'Switch to dark mode')}
+try{setTheme(localStorage.getItem(TH))}catch(e){setTheme(null)}
+$('theme').onclick=()=>{const t=isDark()?'light':'dark';setTheme(t);try{localStorage.setItem(TH,t)}catch(e){}};
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(!document.documentElement.dataset.theme)setTheme(null)});
 function setView(v){view=v;[['people','vPeople'],['carry','vCarry'],['room','vRoom']].forEach(([k,id])=>$(id).setAttribute('aria-pressed',k===v));draw()}
 $('wide').onchange=e=>{A.wide=e.target.checked;draw();$('numStatus').textContent=A.wide?'Wider circle on.':'Wider circle off: verified market only.';store('numbers',numbersDoc())};
 $('vPeople').onclick=()=>setView('people');$('vCarry').onclick=()=>setView('carry');$('vRoom').onclick=()=>setView('room');

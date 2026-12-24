@@ -1298,9 +1298,15 @@
 },
 {
 "id": "1DgSV0RftK7rqkVHSFJvwasXyAhihGGFg",
-"title": "AfroKauf Market Map – offline version (open in browser).html",
+"title": "OLD – AfroKauf Market Map – offline version v1 (before light-dark and compare).html",
 "mimeType": "text/html",
 "modifiedTime": "2026-12-24T23"
+},
+{
+"id": "1vaR2VMPgTwoZyVsN_g5xutrv7Z3sfT-b",
+"title": "AfroKauf Market Map – offline version v2 (light-dark, compare) (open in browser).html",
+"mimeType": "text/html",
+"modifiedTime": "2026-12-24T23:10"
 }
 ]
 }
