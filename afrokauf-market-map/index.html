@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AfroKauf Market Map</title>
+<meta name="claude:search" content="An interactive map of Germany's 401 districts shaded by African residents, with the number of small African shops each district's market can carry. Paste a list of shops by town or postcode to drop pins and see where shops are still missing. Numbers and assumptions can be updated and saved. A market map, white-spot map or opportunity map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#FBF6EE,#0c1f19);--card:light-dark(#ffffff,#13302a);--ink:light-dark(#1b211e,#f3ede2);--muted:light-dark(#5d655f,#b5bcb5);
+--line:light-dark(#eadfcb,#24463c);--green:light-dark(#0E4D3A,#7cc7a8);--band:#0E4D3A;--gold:#E9A23B;--clay:light-dark(#B4491F,#e07a50);--sand:light-dark(#F3E3C3,#2b4a40);
+--c0:light-dark(#f3ece0,#173a31);--c1:light-dark(#d7e6dc,#1d4d40);--c2:light-dark(#a9cdb8,#246150);--c3:light-dark(#6fa78c,#2f7a63);--c4:light-dark(#2f7a5d,#4a9d80);--c5:light-dark(#0E4D3A,#7cc7a8);
+--n1:light-dark(#f2cdb8,#5a3324);--n2:light-dark(#d9845d,#8a4a30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Bricolage Grotesque",Inter,Arial,sans-serif}
+header{background:var(--band);color:#FBF6EE;padding:22px 16px 18px}
+header div,main,footer{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
+header p{margin:0;max-width:760px;color:#e8ddc6}
+header b{color:var(--gold)}
+main{padding:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .big{display:block;font-size:28px;font-weight:800;line-height:1.1;color:var(--green)}
+.kpi span{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.mapcard{padding:8px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.dist{stroke:var(--card);stroke-width:.5;cursor:pointer}
+.dist:hover,.dist.sel{stroke:var(--gold);stroke-width:2}
+.slines{fill:none;stroke:var(--ink);stroke-opacity:.55;stroke-width:1.1;pointer-events:none}
+.lab{font:600 13px Inter,Arial,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.pin{stroke:#fff;stroke-width:1.2;pointer-events:none}
+.pin.m{fill:var(--gold);stroke:#0E4D3A;stroke-width:1.6}.pin.o{fill:var(--clay)}
+.pinn{font:700 11px Inter,Arial,sans-serif;fill:#fff;text-anchor:middle;pointer-events:none}
+.views{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.views button{background:var(--card);color:var(--green);border:1.5px solid var(--green);border-radius:999px;padding:8px 14px;min-height:40px;font:600 14px Inter,Arial,sans-serif;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--green);color:var(--bg)}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13px;color:var(--muted);padding:6px 4px 2px}
+.legend i{display:inline-block;width:18px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:4px;border:1px solid var(--line)}
+.legend .dot{width:12px;height:12px;border-radius:50%}
+h2{font-size:22px;line-height:1.15;margin:0 0 8px}
+h3{font-size:18px;margin:0 0 6px}
+.info .big{font-size:24px;font-weight:800;color:var(--green)}
+.info dl{display:grid;grid-template-columns:auto auto;gap:4px 12px;margin:8px 0 0;font-size:14px}
+.info dt{color:var(--muted)}.info dd{margin:0;text-align:right;font-weight:600}
+.say{background:var(--sand);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.go{cursor:pointer}tr.go:hover td{background:var(--sand)}
+.bar{height:6px;border-radius:3px;background:var(--gold);margin-top:3px}
+.side{display:grid;gap:14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+textarea,input{width:100%;font:16px/1.45 Inter,Arial,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+textarea{min-height:170px;resize:vertical}
+textarea:focus,input:focus,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{background:var(--green);color:var(--bg);border:0;border-radius:8px;padding:10px 16px;min-height:44px;font:600 15px Inter,Arial,sans-serif;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--green);border:1.5px solid var(--green)}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+.status{font-size:14px;margin-top:8px;color:var(--green);font-weight:600}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
+.warn{color:var(--clay)}
+details summary{cursor:pointer;color:var(--green);font-weight:600;margin-top:8px}
+footer{padding:4px 16px 30px;font-size:13px;color:var(--muted)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+@media(prefers-reduced-motion:no-preference){.dist{transition:fill .25s}}
+</style>
+</head>
+<body>
+<header><div>
+<h1>AfroKauf Market Map</h1>
+<p>Where our people live, where our shops are, and <b>where shops are still missing</b>. If you do business, you have to know where the market is.</p>
+</div></header>
+<main>
+<div class="kpis">
+  <div class="kpi"><b class="big" id="kPeople">–</b><span>African citizens in Germany today</span></div>
+  <div class="kpi"><b class="big" id="kMarket">–</b><span>Food and personal-care market a year</span></div>
+  <div class="kpi"><b class="big" id="kCarry">–</b><span>Small African shops this market can carry</span></div>
+  <div class="kpi"><b class="big" id="kShops">0</b><span id="kShopsL">Shops on the map (paste your list below)</span></div>
+</div>
+
+<div class="grid">
+  <div>
+    <div class="views" role="group" aria-label="What the colours show">
+      <button id="vPeople" aria-pressed="true">Where our people live</button>
+      <button id="vCarry" aria-pressed="false">Shops the market can carry</button>
+      <button id="vRoom" aria-pressed="false">Room for more shops</button>
+    </div>
+    <div class="card mapcard">
+      <div class="loading" id="loading">Loading the map…</div>
+      <svg id="map" viewBox="0 0 1000 1188" role="img" aria-label="Map of Germany's districts"></svg>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="card info" id="info">
+      <h3>Tap a district</h3>
+      <p class="note" style="margin-top:0">Tap any place on the map to see its people, its market and how many shops it can carry.</p>
+    </div>
+    <div class="card">
+      <h3 id="listTitle">Biggest markets</h3>
+      <table><thead><tr><th>Place</th><th class="n" id="listHead">Shops it can carry</th></tr></thead><tbody id="list"></tbody></table>
+      <p class="note" id="listNote">Paste your shop list below and this becomes the list of white spots: big markets with few shops.</p>
+    </div>
+  </div>
+</div>
+
+<div class="two">
+  <div class="card">
+    <h2>Your shops</h2>
+    <p class="note" style="margin-top:0">One shop per line: <b>shop name, town or postcode</b>. Add <b>member</b> at the end for AfroKauf members. You can copy the columns straight from a spreadsheet. A town alone works too.</p>
+    <label for="shopsIn">Shop list</label>
+    <textarea id="shopsIn" placeholder="Mama Africa Shop, Berlin&#10;Kilimanjaro Market, 60311, member&#10;Afro Kiosk, Lich&#10;Teisnach"></textarea>
+    <div class="row">
+      <button class="btn" id="plot">Put on map and save</button>
+      <button class="btn ghost" id="demo">Load example</button>
+      <button class="btn ghost" id="clear">Clear</button>
+    </div>
+    <div class="status" id="shopStatus" role="status"></div>
+    <details id="unkWrap" hidden><summary>Lines I could not place (<span id="unkN">0</span>)</summary><p class="note" id="unk"></p></details>
+  </div>
+  <div class="card">
+    <h2>Update the numbers</h2>
+    <p class="note" style="margin-top:0">When new figures come out, change them here and press Save. Every place gets its share of the Germany total, by how many African citizens live there.</p>
+    <div class="fields">
+      <div><label for="fCit">African citizens in Germany today</label><input id="fCit" inputmode="numeric"></div>
+      <div><label for="fSpend">Food and care spending per person a year (€)</label><input id="fSpend" inputmode="numeric"></div>
+      <div><label for="fShare">Share spent in African shops (%)</label><input id="fShare" inputmode="decimal"></div>
+      <div><label for="fShop">Sales a small shop needs a year (€)</label><input id="fShop" inputmode="numeric"></div>
+      <div><label for="fSuper">Sales a supermarket needs a year (€)</label><input id="fSuper" inputmode="numeric"></div>
+      <div><label for="fBase">Census: African citizens in all of Germany</label><input id="fBase" inputmode="numeric"></div>
+    </div>
+    <details><summary>African citizens per place (all 401 districts)</summary>
+      <label for="popIn">One place per line: code or name, then the number</label>
+      <textarea id="popIn" style="min-height:220px"></textarea>
+      <p class="note">You can paste the place columns from the Market Data Sheet (Market_Size tab). Places you leave out keep their number.</p>
+    </details>
+    <div class="row">
+      <button class="btn" id="saveNum">Save numbers</button>
+      <button class="btn ghost" id="resetNum">Back to Census 2022</button>
+    </div>
+    <div class="status" id="numStatus" role="status"></div>
+  </div>
+</div>
+</main>
+<footer><div>
+<p>Sources: Eurostat population on 1 January 2025 (712,899 African citizens); Eurostat and German Census 2022, African citizens per district (dataset cens_21ctzha_r3); district outlines © EuroGeographics / Eurostat GISCO (NUTS 2021); towns from GeoNames, postcodes from the Federal Statistical Office list. These counts include only people with an African passport. The real community is bigger. Shop numbers are estimates from AfroKauf assumptions, not a promise.</p>
+</div></footer>
+
+<script>
+{
+const DEF={cit:712899,spend:3223,share:20,shop:250000,superS:3000000,base:463510};
+const DEMO='Mama Africa Shop, Berlin\nAfro Food Market, Berlin, member\nKilimanjaro Market, 60311, member\nAsante Kiosk, Frankfurt am Main\nAccra Shop, Hamburg\nLagos Food, Köln\nNairobi Corner, Gießen, member\nAfro Kiosk, Lich\nDakar Market, München\nAddis Store, Stuttgart\nKinshasa Shop, Düsseldorf\nYaoundé Food, Bremen';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').toLowerCase().replace(/ß/g,'ss').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9()]+/g,' ').replace(/\s+/g,' ').trim();
+const nf=new Intl.NumberFormat('en-GB');
+const fmt=n=>nf.format(Math.round(n));
+const eur=n=>n>=1e9?'€'+(n/1e9).toFixed(2)+' billion':n>=1e6?'€'+(n/1e6).toFixed(1)+'M':'€'+fmt(n);
+const num=s=>{const t=String(s).replace(/[\s'’]/g,'').replace(/[.,](?=\d{3}(\D|$))/g,'').replace(',','.');const v=parseFloat(t);return isFinite(v)?v:NaN};
+const ENG={cologne:'koln',munich:'munchen',nuremberg:'nurnberg',hanover:'hannover',frankfurt:'frankfurt am main',brunswick:'braunschweig',dusseldorf:'dusseldorf'};
+const MEMBER=/^(member|mitglied|membre|yes|ja|oui|m)$/i;
+
+let D=null,T=null,P=null,A={...DEF},pop={},base0={},shops=[],view='people',sel=-1,db=null;
+
+function est(i){return (pop[i]||0)/A.base*A.cit}
+function market(i){return est(i)*A.spend}
+function carry(i){return market(i)*A.share/100/A.shop}
+function supers(i){return market(i)*A.share/100/A.superS}
+function shopsIn(i){return shops.filter(s=>s.d===i)}
+
+function findTown(t){
+  let k=norm(t); if(!k) return null;
+  if(ENG[k]) k=ENG[k];
+  if(T.has(k)) return T.get(k);
+  const s=k.replace(/\s*\(.*\)$/,'').replace(/\s+(am|an der|an|im|in|ob der|bei|vor der)\s.*$/,'').trim();
+  if(T.has(s)) return T.get(s);
+  const st=k.replace(/^(stadt|gemeinde|markt)\s+/,''); if(T.has(st)) return T.get(st);
+  return null;
+}
+function placeLine(line){
+  const parts=line.split(/\t|;|,| \| /).map(x=>x.trim()).filter(Boolean);
+  if(!parts.length) return null;
+  let member=false; const rest=[];
+  parts.forEach(p=>MEMBER.test(p)?member=true:rest.push(p));
+  if(!rest.length) return {bad:line};
+  const pm=line.match(/\b(\d{5})\b/);
+  let loc=null,used=-1;
+  if(pm&&P.has(pm[1])){loc=P.get(pm[1]);used=rest.findIndex(p=>p.includes(pm[1]))}
+  if(!loc) for(let j=rest.length-1;j>=0&&!loc;j--){const tw=findTown(rest[j].replace(/\b\d{5}\b/,''));if(tw){loc=tw;used=j}}
+  if(!loc){const w=norm(rest.join(' ')).split(' ');for(let n=3;n>=1&&!loc;n--)for(let j=0;j+n<=w.length&&!loc;j++){const tw=findTown(w.slice(j,j+n).join(' '));if(tw){loc=tw;used=-2}}}
+  if(!loc) return {bad:line};
+  const name=rest.filter((_,j)=>j!==used).join(', ')||loc.label;
+  return {name,x:loc.x,y:loc.y,d:loc.d,place:loc.label,member};
+}
+
+const SEQ=['--c1','--c2','--c3','--c4','--c5'];
+function breaks(vals){const v=vals.filter(x=>x>0).sort((a,b)=>a-b);if(!v.length)return[1,2,3,4];return[.35,.6,.8,.93].map(q=>v[Math.floor(q*(v.length-1))])}
+function cls(v,b){let i=0;while(i<b.length&&v>b[i])i++;return SEQ[i]}
+const round2=x=>x>=10?fmt(x):x>=1?x.toFixed(1):x.toFixed(1);
+
+function draw(){
+  const svg=$('map'),n=D.districts.length;
+  let fill,leg;
+  if(view==='people'){
+    const v=D.districts.map((_,i)=>est(i)),b=breaks(v);
+    fill=i=>v[i]>0?`var(${cls(v[i],b)})`:'var(--c0)';
+    leg='African citizens: '+[0,...b].map((x,j)=>`<span><i style="background:var(${SEQ[j]})"></i>${j<4?'up to '+fmt(b[j]):'over '+fmt(b[3])}</span>`).join('');
+  }else if(view==='carry'){
+    const v=D.districts.map((_,i)=>carry(i)),b=breaks(v);
+    fill=i=>`var(${cls(v[i],b)})`;
+    leg='Small shops the market can carry: '+[0,...b].map((x,j)=>`<span><i style="background:var(${SEQ[j]})"></i>${j<4?'up to '+round2(b[j]):'over '+round2(b[3])}</span>`).join('');
+  }else{
+    const v=D.districts.map((_,i)=>carry(i)-shopsIn(i).length),b=breaks(v);
+    fill=i=>v[i]>0?`var(${cls(v[i],b)})`:v[i]<-1?'var(--n2)':'var(--n1)';
+    leg='Room for more shops: <span><i style="background:var(--n2)"></i>more shops than the market carries</span><span><i style="background:var(--n1)"></i>about full</span>'+b.map((x,j)=>`<span><i style="background:var(${SEQ[j+1]})"></i>room for ${fmt(Math.max(1,x))}+</span>`).join('');
+  }
+  if(!svg.dataset.done){
+    let h=D.districts.map((d,i)=>`<path class="dist" data-i="${i}" d="${d.d}"><title>${esc(d.n)}</title></path>`).join('');
+    h+=`<path class="slines" d="${D.stateLines}"/>`;
+    h+='<g id="labs"></g><g id="pins"></g>';
+    svg.innerHTML=h; svg.dataset.done=1;
+    svg.addEventListener('click',e=>{const p=e.target.closest('.dist');if(p)pick(+p.dataset.i)});
+  }
+  svg.querySelectorAll('.dist').forEach(p=>{p.style.fill=fill(+p.dataset.i);p.classList.toggle('sel',+p.dataset.i===sel)});
+  const top=[];D.districts.map((d,i)=>[est(i),i]).sort((a,b)=>b[0]-a[0]).slice(0,20).forEach(([,i])=>{const d=D.districts[i];if(top.length<12&&top.every(j=>Math.abs(D.districts[j].x-d.x)>70||Math.abs(D.districts[j].y-d.y)>22))top.push(i)});
+  $('labs').innerHTML=top.map(i=>{const d=D.districts[i];return `<text class="lab" x="${d.x+6}" y="${d.y+4}">${esc(d.n.replace(/^(Region|Städteregion)\s+/,''))}</text>`}).join('');
+  const g=new Map();shops.forEach(s=>{const k=s.x+','+s.y;if(!g.has(k))g.set(k,{x:s.x,y:s.y,n:0,m:0});const o=g.get(k);o.n++;if(s.member)o.m++});
+  $('pins').innerHTML=[...g.values()].map(o=>{const r=6+Math.sqrt(o.n-1)*4;return `<circle class="pin ${o.m?'m':'o'}" cx="${o.x}" cy="${o.y}" r="${r.toFixed(1)}"/>`+(o.n>1?`<text class="pinn" x="${o.x}" y="${o.y+4}">${o.n}</text>`:'')}).join('');
+  leg+=shops.length?' <span><i class="dot" style="background:var(--gold)"></i>member</span><span><i class="dot" style="background:var(--clay)"></i>other shop</span>':'';
+  $('legend').innerHTML=leg;
+  kpis();list();if(sel>=0)pick(sel,true);
+}
+function kpis(){
+  const n=D.districts.length;let c=0;for(let i=0;i<n;i++)c+=carry(i);
+  $('kPeople').textContent=fmt(A.cit);
+  $('kMarket').textContent=eur(A.cit*A.spend);
+  $('kCarry').textContent=fmt(A.cit*A.spend*A.share/100/A.shop);
+  const m=shops.filter(s=>s.member).length;
+  $('kShops').textContent=fmt(shops.length);
+  $('kShopsL').textContent=shops.length?`Shops on the map, ${fmt(m)} of them members`:'Shops on the map (paste your list below)';
+}
+function list(){
+  const has=shops.length>0;
+  const rows=D.districts.map((d,i)=>({i,c:carry(i),s:shopsIn(i).length})).map(r=>({...r,room:r.c-r.s}))
+    .sort((a,b)=>has?b.room-a.room:b.c-a.c).slice(0,10);
+  const max=Math.max(1,...rows.map(r=>has?r.room:r.c));
+  $('listTitle').textContent=has?'Biggest white spots':'Biggest markets';
+  $('listHead').textContent=has?'Room for more shops':'Shops it can carry';
+  $('listNote').textContent=has?'Big market, few known shops. Room = shops the market can carry minus the shops on your list.':'Paste your shop list below and this becomes the list of white spots: big markets with few shops.';
+  $('list').innerHTML=rows.map(r=>{const v=has?r.room:r.c;return `<tr class="go" data-i="${r.i}"><td>${esc(D.districts[r.i].n)}<div class="bar" style="width:${Math.max(2,v/max*100).toFixed(0)}%"></div></td><td class="n">${has?fmt(r.room)+' <span class="note">('+r.s+' now)</span>':fmt(r.c)}</td></tr>`}).join('');
+}
+function pick(i,quiet){
+  sel=i;const d=D.districts[i],sh=shopsIn(i),c=carry(i),room=c-sh.length,m=sh.filter(s=>s.member).length;
+  document.querySelectorAll('.dist').forEach(p=>p.classList.toggle('sel',+p.dataset.i===i));
+  let say;
+  if(!shops.length) say=`${esc(d.n)} can carry about ${fmt(c)} small African shop${Math.round(c)===1?'':'s'}`+(supers(i)>=.95?` – or about ${fmt(supers(i))} supermarket${Math.round(supers(i))===1?'':'s'}.`:'.');
+  else if(room>=1) say=`Room for about ${fmt(room)} more shop${Math.round(room)===1?'':'s'} here.`;
+  else if(room<-1) say='More shops than this market carries: buying together matters most here.';
+  else say='About as many shops as the market carries.';
+  $('info').innerHTML=`<h3>${esc(d.n)}</h3><span class="note">${esc(D.states[d.s])}${d.k?' · city':' · district'}</span>
+  <dl><dt>African citizens today</dt><dd>${fmt(est(i))}</dd><dt>Market a year</dt><dd>${eur(market(i))}</dd>
+  <dt>Spent in African shops</dt><dd>${eur(market(i)*A.share/100)}</dd><dt>Small shops it can carry</dt><dd>${round2(c)}</dd>
+  <dt>Supermarkets it can carry</dt><dd>${supers(i).toFixed(1)}</dd><dt>Shops on your list</dt><dd>${sh.length}${m?' ('+m+' members)':''}</dd></dl>
+  <div class="say">${say}</div>`+(sh.length?`<p class="note">${sh.slice(0,8).map(s=>esc(s.name)+(s.member?' (member)':'')).join(' · ')}${sh.length>8?' …':''}</p>`:'');
+  if(!quiet&&matchMedia('(max-width:900px)').matches)$('info').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function plot(text,save){
+  shops=[];const bad=[];
+  text.split(/\r?\n/).forEach(l=>{if(!l.trim())return;if(/^(shop|name|laden)\b/i.test(l.trim())&&/(town|city|ort|stadt|plz|postcode)/i.test(l))return;const r=placeLine(l);if(!r)return;r.bad?bad.push(r.bad):shops.push(r)});
+  $('unkWrap').hidden=!bad.length;$('unkN').textContent=bad.length;$('unk').innerHTML=bad.map(esc).join('<br>');
+  draw();
+  $('shopStatus').textContent=shops.length?`${shops.length} shop${shops.length===1?'':'s'} on the map`+(bad.length?`, ${bad.length} line${bad.length===1?'':'s'} not placed.`:'.'):'';
+  if(save)store('shops',{text});
+}
+function fillFields(){$('fCit').value=fmt(A.cit);$('fSpend').value=fmt(A.spend);$('fShare').value=A.share;$('fShop').value=fmt(A.shop);$('fSuper').value=fmt(A.superS);$('fBase').value=fmt(A.base);
+  $('popIn').value=D.districts.map((d,i)=>`${d.c}; ${d.n}; ${pop[i]||0}`).join('\n')}
+function readFields(){
+  const g=(id,min)=>{const v=num($(id).value);return isFinite(v)&&v>=min?v:null};
+  const o={cit:g('fCit',1),spend:g('fSpend',1),share:g('fShare',0),shop:g('fShop',1),superS:g('fSuper',1),base:g('fBase',1)};
+  const bad=Object.keys(o).filter(k=>o[k]===null);if(bad.length)return null;
+  const byCode=new Map(D.districts.map((d,i)=>[d.c,i])),byName=new Map(D.districts.map((d,i)=>[norm(d.n),i]));
+  const np={...pop};let changed=0,miss=[];
+  $('popIn').value.split(/\r?\n/).forEach(l=>{if(!l.trim())return;const parts=l.split(/\t|;/).map(x=>x.trim());let i=-1,rest=[];
+    parts.forEach(p=>{if(i<0&&byCode.has(p.toUpperCase()))i=byCode.get(p.toUpperCase());else rest.push(p)});
+    if(i<0)for(const p of rest){const k=norm(p);if(byName.has(k)){i=byName.get(k);break}}
+    const v=rest.map(num).find(x=>isFinite(x)&&!/^[A-Za-z]/.test(String(x)));
+    if(i<0||v===undefined||v<0){miss.push(l);return}if(np[i]!==v){np[i]=v;changed++}});
+  return {A:o,pop:np,miss};
+}
+async function store(key,val){
+  let ok=false;
+  try{if(db){await db.doc('config/'+key).set({...val,savedAt:new Date().toISOString()});ok='db'}}catch(e){ok=false}
+  if(!ok)try{localStorage.setItem('afrokauf-map-'+key,JSON.stringify(val));ok='local'}catch(e){}
+  const el=key==='shops'?$('shopStatus'):$('numStatus');
+  const msg=ok==='db'?' Saved for everyone who opens this map.':ok==='local'?' Saved in this browser only.':' Could not save – only you can save changes.';
+  el.textContent=el.textContent+msg;
+}
+function applyNumbers(v){if(!v)return;if(v.A)A={...DEF,...v.A};if(v.pop){D.districts.forEach((d,i)=>{if(d.c in v.pop)pop[i]=v.pop[d.c]})}}
+function numbersDoc(){const p={};D.districts.forEach((d,i)=>{if(pop[i]!==base0[i])p[d.c]=pop[i]});return {A,pop:p}}
+
+function setView(v){view=v;[['people','vPeople'],['carry','vCarry'],['room','vRoom']].forEach(([k,id])=>$(id).setAttribute('aria-pressed',k===v));draw()}
+$('vPeople').onclick=()=>setView('people');$('vCarry').onclick=()=>setView('carry');$('vRoom').onclick=()=>setView('room');
+$('plot').onclick=()=>{plot($('shopsIn').value,true);if(shops.length&&view==='people')setView('room')};
+$('demo').onclick=()=>{$('shopsIn').value=DEMO;plot(DEMO,false);$('shopStatus').textContent+=' Example only – not saved.';setView('room')};
+$('clear').onclick=()=>{$('shopsIn').value='';plot('',false);$('shopStatus').textContent='List cleared on screen. Press "Put on map and save" to save the empty list.'};
+$('list').onclick=e=>{const r=e.target.closest('tr.go');if(r)pick(+r.dataset.i)};
+$('saveNum').onclick=()=>{const r=readFields();if(!r){$('numStatus').innerHTML='<span class="warn">Please check the numbers: each box needs a number.</span>';return}
+  A=r.A;pop=r.pop;draw();$('numStatus').textContent=r.miss.length?`Saved. ${r.miss.length} line(s) not understood: ${r.miss.slice(0,3).join(' | ')}`:'Numbers updated.';store('numbers',numbersDoc())};
+$('resetNum').onclick=()=>{A={...DEF};pop={...base0};fillFields();draw();$('numStatus').textContent='Back to Census 2022 and the starting assumptions.';store('numbers',numbersDoc())};
+
+async function load(){
+  const prog=$('loading');
+  const get=async(u)=>{const r=await fetch(u);if(!r.ok)throw new Error(u);return r};
+  const [dj,pc]=await Promise.all([get('districts.json').then(r=>r.json()),get('places.csv').then(r=>r.text())]);
+  D=dj;D.districts.forEach((d,i)=>{pop[i]=d.a;base0[i]=d.a});
+  $('map').setAttribute('viewBox',`0 0 ${D.w} ${D.h}`);
+  T=new Map();P=new Map();
+  pc.split('\n').forEach((l,j)=>{if(!j||!l)return;const m=l.match(/^([TP]),"?([^"]*?)"?,(\d+),(\d+),(\d+)$/);if(!m)return;
+    const o={label:m[2],x:+m[3],y:+m[4],d:+m[5]};if(m[1]==='T'){const k=norm(m[2]);if(!T.has(k))T.set(k,o)}else{o.label=m[2]+' ('+D.districts[o.d].n+')';P.set(m[2],o)}});
+  try{applyNumbers(JSON.parse(localStorage.getItem('afrokauf-map-numbers')||'null'))}catch(e){}
+  let st=null;try{st=JSON.parse(localStorage.getItem('afrokauf-map-shops')||'null')}catch(e){}
+  fillFields();prog.remove();
+  if(st&&st.text){$('shopsIn').value=st.text;plot(st.text,false)}else draw();
+  try{
+    db=await (window.claude?.use?.('db')??null);
+    if(db){
+      const [n,s]=await Promise.all([db.doc('config/numbers').get(),db.doc('config/shops').get()]);
+      if(n.exists){applyNumbers(n.data());fillFields()}
+      if(s.exists&&typeof s.data().text==='string'&&!$('shopsIn').matches(':focus')){$('shopsIn').value=s.data().text;plot(s.data().text,false)}else draw();
+    }
+  }catch(e){}
+}
+load().catch(e=>{$('loading').textContent='The map data could not load. Please reload the page.'});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
