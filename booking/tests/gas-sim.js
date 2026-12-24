@@ -3,14 +3,15 @@
 // and a clock you can set. Usage:
 //   const sim = require('./gas-sim').create({now: '2026-12-21T10:00:00+03:00'});
 //   sim.run('setup'); sim.get({action: 'config'}); sim.post({action: 'book', ...});
+// Other projects: create({code: [file1.gs, file2.gs], ui: true}) loads those files instead (client-interest/tests uses this).
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const CODE = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8');
+const BOOKING_CODE = path.join(__dirname, '..', 'apps-script', 'Code.gs');
 
 function create(opts) {
   opts = opts || {};
   let nowMs = new Date(opts.now || Date.now()).getTime();
   const SS_TZ = opts.spreadsheetTz || 'Europe/Berlin';
-  const mails = [], events = [], logs = [];
+  const mails = [], events = [], logs = [], alerts = [];
 
   // ----- clock -----
   const RealDate = Date;
@@ -72,6 +73,7 @@ function create(opts) {
     const rg = {
       getValues: () => { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) { const v = (sh.data[r - 1 + i] || [])[c - 1 + j]; row.push(v === undefined || v === null ? '' : v); } out.push(row); } return out; },
       setValues: (vals) => { vals.forEach((row, i) => row.forEach((v, j) => { const rr = r - 1 + i; sh.data[rr] = sh.data[rr] || []; sh.data[rr][c - 1 + j] = store(sh, rr + 1, c + j, v); })); return rg; },
+      getValue: () => rg.getValues()[0][0],
       setValue: (v) => { sh.data[r - 1] = sh.data[r - 1] || []; sh.data[r - 1][c - 1] = store(sh, r, c, v); return rg; },
       setNumberFormat: () => rg, setBackground: () => rg, setFontColor: () => rg, setFontWeight: () => rg, setFontFamily: () => rg,
       setDataValidation: () => rg
@@ -113,13 +115,15 @@ function create(opts) {
     Date: FakeDate,
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss, flush: () => {},
-      getUi: () => { throw new Error('No UI in a web app'); },
+      // opts.ui: run menu functions that show alerts (alerts are collected); otherwise like a web app, where there is no UI.
+      getUi: () => { if (!opts.ui) throw new Error('No UI in a web app'); return { alert: (...a) => { alerts.push(a.join(' ')); return 'OK'; }, Button: {OK: 'OK', YES: 'YES'}, ButtonSet: {OK_CANCEL: 1, YES_NO: 2} }; },
       newDataValidation: () => { const v = { requireValueInList: () => v, setAllowInvalid: () => v, build: () => ({}) }; return v; }
     },
     Utilities: { formatDate, newBlob: (data, type, name) => ({ data, type, name, getDataAsString: () => data, getName: () => name }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => { cache.set(k, v); }, remove: k => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ waitLock: () => { if (ctx.__lockBusy) throw new Error('Lock timeout'); }, releaseLock: () => {} }) },
-    MailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}}); } },
+    MailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}}); }, getRemainingDailyQuota: () => 100 },
+    GmailApp: { sendEmail: (to, subject, body, o) => { if (ctx.__mailFail) throw new Error('Mail quota'); mails.push({to, subject, body, opts: o || {}, via: 'GmailApp'}); } },
     CalendarApp: { getDefaultCalendar: () => calendar, getCalendarById: id => id === 'missing' ? null : calendar },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
     ContentService: { MimeType: { JSON: 'application/json' }, createTextOutput: s => { const o = { content: s, mime: 'text/plain', setMimeType: m => { o.mime = m; return o; } }; return o; } },
@@ -127,10 +131,11 @@ function create(opts) {
   };
   if (opts.advancedCalendar) ctx.Calendar = advancedCalendar;
   vm.createContext(ctx);
-  vm.runInContext(CODE, ctx, {filename: 'Code.gs'});
+  // opts.code: the script files to load, in order (like the files of one Apps Script project). Default: the booking Code.gs.
+  (opts.code || [BOOKING_CODE]).forEach(f => vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: path.basename(f)}));
 
   const sim = {
-    ctx, mails, events, logs, sheets, ss,
+    ctx, mails, events, logs, sheets, ss, alerts,
     setNow: t => { nowMs = new RealDate(t).getTime(); },
     advance: ms => { nowMs += ms; },
     now: () => nowMs,

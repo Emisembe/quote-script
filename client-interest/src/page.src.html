@@ -1,0 +1,726 @@
+<!--
+  EFIC CLIENT INTEREST FORM - website page
+  Blogger: Pages > New page > title "Client Interest Form" > switch to "HTML view" > paste this whole file > Publish.
+  The link becomes /p/client-interest-form.html.
+  Go live: paste your Apps Script web app link into INTEREST_URL below (see client-interest/README.md).
+  Until then the page runs in preview mode: it works, but nothing is saved or emailed.
+  This file is built from client-interest/src/page.src.html by client-interest/build.py. Keep it ASCII-only.
+-->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+
+<style>
+/* -- This page only: keep the site menu and footer, hide the page title, share bar, comments and sidebar -- */
+.post-header, .post-head, h1.post-title, .post-footer, .share-box, #related-posts, .comments, #comments,
+#sidebar-wrapper, #main > .widget:not(.Blog), .feed-links, #blog-pager { display: none !important; }
+.fenix-head { display: none !important; }
+#header-wrapper { padding-bottom: 0 !important; margin-bottom: 0 !important; border-bottom: 0 !important; min-height: 0 !important; }
+#content-wrapper { max-width: 100% !important; width: 100% !important; margin-top: 0 !important; padding: 0 !important; }
+#main-wrapper, .item #main-wrapper, .static_page #main-wrapper { float: none !important; width: 100% !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+.post-body { padding: 0 !important; margin: 0 !important; }
+
+/* -- App shell -- */
+#eci-app { font-family: Calibri, Arial, 'Helvetica Neue', sans-serif; font-size: 16px; line-height: 1.5; color: #14213D; background: #F7F6F2; text-align: start; }
+#eci-app *, #eci-app *:before, #eci-app *:after { box-sizing: border-box; }
+#eci-app [hidden] { display: none !important; }
+#eci-app h1, #eci-app h2, #eci-app h3, #eci-app p, #eci-app ul, #eci-app ol, #eci-app dl, #eci-app dd { margin: 0; padding: 0; text-transform: none; }
+#eci-app ul, #eci-app ol, #eci-app li { list-style: none; margin: 0; padding: 0; }
+#eci-app li::marker { content: ''; }
+#eci-app button, #eci-app input, #eci-app select, #eci-app textarea { font: inherit; color: inherit; }
+#eci-app :focus-visible { outline: 2px solid #E7B165; outline-offset: 2px; }
+#eci-app .eci-inner { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+#eci-app .eci-mont, #eci-app h1, #eci-app h2 { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; }
+
+/* preview banner */
+#eci-app .eci-preview { background: #0F1A30; color: #FFFFFF; font-size: 14px; padding: 10px 24px; text-align: center; border-bottom: 1px solid rgba(231, 177, 101, 0.5); }
+#eci-app .eci-preview strong { color: #E7B165; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; margin-inline-end: 8px; }
+
+/* hero */
+#eci-app .eci-hero { background: #14213D; border-bottom: 3px solid #E7B165; color: #FFFFFF; padding: 40px 0 38px; position: relative; overflow: hidden; }
+#eci-app .eci-hero:after { content: 'EFIC'; position: absolute; right: -10px; bottom: -48px; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 800; font-size: 190px; letter-spacing: 8px; color: rgba(231, 177, 101, 0.07); pointer-events: none; line-height: 1; }
+#eci-app .eci-hero .eci-inner { position: relative; z-index: 1; }
+#eci-app .eci-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; margin-bottom: 14px; }
+#eci-app .eci-eyebrow { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: #E7B165; display: flex; align-items: center; gap: 10px; }
+#eci-app .eci-eyebrow:before { content: ''; width: 4px; height: 18px; background: linear-gradient(180deg, #F5D08A 0%, #E7B165 50%, #C9924A 100%); }
+#eci-app .eci-langs { display: flex; flex-wrap: wrap; gap: 6px; }
+#eci-app .eci-lang { min-width: 46px; min-height: 40px; padding: 0 12px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: #FFFFFF; cursor: pointer; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+#eci-app .eci-lang:hover { border-color: #E7B165; color: #E7B165; }
+#eci-app .eci-lang[aria-pressed="true"] { background: #E7B165; border-color: #E7B165; color: #14213D; }
+#eci-app .eci-hero h1 { font-size: 40px; font-weight: 800; line-height: 1.15; color: #FFFFFF; margin: 0 0 10px; letter-spacing: 0; }
+#eci-app .eci-lead { font-size: 18px; color: rgba(255, 255, 255, 0.85); max-width: 640px; }
+
+/* steps */
+#eci-app .eci-steps { display: flex; max-width: 980px; margin: 0 auto; padding: 22px 24px 0; }
+#eci-app .eci-steps li { flex: 1 1 0; min-width: 0; }
+#eci-app .eci-step { width: 100%; background: none; border: 0; border-bottom: 3px solid #D9D5CA; padding: 0 6px 10px 0; padding-inline: 0 6px; display: flex; align-items: center; gap: 10px; text-align: start; cursor: default; color: #718096; }
+#eci-app .eci-num { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #D9D5CA; display: inline-flex; align-items: center; justify-content: center; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 700; font-size: 13px; flex: none; background: #FFFFFF; }
+#eci-app .eci-lbl { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#eci-app .eci-step.is-current { color: #14213D; border-bottom-color: #E7B165; }
+#eci-app .eci-step.is-current .eci-num { background: #14213D; border-color: #14213D; color: #E7B165; }
+#eci-app .eci-step.is-done { color: #14213D; border-bottom-color: #14213D; }
+#eci-app .eci-step.is-done .eci-num { background: #E7B165; border-color: #E7B165; color: #14213D; }
+#eci-app .eci-step.is-done:not([disabled]) { cursor: pointer; }
+#eci-app .eci-step.is-done:not([disabled]):hover .eci-lbl { text-decoration: underline; text-decoration-color: #E7B165; text-underline-offset: 4px; }
+
+/* card */
+#eci-app .eci-body { padding-top: 26px; padding-bottom: 56px; }
+#eci-app .eci-card { background: #FFFFFF; border: 1px solid #E8E5DC; border-top: 3px solid #14213D; padding: 32px; min-width: 0; }
+#eci-app .eci-card h2 { font-size: 22px; font-weight: 700; color: #14213D; margin: 0 0 6px; line-height: 1.3; }
+#eci-app .eci-card h2:focus { outline: none; }
+#eci-app .eci-rule { width: 48px; height: 3px; background: #E7B165; margin: 0 0 14px; }
+#eci-app .eci-hint { color: #4A5568; margin: 0 0 20px; }
+#eci-app .eci-label { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #4A5568; margin: 0 0 6px; display: block; }
+#eci-app .eci-label .eci-req { color: #14213D; margin-inline-start: 3px; }
+#eci-app .eci-label .eci-opt { font-weight: 600; letter-spacing: .5px; text-transform: none; color: #718096; margin-inline-start: 5px; }
+
+/* fields */
+#eci-app .eci-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 18px; }
+#eci-app .eci-field { min-width: 0; }
+#eci-app .eci-wide { grid-column: 1 / -1; }
+#eci-app .eci-input { width: 100%; border: 1px solid #D9D5CA; background: #FFFFFF; padding: 12px 14px; border-radius: 2px; font-size: 16px; color: #14213D; min-height: 48px; }
+#eci-app select.eci-input { cursor: pointer; }
+#eci-app textarea.eci-input { min-height: 110px; resize: vertical; }
+#eci-app .eci-input:focus { outline: none; border-color: #E7B165; box-shadow: 0 0 0 3px rgba(231, 177, 101, 0.3); }
+#eci-app .eci-input[aria-invalid="true"], #eci-app .eci-bad .eci-box { border-color: #C9924A; box-shadow: 0 0 0 1px #C9924A inset; }
+#eci-app .eci-err { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; font-weight: 700; color: #14213D; margin-top: 6px; }
+#eci-app .eci-err:before { content: '!'; flex: none; width: 18px; height: 18px; border-radius: 50%; background: #14213D; color: #E7B165; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+#eci-app .eci-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* option cards (services and contact method) */
+#eci-app .eci-svcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+#eci-app .eci-comms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#eci-app .eci-option { position: relative; display: block; cursor: pointer; min-width: 0; }
+#eci-app .eci-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#eci-app .eci-box { display: flex; align-items: center; gap: 12px; height: 100%; min-height: 56px; border: 1px solid #D9D5CA; border-inline-start: 4px solid #D9D5CA; padding: 12px 44px 12px 14px; padding-inline: 14px 44px; background: #FFFFFF; transition: border-color .2s, box-shadow .2s, transform .2s; font-weight: 700; line-height: 1.3; }
+#eci-app .eci-option:hover .eci-box { border-color: #14213D; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15, 26, 48, 0.08); }
+#eci-app .eci-option input:focus-visible + .eci-box { outline: 2px solid #E7B165; outline-offset: 2px; }
+#eci-app .eci-option input:checked + .eci-box { border-color: #14213D; border-inline-start-color: #E7B165; background: #F7F6F2; box-shadow: 0 0 0 1px #14213D inset; }
+#eci-app .eci-tick { position: absolute; top: 50%; margin-top: -10px; inset-inline-end: 14px; width: 20px; height: 20px; border: 2px solid #D9D5CA; background: #FFFFFF; border-radius: 2px; }
+#eci-app .eci-option input:checked ~ .eci-tick { border-color: #14213D; background: #14213D; }
+#eci-app .eci-option input:checked ~ .eci-tick:after { content: ''; position: absolute; left: 5px; top: 1px; width: 6px; height: 11px; border: solid #E7B165; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#eci-app .eci-comms .eci-box { flex-direction: column; justify-content: center; text-align: center; padding: 14px 8px 12px; padding-inline: 8px; border-inline-start-width: 1px; border-bottom-width: 4px; font-size: 15px; gap: 6px; }
+#eci-app .eci-comms .eci-option input:checked + .eci-box { border-inline-start-color: #14213D; border-bottom-color: #E7B165; }
+#eci-app .eci-comms .eci-tick { display: none; }
+#eci-app .eci-ico { width: 26px; height: 26px; color: #14213D; flex: none; }
+#eci-app .eci-other { margin-top: 12px; }
+
+/* review */
+#eci-app .eci-review { border: 1px solid #E8E5DC; border-inline-start: 4px solid #E7B165; }
+#eci-app .eci-review div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; padding: 9px 14px; }
+#eci-app .eci-review div:nth-child(odd) { background: #F7F6F2; }
+#eci-app .eci-review dt { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #4A5568; padding-top: 3px; }
+#eci-app .eci-review dd { overflow-wrap: anywhere; white-space: pre-line; }
+#eci-app .eci-review dd.is-empty { color: #718096; }
+#eci-app .eci-consent-box { background: #F7F6F2; border: 1px solid #E8E5DC; border-inline-start: 4px solid #14213D; padding: 16px 18px; margin-top: 20px; }
+#eci-app .eci-consent { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; color: #14213D; cursor: pointer; }
+#eci-app .eci-consent input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: #14213D; flex: none; }
+#eci-app .eci-gdpr { font-size: 14px; color: #4A5568; margin-top: 10px; padding-top: 10px; border-top: 1px solid #E8E5DC; }
+
+/* buttons and nav */
+#eci-app .eci-btn { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; line-height: 1; min-height: 46px; padding: 14px 24px; border: 1px solid transparent; border-radius: 2px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; transition: background .2s, color .2s, border-color .2s; }
+#eci-app .eci-btn-gold { background: #E7B165; color: #14213D; border-color: #E7B165; }
+#eci-app .eci-btn-gold:hover { background: linear-gradient(135deg, #F5D08A 0%, #E7B165 55%, #C9924A 100%); }
+#eci-app .eci-btn-gold[disabled] { background: #E8E5DC; border-color: #E8E5DC; color: #718096; cursor: not-allowed; }
+#eci-app .eci-btn-navy { background: #14213D; color: #FFFFFF; border-color: #14213D; }
+#eci-app .eci-btn-navy:hover { background: #0F1A30; }
+#eci-app .eci-btn-navy[disabled] { opacity: .7; cursor: not-allowed; }
+#eci-app .eci-btn-outline { background: #FFFFFF; color: #14213D; border-color: #14213D; }
+#eci-app .eci-btn-outline:hover { background: #14213D; color: #FFFFFF; }
+#eci-app .eci-btn-link { background: none; border: 0; padding: 14px 4px; color: #14213D; text-decoration: underline; text-decoration-color: #E7B165; text-underline-offset: 4px; }
+#eci-app .eci-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 28px; padding-top: 20px; border-top: 1px solid #E8E5DC; flex-wrap: wrap; }
+#eci-app .eci-nav .eci-next { margin-inline-start: auto; }
+#eci-app .eci-spin { width: 14px; height: 14px; border: 2px solid rgba(255, 255, 255, 0.3); border-top-color: #FFFFFF; border-radius: 50%; animation: ecispin .8s linear infinite; }
+@keyframes ecispin { to { transform: rotate(360deg); } }
+
+/* alert */
+#eci-app .eci-alert { display: flex; gap: 12px; align-items: flex-start; background: #F7F6F2; border: 1px solid #E8E5DC; border-inline-start: 4px solid #14213D; padding: 14px 16px; margin: 0 0 18px; color: #14213D; }
+#eci-app .eci-alert:before { content: '!'; flex: none; width: 22px; height: 22px; border-radius: 50%; background: #14213D; color: #E7B165; font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-weight: 800; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+#eci-app .eci-alert a { color: #14213D; font-weight: 700; text-decoration: underline; text-decoration-color: #E7B165; }
+
+/* done */
+#eci-app .eci-done { text-align: center; padding: 8px 0 4px; }
+#eci-app .eci-check { width: 68px; height: 68px; border-radius: 50%; background: #14213D; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px; box-shadow: 0 0 0 6px rgba(231, 177, 101, 0.25); }
+#eci-app .eci-done h2 { font-size: 26px; }
+#eci-app .eci-done .eci-rule { margin: 0 auto 16px; }
+#eci-app .eci-done p { color: #4A5568; max-width: 540px; margin: 0 auto; }
+#eci-app .eci-ref { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; background: #14213D; color: #FFFFFF; border-bottom: 3px solid #E7B165; padding: 16px 22px; margin: 22px 0 26px; max-width: 100%; }
+#eci-app .eci-ref span { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #E7B165; }
+#eci-app .eci-ref strong { font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 1px; word-break: break-all; direction: ltr; }
+#eci-app .eci-ref button { background: transparent; color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.35); font-family: 'Montserrat', 'Arial Black', Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; min-height: 36px; padding: 6px 12px; cursor: pointer; border-radius: 2px; }
+#eci-app .eci-ref button:hover { color: #E7B165; border-color: #E7B165; }
+
+@media (max-width: 720px) {
+  #eci-app .eci-fields { grid-template-columns: minmax(0, 1fr); }
+  #eci-app .eci-comms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #eci-app .eci-hero { padding: 30px 0 28px; }
+  #eci-app .eci-hero h1 { font-size: 30px; }
+  #eci-app .eci-lead { font-size: 16px; }
+  #eci-app .eci-hero:after { font-size: 120px; bottom: -30px; }
+  #eci-app .eci-lbl { display: none; }
+  #eci-app .eci-step.is-current .eci-lbl { display: block; }
+  #eci-app .eci-steps li { flex: 0 0 auto; }
+  #eci-app .eci-steps li.is-cur { flex: 1 1 auto; }
+  #eci-app .eci-step { padding-inline-end: 14px; }
+  #eci-app .eci-review div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 480px) {
+  #eci-app .eci-inner, #eci-app .eci-steps { padding-left: 16px; padding-right: 16px; }
+  #eci-app .eci-card { padding: 22px 16px; }
+  #eci-app .eci-svcs { grid-template-columns: minmax(0, 1fr); }
+  #eci-app .eci-nav .eci-next { width: 100%; }
+  #eci-app .eci-lang { min-width: 44px; padding: 0 8px; }
+  #eci-app .eci-ref strong { font-size: 18px; }
+}
+</style>
+
+<div id="eci-app" dir="ltr" lang="en">
+  <div class="eci-preview" id="eci-preview" hidden><strong>Preview mode</strong>Answers are not saved or emailed yet. Paste your web app link into INTEREST_URL to go live.</div>
+
+  <header class="eci-hero">
+    <div class="eci-inner">
+      <div class="eci-hero-top">
+        <p class="eci-eyebrow">EFIC Consultancy Ltd</p>
+        <div class="eci-langs" role="group" aria-label="Language" id="eci-langs">
+          <button type="button" class="eci-lang" data-lang="EN" lang="en" title="English">EN</button>
+          <button type="button" class="eci-lang" data-lang="SW" lang="sw" title="Kiswahili">SW</button>
+          <button type="button" class="eci-lang" data-lang="DE" lang="de" title="Deutsch">DE</button>
+          <button type="button" class="eci-lang" data-lang="FR" lang="fr" title="Fran&#231;ais">FR</button>
+          <button type="button" class="eci-lang" data-lang="AR" lang="ar" title="&#1575;&#1604;&#1593;&#1585;&#1576;&#1610;&#1577;">AR</button>
+        </div>
+      </div>
+      <h1 id="eci-title">Client Interest Form</h1>
+      <p class="eci-lead" id="eci-lead">Tell us about your needs</p>
+    </div>
+  </header>
+
+  <ol class="eci-steps" id="eci-steps"></ol>
+
+  <div class="eci-body eci-inner">
+    <div class="eci-card" id="eci-card">
+      <div class="eci-alert" id="eci-alert" role="alert" hidden></div>
+      <form id="eci-form" novalidate>
+
+        <!-- Step 1: Personal info -->
+        <section data-step="1">
+          <h2 id="eci-h1" tabindex="-1"></h2>
+          <div class="eci-rule"></div>
+          <div class="eci-fields">
+            <div class="eci-field">
+              <label class="eci-label" for="eci-fullName" id="eci-l-fullName"></label>
+              <input class="eci-input" id="eci-fullName" autocomplete="name" maxlength="100">
+              <p class="eci-err" id="eci-e-fullName" hidden></p>
+            </div>
+            <div class="eci-field">
+              <label class="eci-label" for="eci-email" id="eci-l-email"></label>
+              <input class="eci-input" id="eci-email" type="email" autocomplete="email" maxlength="160" dir="ltr">
+              <p class="eci-err" id="eci-e-email" hidden></p>
+            </div>
+            <div class="eci-field">
+              <label class="eci-label" for="eci-phone" id="eci-l-phone"></label>
+              <input class="eci-input" id="eci-phone" type="tel" autocomplete="tel" maxlength="40" dir="ltr">
+            </div>
+            <div class="eci-field">
+              <label class="eci-label" for="eci-company" id="eci-l-company"></label>
+              <input class="eci-input" id="eci-company" autocomplete="organization" maxlength="120">
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 2: Location -->
+        <section data-step="2" hidden>
+          <h2 id="eci-h2" tabindex="-1"></h2>
+          <div class="eci-rule"></div>
+          <p class="eci-hint" id="eci-s2sub"></p>
+          <div class="eci-fields">
+            <div class="eci-field eci-wide">
+              <label class="eci-label" for="eci-country" id="eci-l-country"></label>
+              <select class="eci-input" id="eci-country" autocomplete="country-name"></select>
+              <p class="eci-err" id="eci-e-country" hidden></p>
+            </div>
+            <div class="eci-field" id="eci-region-field" hidden>
+              <label class="eci-label" for="eci-regionSel" id="eci-l-region"></label>
+              <select class="eci-input" id="eci-regionSel" hidden></select>
+              <input class="eci-input" id="eci-regionTxt" maxlength="80" hidden>
+            </div>
+            <div class="eci-field">
+              <label class="eci-label" for="eci-city" id="eci-l-city"></label>
+              <input class="eci-input" id="eci-city" autocomplete="address-level2" maxlength="80">
+              <p class="eci-err" id="eci-e-city" hidden></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 3: Services -->
+        <section data-step="3" hidden>
+          <h2 id="eci-h3" tabindex="-1"></h2>
+          <div class="eci-rule"></div>
+          <p class="eci-hint" id="eci-s3sub"></p>
+          <div class="eci-svcs" id="eci-svcs" role="group" aria-labelledby="eci-h3"></div>
+          <div class="eci-other" id="eci-other-wrap" hidden>
+            <textarea class="eci-input" id="eci-other" rows="2" maxlength="300" aria-labelledby="eci-h3"></textarea>
+          </div>
+          <p class="eci-err" id="eci-e-svc" hidden></p>
+          <div class="eci-field" style="margin-top:22px">
+            <label class="eci-label" for="eci-needs" id="eci-l-needs"></label>
+            <textarea class="eci-input" id="eci-needs" rows="4" maxlength="3000"></textarea>
+          </div>
+        </section>
+
+        <!-- Step 4: Preferences -->
+        <section data-step="4" hidden>
+          <h2 id="eci-h4" tabindex="-1"></h2>
+          <div class="eci-rule"></div>
+          <p class="eci-hint" id="eci-s4sub"></p>
+          <div class="eci-fields">
+            <div class="eci-field eci-wide">
+              <span class="eci-label" id="eci-l-comm"></span>
+              <div class="eci-comms" id="eci-comms" role="radiogroup" aria-labelledby="eci-l-comm"></div>
+              <p class="eci-err" id="eci-e-comm" hidden></p>
+            </div>
+            <div class="eci-field">
+              <label class="eci-label" for="eci-followUp" id="eci-l-followUp"></label>
+              <input class="eci-input" id="eci-followUp" type="date">
+            </div>
+            <div class="eci-field">
+              <label class="eci-label" for="eci-source" id="eci-l-source"></label>
+              <select class="eci-input" id="eci-source"></select>
+            </div>
+            <div class="eci-field eci-wide">
+              <label class="eci-label" for="eci-comments" id="eci-l-comments"></label>
+              <textarea class="eci-input" id="eci-comments" rows="3" maxlength="3000"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 5: Review and consent -->
+        <section data-step="5" hidden>
+          <h2 id="eci-h5" tabindex="-1"></h2>
+          <div class="eci-rule"></div>
+          <dl class="eci-review" id="eci-review"></dl>
+          <div class="eci-consent-box">
+            <label class="eci-consent"><input type="checkbox" id="eci-consent"><span id="eci-consent-text"></span></label>
+            <p class="eci-err" id="eci-e-consent" hidden></p>
+            <p class="eci-gdpr" id="eci-gdpr"></p>
+          </div>
+        </section>
+
+        <!-- Thank you -->
+        <section data-step="6" hidden>
+          <div class="eci-done">
+            <div class="eci-check" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#E7B165" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+            <h2 id="eci-h6" tabindex="-1"></h2>
+            <div class="eci-rule"></div>
+            <p id="eci-confirm"></p>
+            <div class="eci-ref"><span id="eci-ref-label"></span><strong id="eci-ref"></strong><button type="button" id="eci-copy"></button></div>
+            <div><button type="button" class="eci-btn eci-btn-outline" id="eci-again"></button></div>
+          </div>
+        </section>
+
+        <div class="eci-trap" aria-hidden="true"><label for="eci-website">Website</label><input id="eci-website" tabindex="-1" autocomplete="off"></div>
+
+        <div class="eci-nav" id="eci-nav">
+          <button type="button" class="eci-btn eci-btn-link" id="eci-back"></button>
+          <button type="submit" class="eci-btn eci-btn-gold eci-next" id="eci-next"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ===== SETTINGS =====
+  // Paste your Apps Script web app link here (the one your form already uses, ending in /exec).
+  var INTEREST_URL = 'PASTE_YOUR_WEB_APP_URL_HERE';
+  var CONTACT_EMAIL = 'askeficc@gmail.com';
+  // ====================
+
+  var app = document.getElementById('eci-app');
+  if (!app || app.getAttribute('data-ready')) return;
+  app.setAttribute('data-ready', '1');
+
+  var LIVE = /^https:\/\/script\.google(usercontent)?\.com\//.test(INTEREST_URL);
+  var $ = function (id) { return document.getElementById(id); };
+  var TOTAL = 5;
+  var GDPR_DEFAULT = 'Your data is processed in accordance with GDPR and will only be used to respond to your enquiry.';
+
+  // ---- Texts, regions and services: copied unchanged from your Index.html (build.py does this) ----
+  var T = /*@T@*/;
+  var REGIONS = /*@REGIONS@*/;
+  var SERVICES = /*@SERVICES@*/;
+  var COUNTRIES = Object.keys(REGIONS);
+  // A few words this page needs that the original form did not have.
+  var X = {
+    EN: { copy: 'Copy', copied: 'Copied', reach: 'You can also reach us at' },
+    DE: { copy: 'Kopieren', copied: 'Kopiert', reach: 'Sie erreichen uns auch unter' },
+    SW: { copy: 'Nakili', copied: 'Imenakiliwa', reach: 'Unaweza pia kutufikia kupitia' },
+    FR: { copy: 'Copier', copied: 'Copié', reach: 'Vous pouvez aussi nous écrire à' },
+    AR: { copy: 'نسخ', copied: 'تم النسخ', reach: 'يمكنك أيضاً مراسلتنا على' }
+  };
+  var ICONS = {
+    email: '<path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/>',
+    phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+    whatsapp: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1a4 4 0 0 1-2-2l1-1-1-2z"/>',
+    other: '<path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="3.5"/>'
+  };
+
+  var q = {};
+  location.search.replace(/^\?/, '').split('&').forEach(function (kv) { var p = kv.split('='); if (p[0]) q[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); });
+  var urlLang = String(q.lang || '').toUpperCase();
+  var state = { lang: T[urlLang] ? urlLang : 'EN', picked: !!T[urlLang], step: 1, svcs: {}, comm: '', sending: false, sid: newSid(), cfg: {}, ref: '' };
+
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function L() { return T[state.lang]; }
+  function LX() { return X[state.lang] || X.EN; }
+  function val(id) { return $(id).value.trim(); }
+  function newSid() { var s = ''; for (var i = 0; i < 20; i++) s += 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'.charAt(Math.floor(Math.random() * 56)); return s; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+  // ---- Talking to your Apps Script (WebsiteBridge.gs) ----
+  function api(body) {
+    if (!LIVE) return demo(body);
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 45000) : null;
+    // text/plain keeps this a "simple" request, which Apps Script accepts from other sites.
+    return fetch(INTEREST_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { if (timer) clearTimeout(timer); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); },
+            function (e) { if (timer) clearTimeout(timer); throw e; });
+  }
+  // Preview mode: a pretend script, so the page can be tried before it is connected.
+  function demo(body) {
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        if (body.action === 'config') return resolve({ success: true, config: { orgName: 'EFIC Consultancy', defaultLang: 'EN', gdprNotice: GDPR_DEFAULT } });
+        var d = new Date();
+        resolve({ success: true, clientNumber: 'EFIC-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()), preview: true });
+      }, 400);
+    });
+  }
+
+  // ---- Messages ----
+  function showAlert(text) {
+    var a = $('eci-alert');
+    a.textContent = '';
+    var span = el('span', '', text + ' ' + LX().reach + ' ');
+    var link = el('a', '', CONTACT_EMAIL);
+    link.href = 'mailto:' + CONTACT_EMAIL;
+    link.dir = 'ltr';
+    span.appendChild(link);
+    span.appendChild(document.createTextNode('.'));
+    a.appendChild(span);
+    a.hidden = false;
+  }
+  function hideAlert() { $('eci-alert').hidden = true; }
+  function showErr(key, msg, inputId) {
+    var e = $('eci-e-' + key);
+    e.textContent = msg; e.hidden = false;
+    if (inputId) $(inputId).setAttribute('aria-invalid', 'true');
+    if (inputId) $(inputId).setAttribute('aria-describedby', 'eci-e-' + key);
+  }
+  function clearErr(key, inputId) {
+    var e = $('eci-e-' + key);
+    if (e) e.hidden = true;
+    if (inputId) { $(inputId).removeAttribute('aria-invalid'); $(inputId).removeAttribute('aria-describedby'); }
+    if (key === 'svc') $('eci-svcs').classList.remove('eci-bad');
+    if (key === 'comm') $('eci-comms').classList.remove('eci-bad');
+  }
+  function clearAllErrs() {
+    [['fullName', 'eci-fullName'], ['email', 'eci-email'], ['country', 'eci-country'], ['city', 'eci-city'], ['svc'], ['comm'], ['consent']].forEach(function (p) { clearErr(p[0], p[1]); });
+  }
+
+  // ---- Text in the chosen language ----
+  function setText(id, text) { $(id).textContent = text || ''; }
+  function setLabel(id, text, req) {
+    var l = $(id), t = L();
+    l.textContent = text;
+    l.appendChild(el('span', req ? 'eci-req' : 'eci-opt', req ? t.req : t.opt));
+  }
+  function renderAll() {
+    var t = L();
+    app.dir = state.lang === 'AR' ? 'rtl' : 'ltr';
+    app.lang = state.lang.toLowerCase();
+    Array.prototype.forEach.call(app.querySelectorAll('.eci-lang'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === state.lang ? 'true' : 'false'); });
+    setText('eci-title', t.formTitle);
+    setText('eci-lead', t.formSubtitle);
+    renderSteps();
+    // step 1
+    setText('eci-h1', t.steps[0]);
+    setLabel('eci-l-fullName', t.fullName, true); $('eci-fullName').placeholder = t.fnPh;
+    setLabel('eci-l-email', t.email, true); $('eci-email').placeholder = t.emPh;
+    setLabel('eci-l-phone', t.phone, false); $('eci-phone').placeholder = t.phPh;
+    setLabel('eci-l-company', t.company, false); $('eci-company').placeholder = t.coPh;
+    // step 2
+    setText('eci-h2', t.s2title); setText('eci-s2sub', t.s2sub);
+    setLabel('eci-l-country', t.country, true);
+    setLabel('eci-l-region', t.region, false);
+    setLabel('eci-l-city', t.city, true); $('eci-city').placeholder = t.cityPh;
+    $('eci-regionTxt').placeholder = t.regOth;
+    renderCountries(); renderRegions(true);
+    // step 3
+    setText('eci-h3', t.s3title); setText('eci-s3sub', t.s3sub);
+    renderServices();
+    $('eci-other').placeholder = t.otherSvcPh;
+    setLabel('eci-l-needs', t.needs, false); $('eci-needs').placeholder = t.needsPh;
+    // step 4
+    setText('eci-h4', t.s4title); setText('eci-s4sub', t.s4sub);
+    setLabel('eci-l-comm', t.comm, true);
+    renderComms();
+    setLabel('eci-l-followUp', t.followUp, false);
+    setLabel('eci-l-source', t.source, false);
+    renderSources();
+    setLabel('eci-l-comments', t.comments, false); $('eci-comments').placeholder = t.commentsPh;
+    // step 5
+    setText('eci-h5', t.s5title);
+    setText('eci-consent-text', t.consentTxt);
+    setText('eci-gdpr', state.cfg.gdprNotice || GDPR_DEFAULT);
+    if (state.step === 5) renderReview();
+    // thank you
+    setText('eci-h6', t.thankYou); setText('eci-confirm', t.confirmMsg);
+    setText('eci-ref-label', t.refLabel); setText('eci-copy', LX().copy); setText('eci-again', t.restart);
+    renderNav();
+    clearAllErrs();
+  }
+
+  function renderSteps() {
+    var ol = $('eci-steps'), t = L();
+    ol.textContent = '';
+    t.steps.forEach(function (lbl, i) {
+      var n = i + 1, li = el('li'), b = el('button', 'eci-step');
+      var done = n < state.step, cur = n === state.step;
+      b.type = 'button';
+      b.setAttribute('data-n', n);
+      if (cur) { b.className += ' is-current'; b.setAttribute('aria-current', 'step'); li.className = 'is-cur'; }
+      if (done) b.className += ' is-done';
+      b.disabled = !(done && state.step <= TOTAL);
+      var num = el('span', 'eci-num');
+      if (done) num.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+      else num.textContent = n;
+      b.appendChild(num);
+      b.appendChild(el('span', 'eci-lbl', lbl));
+      b.setAttribute('aria-label', t.step + ' ' + n + ' ' + t.of + ' ' + TOTAL + ': ' + lbl);
+      li.appendChild(b); ol.appendChild(li);
+    });
+  }
+  $('eci-steps').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.eci-step') : null;
+    if (b && !b.disabled) go(+b.getAttribute('data-n'));
+  });
+
+  function renderNav() {
+    var t = L(), back = $('eci-back'), next = $('eci-next');
+    $('eci-nav').hidden = state.step > TOTAL;
+    back.textContent = t.back;
+    back.style.visibility = state.step > 1 ? 'visible' : 'hidden';
+    if (state.sending) return;
+    next.textContent = state.step < TOTAL ? t.next : t.submit;
+    next.className = 'eci-btn eci-next ' + (state.step < TOTAL ? 'eci-btn-gold' : 'eci-btn-navy');
+  }
+
+  // ---- Step 2: country and region ----
+  function option(value, text, selected) { var o = el('option', '', text); o.value = value; if (selected) o.selected = true; return o; }
+  function renderCountries() {
+    var sel = $('eci-country'), cur = sel.value;
+    sel.textContent = '';
+    sel.appendChild(option('', L().ctryPh));
+    COUNTRIES.forEach(function (c) { sel.appendChild(option(c, c, c === cur)); });
+  }
+  function renderRegions(keep) {
+    var country = $('eci-country').value, regions = REGIONS[country] || [];
+    var sel = $('eci-regionSel'), txt = $('eci-regionTxt'), cur = keep ? sel.value : '';
+    if (!keep) txt.value = '';
+    $('eci-region-field').hidden = !country;
+    sel.hidden = !country || !regions.length;
+    txt.hidden = !country || !!regions.length;
+    $('eci-l-region').setAttribute('for', regions.length ? 'eci-regionSel' : 'eci-regionTxt');
+    sel.textContent = '';
+    sel.appendChild(option('', L().regPh));
+    regions.forEach(function (r) { sel.appendChild(option(r, r, r === cur)); });
+  }
+  $('eci-country').addEventListener('change', function () { renderRegions(false); if (this.value) clearErr('country', 'eci-country'); });
+  function region() { return !$('eci-regionSel').hidden ? $('eci-regionSel').value : !$('eci-regionTxt').hidden ? val('eci-regionTxt') : ''; }
+
+  // ---- Step 3: services ----
+  function svcList() { return SERVICES[state.lang] || SERVICES.EN; }
+  function renderServices() {
+    var box = $('eci-svcs');
+    box.textContent = '';
+    svcList().forEach(function (s) {
+      var lab = el('label', 'eci-option'), inp = el('input');
+      inp.type = 'checkbox'; inp.value = s.key; inp.checked = !!state.svcs[s.key];
+      lab.appendChild(inp);
+      lab.appendChild(el('span', 'eci-box', s.label));
+      lab.appendChild(el('span', 'eci-tick'));
+      box.appendChild(lab);
+    });
+    $('eci-other-wrap').hidden = !state.svcs.other_svc;
+  }
+  $('eci-svcs').addEventListener('change', function (e) {
+    state.svcs[e.target.value] = e.target.checked;
+    clearErr('svc');
+    if (e.target.value === 'other_svc') {
+      $('eci-other-wrap').hidden = !e.target.checked;
+      if (e.target.checked) $('eci-other').focus();
+    }
+  });
+  function chosenServices() {
+    var list = svcList(), out = list.filter(function (s) { return state.svcs[s.key] && s.key !== 'other_svc'; }).map(function (s) { return s.label; });
+    if (state.svcs.other_svc) {
+      var other = val('eci-other'), lbl = list.filter(function (s) { return s.key === 'other_svc'; })[0];
+      out.push(other ? 'Other: ' + other : (lbl ? lbl.label : 'Other'));
+    }
+    return out;
+  }
+
+  // ---- Step 4: contact method and source ----
+  function renderComms() {
+    var box = $('eci-comms'), t = L();
+    box.textContent = '';
+    ['email', 'phone', 'whatsapp', 'other'].forEach(function (k) {
+      var lab = el('label', 'eci-option'), inp = el('input'), b = el('span', 'eci-box');
+      inp.type = 'radio'; inp.name = 'eci-comm'; inp.value = k; inp.checked = state.comm === k;
+      b.innerHTML = '<svg class="eci-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[k] + '</svg>';
+      b.appendChild(el('span', '', t.commOpts[k]));
+      lab.appendChild(inp); lab.appendChild(b); lab.appendChild(el('span', 'eci-tick'));
+      box.appendChild(lab);
+    });
+  }
+  $('eci-comms').addEventListener('change', function (e) { state.comm = e.target.value; clearErr('comm'); });
+  function renderSources() {
+    var sel = $('eci-source'), cur = sel.value, t = L();
+    sel.textContent = '';
+    sel.appendChild(option('', t.sourcePh));
+    Object.keys(t.srcOpts).forEach(function (k) { sel.appendChild(option(k, t.srcOpts[k], k === cur)); });
+  }
+
+  // ---- Step 5: review ----
+  function renderReview() {
+    var t = L(), dl = $('eci-review');
+    var vals = [val('eci-fullName'), val('eci-email'), val('eci-phone'), val('eci-company'), $('eci-country').value, region(), val('eci-city'),
+      chosenServices().join(', '), val('eci-needs'), t.commOpts[state.comm] || '', $('eci-followUp').value, t.srcOpts[$('eci-source').value] || '', val('eci-comments')];
+    dl.textContent = '';
+    t.reviewLabels.forEach(function (lbl, i) {
+      var row = el('div'), dd = el('dd', vals[i] ? '' : 'is-empty', vals[i] || '\u2014');
+      if (i === 1 || i === 2) dd.dir = 'ltr';
+      row.appendChild(el('dt', '', lbl)); row.appendChild(dd); dl.appendChild(row);
+    });
+  }
+
+  // ---- Checks (same rules as your form) ----
+  function validate(step) {
+    var t = L(), bad = [];
+    if (step === 1) {
+      if (!val('eci-fullName')) { showErr('fullName', t.fnErr, 'eci-fullName'); bad.push('eci-fullName'); }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('eci-email'))) { showErr('email', t.emErr, 'eci-email'); bad.push('eci-email'); }
+    }
+    if (step === 2) {
+      if (!$('eci-country').value) { showErr('country', t.ctryErr, 'eci-country'); bad.push('eci-country'); }
+      if (!val('eci-city')) { showErr('city', t.cityErr, 'eci-city'); bad.push('eci-city'); }
+    }
+    if (step === 3 && !chosenServices().length) { showErr('svc', t.svcErr); $('eci-svcs').classList.add('eci-bad'); bad.push(app.querySelector('#eci-svcs input')); }
+    if (step === 4 && !state.comm) { showErr('comm', t.commErr); $('eci-comms').classList.add('eci-bad'); bad.push(app.querySelector('#eci-comms input')); }
+    if (step === 5 && !$('eci-consent').checked) { showErr('consent', t.consentErr); bad.push('eci-consent'); }
+    if (bad.length) { var f = typeof bad[0] === 'string' ? $(bad[0]) : bad[0]; if (f) f.focus(); }
+    return !bad.length;
+  }
+  [['fullName', 'eci-fullName'], ['email', 'eci-email'], ['city', 'eci-city']].forEach(function (p) {
+    $(p[1]).addEventListener('input', function () { clearErr(p[0], p[1]); });
+  });
+  $('eci-consent').addEventListener('change', function () { if (this.checked) clearErr('consent'); });
+
+  // ---- Moving between steps ----
+  function go(n, focus) {
+    if (state.sending) return;
+    state.step = n;
+    hideAlert();
+    Array.prototype.forEach.call(app.querySelectorAll('section[data-step]'), function (s) { s.hidden = +s.getAttribute('data-step') !== n; });
+    renderSteps();
+    renderNav();
+    if (n === 5) renderReview();
+    if (focus !== false) {
+      var top = $('eci-card').getBoundingClientRect().top;
+      if (top < 80 || top > window.innerHeight * 0.6) window.scrollTo({ top: window.pageYOffset + top - 100, behavior: 'smooth' });
+      var h = $('eci-h' + n);
+      if (h) h.focus({ preventScroll: true });
+    }
+  }
+  $('eci-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (state.sending || state.step > TOTAL) return;
+    if (!validate(state.step)) return;
+    if (state.step < TOTAL) go(state.step + 1); else send();
+  });
+  $('eci-back').addEventListener('click', function () { if (state.step > 1 && state.step <= TOTAL) go(state.step - 1); });
+
+  // ---- Sending ----
+  function collect() {
+    return {
+      fullName: val('eci-fullName'), email: val('eci-email'), phone: val('eci-phone'), company: val('eci-company'),
+      country: $('eci-country').value, region: region(), city: val('eci-city'),
+      services: chosenServices(), needs: val('eci-needs'),
+      communication: state.comm, followUpDate: $('eci-followUp').value, source: $('eci-source').value,
+      comments: val('eci-comments'), language: state.lang, consent: $('eci-consent').checked
+    };
+  }
+  function send() {
+    var t = L(), btn = $('eci-next');
+    state.sending = true;
+    hideAlert();
+    btn.disabled = true;
+    btn.textContent = '';
+    btn.appendChild(el('span', 'eci-spin'));
+    btn.appendChild(document.createTextNode(t.submitting));
+    var done = function () { state.sending = false; btn.disabled = false; renderNav(); };
+    api({ action: 'submit', sid: state.sid, hp: $('eci-website').value, data: collect() }).then(function (res) {
+      done();
+      if (res && res.success) { state.ref = String(res.clientNumber || ''); showThanks(); }
+      else showAlert((res && res.message) || L().errMsg);
+    }, function () {
+      done();
+      showAlert(L().errMsg);
+    });
+  }
+  function showThanks() {
+    setText('eci-ref', state.ref);
+    setText('eci-copy', LX().copy);
+    go(TOTAL + 1);
+  }
+  $('eci-copy').addEventListener('click', function () {
+    var b = this;
+    var shown = function () { b.textContent = LX().copied; setTimeout(function () { b.textContent = LX().copy; }, 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(state.ref).then(shown, function () {});
+  });
+  $('eci-again').addEventListener('click', function () {
+    ['eci-fullName', 'eci-email', 'eci-phone', 'eci-company', 'eci-city', 'eci-regionTxt', 'eci-other', 'eci-needs', 'eci-followUp', 'eci-comments', 'eci-website'].forEach(function (id) { $(id).value = ''; });
+    $('eci-country').value = ''; $('eci-source').value = ''; $('eci-consent').checked = false;
+    state.svcs = {}; state.comm = ''; state.ref = ''; state.sid = newSid();
+    state.step = 1;
+    renderAll();
+    go(1);
+  });
+
+  // ---- Language buttons ----
+  $('eci-langs').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.eci-lang') : null;
+    if (!b || state.sending) return;
+    state.lang = b.getAttribute('data-lang');
+    state.picked = true;
+    renderAll();
+  });
+
+  // ---- Start ----
+  $('eci-followUp').min = today();
+  $('eci-preview').hidden = LIVE;
+  renderAll();
+  go(1, false);
+  // Your Settings tab: GDPR notice and default language.
+  api({ action: 'config' }).then(function (res) {
+    if (!res || !res.success || !res.config) return;
+    state.cfg = res.config;
+    setText('eci-gdpr', state.cfg.gdprNotice || GDPR_DEFAULT);
+    var dl = String(state.cfg.defaultLang || '').toUpperCase();
+    if (!state.picked && T[dl] && dl !== state.lang && state.step === 1) { state.lang = dl; renderAll(); }
+  }, function () {});
+})();
+</script>

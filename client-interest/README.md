@@ -1,0 +1,77 @@
+# EFIC Client Interest Form on the website
+
+Your working Client Interest Form (Apps Script + Google Sheet) now also lives as a real page of eficc.blogspot.com, under your site menu, in navy and gold. Visitors fill in the same 5 steps in EN, SW, DE, FR or AR. The answers go to the **same script and the same Sheet**: same Submissions row, same client number (EFIC-20261224-154213), same confirmation email, same New Lead alert, same dashboard refresh.
+
+**Nothing in your Code.gs changes.** You add one new script file next to it. Your old form link keeps working as before.
+
+| File | What it is |
+|---|---|
+| `efic-client-interest-page.html` | The Blogger page: paste it into a new page. |
+| `apps-script/WebsiteBridge.gs` | The one new script file to add to your project. |
+| `apps-script/original/` | Your Code.gs and Index.html as you sent them (kept for the tests and as a backup; nothing to paste). |
+| `src/page.src.html`, `build.py` | The page's source. `build.py` copies your texts, countries and services from `original/Index.html` into it, so the Sheet gets exactly the same words as from your old form. |
+| `preview/` | Screenshots from the tests. |
+| `tests/` | `bridgetest.js` runs your real Code.gs with the bridge (45 checks), `pagetest.js` runs the page in the EFIC theme against it (76 checks). |
+
+**Why a bridge file:** your form talks to the script with `google.script.run`, which only works on pages Apps Script serves itself. A Blogger page has to send the answers over the web link instead. `WebsiteBridge.gs` receives them (`doPost`), checks them again and passes them to your own `submitForm()`.
+
+## Set-up (about 10 minutes, once)
+
+### 1. Add the bridge to your script
+1. Open your Client Interest Google Sheet, then **Extensions → Apps Script**.
+2. On the left, next to **Files**, click **+ → Script**. Name it `WebsiteBridge` (Apps Script adds `.gs`).
+3. Delete what is in the new file, paste all of `apps-script/WebsiteBridge.gs`, and click **Save** (the disk icon).
+4. Leave `Code.gs` and `Index.html` exactly as they are.
+
+### 2. Publish the new version (same link)
+1. **Deploy → Manage deployments**.
+2. Click the **pencil (Edit)** on your web app deployment.
+3. **Version: New version**. Check **Execute as: Me** and **Who has access: Anyone**. If it says *Anyone with Google account*, change it to *Anyone*, or visitors without a Google login can't send the form.
+4. **Deploy**. Google may ask for permission again: **Allow**.
+5. Copy the **Web app URL**. It is the link your form already uses, ending in `/exec`.
+
+### 3. The Blogger page
+1. Open `efic-client-interest-page.html` in a text editor. Near the bottom, find
+   `var INTEREST_URL = 'PASTE_YOUR_WEB_APP_URL_HERE';`
+   and put your web app link between the quotes.
+2. In Blogger: **Pages → New page**. Title: **Client Interest Form**.
+3. Click the pencil icon at the top left and switch to **HTML view**. Paste the whole file. **Publish**.
+   The link becomes `/p/client-interest-form.html`.
+4. Open the page and send a test enquiry with your own email address. Check that:
+   - a new row appears in **Submissions**,
+   - you get the confirmation email,
+   - the New Lead alert arrives (to the people marked Yes on the **Recipients** tab).
+
+Before step 1, you can already paste the file as it is. It then shows **Preview mode**: everything works, but nothing is saved or emailed.
+
+### 4. Point your menu to the new page
+**Layout → Main Menu → Edit**. Find **_Client Interest Form** (under Our Services) and change its link from the script link to `/p/client-interest-form.html`. **Save**.
+
+To open the form in a language straight away, add it to the link: `/p/client-interest-form.html?lang=de` (or `sw`, `fr`, `ar`). Without it, the form opens in your **Default Language** setting.
+
+## Everyday use
+Nothing changes. Leads arrive in **Submissions** as before, with the same columns, stages, status dropdowns, reports, dashboard, marketing list, offers and invoices. The Settings tab still controls the GDPR notice and the default language of the website form.
+
+### After you change the script
+- **Code.gs or WebsiteBridge.gs changed:** Deploy → Manage deployments → pencil → Version: New version → Deploy. The link stays the same, so the Blogger page needs no change.
+- **Texts or services changed in Index.html:** paste the new Index.html into `apps-script/original/Index.html`, run `python3 client-interest/build.py`, and paste the new page into Blogger again. This keeps the website form and your old form using the same words.
+
+## How it keeps your leads safe
+- **Same checks twice:** name, email, country, city, at least one service, a contact method and consent are checked on the page and again in the script.
+- **No double rows:** a double tap sends one enquiry. If the connection drops after the Sheet saved it and the visitor tries again, they get the same client number back and no second row or second email.
+- **Spam:** a hidden field catches simple bots; their posts are not saved.
+- **Safe text:** HTML tags are removed from answers (they go into your HTML emails), and an answer can never start with `=`, so it can't become a Sheet formula. Long answers are cut at 3,000 characters.
+- **What the web link can do:** anyone can send an enquiry and read your public form settings (the same ones your old form already shows). Nobody can read submissions through it.
+- **Arabic:** the form switches to right-to-left on its own. The site menu and footer are not affected.
+
+## Good to know
+- **Confirmation email languages:** your script writes the confirmation email in English, German or Swahili. French and Arabic visitors get the English one, the same as with your old form.
+- **Email limits:** a free Google account can send 100 emails a day. Each enquiry sends one confirmation plus one alert per recipient.
+
+## Tests
+```
+python3 blogger-theme/scripts/preview.py            # theme preview the page test runs in
+python3 client-interest/build.py --check             # page is up to date and ASCII-only
+node client-interest/tests/bridgetest.js
+node client-interest/tests/pagetest.js
+```

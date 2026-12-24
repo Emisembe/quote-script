@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Client Interest Form</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#14213D;--accent:#E7B165;--accent2:#F5D08A;
+  --bg:#F7F6F2;--white:#fff;--grey:#4A5568;--light:#E2E4E8;
+  --red:#E74C3C;--green:#27AE60;--radius:10px;
+}
+html,body{min-height:100vh;background:var(--bg);font-family:'Segoe UI',Arial,sans-serif;color:var(--primary)}
+
+/* ── HEADER ── */
+.hdr{background:var(--primary);padding:0;position:relative}
+.hdr-inner{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;max-width:860px;margin:0 auto}
+.hdr-logo{display:flex;align-items:center;gap:14px}
+.hdr-logo img{height:42px;border-radius:4px}
+.hdr-org{color:var(--white);font-size:20px;font-weight:700;letter-spacing:.5px}
+.hdr-tag{color:var(--accent);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;margin-top:2px}
+.lang-btns{display:flex;gap:6px}
+.lang-btn{background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.2);color:var(--white);
+  padding:6px 13px;border-radius:20px;cursor:pointer;font-size:12px;font-weight:600;
+  transition:all .2s;letter-spacing:.5px}
+.lang-btn:hover,.lang-btn.active{background:var(--accent);border-color:var(--accent);color:var(--primary)}
+
+/* ── PROGRESS BAR ── */
+.progress-wrap{background:var(--primary);padding:0 28px 20px;max-width:860px;margin:0 auto}
+.steps-row{display:flex;align-items:center;gap:0;max-width:600px;margin:0 auto}
+.step-item{flex:1;display:flex;flex-direction:column;align-items:center;position:relative;cursor:default}
+.step-item:not(:last-child)::after{content:'';position:absolute;top:14px;left:50%;width:100%;height:2px;
+  background:rgba(255,255,255,.15);z-index:0}
+.step-item.done:not(:last-child)::after{background:var(--accent)}
+.step-dot{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.2);
+  color:rgba(255,255,255,.4);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  position:relative;z-index:1;transition:all .3s}
+.step-item.done .step-dot{background:var(--accent);border-color:var(--accent);color:var(--primary)}
+.step-item.active .step-dot{background:var(--white);border-color:var(--white);color:var(--primary)}
+.step-label{color:rgba(255,255,255,.4);font-size:10px;margin-top:5px;text-align:center;letter-spacing:.3px}
+.step-item.active .step-label{color:var(--accent)}
+.step-item.done .step-label{color:rgba(255,255,255,.6)}
+
+/* ── CARD ── */
+.card{background:var(--white);border-radius:var(--radius);box-shadow:0 2px 16px rgba(0,0,0,.07);
+  max-width:760px;margin:28px auto;padding:36px 40px}
+.step-header{margin-bottom:28px}
+.step-header h2{font-size:21px;font-weight:700;color:var(--primary)}
+.step-header p{color:var(--grey);margin-top:6px;font-size:13.5px}
+
+/* ── FORM FIELDS ── */
+.field{margin-bottom:20px}
+.field label{display:block;font-size:13px;font-weight:600;color:var(--primary);margin-bottom:6px}
+.field label .req{color:var(--accent);margin-left:2px}
+.field label .opt{color:var(--grey);font-weight:400;font-size:11px;margin-left:4px}
+.field input,.field select,.field textarea{width:100%;padding:11px 14px;border:1.5px solid var(--light);
+  border-radius:8px;font-size:14px;color:var(--primary);background:var(--white);
+  transition:border-color .2s,box-shadow .2s;outline:none;font-family:inherit}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(231,177,101,.15)}
+.field input.err,.field select.err,.field textarea.err{border-color:var(--red)}
+.field textarea{resize:vertical;min-height:90px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.err-msg{color:var(--red);font-size:11.5px;margin-top:4px;display:none}
+.field .err-msg.show{display:block}
+
+/* ── COMM BUTTONS ── */
+.comm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.comm-opt{border:1.5px solid var(--light);border-radius:8px;padding:12px 8px;text-align:center;
+  cursor:pointer;transition:all .2s;font-size:13px;font-weight:500;color:var(--grey)}
+.comm-opt:hover{border-color:var(--accent);color:var(--primary)}
+.comm-opt.sel{border-color:var(--accent);background:#FFF9EE;color:var(--primary);font-weight:700}
+.comm-opt .icon{font-size:20px;display:block;margin-bottom:5px}
+
+/* ── SERVICE CARDS ── */
+.svc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.svc-card{border:1.5px solid var(--light);border-radius:8px;padding:14px 16px;cursor:pointer;
+  transition:all .2s;display:flex;align-items:flex-start;gap:12px}
+.svc-card:hover{border-color:var(--accent)}
+.svc-card.sel{border-color:var(--accent);background:#FFF9EE}
+.svc-icon{font-size:22px;flex-shrink:0;margin-top:1px}
+.svc-text{font-size:13.5px;font-weight:600;color:var(--primary);line-height:1.3}
+.svc-cb{display:none}
+.other-wrap{grid-column:1/-1;display:none;padding:4px 2px 0}
+.other-wrap.show{display:block}
+.other-wrap textarea{width:100%;padding:10px 14px;border:1.5px solid var(--accent);
+  border-radius:8px;font-size:13.5px;color:var(--primary);resize:vertical;min-height:68px;
+  background:#FFF9EE;font-family:inherit;outline:none;transition:border-color .2s}
+.other-wrap textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(20,33,61,.1)}
+
+/* ── SOURCE DROPDOWN ── */
+select option{padding:4px}
+
+/* ── NAV BUTTONS ── */
+.nav-row{display:flex;justify-content:space-between;align-items:center;margin-top:32px;gap:12px}
+.btn{padding:12px 28px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;border:none;
+  transition:all .2s;letter-spacing:.3px}
+.btn-back{background:transparent;border:1.5px solid var(--light);color:var(--grey)}
+.btn-back:hover{border-color:var(--primary);color:var(--primary)}
+.btn-next{background:var(--accent);color:var(--primary);box-shadow:0 2px 8px rgba(231,177,101,.4)}
+.btn-next:hover{background:var(--accent2);box-shadow:0 4px 14px rgba(231,177,101,.5)}
+.btn-submit{background:var(--primary);color:var(--white);padding:14px 36px}
+.btn-submit:hover{background:#0F1A30}
+.btn-submit:disabled{opacity:.6;cursor:not-allowed}
+
+/* ── REVIEW TABLE ── */
+.review-table{width:100%;border-collapse:collapse;font-size:13px}
+.review-table tr:nth-child(even){background:#FAFAFA}
+.review-table td{padding:9px 12px;border-bottom:1px solid #EEE}
+.review-table td:first-child{font-weight:600;color:var(--primary);width:38%}
+
+/* ── CONSENT ── */
+.consent-box{background:#FFF9EE;border:1.5px solid var(--accent);border-radius:8px;padding:16px;margin-top:16px}
+.consent-check{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:13px;color:var(--grey)}
+.consent-check input[type=checkbox]{margin-top:2px;accent-color:var(--accent);width:16px;height:16px;flex-shrink:0}
+.gdpr-notice{font-size:11.5px;color:var(--grey);margin-top:10px;padding-top:10px;border-top:1px solid var(--light)}
+
+/* ── CONFIRMATION ── */
+.confirm-wrap{text-align:center;padding:20px 0}
+.confirm-check{font-size:56px;margin-bottom:16px}
+.confirm-wrap h2{font-size:26px;font-weight:700;color:var(--primary);margin-bottom:8px}
+.confirm-wrap p{color:var(--grey);font-size:14px;max-width:480px;margin:0 auto 24px}
+.ref-box{background:var(--primary);border-radius:10px;padding:24px 32px;display:inline-block;margin:20px auto}
+.ref-label{color:var(--accent);font-size:11px;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:8px}
+.ref-number{color:var(--white);font-size:32px;font-weight:700;letter-spacing:4px}
+.btn-restart{margin-top:28px;background:transparent;border:2px solid var(--primary);color:var(--primary);
+  padding:11px 28px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s}
+.btn-restart:hover{background:var(--primary);color:var(--white)}
+
+/* ── SPINNER ── */
+.spinner{display:inline-block;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.3);
+  border-top-color:var(--white);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── FOOTER ── */
+.footer{text-align:center;padding:20px 16px;color:#999;font-size:11.5px}
+.footer a{color:var(--accent);text-decoration:none}
+.social-bar{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.social-link{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;
+  border-radius:50%;background:var(--primary);color:var(--white);font-size:15px;text-decoration:none;
+  transition:background .2s,transform .15s;border:none;line-height:1}
+.social-link:hover{background:var(--accent);color:var(--primary);transform:translateY(-2px)}
+.social-link[data-tip]{position:relative}
+.website-link{width:auto;padding:0 14px;border-radius:18px;font-size:11px;font-weight:700;letter-spacing:.5px;gap:5px}
+
+/* ── RTL (Arabic) ── */
+[dir="rtl"] .hdr-inner{flex-direction:row-reverse}
+[dir="rtl"] .step-item:not(:last-child)::after{left:auto;right:50%}
+[dir="rtl"] .step-header h2,[dir="rtl"] .step-header p{text-align:right}
+[dir="rtl"] .field label{text-align:right}
+[dir="rtl"] .nav-row{flex-direction:row-reverse}
+[dir="rtl"] .svc-card{flex-direction:row-reverse;text-align:right}
+[dir="rtl"] .comm-opt{direction:rtl}
+[dir="rtl"] input,[dir="rtl"] select,[dir="rtl"] textarea{direction:rtl;text-align:right}
+[dir="rtl"] .review-table td{text-align:right}
+[dir="rtl"] .consent-check{flex-direction:row-reverse}
+[dir="rtl"] .confirm-wrap p,[dir="rtl"] .confirm-wrap h2{direction:rtl}
+[dir="rtl"] .gdpr-notice{text-align:right}
+[dir="rtl"] .social-bar{flex-direction:row-reverse}
+[dir="rtl"] .lang-btns{flex-direction:row-reverse}
+[dir="rtl"] .err-msg{text-align:right}
+
+/* ── RESPONSIVE ── */
+@media(max-width:680px){
+  .card{margin:12px;padding:22px 16px}
+  .field-row{grid-template-columns:1fr}
+  .svc-grid{grid-template-columns:1fr}
+  .comm-grid{grid-template-columns:repeat(2,1fr)}
+  .hdr-inner{flex-direction:column;gap:10px;align-items:flex-start}
+  .lang-btns{align-self:stretch;flex-wrap:wrap;gap:5px}
+  .lang-btn{padding:5px 10px;font-size:11px;flex:0 0 auto}
+  .ref-number{font-size:20px;letter-spacing:2px}
+  .step-label{display:none}
+  .step-dot{width:24px;height:24px;font-size:10px}
+  .field input,.field select,.field textarea{font-size:16px}
+  .btn{padding:13px 20px;min-height:48px}
+  .review-table td{font-size:12px;padding:7px 8px;word-break:break-word}
+  .social-bar{gap:7px}
+  .social-link{width:32px;height:32px;font-size:13px}
+  .ref-box{padding:18px 20px}
+  .hdr-org{font-size:17px}
+}
+@media(max-width:400px){
+  .lang-btn{padding:4px 7px;font-size:10px}
+  .card{padding:16px 10px}
+  .comm-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────────────────────── -->
+<div class="hdr">
+  <div class="hdr-inner">
+    <div class="hdr-logo">
+      <img id="orgLogo" src="" alt="" style="display:none"/>
+      <div>
+        <div class="hdr-org" id="orgName">Loading…</div>
+        <div class="hdr-tag" id="orgTag"></div>
+      </div>
+    </div>
+    <div class="lang-btns">
+      <button class="lang-btn active" onclick="setLang('EN')">🇬🇧 EN</button>
+      <button class="lang-btn"        onclick="setLang('SW')">🇰🇪 SW</button>
+      <button class="lang-btn"        onclick="setLang('DE')">🇩🇪 DE</button>
+      <button class="lang-btn"        onclick="setLang('FR')">🇫🇷 FR</button>
+      <button class="lang-btn"        onclick="setLang('AR')">🇸🇦 AR</button>
+    </div>
+  </div>
+
+  <!-- STEP INDICATOR -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="steps-row" id="stepsRow"></div>
+  </div>
+</div>
+
+<!-- ── MAIN CARD ───────────────────────────────────────────────── -->
+<div class="card" id="mainCard">
+
+  <!-- STEP 1: Personal Info -->
+  <div class="step-panel" id="step1">
+    <div class="step-header">
+      <h2 id="s1title"></h2>
+      <p id="s1sub"></p>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label id="lFullName"></label>
+        <input type="text" id="fullName" autocomplete="name"/>
+        <div class="err-msg" id="eFullName"></div>
+      </div>
+      <div class="field">
+        <label id="lEmail"></label>
+        <input type="email" id="email" autocomplete="email"/>
+        <div class="err-msg" id="eEmail"></div>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label id="lPhone"></label>
+        <input type="tel" id="phone" autocomplete="tel"/>
+      </div>
+      <div class="field">
+        <label id="lCompany"></label>
+        <input type="text" id="company" autocomplete="organization"/>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Location -->
+  <div class="step-panel" id="step2" style="display:none">
+    <div class="step-header">
+      <h2 id="s2title"></h2>
+      <p id="s2sub"></p>
+    </div>
+    <div class="field">
+      <label id="lCountry"></label>
+      <select id="country">
+        <option value="" id="countryPh"></option>
+      </select>
+      <div class="err-msg" id="eCountry"></div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label id="lRegion"></label>
+        <select id="regionSel" style="display:none"><option value=""></option></select>
+        <input type="text" id="regionTxt" style="display:none" placeholder=""/>
+        <div class="err-msg" id="eRegion"></div>
+      </div>
+      <div class="field">
+        <label id="lCity"></label>
+        <input type="text" id="city"/>
+        <div class="err-msg" id="eCity"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: Services -->
+  <div class="step-panel" id="step3" style="display:none">
+    <div class="step-header">
+      <h2 id="s3title"></h2>
+      <p id="s3sub"></p>
+    </div>
+    <div class="svc-grid" id="svcGrid"></div>
+    <div class="other-wrap" id="otherWrap">
+      <textarea id="otherSvcText" rows="2"></textarea>
+    </div>
+    <div class="err-msg" id="eSvc" style="margin-top:8px"></div>
+    <div class="field" style="margin-top:20px">
+      <label id="lNeeds"></label>
+      <textarea id="needs" rows="4"></textarea>
+    </div>
+  </div>
+
+  <!-- STEP 4: Preferences -->
+  <div class="step-panel" id="step4" style="display:none">
+    <div class="step-header">
+      <h2 id="s4title"></h2>
+      <p id="s4sub"></p>
+    </div>
+    <div class="field">
+      <label id="lComm"></label>
+      <div class="comm-grid" id="commGrid"></div>
+      <div class="err-msg" id="eComm"></div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label id="lFollowUp"></label>
+        <input type="date" id="followUp"/>
+      </div>
+      <div class="field">
+        <label id="lSource"></label>
+        <select id="source">
+          <option value="" id="sourcePh"></option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label id="lComments"></label>
+      <textarea id="comments" rows="3"></textarea>
+    </div>
+  </div>
+
+  <!-- STEP 5: Review & Consent -->
+  <div class="step-panel" id="step5" style="display:none">
+    <div class="step-header">
+      <h2 id="s5title"></h2>
+    </div>
+    <table class="review-table" id="reviewTable"></table>
+    <div class="consent-box" style="margin-top:20px">
+      <label class="consent-check">
+        <input type="checkbox" id="consent"/>
+        <span id="consentText"></span>
+      </label>
+      <div class="err-msg" id="eConsent"></div>
+      <div class="gdpr-notice" id="gdprNotice"></div>
+    </div>
+  </div>
+
+  <!-- CONFIRMATION -->
+  <div class="step-panel" id="stepConfirm" style="display:none">
+    <div class="confirm-wrap">
+      <div class="confirm-check">✅</div>
+      <h2 id="thankYou"></h2>
+      <p id="confirmMsg"></p>
+      <div class="ref-box">
+        <div class="ref-label" id="refLabel"></div>
+        <div class="ref-number" id="refNumber">—</div>
+      </div>
+      <br>
+      <button class="btn-restart" id="restartBtn" onclick="restart()"></button>
+    </div>
+  </div>
+
+  <!-- NAV BUTTONS -->
+  <div class="nav-row" id="navRow">
+    <button class="btn btn-back"   id="btnBack"   onclick="prev()" style="visibility:hidden"></button>
+    <button class="btn btn-next"   id="btnNext"   onclick="next()"></button>
+  </div>
+
+</div>
+
+<div class="footer">
+  <div class="social-bar" id="socialBar"></div>
+  <span id="footerText"></span>
+  &nbsp;·&nbsp;<a href="https://policies.google.com/privacy" target="_blank">Privacy</a>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  CONFIG  (injected from server by Code.gs)
+// ════════════════════════════════════════════════════════════
+var CONFIG = {};
+try { CONFIG = JSON.parse('<?!= config ?>'); } catch(e) {}
+
+// ════════════════════════════════════════════════════════════
+//  TRANSLATIONS
+// ════════════════════════════════════════════════════════════
+var T = {
+EN:{
+  formTitle:"Client Interest Form",formSubtitle:"Tell us about your needs",
+  step:"Step",of:"of",next:"Next",back:"Back",submit:"Submit",submitting:"Submitting…",
+  steps:["Personal Info","Location","Services","Preferences","Review & Consent"],
+  fullName:"Full Name",fnPh:"Enter your full name",fnErr:"Please enter your full name",req:"*",opt:"(optional)",
+  email:"Email Address",emPh:"your@email.com",emErr:"Please enter a valid email address",
+  phone:"Phone Number",phPh:"+49 30 12345678",company:"Company / Business Name",coPh:"Company name (optional)",
+  country:"Country",ctryPh:"Select your country",ctryErr:"Please select a country",
+  region:"State / Region",regPh:"Select your state / region",regOth:"Enter your state or region",
+  city:"City",cityPh:"Enter your city",cityErr:"Please enter your city",
+  s2title:"Where are you located?",s2sub:"We use this to assign the right team member.",
+  s3title:"Services of Interest",s3sub:"Select all that apply — you can choose more than one.",
+  svcErr:"Please select at least one service",
+  otherSvcPh:"Please describe your specific interest or need…",
+  needs:"Describe Your Needs",needsPh:"What are you looking for, or what challenges do you face?",
+  s4title:"Communication Preferences",s4sub:"How and when would you like us to reach you?",
+  comm:"Preferred Communication Method",commErr:"Please select a communication method",
+  commOpts:{email:"Email",phone:"Phone Call",whatsapp:"WhatsApp",other:"Other"},
+  commIcons:{email:"📧",phone:"📞",whatsapp:"💬",other:"✉️"},
+  followUp:"Preferred Follow-Up Date",followUpOpt:"(optional)",
+  source:"How Did You Hear About Us?",sourcePh:"Select a source",
+  srcOpts:{social:"Social Media",website:"Website",linkedin:"LinkedIn",whatsapp:"WhatsApp",referral:"Referral",other:"Other"},
+  comments:"Additional Comments",commentsPh:"Any other information you'd like to share…",
+  s5title:"Review & Consent",consentTxt:"I agree my data may be stored and used to respond to my enquiry. I understand I can withdraw consent at any time.",
+  consentErr:"Please accept the data protection notice to continue",
+  thankYou:"Thank You!",refLabel:"YOUR REFERENCE NUMBER",
+  confirmMsg:"Your enquiry has been registered. A confirmation has been sent to your email. We will be in touch shortly.",
+  restart:"Submit Another Enquiry",
+  errMsg:"Something went wrong. Please try again.",
+  reviewLabels:["Full Name","Email","Phone","Company","Country","Region","City","Services","Needs","Communication","Follow-Up Date","How Did You Hear","Comments"],
+  footer:"Powered by Google Apps Script"
+},
+DE:{
+  formTitle:"Kundeninteressenformular",formSubtitle:"Erzählen Sie uns von Ihren Bedürfnissen",
+  step:"Schritt",of:"von",next:"Weiter",back:"Zurück",submit:"Absenden",submitting:"Wird gesendet…",
+  steps:["Persönliche Daten","Standort","Dienstleistungen","Präferenzen","Überprüfung"],
+  fullName:"Vollständiger Name",fnPh:"Ihren vollständigen Namen eingeben",fnErr:"Bitte geben Sie Ihren vollständigen Namen ein",req:"*",opt:"(optional)",
+  email:"E-Mail-Adresse",emPh:"ihre@email.de",emErr:"Bitte geben Sie eine gültige E-Mail-Adresse ein",
+  phone:"Telefonnummer",phPh:"+49 30 12345678",company:"Firmen- / Unternehmensname",coPh:"Firmenname (optional)",
+  country:"Land",ctryPh:"Land auswählen",ctryErr:"Bitte wählen Sie ein Land",
+  region:"Bundesland / Region",regPh:"Bundesland auswählen",regOth:"Bundesland oder Region eingeben",
+  city:"Stadt",cityPh:"Ihre Stadt eingeben",cityErr:"Bitte geben Sie Ihre Stadt ein",
+  s2title:"Wo befinden Sie sich?",s2sub:"Damit weisen wir Ihnen den richtigen Ansprechpartner zu.",
+  s3title:"Interessierende Dienstleistungen",s3sub:"Wählen Sie alle zutreffenden aus.",
+  svcErr:"Bitte wählen Sie mindestens eine Dienstleistung",
+  otherSvcPh:"Bitte beschreiben Sie Ihr spezifisches Interesse oder Ihren Bedarf…",
+  needs:"Beschreiben Sie Ihre Bedürfnisse",needsPh:"Was suchen Sie, oder welche Herausforderungen haben Sie?",
+  s4title:"Kommunikationspräferenzen",s4sub:"Wie und wann sollen wir Sie kontaktieren?",
+  comm:"Bevorzugte Kommunikationsmethode",commErr:"Bitte wählen Sie eine Kommunikationsmethode",
+  commOpts:{email:"E-Mail",phone:"Telefonanruf",whatsapp:"WhatsApp",other:"Andere"},
+  commIcons:{email:"📧",phone:"📞",whatsapp:"💬",other:"✉️"},
+  followUp:"Bevorzugtes Folgetermin-Datum",followUpOpt:"(optional)",
+  source:"Wie haben Sie von uns erfahren?",sourcePh:"Quelle auswählen",
+  srcOpts:{social:"Soziale Medien",website:"Website",linkedin:"LinkedIn",whatsapp:"WhatsApp",referral:"Empfehlung",other:"Andere"},
+  comments:"Zusätzliche Kommentare",commentsPh:"Weitere Informationen oder Kommentare…",
+  s5title:"Überprüfen & Einwilligung",consentTxt:"Ich stimme zu, dass meine Daten gespeichert und zur Beantwortung meiner Anfrage verwendet werden dürfen. Ich kann meine Einwilligung jederzeit widerrufen.",
+  consentErr:"Bitte akzeptieren Sie den Datenschutzhinweis",
+  thankYou:"Vielen Dank!",refLabel:"IHRE REFERENZNUMMER",
+  confirmMsg:"Ihre Anfrage wurde registriert. Eine Bestätigung wurde an Ihre E-Mail gesendet. Wir melden uns bald bei Ihnen.",
+  restart:"Weitere Anfrage einreichen",
+  errMsg:"Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+  reviewLabels:["Vollständiger Name","E-Mail","Telefon","Unternehmen","Land","Region","Stadt","Dienstleistungen","Bedürfnisse","Kommunikation","Folgetermin","Quelle","Kommentare"],
+  footer:"Bereitgestellt von Google Apps Script"
+},
+SW:{
+  formTitle:"Fomu ya Kupendeza kwa Mteja",formSubtitle:"Tuambie kuhusu mahitaji yako",
+  step:"Hatua",of:"ya",next:"Endelea",back:"Rudi",submit:"Wasilisha",submitting:"Inawasilishwa…",
+  steps:["Taarifa Binafsi","Mahali","Huduma","Mapendeleo","Kagua & Idhini"],
+  fullName:"Jina Kamili",fnPh:"Ingiza jina lako kamili",fnErr:"Tafadhali ingiza jina lako kamili",req:"*",opt:"(hiari)",
+  email:"Anwani ya Barua Pepe",emPh:"yako@email.com",emErr:"Tafadhali ingiza anwani sahihi ya barua pepe",
+  phone:"Nambari ya Simu",phPh:"+254 700 000000",company:"Jina la Kampuni / Biashara",coPh:"Jina la kampuni (hiari)",
+  country:"Nchi",ctryPh:"Chagua nchi yako",ctryErr:"Tafadhali chagua nchi",
+  region:"Jimbo / Mkoa",regPh:"Chagua jimbo au mkoa",regOth:"Ingiza jimbo au mkoa wako",
+  city:"Mji",cityPh:"Ingiza jina la mji wako",cityErr:"Tafadhali ingiza mji wako",
+  s2title:"Uko wapi?",s2sub:"Hii inatusaidia kukupelekea mwanachama sahihi wa timu.",
+  s3title:"Huduma za Kupendeza",s3sub:"Chagua zote zinazofaa — unaweza kuchagua zaidi ya moja.",
+  svcErr:"Tafadhali chagua huduma angalau moja",
+  otherSvcPh:"Tafadhali elezea maslahi yako maalum au haja yako…",
+  needs:"Elezea Mahitaji Yako",needsPh:"Unatafuta nini, au una changamoto gani?",
+  s4title:"Mapendeleo ya Mawasiliano",s4sub:"Ungependa tuwasiliane nawe vipi na lini?",
+  comm:"Njia Unayopendelea ya Mawasiliano",commErr:"Tafadhali chagua njia ya mawasiliano",
+  commOpts:{email:"Barua Pepe",phone:"Simu ya Kupiga",whatsapp:"WhatsApp",other:"Nyingine"},
+  commIcons:{email:"📧",phone:"📞",whatsapp:"💬",other:"✉️"},
+  followUp:"Tarehe Unayopendelea ya Kufuatilia",followUpOpt:"(hiari)",
+  source:"Ulijuaje Kuhusu Sisi?",sourcePh:"Chagua chanzo",
+  srcOpts:{social:"Mitandao ya Kijamii",website:"Tovuti",linkedin:"LinkedIn",whatsapp:"WhatsApp",referral:"Rufaa",other:"Nyingine"},
+  comments:"Maoni ya Ziada",commentsPh:"Taarifa nyingine au maoni…",
+  s5title:"Kagua & Idhini",consentTxt:"Nakubali kwamba data yangu inaweza kuhifadhiwa na kutumika kujibu ombi langu. Naelewa ninaweza kuondoa idhini wakati wowote.",
+  consentErr:"Tafadhali kubali notisi ya ulinzi wa data ili kuendelea",
+  thankYou:"Asante!",refLabel:"NAMBARI YAKO YA KUMBUKUMBU",
+  confirmMsg:"Ombi lako limesajiliwa. Uthibitisho umetumwa kwa barua pepe yako. Tutawasiliana nawe hivi karibuni.",
+  restart:"Wasilisha Ombi Lingine",
+  errMsg:"Kuna hitilafu. Tafadhali jaribu tena.",
+  reviewLabels:["Jina Kamili","Barua Pepe","Simu","Kampuni","Nchi","Mkoa","Mji","Huduma","Mahitaji","Mawasiliano","Tarehe ya Kufuatilia","Chanzo","Maoni"],
+  footer:"Inaendeshwa na Google Apps Script"
+},
+FR:{
+  formTitle:"Formulaire d'Intérêt Client",formSubtitle:"Parlez-nous de vos besoins",
+  step:"Étape",of:"sur",next:"Suivant",back:"Retour",submit:"Soumettre",submitting:"Envoi en cours…",
+  steps:["Informations","Localisation","Services","Préférences","Révision & Consentement"],
+  fullName:"Nom complet",fnPh:"Entrez votre nom complet",fnErr:"Veuillez entrer votre nom complet",req:"*",opt:"(optionnel)",
+  email:"Adresse e-mail",emPh:"votre@email.com",emErr:"Veuillez entrer une adresse e-mail valide",
+  phone:"Numéro de téléphone",phPh:"+33 1 23 45 67 89",company:"Nom de l'entreprise",coPh:"Nom de l'entreprise (optionnel)",
+  country:"Pays",ctryPh:"Sélectionnez votre pays",ctryErr:"Veuillez sélectionner un pays",
+  region:"Région / État",regPh:"Sélectionnez votre région",regOth:"Entrez votre région ou état",
+  city:"Ville",cityPh:"Entrez votre ville",cityErr:"Veuillez entrer votre ville",
+  s2title:"Où êtes-vous situé(e) ?",s2sub:"Nous utilisons cela pour assigner le bon membre de l'équipe.",
+  s3title:"Services d'intérêt",s3sub:"Sélectionnez tout ce qui s'applique — vous pouvez en choisir plusieurs.",
+  svcErr:"Veuillez sélectionner au moins un service",
+  otherSvcPh:"Veuillez décrire votre intérêt ou besoin spécifique…",
+  needs:"Décrivez vos besoins",needsPh:"Que recherchez-vous, ou quels défis rencontrez-vous ?",
+  s4title:"Préférences de communication",s4sub:"Comment et quand souhaitez-vous être contacté(e) ?",
+  comm:"Méthode de communication préférée",commErr:"Veuillez sélectionner une méthode de communication",
+  commOpts:{email:"E-mail",phone:"Appel téléphonique",whatsapp:"WhatsApp",other:"Autre"},
+  commIcons:{email:"📧",phone:"📞",whatsapp:"💬",other:"✉️"},
+  followUp:"Date de suivi souhaitée",followUpOpt:"(optionnel)",
+  source:"Comment nous avez-vous trouvés ?",sourcePh:"Sélectionnez une source",
+  srcOpts:{social:"Réseaux sociaux",website:"Site web",linkedin:"LinkedIn",whatsapp:"WhatsApp",referral:"Recommandation",other:"Autre"},
+  comments:"Commentaires supplémentaires",commentsPh:"Toute autre information que vous souhaitez partager…",
+  s5title:"Révision & Consentement",consentTxt:"J'accepte que mes données soient stockées et utilisées pour répondre à ma demande. Je comprends que je peux retirer mon consentement à tout moment.",
+  consentErr:"Veuillez accepter la notice de protection des données pour continuer",
+  thankYou:"Merci !",refLabel:"VOTRE NUMÉRO DE RÉFÉRENCE",
+  confirmMsg:"Votre demande a été enregistrée. Une confirmation a été envoyée à votre e-mail. Nous vous contacterons prochainement.",
+  restart:"Soumettre une autre demande",
+  errMsg:"Une erreur s'est produite. Veuillez réessayer.",
+  reviewLabels:["Nom complet","E-mail","Téléphone","Entreprise","Pays","Région","Ville","Services","Besoins","Communication","Date de suivi","Comment trouvé","Commentaires"],
+  footer:"Propulsé par Google Apps Script"
+},
+AR:{
+  formTitle:"استمارة اهتمام العميل",formSubtitle:"أخبرنا عن احتياجاتك",
+  step:"خطوة",of:"من",next:"التالي",back:"رجوع",submit:"إرسال",submitting:"جاري الإرسال…",
+  steps:["المعلومات","الموقع","الخدمات","التفضيلات","المراجعة"],
+  fullName:"الاسم الكامل",fnPh:"أدخل اسمك الكامل",fnErr:"يرجى إدخال اسمك الكامل",req:"*",opt:"(اختياري)",
+  email:"البريد الإلكتروني",emPh:"your@email.com",emErr:"يرجى إدخال بريد إلكتروني صحيح",
+  phone:"رقم الهاتف",phPh:"+49 30 12345678",company:"اسم الشركة",coPh:"اسم الشركة (اختياري)",
+  country:"الدولة",ctryPh:"اختر دولتك",ctryErr:"يرجى اختيار دولة",
+  region:"الولاية / المنطقة",regPh:"اختر منطقتك",regOth:"أدخل منطقتك أو ولايتك",
+  city:"المدينة",cityPh:"أدخل مدينتك",cityErr:"يرجى إدخال مدينتك",
+  s2title:"أين تقع؟",s2sub:"نستخدم هذا لتعيين عضو الفريق المناسب.",
+  s3title:"الخدمات المطلوبة",s3sub:"اختر كل ما ينطبق — يمكنك اختيار أكثر من خيار.",
+  svcErr:"يرجى اختيار خدمة واحدة على الأقل",
+  otherSvcPh:"يرجى وصف اهتمامك أو احتياجك المحدد…",
+  needs:"صف احتياجاتك",needsPh:"ما الذي تبحث عنه؟ أو ما هي التحديات التي تواجهها؟",
+  s4title:"تفضيلات التواصل",s4sub:"كيف ومتى تريد منا التواصل معك؟",
+  comm:"طريقة التواصل المفضلة",commErr:"يرجى اختيار طريقة تواصل",
+  commOpts:{email:"بريد إلكتروني",phone:"مكالمة هاتفية",whatsapp:"واتساب",other:"أخرى"},
+  commIcons:{email:"📧",phone:"📞",whatsapp:"💬",other:"✉️"},
+  followUp:"تاريخ المتابعة المفضل",followUpOpt:"(اختياري)",
+  source:"كيف عرفت عنا؟",sourcePh:"اختر مصدراً",
+  srcOpts:{social:"وسائل التواصل",website:"الموقع الإلكتروني",linkedin:"لينكدإن",whatsapp:"واتساب",referral:"إحالة",other:"أخرى"},
+  comments:"ملاحظات إضافية",commentsPh:"أي معلومات أخرى تود مشاركتها…",
+  s5title:"المراجعة والموافقة",consentTxt:"أوافق على تخزين بياناتي واستخدامها للرد على استفساري. أفهم أنني أستطيع سحب موافقتي في أي وقت.",
+  consentErr:"يرجى قبول إشعار حماية البيانات للمتابعة",
+  thankYou:"شكراً لك!",refLabel:"رقمك المرجعي",
+  confirmMsg:"تم تسجيل استفسارك. تم إرسال تأكيد إلى بريدك الإلكتروني. سنتواصل معك قريباً.",
+  restart:"تقديم استفسار آخر",
+  errMsg:"حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+  reviewLabels:["الاسم الكامل","البريد الإلكتروني","الهاتف","الشركة","الدولة","المنطقة","المدينة","الخدمات","الاحتياجات","التواصل","تاريخ المتابعة","كيف عرفت عنا","ملاحظات"],
+  footer:"مدعوم بواسطة Google Apps Script"
+}
+};
+
+// ════════════════════════════════════════════════════════════
+//  COUNTRIES & REGIONS
+// ════════════════════════════════════════════════════════════
+var REGIONS = {
+  "Germany":["Baden-Württemberg","Bavaria (Bayern)","Berlin","Brandenburg","Bremen","Hamburg","Hesse (Hessen)","Lower Saxony (Niedersachsen)","Mecklenburg-Vorpommern","North Rhine-Westphalia (NRW)","Rhineland-Palatinate (Rheinland-Pfalz)","Saarland","Saxony (Sachsen)","Saxony-Anhalt","Schleswig-Holstein","Thuringia (Thüringen)"],
+  "Kenya":["Baringo","Bomet","Bungoma","Busia","Elgeyo-Marakwet","Embu","Garissa","Homa Bay","Isiolo","Kajiado","Kakamega","Kericho","Kiambu","Kilifi","Kirinyaga","Kisii","Kisumu","Kitui","Kwale","Laikipia","Lamu","Machakos","Makueni","Mandera","Marsabit","Meru","Migori","Mombasa","Murang'a","Nairobi","Nakuru","Nandi","Narok","Nyamira","Nyandarua","Nyeri","Samburu","Siaya","Taita-Taveta","Tana River","Tharaka-Nithi","Trans-Nzoia","Turkana","Uasin Gishu","Vihiga","Wajir","West Pokot"],
+  "Tanzania":["Arusha","Dar es Salaam","Dodoma","Geita","Iringa","Kagera","Katavi","Kigoma","Kilimanjaro","Lindi","Manyara","Mara","Mbeya","Morogoro","Mtwara","Mwanza","Njombe","Pemba North","Pemba South","Pwani (Coast)","Rukwa","Ruvuma","Shinyanga","Simiyu","Singida","Songwe","Tabora","Tanga","Zanzibar"],
+  "Uganda":["Kampala","Wakiso","Mukono","Jinja","Gulu","Mbarara","Mbale","Masaka","Fort Portal","Arua","Lira","Soroti","Kasese","Kabale","Hoima","Moroto","Entebbe"],
+  "Ethiopia":["Addis Ababa","Afar","Amhara","Benishangul-Gumuz","Dire Dawa","Gambela","Harari","Oromia","Sidama","Somali","South Ethiopia","South West Ethiopia","Tigray"],
+  "Rwanda":["Kigali City","Eastern Province","Northern Province","Southern Province","Western Province"],
+  "South Africa":["Eastern Cape","Free State","Gauteng","KwaZulu-Natal","Limpopo","Mpumalanga","North West","Northern Cape","Western Cape"],
+  "Nigeria":["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT - Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"],
+  "Ghana":["Ahafo","Ashanti","Bono","Bono East","Central","Eastern","Greater Accra","North East","Northern","Oti","Savannah","Upper East","Upper West","Volta","Western","Western North"],
+  "United Kingdom":["England","Northern Ireland","Scotland","Wales"],
+  "United States":["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"],
+  "Other":[]
+};
+var COUNTRIES = Object.keys(REGIONS);
+
+// ════════════════════════════════════════════════════════════
+//  SERVICES
+// ════════════════════════════════════════════════════════════
+var SERVICES = {
+  EN:[
+    {key:"qm",       icon:"✅", label:"Quality Management"},
+    {key:"bpo",      icon:"⚙️", label:"Business Process Optimization"},
+    {key:"logistics",icon:"🚚", label:"Logistics"},
+    {key:"equip",    icon:"🏭", label:"Industrial Equipment"},
+    {key:"cargo",    icon:"📦", label:"Cargo Consolidation & Logistics"},
+    {key:"inspect",  icon:"🔍", label:"Pre-inspections for Quality Assurance"},
+    {key:"shipping", icon:"🚢", label:"Assistance with Logistics & Shipping"},
+    {key:"finance",  icon:"💰", label:"Guidance on Financing"},
+    {key:"software", icon:"💻", label:"Software Consulting"},
+    {key:"itconsult",icon:"🖥️",  label:"IT Consulting"},
+    {key:"other_svc",icon:"✏️", label:"Other / Custom Interest"}
+  ],
+  DE:[
+    {key:"qm",       icon:"✅", label:"Qualitätsmanagement"},
+    {key:"bpo",      icon:"⚙️", label:"Geschäftsprozessoptimierung"},
+    {key:"logistics",icon:"🚚", label:"Logistik"},
+    {key:"equip",    icon:"🏭", label:"Industrieausrüstung"},
+    {key:"cargo",    icon:"📦", label:"Frachtkonsolidierung & Logistik"},
+    {key:"inspect",  icon:"🔍", label:"Vorinspektionen zur Qualitätssicherung"},
+    {key:"shipping", icon:"🚢", label:"Unterstützung bei Logistik & Versand"},
+    {key:"finance",  icon:"💰", label:"Beratung zur Finanzierung"},
+    {key:"software", icon:"💻", label:"Software-Beratung"},
+    {key:"itconsult",icon:"🖥️",  label:"IT-Beratung"},
+    {key:"other_svc",icon:"✏️", label:"Sonstiges / Eigenes Interesse"}
+  ],
+  SW:[
+    {key:"qm",       icon:"✅", label:"Usimamizi wa Ubora"},
+    {key:"bpo",      icon:"⚙️", label:"Uboreshaji wa Mchakato wa Biashara"},
+    {key:"logistics",icon:"🚚", label:"Vifaa vya Usafirishaji"},
+    {key:"equip",    icon:"🏭", label:"Vifaa vya Viwanda"},
+    {key:"cargo",    icon:"📦", label:"Ujumuishaji wa Mizigo & Usafirishaji"},
+    {key:"inspect",  icon:"🔍", label:"Ukaguzi wa Awali kwa Uhakika wa Ubora"},
+    {key:"shipping", icon:"🚢", label:"Msaada wa Vifaa vya Usafirishaji & Usafirishaji"},
+    {key:"finance",  icon:"💰", label:"Mwongozo wa Ufadhili"},
+    {key:"software", icon:"💻", label:"Ushauri wa Programu"},
+    {key:"itconsult",icon:"🖥️",  label:"Ushauri wa Teknolojia ya Habari"},
+    {key:"other_svc",icon:"✏️", label:"Nyingine / Maslahi Maalum"}
+  ],
+  FR:[
+    {key:"qm",       icon:"✅", label:"Gestion de la qualité"},
+    {key:"bpo",      icon:"⚙️", label:"Optimisation des processus métier"},
+    {key:"logistics",icon:"🚚", label:"Logistique"},
+    {key:"equip",    icon:"🏭", label:"Équipements industriels"},
+    {key:"cargo",    icon:"📦", label:"Consolidation de fret & logistique"},
+    {key:"inspect",  icon:"🔍", label:"Pré-inspections pour l'assurance qualité"},
+    {key:"shipping", icon:"🚢", label:"Assistance logistique & expédition"},
+    {key:"finance",  icon:"💰", label:"Conseil en financement"},
+    {key:"software", icon:"💻", label:"Conseil en logiciels"},
+    {key:"itconsult",icon:"🖥️",  label:"Conseil en informatique"},
+    {key:"other_svc",icon:"✏️", label:"Autre / Intérêt personnalisé"}
+  ],
+  AR:[
+    {key:"qm",       icon:"✅", label:"إدارة الجودة"},
+    {key:"bpo",      icon:"⚙️", label:"تحسين العمليات التجارية"},
+    {key:"logistics",icon:"🚚", label:"الخدمات اللوجستية"},
+    {key:"equip",    icon:"🏭", label:"المعدات الصناعية"},
+    {key:"cargo",    icon:"📦", label:"توحيد الشحنات والخدمات اللوجستية"},
+    {key:"inspect",  icon:"🔍", label:"الفحص المسبق لضمان الجودة"},
+    {key:"shipping", icon:"🚢", label:"المساعدة في الشحن والتوصيل"},
+    {key:"finance",  icon:"💰", label:"التوجيه في التمويل"},
+    {key:"software", icon:"💻", label:"استشارات البرمجيات"},
+    {key:"itconsult",icon:"🖥️",  label:"استشارات تقنية المعلومات"},
+    {key:"other_svc",icon:"✏️", label:"أخرى / اهتمام خاص"}
+  ]
+};
+
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+var lang     = CONFIG.defaultLang || 'EN';
+var curStep  = 1;
+var TOTAL    = 5;
+var selComm  = '';
+var selSvcs  = {};
+
+// ════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════
+window.onload = function() {
+  // ── Apply branding ──────────────────────────────────────
+  if (CONFIG.orgName)    { document.getElementById('orgName').textContent = CONFIG.orgName; document.title = CONFIG.orgName + ' — Client Interest Form'; }
+  if (CONFIG.orgTagline) { document.getElementById('orgTag').textContent  = CONFIG.orgTagline; }
+  if (CONFIG.logoUrl)    { var img=document.getElementById('orgLogo'); img.src=CONFIG.logoUrl; img.style.display='block'; }
+  if (CONFIG.primaryColor){ document.documentElement.style.setProperty('--primary', CONFIG.primaryColor); }
+  if (CONFIG.accentColor) { document.documentElement.style.setProperty('--accent',  CONFIG.accentColor);  }
+
+  // ── Apply custom font ───────────────────────────────────
+  if (CONFIG.fontUrl) {
+    var link = document.createElement('link');
+    link.rel = 'stylesheet'; link.href = CONFIG.fontUrl;
+    document.head.appendChild(link);
+  }
+  if (CONFIG.fontFamily) {
+    document.documentElement.style.setProperty('--font', '"' + CONFIG.fontFamily + '", Segoe UI, Arial, sans-serif');
+    document.body.style.fontFamily = 'var(--font)';
+  }
+
+  // ── Render social links ─────────────────────────────────
+  renderSocialBar();
+
+  renderAll();
+};
+
+// ════════════════════════════════════════════════════════════
+//  SOCIAL BAR
+// ════════════════════════════════════════════════════════════
+function renderSocialBar() {
+  var bar = document.getElementById('socialBar');
+  if (!bar) return;
+  bar.innerHTML = '';
+
+  var links = [
+    { url: CONFIG.website,   icon: '🌐', label: 'Website',    cls: 'website-link', text: CONFIG.orgName || 'Website' },
+    { url: CONFIG.linkedin,  icon: 'in', label: 'LinkedIn',   cls: '' },
+    { url: CONFIG.facebook,  icon: 'f',  label: 'Facebook',   cls: '' },
+    { url: CONFIG.instagram, icon: '📷', label: 'Instagram',  cls: '' },
+    { url: CONFIG.twitter,   icon: '𝕏',  label: 'X / Twitter',cls: '' },
+    { url: CONFIG.whatsapp,  icon: '💬', label: 'WhatsApp',   cls: '' },
+    { url: CONFIG.youtube,   icon: '▶',  label: 'YouTube',    cls: '' }
+  ];
+
+  links.forEach(function(l) {
+    if (!l.url) return;
+    var a = document.createElement('a');
+    a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.title = l.label;
+    a.className = 'social-link' + (l.cls ? ' ' + l.cls : '');
+    a.innerHTML = l.icon + (l.text ? ' ' + l.text : '');
+    bar.appendChild(a);
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  LANGUAGE
+// ════════════════════════════════════════════════════════════
+function setLang(l) {
+  lang = l;
+  document.querySelectorAll('.lang-btn').forEach(function(b) {
+    b.classList.toggle('active', b.textContent.includes(l));
+  });
+  // RTL for Arabic
+  document.documentElement.setAttribute('dir', l === 'AR' ? 'rtl' : 'ltr');
+  renderAll();
+}
+
+// ════════════════════════════════════════════════════════════
+//  RENDER ALL UI TEXT
+// ════════════════════════════════════════════════════════════
+function renderAll() {
+  var t = T[lang];
+  // Step labels
+  renderSteps(t);
+  // Step 1
+  setText('s1title', t.formTitle);
+  setText('s1sub',   t.formSubtitle);
+  setLabel('lFullName', t.fullName, true);
+  setLabel('lEmail',    t.email,    true);
+  setLabel('lPhone',    t.phone,    false);
+  setLabel('lCompany',  t.company,  false);
+  setAttr('fullName', 'placeholder', t.fnPh);
+  setAttr('email',    'placeholder', t.emPh);
+  setAttr('phone',    'placeholder', t.phPh);
+  setAttr('company',  'placeholder', t.coPh);
+  // Step 2
+  setText('s2title', t.s2title);
+  setText('s2sub',   t.s2sub);
+  setLabel('lCountry', t.country, true);
+  setLabel('lRegion',  t.region,  false);
+  setLabel('lCity',    t.city,    true);
+  setAttr('city',     'placeholder', t.cityPh);
+  setAttr('regionTxt','placeholder', t.regOth);
+  renderCountryDropdown(t);
+  renderRegionDropdown();
+  // Step 3
+  setText('s3title', t.s3title);
+  setText('s3sub',   t.s3sub);
+  renderServices(t);
+  setLabel('lNeeds', t.needs, false);
+  setAttr('needs', 'placeholder', t.needsPh);
+  // Step 4
+  setText('s4title', t.s4title);
+  setText('s4sub',   t.s4sub);
+  setLabel('lComm',    t.comm,    true);
+  setLabel('lFollowUp',t.followUp,false);
+  setLabel('lSource',  t.source,  false);
+  setLabel('lComments',t.comments,false);
+  setAttr('comments','placeholder',t.commentsPh);
+  renderCommOptions(t);
+  renderSourceDropdown(t);
+  // Step 5
+  setText('s5title', t.s5title);
+  setText('consentText', t.consentTxt);
+  setText('gdprNotice', CONFIG.gdprNotice || t.consentTxt);
+  // Confirm
+  setText('thankYou',   t.thankYou);
+  setText('confirmMsg', t.confirmMsg);
+  setText('refLabel',   t.refLabel);
+  setText('restartBtn', t.restart);
+  // Nav
+  setText('btnBack', t.back);
+  setText('btnNext', curStep < TOTAL ? t.next : t.submit);
+  // Footer
+  setText('footerText', t.footer);
+  // Refresh review if on step 5
+  if (curStep === 5) buildReview(t);
+}
+
+function setText(id,val){ var e=document.getElementById(id); if(e) e.textContent=val||''; }
+function setAttr(id,attr,val){ var e=document.getElementById(id); if(e) e.setAttribute(attr,val||''); }
+function setLabel(id,txt,req){
+  var e=document.getElementById(id);
+  if(!e) return;
+  var t=T[lang];
+  e.innerHTML = txt + (req ? '<span class="req">'+t.req+'</span>' : '<span class="opt">'+t.opt+'</span>');
+}
+
+// ── STEP INDICATOR ──────────────────────────────────────────
+function renderSteps(t) {
+  var row = document.getElementById('stepsRow');
+  row.innerHTML = '';
+  t.steps.forEach(function(lbl,i){
+    var n    = i+1;
+    var done = n < curStep;
+    var act  = n === curStep;
+    var div  = document.createElement('div');
+    div.className = 'step-item' + (done?' done':'') + (act?' active':'');
+    div.innerHTML = '<div class="step-dot">'+(done?'✓':n)+'</div>'
+                  + '<div class="step-label">'+lbl+'</div>';
+    row.appendChild(div);
+  });
+}
+
+// ── COUNTRY DROPDOWN ────────────────────────────────────────
+function renderCountryDropdown(t) {
+  var sel = document.getElementById('country');
+  var cur = sel.value;
+  sel.innerHTML = '<option value="">'+t.ctryPh+'</option>';
+  COUNTRIES.forEach(function(c){
+    var o=document.createElement('option'); o.value=c; o.textContent=c;
+    if(c===cur) o.selected=true;
+    sel.appendChild(o);
+  });
+  sel.onchange = renderRegionDropdown;
+}
+
+// ── REGION DROPDOWN / INPUT ──────────────────────────────────
+function renderRegionDropdown() {
+  var country  = document.getElementById('country').value;
+  var selEl    = document.getElementById('regionSel');
+  var txtEl    = document.getElementById('regionTxt');
+  var t        = T[lang];
+  var regions  = REGIONS[country] || [];
+
+  selEl.style.display = 'none';
+  txtEl.style.display = 'none';
+
+  if (!country) return;
+
+  if (regions.length > 0) {
+    selEl.innerHTML = '<option value="">'+t.regPh+'</option>';
+    regions.forEach(function(r){
+      var o=document.createElement('option'); o.value=r; o.textContent=r; selEl.appendChild(o);
+    });
+    selEl.style.display = 'block';
+  } else {
+    txtEl.placeholder = t.regOth;
+    txtEl.style.display = 'block';
+  }
+}
+
+// ── SERVICE CARDS ────────────────────────────────────────────
+function renderServices(t) {
+  var grid = document.getElementById('svcGrid');
+  grid.innerHTML = '';
+  (SERVICES[lang]||SERVICES.EN).forEach(function(svc){
+    var div=document.createElement('div');
+    div.className='svc-card'+(selSvcs[svc.key]?' sel':'');
+    div.dataset.key=svc.key;
+    div.innerHTML='<div class="svc-icon">'+svc.icon+'</div><div class="svc-text">'+svc.label+'</div>';
+    div.onclick=function(){ toggleSvc(svc.key, div); };
+    grid.appendChild(div);
+  });
+  // Sync "Other" textarea placeholder with current language
+  var ta = document.getElementById('otherSvcText');
+  if (ta) ta.placeholder = t.otherSvcPh || 'Please describe your specific interest…';
+  // Keep the textarea visible if "other_svc" is already selected
+  var wrap = document.getElementById('otherWrap');
+  if (wrap) wrap.classList.toggle('show', !!selSvcs['other_svc']);
+}
+function toggleSvc(key, el) {
+  selSvcs[key] = !selSvcs[key];
+  el.classList.toggle('sel', selSvcs[key]);
+  if (key === 'other_svc') {
+    var wrap = document.getElementById('otherWrap');
+    var ta   = document.getElementById('otherSvcText');
+    if (wrap) wrap.classList.toggle('show', selSvcs[key]);
+    if (ta && selSvcs[key]) { ta.placeholder = T[lang].otherSvcPh || 'Please describe…'; ta.focus(); }
+  }
+  clearErr('eSvc');
+}
+
+// ── COMMUNICATION OPTIONS ────────────────────────────────────
+function renderCommOptions(t) {
+  var grid=document.getElementById('commGrid');
+  grid.innerHTML='';
+  ['email','phone','whatsapp','other'].forEach(function(k){
+    var div=document.createElement('div');
+    div.className='comm-opt'+(selComm===k?' sel':'');
+    div.innerHTML='<span class="icon">'+t.commIcons[k]+'</span>'+t.commOpts[k];
+    div.onclick=function(){ selComm=k; renderCommOptions(T[lang]); clearErr('eComm'); };
+    grid.appendChild(div);
+  });
+}
+
+// ── SOURCE DROPDOWN ──────────────────────────────────────────
+function renderSourceDropdown(t) {
+  var sel=document.getElementById('source');
+  var cur=sel.value;
+  sel.innerHTML='<option value="">'+t.sourcePh+'</option>';
+  Object.entries(t.srcOpts).forEach(function(e){
+    var o=document.createElement('option'); o.value=e[0]; o.textContent=e[1];
+    if(e[0]===cur) o.selected=true;
+    sel.appendChild(o);
+  });
+}
+
+// ── REVIEW TABLE ──────────────────────────────────────────────
+function buildReview(t) {
+  var country = document.getElementById('country').value;
+  var region  = document.getElementById('regionSel').style.display!=='none'
+                ? document.getElementById('regionSel').value
+                : document.getElementById('regionTxt').value;
+  var svcLabels = (SERVICES[lang]||SERVICES.EN)
+    .filter(function(s){return selSvcs[s.key] && s.key!=='other_svc';})
+    .map(function(s){return s.label;});
+  var otherTxt = (document.getElementById('otherSvcText')||{}).value||'';
+  if (selSvcs['other_svc'] && otherTxt.trim()) svcLabels.push('Other: ' + otherTxt.trim());
+  var srcOpt   = T[lang].srcOpts[document.getElementById('source').value] || '';
+  var commOpt  = T[lang].commOpts[selComm] || '';
+
+  var vals = [
+    document.getElementById('fullName').value,
+    document.getElementById('email').value,
+    document.getElementById('phone').value,
+    document.getElementById('company').value,
+    country, region,
+    document.getElementById('city').value,
+    svcLabels.join(', ') || '—',
+    document.getElementById('needs').value || '—',
+    commOpt,
+    document.getElementById('followUp').value || '—',
+    srcOpt || '—',
+    document.getElementById('comments').value || '—'
+  ];
+
+  var html='';
+  t.reviewLabels.forEach(function(lbl,i){
+    html+='<tr><td>'+lbl+'</td><td>'+(vals[i]||'—')+'</td></tr>';
+  });
+  document.getElementById('reviewTable').innerHTML=html;
+}
+
+// ════════════════════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════════════════════
+function next() {
+  if (!validate(curStep)) return;
+  if (curStep === TOTAL) { submitForm(); return; }
+  curStep++;
+  showStep(curStep);
+}
+function prev() {
+  if (curStep > 1) { curStep--; showStep(curStep); }
+}
+
+function showStep(n) {
+  for (var i=1; i<=TOTAL; i++) {
+    var el=document.getElementById('step'+i);
+    if(el) el.style.display = i===n ? 'block' : 'none';
+  }
+  document.getElementById('stepConfirm').style.display='none';
+  document.getElementById('navRow').style.display='flex';
+
+  var t=T[lang];
+  document.getElementById('btnBack').textContent  = t.back;
+  document.getElementById('btnBack').style.visibility = n>1 ? 'visible' : 'hidden';
+  var btnNext = document.getElementById('btnNext');
+  if (n < TOTAL) {
+    btnNext.textContent=t.next; btnNext.className='btn btn-next';
+  } else {
+    btnNext.textContent=t.submit; btnNext.className='btn btn-next btn-submit';
+
+  }
+  renderSteps(t);
+  if (n === 5) buildReview(t);
+  window.scrollTo(0, 0);
+}
+
+// ════════════════════════════════════════════════════════════
+//  VALIDATION
+// ════════════════════════════════════════════════════════════
+function validate(step) {
+  var ok = true;
+  var t  = T[lang];
+  if (step === 1) {
+    var fn = document.getElementById('fullName').value.trim();
+    var em = document.getElementById('email').value.trim();
+    if (!fn) { showErr('eFullName', t.fnErr); ok=false; } else clearErr('eFullName');
+    if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { showErr('eEmail', t.emErr); ok=false; } else clearErr('eEmail');
+  }
+  if (step === 2) {
+    var ct = document.getElementById('country').value;
+    var ci = document.getElementById('city').value.trim();
+    if (!ct) { showErr('eCountry', t.ctryErr); ok=false; } else clearErr('eCountry');
+    if (!ci) { showErr('eCity',    t.cityErr);  ok=false; } else clearErr('eCity');
+  }
+  if (step === 3) {
+    var anySvc = Object.keys(selSvcs).some(function(k){ return selSvcs[k]; });
+    if (!anySvc) { showErr('eSvc', t.svcErr); ok=false; } else clearErr('eSvc');
+  }
+  if (step === 4) {
+    if (!selComm) { showErr('eComm', t.commErr); ok=false; } else clearErr('eComm');
+  }
+  if (step === 5) {
+    if (!document.getElementById('consent').checked) { showErr('eConsent', t.consentErr); ok=false; } else clearErr('eConsent');
+  }
+  return ok;
+}
+
+function showErr(id, msg) {
+  var e = document.getElementById(id);
+  if (!e) return;
+  e.textContent = msg;
+  e.classList.add('show');
+}
+function clearErr(id) {
+  var e = document.getElementById(id);
+  if (!e) return;
+  e.classList.remove('show');
+  var inp = e.previousElementSibling;
+  if (inp) inp.classList.remove('err');
+}
+
+// ════════════════════════════════════════════════════════════
+//  SUBMIT
+// ════════════════════════════════════════════════════════════
+function submitForm() {
+  var t   = T[lang];
+  var btn = document.getElementById('btnNext');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>' + t.submitting;
+
+  var svcLabels = (SERVICES[lang]||SERVICES.EN)
+    .filter(function(s){ return selSvcs[s.key] && s.key !== 'other_svc'; })
+    .map(function(s){ return s.label; });
+  var otherTxt = (document.getElementById('otherSvcText')||{}).value || '';
+  if (selSvcs['other_svc'] && otherTxt.trim()) svcLabels.push('Other: ' + otherTxt.trim());
+
+  var region = document.getElementById('regionSel').style.display !== 'none'
+    ? document.getElementById('regionSel').value
+    : document.getElementById('regionTxt').value;
+
+  var data = {
+    fullName:      document.getElementById('fullName').value.trim(),
+    email:         document.getElementById('email').value.trim(),
+    phone:         document.getElementById('phone').value.trim(),
+    company:       document.getElementById('company').value.trim(),
+    country:       document.getElementById('country').value,
+    region:        region,
+    city:          document.getElementById('city').value.trim(),
+    services:      svcLabels,
+    needs:         document.getElementById('needs').value.trim(),
+    communication: selComm,
+    followUpDate:  document.getElementById('followUp').value,
+    source:        document.getElementById('source').value,
+    comments:      document.getElementById('comments').value.trim(),
+    language:      lang,
+    consent:       document.getElementById('consent').checked
+  };
+
+  google.script.run
+    .withSuccessHandler(function(result) {
+      if (result && result.success) {
+        document.getElementById('refNumber').textContent = result.clientNumber;
+        for (var i=1; i<=TOTAL; i++) {
+          var el = document.getElementById('step'+i);
+          if (el) el.style.display = 'none';
+        }
+        document.getElementById('navRow').style.display       = 'none';
+        document.getElementById('progressWrap').style.display = 'none';
+        document.getElementById('stepConfirm').style.display  = 'block';
+        window.scrollTo(0, 0);
+      } else {
+        btn.disabled = false;
+        btn.textContent = t.submit;
+        alert(result && result.message ? result.message : t.errMsg);
+      }
+    })
+    .withFailureHandler(function() {
+      btn.disabled = false;
+      btn.textContent = t.submit;
+      alert(t.errMsg);
+    })
+    .submitForm(data);
+}
+
+// ════════════════════════════════════════════════════════════
+//  RESTART
+// ════════════════════════════════════════════════════════════
+function restart() {
+  curStep = 1;
+  selComm = '';
+  selSvcs = {};
+  ['fullName','email','phone','company','city','needs','comments','followUp']
+    .forEach(function(id){ var e=document.getElementById(id); if(e) e.value=''; });
+  document.getElementById('country').value   = '';
+  document.getElementById('source').value    = '';
+  document.getElementById('consent').checked = false;
+  document.getElementById('regionSel').style.display = 'none';
+  document.getElementById('regionTxt').style.display = 'none';
+  document.getElementById('stepConfirm').style.display  = 'none';
+  document.getElementById('progressWrap').style.display = 'block';
+  document.documentElement.setAttribute('dir', 'ltr');
+  lang = CONFIG.defaultLang || 'EN';
+  showStep(1);
+  renderAll();
+  window.scrollTo(0, 0);
+}
+</script>
+</body>
+</html>
