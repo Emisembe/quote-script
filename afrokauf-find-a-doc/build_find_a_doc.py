@@ -10,7 +10,7 @@ F={ # folders
  '10b':'1rNTmYRaGEE9WOOF9cJXL0eY6C8atbWvd','10l':'121bbUU1MRzPXOWfPK9pPPZX3grzdfzgR','11':'1Xdk1WwSxyDCwstl7iV5LOh9bwfkcZmUn',
  '12':'17Okwj77r15KZbJNqheFNTjeVY84tQ9CM','13':'1hDyRChTlDBWX0ytmjMOEzLEgI4YROZ2K','14':'1vtDcykhGZIEE-rqNfo9-59U72lzRNBmw',
  '15':'19Hjn7YhvXgvW52nVhB8Zh31SXfIvzqci','16':'1lxXvaz8klDhK8th0w7aaiQcvqQEcDSSm','17':'1OB4yuWYmZIhXzS4_GKi6N2quy1Ov_8-G',
- 'posters':'19IMl38S3re5oiN2ad2Y_j2PltulRcBOE','android':'1e263aua4GtZX5zpBWQXDocrUTJ0OLU9F','signup':'1jdWtRwOSACE1bin1xsJ_5x9zeaTQZISe',
+ 'posters':'19IMl38S3re5oiN2ad2Y_j2PltulRcBOE','xmas':'1MIX_O2R-bkpFrKrV6hYhoQlYLcWJZnrL','android':'1e263aua4GtZX5zpBWQXDocrUTJ0OLU9F','signup':'1jdWtRwOSACE1bin1xsJ_5x9zeaTQZISe',
  'favicons':'1NOd8QMTEV1pjbshIzr46Dgb2AWzGE2KJ','orgdeck':'1QLar2jdtDRjGfzom71Jz2CecJPX0aUYi','orgagr':'1zu4wMtED6MX4KZjfXXSMCylz9e22EZfs',
  'camlib':'1rDAQ4caaxXc6Texr3Vd0p_l6ESsQN1Io','fbcovers':'1f7OWx_Q8_PvSepjDYm9f9zGjhKM6sH6n'}
 used=set()
@@ -39,7 +39,7 @@ def table(rows):
     return s+'</table>'
 P=[]
 P.append(f'<h1 style="color:{G}">AfroKauf Find a Doc – where everything is</h1>')
-P.append('<p><b>Updated:</b> 24 December 2026 (Christmas invitation added). Click any blue link to open the file.</p>')
+P.append('<p><b>Updated:</b> 24 December 2026 (Christmas posters and announcement added). Click any blue link to open the file.</p>')
 P.append(f'<p><b>How this doc stays up to date:</b> every time we change or add something, I make a new Find a Doc. The old one is not deleted: it moves to the "Old versions" folder inside. So the link to this doc can change, but the folder {FL("finder","00 AfroKauf Find a Doc (start here)")} always has the newest one on top. Bookmark that folder.</p>')
 P.append(f'<p><b>Main folder:</b> {FL("root","AfroKauf (everything)")} &nbsp;·&nbsp; <b>Market map:</b> <a href="https://claude.ai/artifact/FUvVTVusPbZ4E45yHsfe37">AfroKauf Market Map</a> &nbsp;·&nbsp; <b>Code:</b> <a href="https://github.com/emisembe/quote-script/tree/claude/vibrant-faraday-5zgzq9">GitHub</a></p>')
 P.append('<p><b>Contents:</b> 1 Live show · 2 Talk to shops (pitch and vision) · 3 Market data and map · 4 Events and tickets · 5 Shop Manager and app · 6 Website · 7 Brand and Inkscape · 8 Video and streaming · 9 Older versions · 10 Open points</p>')
@@ -60,8 +60,11 @@ P.append(table([
  ['Launch deck v4 as PDF', langs('AfroKauf Launch Deck v4 ({}).pdf'), 'Attach this to emails and WhatsApp.'],
  ['Video deck (for "Turn into video")', ' · '.join([L('AfroKauf Launch Video Deck (English) – for Turn into video','EN'),L('AfroKauf Launch Video Deck (Deutsch) – für In Video umwandeln','DE'),L('AfroKauf Launch Video Deck (Français) – pour la vidéo','FR')]), 'Use this one for Google Vids.'],
  ['Google Vids made from the deck', L('AfroKauf Launch Deck v4 (English)','Launch Deck v4 video (EN)','vid'), 'Made with "Turn into video". Check it before you share it.'],
- ['<b>Christmas invitation (send today, 24 Dec)</b>', L('AfroKauf Launch – Christmas invitation and reminders (WhatsApp EN-DE-FR)','WhatsApp texts EN · DE · FR + reminders'), 'Poster + text today. Reminder Sunday morning. Meet link at 5 pm to everyone who said yes.'],
- ['Christmas email', 'In your Gmail <b>Drafts</b>: "Merry Christmas – and an invitation for Sunday"', 'Poster inside, A4 PDF attached. Put contacts in BCC.'],
+ ['<b>Christmas announcement (send today, 24 Dec)</b>', L('AfroKauf Launch – Christmas announcement and reminders (WhatsApp EN-DE-FR)','WhatsApp texts EN · DE · FR + reminders'), '"I am launching something new." Poster + text today. Reminder Sunday morning. Meet link at 5 pm to everyone who said yes.'],
+ ['<b>Christmas poster for WhatsApp</b>', ' · '.join(L(f'AfroKauf Christmas Launch Poster WhatsApp-Instagram – {n} (2160x2700).png',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR')))+'<br>'+FL('xmas','Christmas posters folder'), 'Snowflakes, stars and lights. Send this one today.'],
+ ['Christmas poster A4 (print)', 'PDF: '+' · '.join(L(f'AfroKauf Christmas Launch Poster A4 – {n}',c) for n,c in (('English (print).pdf','EN'),('Deutsch (Druck).pdf','DE'),('Français (impression).pdf','FR')))+'<br>PNG: '+' · '.join(L(f'AfroKauf Christmas Launch Poster A4 – {n}',c) for n,c in (('English (print, 300 dpi).png','EN'),('Deutsch (Druck, 300 dpi).png','DE'),('Français (impression, 300 dpi).png','FR'))), ''],
+ ['Christmas poster Inkscape files', 'A4: '+' · '.join(L(f'AfroKauf Christmas Launch Poster A4 – {n} – INKSCAPE PROJECT.svg',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR')))+'<br>Social: '+' · '.join(L(f'AfroKauf Christmas Launch Poster WhatsApp-Instagram – {n} – INKSCAPE PROJECT.svg',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR'))), 'The decoration is its own group, "Christmas decoration". Hide it to get the normal poster.'],
+ ['<b>Christmas email</b>', 'In your Gmail <b>Drafts</b>: "Merry Christmas – I\'m launching something new for our shops"', 'Christmas poster inside, A4 PDF attached. Put contacts in BCC. Don\'t send the older draft "…and an invitation for Sunday".'],
  ['Invitation texts (first version)', L('AfroKauf Launch – invitation texts (email and WhatsApp)','Email and WhatsApp texts'), 'Email, WhatsApp message, voice note, how to send.'],
  ['Posters (all)', FL('posters','AfroKauf Launch Posters folder'), 'Print, social and Inkscape files in EN, DE, FR.'],
  ['Poster A4 for printing (PDF)', ' · '.join([L('AfroKauf Launch Poster A4 – English (print).pdf','EN'),L('AfroKauf Launch Poster A4 – Deutsch (Druck).pdf','DE'),L('AfroKauf Launch Poster A4 – Français (impression).pdf','FR')]), 'Send this to the print shop.'],
@@ -70,7 +73,7 @@ P.append(table([
  ['Poster Inkscape files (edit anytime)', 'A4: '+' · '.join(L(f'AfroKauf Launch Poster A4 – {n} – INKSCAPE PROJECT.svg',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR')))+'<br>Social: '+' · '.join(L(f'AfroKauf Launch Poster WhatsApp-Instagram – {n} – INKSCAPE PROJECT.svg',c) for n,c in (('English','EN'),('Deutsch','DE'),('Français','FR'))), 'Open in Inkscape. Text labelled "EDIT:" is safe to change. Install the fonts first (folder 08 Fonts).'],
 ]))
 P.append('<p><b>Short checklist</b></p><ul>'
- '<li>24 Dec: send the Christmas poster and texts (WhatsApp, then email). Create the Google Meet link.</li>'
+ '<li>24 Dec (today): send the Christmas poster with the announcement text on WhatsApp, then the email. Create the Google Meet link.</li>'
  '<li>The day before: test the stream and the Meet link with one friend. Click through the whole deck once with the script.</li>'
  '<li>One hour before: open everything in the list above. Charge the phone. Put the break screen on.</li>'
  '<li>After the show: send a thank-you message with the founding member badge and the sign-up sheet (section 2).</li></ul>')
@@ -161,6 +164,7 @@ P.append('<p>These are replaced by newer files above. We keep them, nothing is d
  ['Vision deck (6 Dec)', ' · '.join([L('AfroKauf Vision deck (English) – for potential members','EN','presentation'),L('AfroKauf Visions-Präsentation (Deutsch) – für künftige Mitglieder','DE','presentation'),L('AfroKauf Présentation vision (Français) – pour les futurs membres','FR')]), 'Replaced by the Vision deck with advisory slide.'],
  ['Pitch (22 and 24 Nov)', ' · '.join([L('AfroKauf Pitch (English)','EN','presentation'),L('AfroKauf Pitch (Deutsch)','DE','presentation'),L('AfroKauf Pitch (English) – with pricing slide','EN with pricing'),L('AfroKauf Pitch (Deutsch) – mit Preis-Folie','DE with pricing')]), 'Replaced by Pitch v2.'],
  ['Market Data code v1.0 to v1.4', ' · '.join([L('AfroKauf Market Data – Code.gs.txt','v1.0'),L('AfroKauf Market Data – Code.gs v1.1 (paste into Apps Script).txt','v1.1'),L('AfroKauf Market Data – Code.gs v1.2 (paste into Apps Script).txt','v1.2'),L('AfroKauf Market Data – Code.gs v1.3 (paste into Apps Script).txt','v1.3'),L('AfroKauf Market Data – Code.gs v1.4 (paste into Apps Script).txt','v1.4')]), 'Use v1.5.'],
+ ['Christmas invitation, first wording', L("OLD – AfroKauf Launch – Christmas invitation (first wording, don't use)",'Open'), 'Replaced by the Christmas announcement.'],
  ['Android app 1.0', L('AfroKauf-Shop-1.0.apk','AfroKauf-Shop-1.0.apk'), 'Use 1.1.'],
  ['Old Google Vids', L('AfroKauf Launch Deck v2 (English)','Launch Deck v2 video','vid')+' · '+L('AfroKauf Visions-Präsentation (Deutsch) – für künftige Mitglieder','Vision DE video','vid'), ''],
 ]))

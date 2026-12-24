@@ -59,6 +59,71 @@ TEXT = {
         sign='Murdock Emisembe · Fondateur', share='Merci de partager avec toutes les boutiques africaines que vous connaissez.'),
 }
 
+# Christmas version (sent on 24 December): announcement wording and a Christmas line
+XMAS = {
+    'en': dict(pill='MERRY CHRISTMAS · LIVE ONLINE · FREE', title=['Something new', 'for our shops.'],
+               lead='This Christmas I am launching AfroKauf Verbund – the network of African shops, kiosks and restaurants in Germany.',
+               share='Merry Christmas! Please share with every African shop you know.'),
+    'de': dict(pill='FROHE WEIHNACHTEN · LIVE ONLINE · KOSTENLOS', title=['Etwas Neues', 'für unsere Läden.'],
+               lead='Zu Weihnachten starte ich den AfroKauf Verbund – das Netzwerk der afrikanischen Läden, Kioske und Restaurants in Deutschland.',
+               share='Frohe Weihnachten! Bitte an jeden afrikanischen Laden weiterleiten.'),
+    'fr': dict(pill='JOYEUX NOËL · EN DIRECT · GRATUIT', title=['Du nouveau', 'pour nos boutiques.'],
+               lead='Pour Noël, je lance AfroKauf Verbund – le réseau des boutiques, kiosques et restaurants africains en Allemagne.',
+               share='Joyeux Noël ! Merci de partager avec toutes les boutiques africaines.'),
+}
+
+
+def snowflake(cx, cy, r, color, sw, op=1.0):
+    import math
+    d = ''
+    for k in range(6):
+        a = math.pi / 3 * k
+        ex, ey = cx + r * math.cos(a), cy + r * math.sin(a)
+        d += 'M%s %sL%s %s' % (fmt(cx), fmt(cy), fmt(ex), fmt(ey))
+        for f, l in ((0.55, 0.32), (0.8, 0.2)):
+            bx, by = cx + r * f * math.cos(a), cy + r * f * math.sin(a)
+            for s_ in (-1, 1):
+                b = a + s_ * math.pi / 4
+                d += 'M%s %sL%s %s' % (fmt(bx), fmt(by), fmt(bx + r * l * math.cos(b)), fmt(by + r * l * math.sin(b)))
+    return '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-opacity="%s"/>' % (d, color, fmt(sw), op)
+
+
+def star(cx, cy, r, color, op=1.0):
+    import math
+    pts = []
+    for k in range(8):
+        rr = r if k % 2 == 0 else r * 0.28
+        a = math.pi / 4 * k - math.pi / 2
+        pts.append('%s,%s' % (fmt(cx + rr * math.cos(a)), fmt(cy + rr * math.sin(a))))
+    return '<polygon points="%s" fill="%s" fill-opacity="%s"/>' % (' '.join(pts), color, op)
+
+
+def xmas_decor(W, top_h, u):
+    """snowflakes and stars on the green band, a string of lights above the stripe"""
+    g = '<g inkscape:label="Christmas decoration">'
+    g += snowflake(W - 30 * u, 26 * u, 14 * u, GOLD, 1.1 * u)
+    g += snowflake(W - 58 * u, 14 * u, 6 * u, CREAM, 0.7 * u, 0.55)
+    g += snowflake(W - 12 * u, 52 * u, 5 * u, CREAM, 0.6 * u, 0.45)
+    for x, y, r, c, o in ((W - 72 * u, 34 * u, 2.2 * u, GOLD, 0.9), (W - 46 * u, 46 * u, 1.6 * u, CREAM, 0.7),
+                          (W - 18 * u, 10 * u, 1.8 * u, GOLD, 0.8), (W - 86 * u, 12 * u, 1.3 * u, CREAM, 0.5),
+                          (W * 0.55, 8 * u, 1.2 * u, GOLD, 0.6)):
+        g += star(x, y, r, c, o)
+    # string of lights: a soft wire with bulbs, just above the stripe
+    n = 16
+    wy = top_h - 5.5 * u
+    sag = 2.2 * u
+    seg = W / n
+    d = 'M0 %s' % fmt(wy)
+    for i in range(n):
+        d += ' Q%s %s %s %s' % (fmt(seg * i + seg / 2), fmt(wy + sag), fmt(seg * (i + 1)), fmt(wy))
+    g += '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-opacity="0.6"/>' % (d, CREAM, fmt(0.35 * u))
+    cols = [GOLD, CLAY, CREAM]
+    for i in range(n):
+        bx, by = seg * i + seg / 2, wy + sag / 2 + 0.2 * u
+        g += '<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s"/>' % (fmt(bx), fmt(by + 1.9 * u), fmt(1.4 * u), fmt(2.0 * u), cols[i % 3])
+        g += '<rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>' % (fmt(bx - 0.5 * u), fmt(by - 0.3 * u), fmt(1.0 * u), fmt(0.8 * u), SAND)
+    return g + '</g>'
+
 
 def width(face, text, size):
     return face.paths(text, size)[1]
@@ -89,16 +154,19 @@ def para(x, y, text, size, weight, fill, maxw, label, lh=1.3, face=None):
     return T(x, y, text, size, weight, fill, label=label, lines=lines, lh=lh), len(lines) * size * lh
 
 
-def pill(x, y, h, text):
-    w = width(B.XB, text, h * 0.46) + h * 1.5
+def pill(x, y, h, text, maxw=None):
+    tw = lambda h: width(B.XB, text, h * 0.46) + len(text) * h * 0.03 * (1 if maxw else 0) + h * 1.5
+    while maxw and tw(h) > maxw:
+        h *= 0.97
+    w = tw(h)
     return ('<g inkscape:label="Pill"><rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s"/>' % (fmt(x), fmt(y), fmt(w), fmt(h), fmt(h / 2), CLAY)
             + '<circle cx="%s" cy="%s" r="%s" fill="#FFFFFF"/>' % (fmt(x + h * 0.5), fmt(y + h / 2), fmt(h * 0.15))
             + T(x + h * 0.85, y + h * 0.66, text, h * 0.46, 800, '#FFFFFF', label='Pill text', spacing=fmt(h * 0.03)) + '</g>')
 
 
-def poster(lang, W, H, u):
+def poster(lang, W, H, u, xmas=False):
     """u = size unit (A4: 1 mm; social: px per mm-equivalent). Layout is the same; sizes scale with u."""
-    t = TEXT[lang]
+    t = dict(TEXT[lang], **(XMAS[lang] if xmas else {}))
     m = 16 * u                      # margin
     cw = W - 2 * m                  # content width
     top_h = None
@@ -110,7 +178,7 @@ def poster(lang, W, H, u):
           + stripe(0, top_h, W, 3.5 * u, 7 * u))
     logo, lw, lh = lockup(m, 14 * u, 11 * u, 'reverse', verbund=True)
     y = 14 * u + lh + 12 * u
-    art = logo + pill(m, y, 10 * u, t['pill'])
+    art = logo + pill(m, y, 10 * u, t['pill'], (W - 50 * u - m) if xmas else None)
     y += 10 * u + 21 * u
     ts = fit(B.XB, t['title'], 19 * u, cw)
     art += T(m, y, '', ts, 800, CREAM, label='Title line 1', lines=[t['title'][0]])
@@ -126,7 +194,7 @@ def poster(lang, W, H, u):
             + T(m, box_y + ds, t['date'], ds, 800, CREAM, label='Date')
             + T(m, box_y + ds + 8 * u, t['time'], 5.4 * u, 600, GOLD, label='Time') + '</g>')
     top_h = max(H * 0.43, box_y + ds + 8 * u + 10 * u)
-    bg = bgf(top_h)
+    bg = bgf(top_h) + (xmas_decor(W, top_h, u) if xmas else '')
     # lower part
     y = top_h + 3.5 * u + 15 * u
     art += T(m, y, t['head'], 7.4 * u, 800, GREEN, label='List heading')
@@ -170,10 +238,10 @@ def poster(lang, W, H, u):
     return [('Background', bg, True), ('Artwork and text', art, False), ('QR code (optional)', qr, False, True)]
 
 
-def fitted(lang, W, H, u):
+def fitted(lang, W, H, u, xmas=False):
     """shrink the size unit until the join box clears the footer"""
     while True:
-        layers = poster(lang, W, H, u)
+        layers = poster(lang, W, H, u, xmas)
         if poster.overflow <= 0 or u < 0.7 * (W / 210.0):
             return layers
         u *= 0.98
@@ -189,6 +257,13 @@ def build():
         layers = fitted(lang, 1080, 1350, u * 0.86)
         out.append(write('templates/launch/launch-poster-social-1080x1350-%s.svg' % lang,
                          doc(1080, 1350, '', 'AfroKauf launch poster social (%s)' % lang, layers=layers)))
+        # Christmas version
+        layers = fitted(lang, 210, 297, 1.0, True)
+        out.append(write('templates/launch/christmas/launch-poster-christmas-A4-%s.svg' % lang,
+                         doc(210, 297, '', 'AfroKauf launch poster Christmas A4 (%s)' % lang, units='mm', layers=layers)))
+        layers = fitted(lang, 1080, 1350, u * 0.86, True)
+        out.append(write('templates/launch/christmas/launch-poster-christmas-social-1080x1350-%s.svg' % lang,
+                         doc(1080, 1350, '', 'AfroKauf launch poster Christmas social (%s)' % lang, layers=layers)))
     for p in out:
         print(p)
 
