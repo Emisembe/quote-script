@@ -1,6 +1,8 @@
 # Teleprompter
 
-The whole app is `index.html`. Everything it needs is in this folder, and nothing here is shared with the other projects in this repo.
+No version may have less than the one before it: `.github/workflows/teleprompter-html.yml` refuses an HTML file in which something is missing.
+
+The whole app is `index.html`. The studio for computers is `studio/index.html` at the top of the repo; it is also the `Teleprompter.html` in the downloads. Everything it needs is in this folder, and nothing here is shared with the other projects in this repo.
 
 Paste a script or upload a `.txt` file. Scripts and settings are stored in the browser on that device only.
 

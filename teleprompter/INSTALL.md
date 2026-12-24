@@ -21,7 +21,7 @@ Apple doesn't let an iPhone install this file directly. It has to be signed with
 
 **Computer: `Teleprompter.html`**
 
-Open it in a browser. For the camera, use https://emisembe.github.io/quote-script/teleprompter/ instead.
+The full version, with the studio: Interview, several cameras, windows, microphones, a look for each. Open it in Edge or Chrome. A saved file gets its cameras one at a time ("+ Add a camera"). From https://emisembe.github.io/quote-script/studio/ all cameras open at once.
 
 **New in version 2.1**
 - iPhone: the app itself now films in the ordinary one-camera mode too, as it already did in interview mode. The picture and the recording no longer wait for the page. Looks also work in 4K. Install it over the old app with the same Apple ID and your scripts stay.

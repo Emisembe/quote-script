@@ -136,7 +136,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="teleprompter-v$VERSION"; NAME=Teleprompter-iPhone-unsigned.ipa
-          cp teleprompter/index.html Teleprompter.html
+          cp studio/index.html Teleprompter.html
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
             --title "Teleprompter $VERSION" --notes-file teleprompter/INSTALL.md Teleprompter.html || sleep 10
           if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$NAME"; then
@@ -159,7 +159,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="teleprompter-v$VERSION"
-          cp teleprompter/index.html Teleprompter.html
+          cp studio/index.html Teleprompter.html
           # Whichever app finishes first creates the page; the other adds its file.
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
             --title "Teleprompter $VERSION" --notes-file teleprompter/INSTALL.md Teleprompter.html || sleep 10
@@ -185,7 +185,7 @@ jobs:
           gh release download "$FROM" -p "$NAME" -O old.ipa
           BUILD=$(grep -o "CURRENT_PROJECT_VERSION = [0-9]*" teleprompter/ios/Teleprompter.xcodeproj/project.pbxproj | head -1 | grep -o "[0-9]*$")
           python3 teleprompter/ios/repack.py old.ipa teleprompter/index.html "$VERSION" "$BUILD" "$NAME"
-          cp teleprompter/index.html Teleprompter.html
+          cp studio/index.html Teleprompter.html
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" \
             --title "Teleprompter $VERSION" --notes-file teleprompter/INSTALL.md Teleprompter.html
           gh release upload "$TAG" "$NAME"

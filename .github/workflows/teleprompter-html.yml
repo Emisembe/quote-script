@@ -1,0 +1,32 @@
+# Puts the full page for computers into the newest download, as soon as it changes.
+name: Teleprompter HTML
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'studio/index.html'
+      - '.github/workflows/teleprompter-html.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  html:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nothing may be missing, then replace the file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release list --json tagName --jq '[.[].tagName | select(startswith("teleprompter-v"))][0]')
+          gh release download "$TAG" -p Teleprompter.html -O old.html
+          ids() { grep -o ' id="[^"]*"' "$1" | sort -u; }
+          for old in old.html teleprompter/index.html; do
+            LOST=$(comm -23 <(ids $old) <(ids studio/index.html))
+            if [ -n "$LOST" ]; then echo "::error::Missing compared with $old: $LOST"; exit 1; fi
+          done
+          cp studio/index.html Teleprompter.html
+          gh release upload "$TAG" Teleprompter.html --clobber
+          echo "Teleprompter.html in $TAG is now the full version"
