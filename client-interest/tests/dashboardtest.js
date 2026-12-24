@@ -92,7 +92,8 @@ function checkLayout(sim, label) {
   ok(svc[0][0] === 'Logistics' && svc[0][1] === 6, 'services sorted, biggest first: Logistics 6');
   const by = chartsBy(sim);
   ok(JSON.stringify(by[T.services].options.hAxis.ticks) === '[0,1,2,3,4,5,6]', 'whole-number ticks on the services chart (0..6)');
-  ok(JSON.stringify(by[T.status].options.hAxis.ticks) === '[0,1,2]', 'and on status');
+  ok(JSON.stringify(by[T.status].options.hAxis.ticks) === '[0,1,2,3]', 'and on status (at least 0-3)');
+  ok(JSON.stringify(sim.ctx.dashAxis(1).ticks) === '[0,1,2,3]' && sim.ctx.dashAxis(1).format === '0', 'with 1 lead a day, the axis is 0, 1, 2, 3 (Google ignores 0-1 and shows 0.25 steps)');
   ok(JSON.stringify(sim.ctx.dashAxis(37).ticks) === '[0,4,8,12,16,20,24,28,32,36,40]', 'with many leads, the axis counts in clear steps (0, 4, 8 ... 40)');
   sim.run('refreshDashboard');
   ok(d.charts.length === 9, 'refreshing never adds charts');
@@ -139,8 +140,12 @@ function checkLayout(sim, label) {
   const a = fs.readFileSync(OLD[0], 'utf8'), b = fs.readFileSync(NEW[0], 'utf8');
   const cut = s => (s.slice(0, s.indexOf('function setupDashboard()')) + s.slice(s.indexOf('// ════════════════════════════════════════════════════════════\n//  MARKETING CAMPAIGN')))
     .replace(/<div style="padding:(32px 30px|28px 24px);">[\s\S]*?\$\{m\.followUp\}/, 'CONFIRMATION-NUMBER-BOX')
-    .replace(/Report — [\s\S]*?<div style="padding:28px 30px;background:#FAFAFA;">/g, 'REPORT-NUMBERS');
-  ok(cut(a) === cut(b), 'everything else in Code.gs is exactly your original (only the Dashboard, the reference-number box and the report number rows changed)');
+    .replace(/Report — [\s\S]*?<div style="padding:28px 30px;background:#FAFAFA;">/g, 'REPORT-NUMBERS')
+    // Settings read once per run (speed): the settings helpers and the "read fresh" line
+    .replace(/\/\/  SETTINGS HELPER\n\/\/ ═+\n[\s\S]*?\n(?=\/\/ ═+\n\/\/  )/, 'SETTINGS-HELPERS')
+    .replace(/  SETTINGS_MEMO_\.data = null; \/\/ rows may be added below\n/, '');
+  ok(cut(a) === cut(b), 'everything else in Code.gs is exactly your original (only the Dashboard, the reference-number box, the report number rows and reading Settings once per run changed)');
+  ok(/const SETTINGS_MEMO_/.test(b) && /SETTINGS_MEMO_\.data = null; \/\/ read fresh after a change/.test(b), 'settings are kept in memory per run, and read fresh after a change');
 }
 
 console.log(R.join('\n'));

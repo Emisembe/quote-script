@@ -180,6 +180,8 @@ function create(opts) {
   if (opts.advancedCalendar) ctx.Calendar = advancedCalendar;
   vm.createContext(ctx);
   // opts.code: the script files to load, in order (like the files of one Apps Script project). Default: the booking Code.gs.
+  // Each run starts fresh, like Apps Script: in-memory caches are cleared.
+  const fresh = () => vm.runInContext("if (typeof SETTINGS_MEMO_ !== 'undefined') SETTINGS_MEMO_.data = null;", ctx);
   (opts.code || [BOOKING_CODE]).forEach(f => vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: path.basename(f)}));
 
   const sim = {
@@ -187,9 +189,9 @@ function create(opts) {
     setNow: t => { nowMs = new RealDate(t).getTime(); },
     advance: ms => { nowMs += ms; },
     now: () => nowMs,
-    run: (fn, ...a) => ctx[fn](...a),
-    get: params => { const out = ctx.doGet({parameter: params || {}}); return out.content !== undefined ? JSON.parse(out.content) : out; },
-    post: data => JSON.parse(ctx.doPost({postData: {contents: JSON.stringify(data)}}).content),
+    run: (fn, ...a) => { fresh(); return ctx[fn](...a); },
+    get: params => { fresh(); const out = ctx.doGet({parameter: params || {}}); return out.content !== undefined ? JSON.parse(out.content) : out; },
+    post: data => (fresh(), JSON.parse(ctx.doPost({postData: {contents: JSON.stringify(data)}}).content)),
     // Answer a web request the way the deployed web app would (for Playwright routes).
     handle: (url, method, body) => {
       const u = new URL(url);

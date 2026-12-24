@@ -272,17 +272,24 @@ function outSyncContacts_() {
   let maxId = 0;
   rows.forEach(function(r) { const m = String(r[0]).match(/^CON-(\d+)$/); if (m) maxId = Math.max(maxId, +m[1]); });
 
+  // Worked out in memory, then written in one go per column (writing row by
+  // row is slow when you paste hundreds of contacts at once).
+  const idCols = rows.map(function(r) { return [r[0], r[1]]; });
+  const leadCol = rows.map(function(r) { return [r[11]]; });
+  let idDirty = false, leadDirty = false;
   rows.forEach(function(r, i) {
     const hasPerson = String(r[2]).trim() || String(r[3]).trim();
     if (!hasPerson) return;
-    const rowNo = i + 2;
     if (!String(r[0]).trim()) {
       maxId++;
-      con.getRange(rowNo, 1, 1, 2).setValues([['CON-' + ('000' + maxId).slice(-4), r[1] || new Date()]]);
+      idCols[i] = ['CON-' + ('000' + maxId).slice(-4), r[1] || new Date()];
+      idDirty = true;
     }
     const lead = leadByEmail[outNormEmail_(r[3])];
-    if (lead && String(r[11]).trim() !== lead) con.getRange(rowNo, 12).setValue(lead);
+    if (lead && String(r[11]).trim() !== lead) { leadCol[i] = [lead]; leadDirty = true; }
   });
+  if (idDirty) con.getRange(2, 1, idCols.length, 2).setValues(idCols);
+  if (leadDirty) con.getRange(2, 12, leadCol.length, 1).setValues(leadCol);
 }
 
 
@@ -1033,6 +1040,24 @@ function outRunBatch_(d, testMode) {
     let quota = outQuotaLeft_();
     let done = 0, failed = 0, stop = '';
 
+    // Sheet writes are saved up and written together every 20 emails (one
+    // slow call to Google instead of three per email). The 'Last Emailed' and
+    // 'Times Emailed' columns of Contacts are read once. If the run stops in
+    // between, at most 20 log lines are missing; the time limit below leaves
+    // plenty of room for the last write.
+    const logRows = [];
+    const conLast = con ? con.getLastRow() : 0;
+    const conVals = conLast >= 2 ? con.getRange(2, 13, conLast - 1, 2).getValues() : [];
+    let conDirty = false;
+    const flush = function() {
+      if (logRows.length) {
+        log.getRange(log.getLastRow() + 1, 1, logRows.length, logRows[0].length).setValues(logRows);
+        logRows.length = 0;
+      }
+      if (conDirty) { con.getRange(2, 13, conVals.length, 2).setValues(conVals); conDirty = false; }
+    };
+
+    try {
     for (let i = 0; i < todo.length; i++) {
       if (testMode && done >= OUT_TEST_MODE_MAX) { stop = 'test'; break; }
       if (quota <= 0) { stop = 'quota'; break; }
@@ -1046,15 +1071,20 @@ function outRunBatch_(d, testMode) {
         quota--; done++;
         // Test mode: the email went to your override address, so it is logged as a test
         // and the real person will still get it when you send for real.
-        log.appendRow([new Date(), d.campaign, p.email, p.name, p.from, p.ref, testMode ? 'Test' : 'Sent', (testMode ? 'Test Mode Override, ' : '') + lang]);
-        if (!testMode && p.from === 'Contact' && con) {
-          const n = Number(con.getRange(p.row, 14).getValue()) || 0;
-          con.getRange(p.row, 13, 1, 2).setValues([[new Date(), n + 1]]);
+        logRows.push([new Date(), d.campaign, p.email, p.name, p.from, p.ref, testMode ? 'Test' : 'Sent', (testMode ? 'Test Mode Override, ' : '') + lang]);
+        const ci = p.row - 2;
+        if (!testMode && p.from === 'Contact' && ci >= 0 && ci < conVals.length) {
+          conVals[ci] = [new Date(), (Number(conVals[ci][1]) || 0) + 1];
+          conDirty = true;
         }
       } catch (err) {
         failed++;
-        log.appendRow([new Date(), d.campaign, p.email, p.name, p.from, p.ref, 'Failed', outClean_(err.message, 200)]);
+        logRows.push([new Date(), d.campaign, p.email, p.name, p.from, p.ref, 'Failed', outClean_(err.message, 200)]);
       }
+      if (logRows.length >= 20) flush();
+    }
+    } finally {
+      flush();
     }
 
     const left = todo.length - done - failed;

@@ -741,13 +741,22 @@ function sendEmailSafe(to, subject, body, options) {
 //  SETTINGS HELPER
 // ════════════════════════════════════════════════════════════
 
+// The Settings tab is read once per run and kept in memory (each run of the
+// script starts fresh, so a change you make on the tab is seen next time).
+// Before, every single setting re-read the whole tab: an email needed about
+// 20 reads, which is what makes long runs hit Google's 6-minute limit.
+const SETTINGS_MEMO_ = { data: null };
+function settingsData_() {
+  if (!SETTINGS_MEMO_.data) {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SETTINGS);
+    SETTINGS_MEMO_.data = sheet ? sheet.getDataRange().getValues() : [];
+  }
+  return SETTINGS_MEMO_.data;
+}
+
 function getSettingValue(key) {
   try {
-    const ss    = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(SHEET_SETTINGS);
-    if (!sheet) return '';
-    const data  = sheet.getDataRange().getValues();
-    const row   = data.find(r => String(r[0]).trim() === key);
+    const row   = settingsData_().find(r => String(r[0]).trim() === key);
     return row ? String(row[1]).trim() : '';
   } catch (e) {
     return '';
@@ -758,6 +767,7 @@ function getSettingValue(key) {
 // Template" can save the new template's Drive file ID back into Settings
 // automatically, without asking the user to copy/paste an ID by hand.
 function setSettingValue(key, value) {
+  SETTINGS_MEMO_.data = null; // read fresh after a change
   const ss    = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(SHEET_SETTINGS);
   if (!sheet) return;
@@ -918,6 +928,7 @@ function setupSpreadsheet() {
   // value exactly as you left it.
   let set = ss.getSheetByName(SHEET_SETTINGS);
   let addedSettings = 0;
+  SETTINGS_MEMO_.data = null; // rows may be added below
   if (!set) {
     set = ss.insertSheet(SHEET_SETTINGS);
     set.getRange(1,1,setRows.length,3).setValues(setRows);
@@ -1211,12 +1222,14 @@ function dashCredit(tz) {
   return 'Source: ' + dashOrgName() + ' client leads, ' + Utilities.formatDate(new Date(), tz, 'dd MMM yyyy');
 }
 function dashAxis(maxValue) {
-  const max = Math.max(1, Math.ceil(maxValue));
+  // At least 0-3: with only 0 and 1 on the axis, Google ignores these ticks
+  // and draws 0.00, 0.25, 0.50 ... (seen on the daily chart with 1 lead a day).
+  const max = Math.max(3, Math.ceil(maxValue));
   const step = max <= 10 ? 1 : Math.ceil(max / 10);
   const ticks = [];
   for (let i = 0; i <= max + step - 1; i += step) ticks.push(i);
   return { format: '0', ticks: ticks, viewWindow: { min: 0, max: ticks[ticks.length - 1] },
-           gridlines: { color: '#E5E7EB' }, baselineColor: '#9CA3AF', textStyle: { color: '#374151', fontSize: 11 } };
+           gridlines: { color: '#E5E7EB', count: ticks.length }, baselineColor: '#9CA3AF', textStyle: { color: '#374151', fontSize: 11 } };
 }
 
 // format:'0' only controls how a tick's number is *displayed* — it doesn't
@@ -1271,14 +1284,18 @@ function buildDashboardCharts(dash, data) {
   // Charts you made yourself (other titles) are left alone. If one chart
   // fails, the others are still done, and the failed ones are returned.
   const failed = [];
+  // Read every chart's title once (each read is a slow call to Google).
+  const existing = dash.getCharts().map(function(c) {
+    let t = '';
+    try { t = c.getOptions().get('title'); } catch (e) { /* no title */ }
+    return { chart: c, title: t };
+  });
   Object.keys(DASH_CHARTS).forEach(function(key) {
     const spec = DASH_CHARTS[key];
     const titles = dashChartTitles(key);
     try {
-      dash.getCharts().forEach(function(c) {
-        let t = '';
-        try { t = c.getOptions().get('title'); } catch (e) { /* no title */ }
-        if (titles.indexOf(t) !== -1) dash.removeChart(c);
+      existing.forEach(function(x) {
+        if (x.chart && titles.indexOf(x.title) !== -1) { dash.removeChart(x.chart); x.chart = null; }
       });
       dash.insertChart(applyOptions(dash.newChart().addRange(data.getRange(spec.range)), spec).setPosition(spec.row, spec.col, 0, 0).build());
     } catch (e) {

@@ -485,6 +485,36 @@ const contTriggers = sim => sim.triggers.filter(t => t.fn === 'outreachContinue'
   while (big.run('outreachDialogData').job && days < 6) { big.mails.length = 0; big.ctx.__quota = 100; big.advance(86400000); big.run('outreachContinue'); days++; }
   const got = new Set(big.rows('Email Log').slice(1).filter(x => x[6] === 'Sent').map(x => x[2]));
   ok(got.size === 200 && days === 3, 'everyone has it after ' + days + ' days, nobody twice (' + got.size + ' sent)');
+  // Speed: Google stops a run after 6 minutes; slow Sheet calls per email add up.
+  {
+    const fast = world().sim;
+    for (let i = 0; i < 45; i++) addContact(fast, 'Quick ' + i, 'q' + i + '@example.com', 'Quick list', 'Yes');
+    fast.ctx.__quota = 200;
+    const count = {};
+    ['Settings', 'Email Log', 'Contacts'].forEach(n => {
+      const sh = fast.sheet(n);
+      ['getDataRange', 'getRange', 'appendRow'].forEach(m => { const f = sh[m]; sh[m] = (...a) => { count[n] = (count[n] || 0) + 1; return f(...a); }; });
+    });
+    const rr = fast.run('outreachSend', allSel(fast, { leads: false, groups: ['Quick list'], campaign: 'Quick' }));
+    ok(rr.sent === 45, '45 emails sent in one run');
+    if (/original/.test(CODE[0])) ok((count.Settings || 0) > 45, 'with your current Code.gs, the Settings tab is read for every email (' + count.Settings + ' reads): the new Code.gs fixes that');
+    else ok((count.Settings || 0) <= 3, 'with the new Code.gs, the Settings tab is read once per run, not for every email (' + (count.Settings || 0) + ' reads)');
+    ok((count['Email Log'] || 0) <= 12, 'the Email Log is written in groups of 20 (' + count['Email Log'] + ' calls for 45 emails; was 45+)');
+    ok((count.Contacts || 0) <= 12, 'Contacts "Times Emailed" read once and written in groups (' + count.Contacts + ' calls; was 90+)');
+    const logged = fast.rows('Email Log').slice(1).filter(x => x[1] === 'Quick' && x[6] === 'Sent');
+    ok(logged.length === 45 && new Set(logged.map(x => x[2])).size === 45, 'all 45 are in the Email Log, once each');
+    const cons = fast.rows('Contacts').slice(1).filter(x => /^Quick /.test(x[2]));
+    ok(cons.length === 45 && cons.every(x => Number(x[13]) === 1 && x[12]), 'every contact shows Times Emailed 1 and Last Emailed');
+    // 300 contacts pasted at once get their IDs in one write, not 300
+    for (let i = 0; i < 300; i++) addContact(fast, 'Pasted ' + i, 'paste' + i + '@example.com', 'Pasted', 'Yes');
+    count.Contacts = 0;
+    fast.run('setupOutreach');
+    const pasted = fast.rows('Contacts').slice(1).filter(x => /^Pasted /.test(x[2]));
+    ok(pasted.every(x => /^CON-\d{4}$/.test(x[0]) && x[1]) && new Set(pasted.map(x => x[0])).size === 300, '300 pasted contacts all get their own Contact ID and Added On date');
+    ok(count.Contacts <= 15, '...in a few writes, not one per row (' + count.Contacts + ' calls)');
+    fast.run('outreachSend', allSel(fast, { leads: false, groups: ['Quick list'], campaign: 'Quick 2' }));
+    ok(fast.rows('Contacts').slice(1).filter(x => /^Quick /.test(x[2])).every(x => Number(x[13]) === 2), 'a second batch counts up to 2');
+  }
   // Stop
   const s2 = world().sim; s2.ctx.__quota = 12;
   s2.run('outreachSend', allSel(s2));

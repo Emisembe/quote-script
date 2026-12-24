@@ -745,6 +745,24 @@ function outRunBatch_(d, testMode) {
     let quota = outQuotaLeft_();
     let done = 0, failed = 0, stop = '';
 
+    // Sheet writes are saved up and written together every 20 emails (one
+    // slow call to Google instead of three per email). The 'Last Emailed' and
+    // 'Times Emailed' columns of Contacts are read once. If the run stops in
+    // between, at most 20 log lines are missing; the time limit below leaves
+    // plenty of room for the last write.
+    const logRows = [];
+    const conLast = con ? con.getLastRow() : 0;
+    const conVals = conLast >= 2 ? con.getRange(2, 13, conLast - 1, 2).getValues() : [];
+    let conDirty = false;
+    const flush = function() {
+      if (logRows.length) {
+        log.getRange(log.getLastRow() + 1, 1, logRows.length, logRows[0].length).setValues(logRows);
+        logRows.length = 0;
+      }
+      if (conDirty) { con.getRange(2, 13, conVals.length, 2).setValues(conVals); conDirty = false; }
+    };
+
+    try {
     for (let i = 0; i < todo.length; i++) {
       if (testMode && done >= OUT_TEST_MODE_MAX) { stop = 'test'; break; }
       if (quota <= 0) { stop = 'quota'; break; }
@@ -758,15 +776,20 @@ function outRunBatch_(d, testMode) {
         quota--; done++;
         // Test mode: the email went to your override address, so it is logged as a test
         // and the real person will still get it when you send for real.
-        log.appendRow([new Date(), d.campaign, p.email, p.name, p.from, p.ref, testMode ? 'Test' : 'Sent', (testMode ? 'Test Mode Override, ' : '') + lang]);
-        if (!testMode && p.from === 'Contact' && con) {
-          const n = Number(con.getRange(p.row, 14).getValue()) || 0;
-          con.getRange(p.row, 13, 1, 2).setValues([[new Date(), n + 1]]);
+        logRows.push([new Date(), d.campaign, p.email, p.name, p.from, p.ref, testMode ? 'Test' : 'Sent', (testMode ? 'Test Mode Override, ' : '') + lang]);
+        const ci = p.row - 2;
+        if (!testMode && p.from === 'Contact' && ci >= 0 && ci < conVals.length) {
+          conVals[ci] = [new Date(), (Number(conVals[ci][1]) || 0) + 1];
+          conDirty = true;
         }
       } catch (err) {
         failed++;
-        log.appendRow([new Date(), d.campaign, p.email, p.name, p.from, p.ref, 'Failed', outClean_(err.message, 200)]);
+        logRows.push([new Date(), d.campaign, p.email, p.name, p.from, p.ref, 'Failed', outClean_(err.message, 200)]);
       }
+      if (logRows.length >= 20) flush();
+    }
+    } finally {
+      flush();
     }
 
     const left = todo.length - done - failed;

@@ -272,17 +272,24 @@ function outSyncContacts_() {
   let maxId = 0;
   rows.forEach(function(r) { const m = String(r[0]).match(/^CON-(\d+)$/); if (m) maxId = Math.max(maxId, +m[1]); });
 
+  // Worked out in memory, then written in one go per column (writing row by
+  // row is slow when you paste hundreds of contacts at once).
+  const idCols = rows.map(function(r) { return [r[0], r[1]]; });
+  const leadCol = rows.map(function(r) { return [r[11]]; });
+  let idDirty = false, leadDirty = false;
   rows.forEach(function(r, i) {
     const hasPerson = String(r[2]).trim() || String(r[3]).trim();
     if (!hasPerson) return;
-    const rowNo = i + 2;
     if (!String(r[0]).trim()) {
       maxId++;
-      con.getRange(rowNo, 1, 1, 2).setValues([['CON-' + ('000' + maxId).slice(-4), r[1] || new Date()]]);
+      idCols[i] = ['CON-' + ('000' + maxId).slice(-4), r[1] || new Date()];
+      idDirty = true;
     }
     const lead = leadByEmail[outNormEmail_(r[3])];
-    if (lead && String(r[11]).trim() !== lead) con.getRange(rowNo, 12).setValue(lead);
+    if (lead && String(r[11]).trim() !== lead) { leadCol[i] = [lead]; leadDirty = true; }
   });
+  if (idDirty) con.getRange(2, 1, idCols.length, 2).setValues(idCols);
+  if (leadDirty) con.getRange(2, 12, leadCol.length, 1).setValues(leadCol);
 }
 
 

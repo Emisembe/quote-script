@@ -118,10 +118,18 @@ If you ever run **CRM Setup → 2. Set Up Report Triggers**, it removes all trig
 
 **Adding contacts:** type them on the Contacts tab, or bring in a list from a file: **File → Import → Upload** your CSV file, then choose **Append to current sheet** while the Contacts tab is open. Columns in this order: Contact ID (leave empty), Added On (leave empty), Full Name, Email, Phone, Company, Country, City, Group, OK to Email, Notes, Client Number, Last Emailed, Emails Sent (these three empty), Language. You can add more columns after Language (for example "Favourite Product") and use them as tokens.
 
+## Speed (Google's 6-minute limit)
+
+Google stops any run of a script after about 6 minutes. The slow part is every single call to the Sheet, so:
+- A batch email run saves its Email Log lines and the Contacts "Times Emailed" numbers and writes them every 20 emails, not 3 times per email. A run also stops itself after 4.5 minutes and carries on within the hour.
+- Pasting hundreds of contacts at once: their Contact IDs are written in one go.
+- With the new Code.gs, the Settings tab is read once per run (before: about 20 reads for every email sent).
+
 ## Dashboard
 
 `apps-script/Code.gs` is your Code.gs with these changes, and nothing else:
 - **Dashboard:** no pie charts. Every chart is a bar chart in its own clear colour, with the number on each bar, the axis from 0 and the biggest bar on top. Titles say what is counted ("Active leads by pipeline stage", "How leads found EFIC"), and every chart shows "Source: EFIC Consultancy client leads, <date>". All charts are 600px wide, the size of an email. The pipeline is in your stage order (stages with 0 too). Lead sources read "LinkedIn", not "linkedin". A second row of numbers: Overdue Follow-Ups (in orange), Follow-Ups Next 7 Days, Waiting for First Reply, Leads This Month, Leads Last Month, Won.
+- **Speed:** the Settings tab is read once per run instead of about 20 times per email, so long runs stay well inside Google's 6-minute limit. The Dashboard reads its chart titles once.
 - **Emails on a phone:** the reference number in the confirmation email stays on one line, and the three numbers in the daily and weekly reports sit side by side in a table (Gmail removes the old flex layout).
 
 To use it: replace all of Code.gs with it, Save, then **CRM Setup → 3. Create / Update Dashboard**. Your current charts are changed in place (found by their old titles), nothing else in the Sheet moves. Then Deploy → Manage deployments → Edit → New version, so emails from the website form get the phone layout too.
