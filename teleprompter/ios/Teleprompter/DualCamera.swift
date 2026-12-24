@@ -401,8 +401,10 @@ final class DualCamera: NSObject {
                 guard writer.canAdd(pictures), writer.canAdd(sound) else { throw Problem(text: "The video could not be set up.") }
                 writer.add(pictures)
                 writer.add(sound)
+                // Has to exist before writing starts, or iOS closes the app.
+                let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: pictures, sourcePixelBufferAttributes: nil)
                 guard writer.startWriting() else { throw writer.error ?? Problem(text: "Is the iPhone out of storage?") }
-                self.adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: pictures, sourcePixelBufferAttributes: nil)
+                self.adaptor = adaptor
                 self.writer = writer
                 self.pictures = pictures
                 self.sound = sound

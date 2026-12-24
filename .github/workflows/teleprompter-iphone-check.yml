@@ -61,11 +61,12 @@ jobs:
             # A slow Mac sometimes never opens the app: then once more.
             for try in 1 2 3; do
               xcrun simctl launch --terminate-running-process --console-pty "$ID" io.github.emisembe.teleprompter -bundled > "$LOG" 2>&1 &
+              APP=$!
               for i in $(seq 1 60); do sleep 2; grep -aq "TEST " "$LOG" && break; done
               grep -aq "TEST " "$LOG" && break
               echo "The app did not open on try $try"
             done
-            for i in $(seq 1 220); do sleep 2; grep -aq "TEST DONE" "$LOG" && break; if [ ! -f a.png ] && { [ $i = 60 ] || grep -aq "ready for a picture" "$LOG"; }; then xcrun simctl io "$ID" screenshot a.png; fi; done
+            for i in $(seq 1 220); do sleep 2; grep -aq "TEST DONE" "$LOG" && break; kill -0 $APP 2>/dev/null || { echo "TEST FAIL the app closed by itself" >> "$LOG"; grep -av "TEST " "$LOG" | tail -60 | cut -c1-400; sleep 5; for c in $(ls -t ~/Library/Logs/DiagnosticReports/Teleprompter* 2>/dev/null | head -1); do head -c 9000 "$c"; done; break; }; if [ ! -f a.png ] && { [ $i = 60 ] || grep -aq "ready for a picture" "$LOG"; }; then xcrun simctl io "$ID" screenshot a.png; fi; done
             echo "TEST ===== run $run of $RUNS"
             grep -a TEST "$LOG" || tail -40 "$LOG"
           done
