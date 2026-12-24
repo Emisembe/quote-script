@@ -36,6 +36,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
       micShare: () => { webkit.messageHandlers.save.postMessage({ step: 'micShare' }); },
       dualCamera: \(DualCamera.isPossible),
       soloCamera: true,
+      slides: true,
       dual: (what, details) => { webkit.messageHandlers.save.postMessage({ ...details, step: 'dual', what }); },
       remoteButtons: (on) => { webkit.messageHandlers.save.postMessage({ step: 'remote', on }); }
     };
@@ -273,6 +274,8 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             microphone.list()
         case "layout":
             dual.change(layout(body))
+        case "slide":
+            if let text = body["data"] as? String { dual.slide(Data(base64Encoded: text)) }
         case "record":
             dual.record()
         case "stop":
@@ -328,6 +331,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         layout.back = CGRect(x: back[0], y: back[1], width: back[2], height: back[3])
         layout.frontIsSmall = (body["small"] as? String) != "back"
         layout.only = (body["only"] as? String) ?? ""
+        layout.slide = (body["slide"] as? Bool) ?? false
         layout.framed = (body["framed"] as? Bool) ?? false
         let look = numbers("look")
         if look.count == 5 { layout.look = look }
@@ -757,7 +761,11 @@ final class Microphone {
         }
         // As if an interruption had silenced it, without a word from iOS.
         if name == "Test drop", !dropped, start >= 112000 { dropped = true; return }
-        let sound = (0..<1600).map { Int16(sin(Double(start + $0) * 2 * .pi * 440 / 16000) * 12000) }
+        let step: Double = 2 * Double.pi * 440 / 16000
+        let sound: [Int16] = (0..<1600).map { (i: Int) -> Int16 in
+            let height: Double = sin(Double(start + i) * step) * 12000
+            return Int16(height)
+        }
         if let listener = listener {
             listener(sound, 16000, CMClockGetTime(CMClockGetHostTimeClock()))
             level(sound, current)

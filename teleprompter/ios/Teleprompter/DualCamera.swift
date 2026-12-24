@@ -24,6 +24,7 @@ final class DualCamera: NSObject {
         var look: [CGFloat] = [0, 0, 0, 0, 0] // lift, haze, warm, rich, soft, as in the page
         var orientation = AVCaptureVideoOrientation.portrait
         var only = "" // front, back, wide or tele: this camera alone. Empty: an interview
+        var slide = false // with one camera: it goes where `front` is, a still picture where `back` is
         var long: CGFloat { max(size.width, size.height) }
     }
 
@@ -57,6 +58,7 @@ final class DualCamera: NSObject {
     private var frontPicture: CVPixelBuffer?
     private var backPicture: CVPixelBuffer?
     private var lastBig = CMTime.invalid
+    private var slidePicture: CVPixelBuffer?
     private let painter = CIContext(options: [.workingColorSpace: NSNull(), .cacheIntermediates: false])
     private var pool: CVPixelBufferPool?
     private var poolSize = CGSize.zero
@@ -122,8 +124,22 @@ final class DualCamera: NSObject {
         }
     }
 
+    /// The still picture or slide that is talked about.
+    func slide(_ data: Data?) {
+        queue.async {
+            guard let data = data, let image = UIImage(data: data)?.cgImage else { self.slidePicture = nil; return }
+            var made: CVPixelBuffer?
+            CVPixelBufferCreate(nil, image.width, image.height, kCVPixelFormatType_32BGRA,
+                                [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &made)
+            guard let picture = made else { return }
+            self.painter.render(CIImage(cgImage: image), to: picture, bounds: CGRect(x: 0, y: 0, width: image.width, height: image.height), colorSpace: nil)
+            self.slidePicture = picture
+        }
+    }
+
     func shut() {
         queue.async {
+            self.slidePicture = nil
             self.run += 1
             self.finish()
             self.close()
@@ -401,7 +417,7 @@ final class DualCamera: NSObject {
             turn()
         }
         // A mirror is what people expect of a front camera. The video itself is not mirrored.
-        let mirrored = wanted.only == "front"
+        let mirrored = wanted.only == "front" && !wanted.slide
         DispatchQueue.main.async { self.screen.mirrored = mirrored }
         mask = nil
         frame = nil
@@ -505,18 +521,33 @@ final class DualCamera: NSObject {
                 small = small.applyingFilter("CIBlendWithAlphaMask", parameters: [
                     kCIInputBackgroundImageKey: big, kCIInputMaskImageKey: mask])
             }
-            all = small.composited(over: big)
+            all = graded(small.composited(over: big), whole)
         } else {
             guard let picture = layout.only == "front" ? frontPicture : backPicture else { return nil }
-            all = fit(picture, whole)
-        }
-        if layout.look.contains(where: { $0 != 0 }), let looks = Self.looks {
-            all = looks.apply(extent: whole, roiCallback: { _, part in part.insetBy(dx: -10, dy: -10) },
-                              arguments: [all.clampedToExtent()] + layout.look.map { $0 as Any }) ?? all
+            if layout.slide {
+                // The look is for the person. A document keeps its own colours.
+                let me = graded(fit(picture, layout.front), flipped(layout.front))
+                let shown = slidePicture.map { fit($0, layout.back) } ?? CIImage(color: .black).cropped(to: flipped(layout.back))
+                let big = layout.frontIsSmall ? shown : me
+                var small = layout.frontIsSmall ? me : shown
+                if let mask = mask {
+                    small = small.applyingFilter("CIBlendWithAlphaMask", parameters: [
+                        kCIInputBackgroundImageKey: big, kCIInputMaskImageKey: mask])
+                }
+                all = small.composited(over: big)
+            } else {
+                all = graded(fit(picture, whole), whole)
+            }
         }
         if let frame = frame { all = frame.composited(over: all) }
         painter.render(all, to: joined, bounds: whole, colorSpace: nil)
         return joined
+    }
+
+    private func graded(_ image: CIImage, _ place: CGRect) -> CIImage {
+        guard layout.look.contains(where: { $0 != 0 }), let looks = Self.looks else { return image }
+        return looks.apply(extent: place, roiCallback: { _, part in part.insetBy(dx: -10, dy: -10) },
+                           arguments: [image.clampedToExtent()] + layout.look.map { $0 as Any }) ?? image
     }
 
     /// The page's looks, from Looks.metal.

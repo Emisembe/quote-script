@@ -696,7 +696,8 @@ html.see-through, html.see-through body { background: transparent; }
 #group-strip .more:disabled { opacity: 0.5; }
 #group-strip .more { flex: none; min-height: 40px; padding: 6px 8px; line-height: 1.2; border-radius: 10px; background: rgba(255,255,255,0.16); font-size: 0.8rem; }
 #group-strip video { width: 100%; height: 100%; object-fit: cover; display: block; }
-#group-strip video.whole { object-fit: contain; }
+#group-strip video.whole, #group-strip img { object-fit: contain; }
+#group-strip img { width: 100%; height: 100%; display: block; }
 #group-strip span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font-size: 0.72rem; text-align: left; color: #fff; background: rgba(0,0,0,0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Several cameras on a computer: show the whole picture, exactly as it is recorded. */
 .group #duo-canvas, .group #cam-canvas { left: 200px; width: calc(100% - 200px); object-fit: contain; }
@@ -707,7 +708,26 @@ html.see-through, html.see-through body { background: transparent; }
 .group.cam-mode #camera-error { left: calc(50% + 100px); width: min(620px, calc(100% - 240px)); }
 #group-strip { bottom: 12px !important; }
 @media (max-height: 760px) { #group-strip .tile:not(.off) { height: 82px; } }
-#cam-top #cam-duo { width: auto; padding: 0 14px; border-radius: 22px; }
+#cam-top #cam-duo, #cam-top #cam-pic { width: auto; padding: 0 12px; border-radius: 22px; }
+@media (max-width: 350px) { #cam-top #cam-duo, #cam-top #cam-pic { padding: 0 7px; } #cam-top .cam-btn { margin-left: 2px; font-size: 0.66rem; } #cam-top #cam-flip, #cam-top #cam-close { width: 38px; } }
+/* White pages under white text: a dark veil behind the text, only on the screen. */
+.with-pics #prompter-stage { background: linear-gradient(rgba(0,0,0,0.5) 75%, transparent); }
+.with-pics #script-track { text-shadow: 0 0 3px #000, 0 1px 6px #000, 0 0 14px #000; }
+/* A picture or slides: the canvas with my look is only an ingredient there. */
+.pics #cam-canvas { visibility: hidden; }
+#pic-nav { position: absolute; z-index: 7; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 156px); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; border-radius: 24px; background: rgba(0,0,0,0.5); color: #fff; font-size: 0.85rem; font-weight: 600; }
+#pic-nav[hidden] { display: none; }
+#pic-nav button { width: 52px; height: 48px; border: 0; background: none; color: #fff; font-size: 1.6rem; line-height: 1; touch-action: manipulation; }
+#pic-nav button:disabled { opacity: 0.3; }
+#pic-nav span { min-width: 44px; text-align: center; }
+.group #pic-nav { left: calc(50% + 100px); }
+#pic-thumbs button { flex: none; position: relative; width: 74px; height: 56px; padding: 0; border-radius: 10px; overflow: hidden; }
+#pic-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#pic-thumbs button.on { background: none; outline: 3px solid #fff; }
+#pic-thumbs i { position: absolute; left: 3px; top: 3px; padding: 0 5px; border-radius: 8px; font-style: normal; font-size: 0.7rem; background: rgba(0,0,0,0.65); }
+#pic-thumbs { max-height: 190px; overflow-y: auto; padding: 6px 4px; }
+#picture-btn:not([hidden]) { display: block; width: 100%; margin: 8px 0; }
+#picture-btn[hidden], #pic-layouts[hidden] { display: none; }
 #cam-still { display: none; flex: 1; min-height: 0; position: relative; }
 .native-clip #cam-still { display: block; }
 .native-clip #cam-playback { display: none; }
@@ -889,6 +909,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     </div>
     <button class="btn primary" id="start-studio-btn" hidden>🎛 Studio: all cameras, windows and microphones</button>
     <button class="btn primary" id="interview-btn" hidden>🎤 Interview: one camera on me, one on my guest</button>
+    <button class="btn primary" id="picture-btn" hidden>🖼 Picture: me small, talking about a photo, a document or slides</button>
     <button class="btn" id="studio-file-btn" hidden>Studio in this file: add the cameras one by one</button>
     <button class="btn primary" id="start-camera-btn">🎥 Camera mode: read and record</button>
   </div>
@@ -998,7 +1019,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     <div id="cam-top">
       <span id="cam-timer">0:00</span>
       <span>
-        <button class="cam-btn" id="cam-duo" aria-label="Interview: film with both cameras">Interview</button><button class="cam-btn" id="cam-flip" aria-label="Switch front or back camera">Flip</button><button class="cam-btn" id="cam-close" aria-label="Close camera mode">✕</button>
+        <button class="cam-btn" id="cam-pic" aria-label="Picture: talk about a photo, a document or slides">Picture</button><button class="cam-btn" id="cam-duo" aria-label="Interview: film with both cameras">Interview</button><button class="cam-btn" id="cam-flip" aria-label="Switch front or back camera">Flip</button><button class="cam-btn" id="cam-close" aria-label="Close camera mode">✕</button>
       </span>
     </div>
     <div id="cam-panel" class="cam-panel">
@@ -1041,16 +1062,31 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         <small id="duo-note" role="status"></small>
       </div>
     </div>
+    <input type="file" id="pic-file" accept="image/*" multiple hidden>
+    <div id="pic-nav" hidden><button type="button" id="pic-back" aria-label="Picture before">‹</button><span id="pic-count"></span><button type="button" id="pic-next" aria-label="Next picture">›</button></div>
+    <div id="pic-panel" class="cam-panel">
+      <div class="pick"><span>Picture: talk about a photo, a document or slides</span>
+        <div class="chips" id="pic-thumbs"></div>
+        <div class="chips"><button type="button" id="pic-add">Add pictures</button><button type="button" id="pic-remove">Remove this one</button><button type="button" id="pic-off">Off</button></div>
+      </div>
+      <div class="pick" id="pic-layouts"><span>How the video looks</span>
+        <div class="chips">
+          <button type="button" data-pic="top">Picture on top, me below</button><button type="button" data-pic="under">Me on top, picture below</button><button type="button" data-pic="me">Me in the corner</button><button type="button" data-pic="pic">Picture in the corner</button><button type="button" id="pic-move">Next corner</button>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="pic-fill"> Fill the whole space (the edges are cut off)</label>
+      <small class="note" id="pic-note" role="status"></small>
+    </div>
     <div id="group-panel" class="cam-panel">
       <div class="pick"><span>My own camera</span><div class="chips" id="group-me"></div></div>
       <div class="pick"><span>Cameras in the video</span><div class="chips" id="group-cams"></div><div class="chips"><span id="group-windows"></span><button type="button" id="group-screen">Add a window or the screen</button></div></div>
       <div class="pick"><span>How the video looks. Click a picture on the left to choose who is in front</span>
         <div class="chips" id="group-layouts">
-          <button type="button" data-layout="split">Interview: me and one guest, half and half</button><button type="button" data-layout="grid">Everybody side by side</button><button type="button" data-layout="big">One big, the others small in the corner</button><button type="button" data-layout="one">Only one, I switch</button>
+          <button type="button" data-layout="split">Interview: me and one guest, half and half</button><button type="button" data-layout="grid">Everybody side by side</button><button type="button" data-layout="big">One big, the others small in the corner</button><button type="button" data-layout="host">One big, only me small in the corner</button><button type="button" data-layout="one">Only one, I switch</button>
         </div>
       </div>
       <div class="pick" id="group-main-pick"><span>Now big</span><div class="chips" id="group-main"></div></div>
-      <div class="chips"><button type="button" id="group-off">Back to one camera</button></div>
+      <div class="chips"><button type="button" id="group-move">Me in the next corner</button><button type="button" id="group-off">Back to one camera</button></div>
       <small class="note" id="group-note" role="status"></small>
     </div>
     <div id="cam-bottom">
@@ -1292,12 +1328,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     groupOff: [], // cameras of the computer that are switched off: [{ id, name }]
     groupOn: [], // names of virtual cameras (XSplit, OBS ...) that were switched on
     groupMe: null, // the host's own camera: { id, name }
-    groupLayout: 'grid', // or 'split', 'big', 'one'
+    groupLayout: 'grid', // or 'split', 'big', 'host', 'one'
     groupLooks: {}, // a look of its own, by camera name
     groupAuto: true, // improve every camera by itself
     fullSound: {}, // by microphone name: recorded without the browser's voice filters
     duoCorner: 2, // 0 top left, 1 top right, 2 bottom right, 3 bottom left
     duoSplit: false,
+    picLayout: 'top', // a picture or slides: top, under, me (small) or pic (small)
+    picFill: false,
     remoteKeys: {}, // buttons learned from the user's own remote: { pause, back, record }
     camWidth: 74,
     phraseWords: 5, // most words shown together; 2 = the script as it was written
@@ -2045,6 +2083,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   let facingMode = 'user';
   // Interview mode: filming with both cameras.
   let duoOn = false;
+  let picOn = false; // instead of a guest: a picture or slides
   let duo = null; // what is open for it now
   let duoClosing = null, duoClosed = () => {}; // while the app closes its cameras
   const duoPanel = $('duo-panel'), camDuoBtn = $('cam-duo');
@@ -2399,7 +2438,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const file = location.protocol === 'file:';
     $('start-studio-btn').hidden = false;
     $('studio-file-btn').hidden = !file;
-    $('interview-btn').hidden = false;
+    $('interview-btn').hidden = $('picture-btn').hidden = false;
     if (file) $('start-studio-btn').textContent = '🎛 Studio with all cameras at once (needs internet)';
     document.querySelector('.subtitle').textContent = file ? 'Add your script, then press Studio. In this saved file the browser gives the cameras only one by one, so the studio opens from its web address. Your script comes along, and videos stay on your computer.'
       : 'Add your script, then press Studio: every camera and window is shown live and recorded in one video.';
@@ -2618,7 +2657,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }, { capture: true, passive: true });
   function doing() {
     const look = Object.keys(LOOKS).find(n => LOOK_KEYS.every(k => LOOKS[n][k] === settings.look[k])) || 'own look';
-    return `${duoOn ? 'interview, ' : ''}${recorder ? `recording for ${Math.round((Date.now() - takeStart) / 1000)} s` : clip ? 'review' : 'not recording'}, ${look}, ${duo?.mic || micTrack()?.label || 'no microphone'}${micBusy ? ' opening' : ''}, ${settings.fourK ? '4K' : 'HD'}`;
+    return `${picOn ? 'picture, ' : duoOn ? 'interview, ' : ''}${recorder ? `recording for ${Math.round((Date.now() - takeStart) / 1000)} s` : clip ? 'review' : 'not recording'}, ${look}, ${duo?.mic || micTrack()?.label || 'no microphone'}${micBusy ? ' opening' : ''}, ${settings.fourK ? '4K' : 'HD'}`;
   }
   function noteFreeze(what, seconds) {
     const time = new Date().toTimeString().slice(0, 5);
@@ -2787,7 +2826,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   // The iPhone app films by itself, so that the picture never waits for the page.
   // Older apps, and an app whose camera did not open, leave it to the browser part.
   let soloFailed = false;
-  const appFilms = () => camMode && (duoOn ? !!window.TeleprompterNative?.dualCamera : !!window.TeleprompterNative?.soloCamera && !soloFailed);
+  const appFilms = () => camMode && (picOn ? !!window.TeleprompterNative?.slides && !soloFailed : duoOn ? !!window.TeleprompterNative?.dualCamera : !!window.TeleprompterNative?.soloCamera && !soloFailed);
   let letGo = -Infinity; // when the browser part last closed a camera
   async function startCamera() {
     if (cameraStream && appFilms()) stopCamera();
@@ -2830,7 +2869,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         const usual = stream.getAudioTracks()[0];
         if (settings.micId) useMic(settings.micId, settings.micName);
         else if (usual && !soundFits(usual, usual.label)) useMic(usual.getSettings().deviceId, usual.label);
-        if (duoOn) (onComputer() ? openGroup : openWebDuo)(request);
+        if (duoOn) (onComputer() ? openGroup : picOn ? openWebPics : openWebDuo)(request);
       } else if (opacityBeforeCamera === null) {
         // A solid backdrop would hide the camera picture, so clear it.
         opacityBeforeCamera = settings.opacity;
@@ -2882,8 +2921,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function flipCamera() {
     if (duoOn && onComputer()) { nextBig(); return; }
-    if (duoOn) { swapDuo(); return; }
-    if (duo?.solo) {
+    if (duoOn && !picOn) { swapDuo(); return; }
+    if (duo?.way === 'app') {
       if (recorder) return;
       facingMode = soloLens() === 'front' ? 'environment' : 'user';
       settings.lens = '';
@@ -3094,6 +3133,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     duoOn = studio;
     if (studio && settings.groupMe) { settings.cameraId = settings.groupMe.id; settings.cameraName = settings.groupMe.name; }
     soloFailed = false;
+    picOn = false;
     window.TeleprompterNative?.remoteButtons?.(true);
     facingMode = 'user';
     scrollPos = 0;
@@ -3120,6 +3160,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     duoOn = false;
     duoPanel.classList.remove('show');
     groupPanel.classList.remove('show');
+    dropGroupPics();
+    picOn = false;
+    $('pic-panel').classList.remove('show');
     groupWindows.slice().forEach(dropWindow);
     keep(ALIVE_KEY, null);
     window.TeleprompterNative?.remoteButtons?.(false);
@@ -3258,7 +3301,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     [...LOOK_KEYS, 'px', 'white', 'calm'].forEach(n => { loc[n] = gl.getUniformLocation(prog, n); });
 
     return () => {
-      const source = duo?.canvas || cameraBg;
+      const source = duo?.pics ? cameraBg : duo?.canvas || cameraBg;
       const w = source.videoWidth || source.width, h = source.videoHeight || source.height;
       if (!w || source.readyState < 2) return false;
       // Keep the size fixed during a recording, even if the phone is turned.
@@ -3463,6 +3506,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
             requestAnimationFrame(loop);
             return;
           }
+          if (duo?.pics) keepLooked(); // at once: the painted picture is gone after this moment
           const took = Math.max(performance.now() - start, gap);
           // Rest at least as long as the painting took, so taps always get through.
           nextPaint = start + took + Math.min(took, 300);
@@ -3569,10 +3613,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     document.querySelectorAll('.chips button').forEach(b => { b.disabled = !!recorder; });
     showQuality();
     camRecordBtn.disabled = recorder ? !!stopTimer : notReady(); // Stop must always work
-    camFlipBtn.disabled = !!recorder && (!duo || !!duo.solo); // swapping two pictures is fine while recording
+    camFlipBtn.disabled = !!recorder && (!duo || !!duo.solo || !!duo.pics); // swapping two pictures is fine while recording
     camDuoBtn.disabled = !!recorder && duo?.way !== 'group';
-    camDuoBtn.classList.toggle('on', duoOn);
+    camDuoBtn.classList.toggle('on', duoOn && !picOn);
     showGroup();
+    showPics();
     showFullSound();
     camRecordBtn.classList.toggle('rec', !!recorder);
     camRecordBtn.setAttribute('aria-label', recorder ? 'Stop recording' : 'Start recording');
@@ -3658,7 +3703,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       let stream = cameraStream;
       const painted = updateLook();
       if (painted || duo) {
-        canvasTrack = (painted ? camCanvas : duo.canvas).captureStream(30).getVideoTracks()[0];
+        canvasTrack = (painted && !duo?.pics ? camCanvas : duo.canvas).captureStream(30).getVideoTracks()[0];
         stream = new MediaStream([canvasTrack, ...cameraStream.getAudioTracks()]);
       }
       mix = takeMix = mixInputs(micTrack());
@@ -3711,6 +3756,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     lookPanel.classList.remove('show');
     duoPanel.classList.remove('show');
     groupPanel.classList.remove('show');
+    $('pic-panel').classList.remove('show');
     updateCamButtons();
     if (filming()) setPlaying(true);
   }
@@ -3899,12 +3945,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     lookPanel.classList.remove('show');
     duoPanel.classList.remove('show');
     $('group-panel').classList.remove('show');
+    $('pic-panel').classList.remove('show');
     camPanel.classList.toggle('show');
   });
   camLookBtn.addEventListener('click', () => {
     camPanel.classList.remove('show');
     duoPanel.classList.remove('show');
     $('group-panel').classList.remove('show');
+    $('pic-panel').classList.remove('show');
     lookPanel.classList.toggle('show');
   });
   $('cam-close').addEventListener('click', exitToEditor);
@@ -3915,15 +3963,34 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   // You are on the front camera, your guest on the back one. In the iPhone app the
   // app films and joins the pictures, since browsers there open only one camera.
   // Elsewhere the page opens a second camera and paints both onto one canvas.
+  function corners(view, W, H) {
+    const even = (box) => box.map(v => Math.round(v / 2) * 2);
+    // The screen cuts a little off the picture. Stay inside that, and clear of the buttons.
+    const k = Math.max(view.width / W, view.height / H) || 1;
+    const cutX = Math.max(0, (W - view.width / k) / 2), cutY = Math.max(0, (H - view.height / k) / 2);
+    const gap = 24, buttons = view.bottom - $('cam-top').getBoundingClientRect().top;
+    const top = cutY + (prompterStage.getBoundingClientRect().top - view.top) / k + gap;
+    const right = settings.duoCorner === 1 || settings.duoCorner === 2, low = settings.duoCorner > 1;
+    return { cornerBox: (w, h) => even([right ? W - cutX - gap - w : cutX + gap, low ? Math.max(top, H - cutY - buttons / k - gap - h) : top, w, h]) };
+  }
   function duoPlan() {
     const view = prompterView.getBoundingClientRect();
     const upright = recorder && duo?.plan ? duo.plan.size[1] > duo.plan.size[0] : view.height >= view.width;
     const [W, H] = upright ? [1080, 1920] : [1920, 1080];
+    const { cornerBox } = corners(view, W, H);
+    if (picOn) {
+      const how = settings.picLayout, most = upright ? H / 2 : 1248, all = [0, 0, W, H]; // sideways a slide needs more room than a face
+      const cut = (first) => upright ? [0, first ? 0 : H - most, W, most] : first ? [0, 0, most, H] : [most, 0, W - most, H];
+      const me = how === 'me' ? cornerBox(W * (upright ? 0.3 : 0.24), W * (upright ? 0.3 : 0.24) * H / W) : how === 'pic' ? all
+        : upright ? cut(how === 'under') : how === 'under' ? [0, 0, W - most, H] : cut(false);
+      const shown = how === 'pic' ? cornerBox(W * (upright ? 0.5 : 0.36), W * (upright ? 0.375 : 0.2025)) : how === 'me' ? all
+        : upright ? cut(how === 'top') : how === 'under' ? [W - most, 0, most, H] : cut(true);
+      return { size: [W, H], only: soloLens(), slide: true, front: me, back: shown, small: how === 'pic' ? 'back' : 'front', framed: how === 'me' || how === 'pic', look: LOOK_KEYS.map(key => settings.look[key] / 100) };
+    }
     if (!duoOn) {
       const k = settings.fourK ? 2 : 1, all = [0, 0, W * k, H * k];
       return { size: [W * k, H * k], only: soloLens(), front: all, back: all, small: 'front', framed: false, look: LOOK_KEYS.map(key => settings.look[key] / 100) };
     }
-    const even = (box) => box.map(v => Math.round(v / 2) * 2);
     const plan = { size: [W, H], small: settings.duoSmall, framed: !settings.duoSplit, look: LOOK_KEYS.map(k => settings.look[k] / 100) };
     if (settings.duoSplit) {
       const first = upright ? [0, 0, W, H / 2] : [0, 0, W / 2, H], second = upright ? [0, H / 2, W, H / 2] : [W / 2, 0, W / 2, H];
@@ -3931,14 +3998,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       plan.back = settings.duoTop === 'front' ? second : first;
       return plan;
     }
-    // The screen cuts a little off the picture. Stay inside that, and clear of the buttons.
-    const k = Math.max(view.width / W, view.height / H) || 1;
-    const cutX = Math.max(0, (W - view.width / k) / 2), cutY = Math.max(0, (H - view.height / k) / 2);
-    const gap = 24, w = W * (upright ? 0.3 : 0.24), h = w * H / W;
-    const buttons = view.bottom - $('cam-top').getBoundingClientRect().top;
-    const top = cutY + (prompterStage.getBoundingClientRect().top - view.top) / k + gap;
-    const right = settings.duoCorner === 1 || settings.duoCorner === 2, low = settings.duoCorner > 1;
-    const box = even([right ? W - cutX - gap - w : cutX + gap, low ? Math.max(top, H - cutY - buttons / k - gap - h) : top, w, h]);
+    const w = W * (upright ? 0.3 : 0.24), box = cornerBox(w, w * H / W);
     plan.front = plan.small === 'front' ? box : [0, 0, W, H];
     plan.back = plan.small === 'front' ? [0, 0, W, H] : box;
     return plan;
@@ -3949,24 +4009,27 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     duo.plan = duo.way === 'group' ? groupPlan() : duoPlan();
     if (duo.solo && (duo.plan.size[0] > duo.plan.size[1]) !== (duo.film[0] > duo.film[1])) duo.film.reverse(); // turned
     if (duo.way === 'app' && duo.asked) tellDuo('layout', duo.plan);
+    sendPic();
     showGrid();
   }
   function showDuo() {
-    const small = duoOn && !settings.duoSplit && settings.duoSmall;
+    const on = duoOn && !picOn;
+    const small = on && !settings.duoSplit && settings.duoSmall;
     $('duo-me').classList.toggle('on', small === 'front');
     $('duo-guest').classList.toggle('on', small === 'back');
-    $('duo-split').classList.toggle('on', duoOn && settings.duoSplit);
-    $('duo-off').classList.toggle('on', !duoOn);
-    $('duo-move').hidden = !duoOn || settings.duoSplit;
-    $('duo-swap').hidden = !duoOn;
-    $('duo-note').textContent = !duoOn ? 'You are filmed by the front camera, your guest by the back camera.'
+    $('duo-split').classList.toggle('on', on && settings.duoSplit);
+    $('duo-off').classList.toggle('on', !on);
+    $('duo-move').hidden = !on || settings.duoSplit;
+    $('duo-swap').hidden = !on;
+    $('duo-note').textContent = !on ? 'You are filmed by the front camera, your guest by the back camera.'
       : !duo?.seen ? 'Opening both cameras…'
       : duo.way === 'app' && !duo.heard ? 'Opening the microphone…'
       : duo.way === 'app' && !duo.mic ? 'There is no sound. Tap Aa and choose a microphone.'
       : `${duo.mic ? `Sound: ${duo.mic}. ` : ''}Point the back of the phone at your guest. Flip swaps you two, also while recording.`;
   }
   function setDuo(on) {
-    const was = duoOn;
+    const was = picOn ? null : duoOn;
+    picOn = false;
     duoOn = on;
     saveSettings();
     if (was !== on) {
@@ -4057,7 +4120,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // -- in the iPhone app
   async function openAppDuo(request) {
-    duo = { way: 'app', solo: !duoOn, seen: false, heard: false, asked: false, level: 0, mic: '', spare: false, plan: null, film: [0, 0], most: 3840 };
+    duo = { way: 'app', solo: !duoOn || picOn, pics: picOn, seen: false, heard: false, asked: false, level: 0, mic: '', spare: false, plan: null, film: [0, 0], most: 3840 };
     duo.plan = duoPlan();
     prompterView.classList.add('duo-app');
     prompterView.classList.toggle('duo', duoOn);
@@ -4071,6 +4134,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     duo.asked = true;
     micStatus('Opening the microphone…');
     tellDuo('open', { ...duo.plan, mic: duoMicName() });
+    sendPic();
     awaitDuoMic();
     awaitAppCamera();
   }
@@ -4267,17 +4331,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     stream.getVideoTracks()[0].addEventListener('ended', () => { if (duo === mine) stopRecording(); });
     const canvas = $('duo-canvas'), pen = canvas.getContext('2d', { alpha: false });
     const mainIsBack = had.facingMode === 'environment';
-    const cover = (video, [x, y, w, h]) => {
-      const vw = video.videoWidth, vh = video.videoHeight;
-      if (!vw) return;
-      const k = Math.max(w / vw, h / vh), sw = w / k, sh = h / k;
-      pen.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, x, y, w, h);
-    };
-    const outline = ([x, y, w, h], inset, r) => {
-      pen.beginPath();
-      if (pen.roundRect) pen.roundRect(x + inset, y + inset, w - 2 * inset, h - 2 * inset, r);
-      else pen.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset);
-    };
+    const { cover, outline } = penFor(pen);
     let last = 0;
     const paint = (now) => {
       if (duo !== mine) return;
@@ -4306,6 +4360,308 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     canvas.classList.add('on');
     duoIsUp();
   }
+
+  function penFor(pen) {
+    const cover = (video, [x, y, w, h]) => {
+      const vw = video.videoWidth, vh = video.videoHeight;
+      if (!vw) return;
+      const k = Math.max(w / vw, h / vh), sw = w / k, sh = h / k;
+      pen.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, x, y, w, h);
+    };
+    const outline = ([x, y, w, h], inset, r) => {
+      pen.beginPath();
+      if (pen.roundRect) pen.roundRect(x + inset, y + inset, w - 2 * inset, h - 2 * inset, r);
+      else pen.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset);
+    };
+    return { cover, outline };
+  }
+
+  // -- a picture or slides instead of a guest
+  const pics = []; // { url, thumb, name }
+  let picAt = 0, picShown = null, picJob = 0; // picShown: the decoded picture on show
+  let picMade = {}; // painted for a place: { key, canvas }
+  let groupPics = null; // the pictures as one more source on a computer
+  const picPanel = $('pic-panel');
+  const picsOn = () => picOn || !!(groupPics && duo?.way === 'group');
+  const readPicture = (url) => new Promise((done, no) => {
+    const img = new Image();
+    img.onload = () => (img.naturalWidth ? done(img) : no(new Error('empty')));
+    img.onerror = no;
+    img.src = url;
+  });
+  const smaller = (img, most) => {
+    const k = Math.min(1, most / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(img.naturalWidth * k)), height: Math.max(1, Math.round(img.naturalHeight * k)) });
+    const pen = c.getContext('2d', { alpha: false });
+    pen.fillStyle = '#fff'; // under see-through drawings
+    pen.fillRect(0, 0, c.width, c.height);
+    pen.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  };
+  async function loadPics(files) {
+    const bad = [], from = pics.length;
+    for (const [i, f] of files.entries()) {
+      $('pic-note').textContent = files.length > 1 ? `Loading ${i + 1} of ${files.length}…` : 'Loading…';
+      const url = URL.createObjectURL(f);
+      try {
+        const img = await readPicture(url), big = smaller(img, 2560);
+        const blob = await new Promise(done => big.toBlob(done, 'image/jpeg', 0.93));
+        if (!blob) throw new Error('no room');
+        pics.push({ name: f.name, url: URL.createObjectURL(blob), thumb: smaller(img, 240).toDataURL('image/jpeg', 0.8) });
+        big.width = big.height = 0; // phones give the memory back only this way
+      } catch { bad.push(f.name || 'one file'); }
+      URL.revokeObjectURL(url);
+    }
+    if (bad.length) {
+      const text = `${bad.join(', ')}: this is not a picture that can be shown here. ${/\.(pdf|pptx?|docx?|key|odp)$/i.test(bad[0]) ? 'Save the pages as pictures (JPG or PNG)' : 'Use a JPG or PNG picture'}, then add them.`;
+      showCameraError(text);
+      setTimeout(() => { if (cameraError.textContent === text) cameraError.classList.remove('show'); }, 9000);
+    }
+    if (pics.length > from) await showPic(from);
+    else showPics();
+    return pics.length > from;
+  }
+  async function showPic(i) {
+    if (!pics.length) { picShown = null; picAt = 0; picMade = {}; showPics(); return; }
+    picAt = Math.max(0, Math.min(pics.length - 1, i));
+    showPics();
+    const job = ++picJob, img = await readPicture(pics[picAt].url).catch(() => null);
+    if (job !== picJob || !img) return; // pressed again meanwhile
+    picShown = img;
+    picMade = {};
+    sendPic();
+    showGroup();
+  }
+  const stepPic = (by) => { if (picsOn() && pics[picAt + by]) showPic(picAt + by); };
+  // The picture as it goes into its place: whole, with itself blurred around it, or filling it.
+  function picFor(w, h) {
+    w = Math.round(w); h = Math.round(h);
+    const key = `${w} ${h} ${settings.picFill}`;
+    if (picMade.key === key) return picMade.canvas;
+    const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = canvas.getContext('2d', { alpha: false });
+    pen.imageSmoothingQuality = 'high';
+    const put = (to, source, vw, vh, W, H, k) => to.drawImage(source, (W - vw * k) / 2, (H - vh * k) / 2, vw * k, vh * k);
+    if (picShown) {
+      const vw = picShown.naturalWidth, vh = picShown.naturalHeight, full = Math.max(w / vw, h / vh), whole = Math.min(w / vw, h / vh);
+      if (settings.picFill) put(pen, picShown, vw, vh, w, h, full);
+      else {
+        if (full > whole * 1.005) {
+          let from = picShown, fw = vw, fh = vh;
+          for (const size of [12, 40, 130]) { // small and large again: a blur every browser can do
+            const c = Object.assign(document.createElement('canvas'), { width: Math.max(2, Math.round(size * w / Math.max(w, h))), height: Math.max(2, Math.round(size * h / Math.max(w, h))) });
+            const p = c.getContext('2d', { alpha: false });
+            p.imageSmoothingQuality = 'high';
+            put(p, from, fw, fh, c.width, c.height, Math.max(c.width / fw, c.height / fh));
+            from = c; fw = c.width; fh = c.height;
+          }
+          put(pen, from, fw, fh, w, h, Math.max(w / fw, h / fh));
+          pen.fillStyle = 'rgba(0,0,0,0.5)';
+          pen.fillRect(0, 0, w, h);
+        }
+        put(pen, picShown, vw, vh, w, h, whole);
+      }
+      picMade = { key, canvas };
+    }
+    return canvas;
+  }
+  // The iPhone app gets the finished picture; elsewhere the page paints it itself.
+  function sendPic() {
+    if (!duo?.pics || duo.way !== 'app' || !duo.asked || !picShown) return;
+    const canvas = picFor(duo.plan.back[2], duo.plan.back[3]);
+    if (duo.sentPic === canvas) return;
+    duo.sentPic = canvas;
+    tellDuo('slide', { data: canvas.toDataURL('image/jpeg', 0.92).split(',')[1] });
+  }
+  // My painted picture is gone right after painting, so what is needed of it is kept.
+  function keepLooked() {
+    const [, , w, h] = duo.plan.front, c = duo.looked ||= document.createElement('canvas');
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const k = Math.max(w / camCanvas.width, h / camCanvas.height), sw = w / k, sh = h / k;
+    c.getContext('2d', { alpha: false }).drawImage(camCanvas, (camCanvas.width - sw) / 2, (camCanvas.height - sh) / 2, sw, sh, 0, 0, w, h);
+    duo.lookedAt = performance.now();
+  }
+  function openWebPics(request) {
+    if (request !== cameraRequest) return;
+    const mine = duo = { way: 'web', pics: true, seen: false, plan: null, stream: null, canvas: null };
+    duo.plan = duoPlan();
+    prompterView.classList.add('duo', 'pics');
+    const canvas = $('duo-canvas'), pen = canvas.getContext('2d', { alpha: false });
+    const { cover, outline } = penFor(pen);
+    let last = 0;
+    const paint = (now) => {
+      if (duo !== mine) return;
+      requestAnimationFrame(paint);
+      if (now - last < 30) return;
+      last = now;
+      const { size: [W, H], front, back, small, framed } = duo.plan;
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      const me = () => {
+        if (camCanvas.classList.contains('on') && performance.now() - (duo.lookedAt || 0) < 1500 && duo.looked.width === front[2]) pen.drawImage(duo.looked, ...front);
+        else cover(cameraBg, front);
+      };
+      const picture = () => pen.drawImage(picFor(back[2], back[3]), ...back);
+      const [big, little, box] = small === 'front' ? [picture, me, front] : [me, picture, back];
+      big();
+      if (!framed) { little(); return; }
+      const r = box[2] * 0.09;
+      pen.save();
+      outline(box, 0, r);
+      pen.clip();
+      little();
+      pen.restore();
+      outline(box, 2, r - 2);
+      pen.lineWidth = 4;
+      pen.strokeStyle = '#fff';
+      pen.stroke();
+    };
+    duo.canvas = canvas;
+    paint(performance.now());
+    canvas.classList.add('on');
+    duoIsUp();
+  }
+  function setPics(on) {
+    if (recorder || picOn === on) return;
+    picOn = duoOn = on;
+    duoPanel.classList.remove('show');
+    stopCamera();
+    startCamera();
+    showDuo();
+    updateCamButtons();
+  }
+  // -- on a computer the pictures join the cameras and windows
+  function joinGroupPics() {
+    if (!groupPics) {
+      groupPics = { id: 'pictures', name: 'Pictures', place: 100, whole: true, still: true, stream: new MediaStream(), video: null };
+      groupBig = groupPics.id;
+      settings.groupLayout = 'host'; // the picture large, only me small in the corner
+      saveSettings();
+    }
+    if (duo?.way !== 'group') { if (!recorder && !duoOn) setGroup(true); return; } // opening: it takes them in by itself
+    if (duo.seen && !duo.others.includes(groupPics)) duo.others.push(groupPics);
+    layoutDuo();
+    updateCamButtons();
+  }
+  function dropGroupPics() {
+    const was = groupPics;
+    groupPics = null;
+    if (!was || duo?.way !== 'group') return;
+    duo.others = duo.others.filter(o => o !== was);
+    picPanel.classList.remove('show');
+    if (settings.groupLayout === 'host') groupBig = '';
+    layoutDuo();
+    updateCamButtons();
+    if (!groupList().length) stopRecording();
+  }
+  function showPics() {
+    const on = picsOn(), computer = onComputer();
+    $('cam-pic').classList.toggle('on', on);
+    prompterView.classList.toggle('with-pics', on);
+    $('cam-pic').disabled = !!recorder && !on && !computer;
+    $('pic-nav').hidden = !on || pics.length < 2;
+    $('pic-count').textContent = `${picAt + 1} / ${pics.length}`;
+    $('pic-back').disabled = picAt < 1;
+    $('pic-next').disabled = picAt >= pics.length - 1;
+    $('pic-layouts').hidden = computer;
+    document.querySelectorAll('#pic-layouts [data-pic]').forEach(b => { b.classList.toggle('on', b.dataset.pic === settings.picLayout); b.disabled = false; }); // also while recording
+    $('pic-move').hidden = !['me', 'pic'].includes(settings.picLayout);
+    $('pic-move').disabled = false;
+    $('pic-add').disabled = !!recorder && !computer;
+    $('pic-remove').hidden = !pics.length;
+    $('pic-remove').disabled = !!recorder && pics.length < 2;
+    $('pic-fill').checked = settings.picFill;
+    if ($('pic-thumbs').children.length !== pics.length || [...$('pic-thumbs').children].some((b, i) => b.firstChild.src !== pics[i].thumb)) {
+      $('pic-thumbs').replaceChildren(...pics.map((p, i) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button' });
+        b.setAttribute('aria-label', `Picture ${i + 1}: ${p.name}`);
+        b.append(Object.assign(document.createElement('img'), { src: p.thumb, alt: '' }), Object.assign(document.createElement('i'), { textContent: i + 1 }));
+        b.addEventListener('click', () => showPic(i));
+        return b;
+      }));
+    }
+    [...$('pic-thumbs').children].forEach((b, i) => { b.disabled = false; b.classList.toggle('on', i === picAt); });
+    $('pic-note').textContent = !pics.length ? 'Choose photos, or slides and pages saved as pictures.'
+      : `${pics.length > 1 ? `Change the picture with ‹ and ›${computer ? ' or the keys B and N' : ' or by swiping sideways'}, also while recording. ` : ''}${computer ? '"Cameras" has the other ways the video can look.' : 'Flip chooses the front or back camera.'}`;
+  }
+  // The question for the files has to follow the press directly.
+  let picStart = false; // from the first page: opens the studio afterwards
+  function askForPics() {
+    if (/Android/.test(navigator.userAgent) && window.TeleprompterNative && !window.TeleprompterNative.pictures) {
+      showCameraError('Choosing pictures needs the newest Android app. Install Teleprompter 2.2 once, then it works.');
+      setTimeout(() => cameraError.classList.remove('show'), 9000);
+      return;
+    }
+    $('pic-file').value = '';
+    $('pic-file').click();
+  }
+  $('pic-file').addEventListener('change', async () => {
+    const files = [...$('pic-file').files], start = picStart;
+    picStart = false;
+    if (!files.length || !(await loadPics(files))) return;
+    if (start && !camMode) startCamMode(true);
+    if (!camMode || clip) return;
+    if (onComputer()) joinGroupPics();
+    else setPics(true);
+    showPics();
+  });
+  $('picture-btn').addEventListener('click', () => {
+    if (!scriptText.value.trim()) { scriptText.focus(); return; }
+    if (pics.length) { startCamMode(true); joinGroupPics(); return; }
+    picStart = true;
+    askForPics();
+  });
+  $('cam-pic').addEventListener('click', () => {
+    [camPanel, lookPanel, duoPanel, groupPanel].forEach(p => p.classList.remove('show'));
+    picStart = false;
+    if (picsOn()) { picPanel.classList.toggle('show'); return; }
+    picPanel.classList.add('show');
+    if (!pics.length) askForPics();
+    else if (onComputer()) joinGroupPics();
+    else setPics(true);
+  });
+  $('pic-add').addEventListener('click', askForPics);
+  $('pic-remove').addEventListener('click', () => {
+    const [gone] = pics.splice(picAt, 1);
+    if (gone) URL.revokeObjectURL(gone.url);
+    if (pics.length) { showPic(picAt); return; }
+    showPic(0);
+    if (onComputer()) dropGroupPics(); else setPics(false);
+  });
+  $('pic-off').addEventListener('click', () => {
+    picPanel.classList.remove('show');
+    if (onComputer()) dropGroupPics(); else setPics(false);
+  });
+  $('pic-back').addEventListener('click', () => stepPic(-1));
+  $('pic-next').addEventListener('click', () => stepPic(1));
+  $('pic-fill').addEventListener('change', () => {
+    settings.picFill = $('pic-fill').checked;
+    saveSettings();
+    sendPic();
+  });
+  document.querySelectorAll('#pic-layouts [data-pic]').forEach(b => b.addEventListener('click', () => {
+    settings.picLayout = b.dataset.pic;
+    saveSettings();
+    layoutDuo();
+    showPics();
+  }));
+  $('pic-move').addEventListener('click', () => {
+    settings.duoCorner = (settings.duoCorner + 1) % 4;
+    saveSettings();
+    layoutDuo();
+  });
+  // A swipe to the side anywhere on the picture shows the next one, like in a photo album.
+  let swipe = null;
+  prompterView.addEventListener('pointerdown', (e) => {
+    swipe = picOn && e.isPrimary && !e.target.closest('button, .cam-panel, input, #cam-review') ? { x: e.clientX, y: e.clientY, text: scrollPos } : null;
+  }, true);
+  prompterView.addEventListener('pointerup', (e) => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, text = swipe.text;
+    swipe = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (drag?.moved) { scrollPos = text; applyScrollTransform(); updateProgressUI(); }
+    drag = null; // the text neither pauses nor moves
+    stepPic(dx < 0 ? 1 : -1);
+  }, true);
 
   // -- several cameras on a computer, in one video
   const groupPanel = $('group-panel');
@@ -4489,6 +4845,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       plan.boxes = groupPair.map((id, i) => [list.find(c => c.id === id), [i * ((W + g) / 2), 0, (W - g) / 2, H]]);
       return plan;
     }
+    if (layout === 'host' && n > 1) {
+      const small = big === list.find(isMe) ? list.find(c => c.still) || list.find(c => c !== big) : list.find(isMe) || list.find(c => c !== big);
+      const w = W * 0.24, h = small.still ? w * 3 / 4 : w * 9 / 16, corner = settings.duoCorner;
+      plan.boxes = [[big, [0, 0, W, H]]];
+      plan.small = [[small, [corner === 1 || corner === 2 ? W - 24 - w : 24, corner > 1 ? H - 24 - h : 24, w, h]]];
+      return plan;
+    }
     if (n === 1 || layout === 'one') { plan.boxes = [[big, [0, 0, W, H]]]; return plan; }
     if (layout === 'big') {
       plan.boxes = [[big, [0, 0, W, H]]];
@@ -4538,6 +4901,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('group-main-pick').hidden = ['grid', 'split'].includes(settings.groupLayout) || list.length < 2;
     $('group-main').replaceChildren(...list.map((c, i) => chip(`${i + 1}: ${c.name}`, c.id === groupBig, false, () => makeBig(c.id))));
     $('group-off').disabled = !!recorder;
+    $('group-move').hidden = settings.groupLayout !== 'host' || list.length < 2;
+    $('group-move').disabled = false;
     $('group-screen').hidden = !navigator.mediaDevices?.getDisplayMedia;
     $('group-screen').disabled = opening;
     $('group-screen').disabled ||= groupWindows.length >= MOST_WINDOWS;
@@ -4571,6 +4936,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       if (mine) { settings.cameraId = mine.id; settings.cameraName = mine.name; }
       groupPanel.classList.remove('show');
       groupWindows.slice().forEach(dropWindow);
+      groupPics = null;
     }
     duoOn = on;
     saveSettings();
@@ -4601,6 +4967,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     updateCamButtons();
   }));
   $('group-off').addEventListener('click', () => setGroup(false));
+  $('group-move').addEventListener('click', () => {
+    settings.duoCorner = (settings.duoCorner + 1) % 4;
+    saveSettings();
+    layoutDuo();
+  });
   document.addEventListener('keydown', (e) => {
     if (!camMode || clip || duo?.way !== 'group' || e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key) || settings.groupLayout === 'grid') return;
     const c = groupList()[e.key - 1];
@@ -4680,13 +5051,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     const waits = (c) => duo.now?.id === c.id || duo.queue.some(q => q.id === c.id);
     const tiles = [
-      ...list.map((c, i) => ({ c, on: true, text: `${i + 1} ${isMe(c) ? 'Me: ' : ''}${c.name}${c.whole ? c.stream.getAudioTracks().length ? ' 🔊' : ' (no sound)' : ''}` })),
+      ...list.map((c, i) => ({ c, on: true, text: `${i + 1} ${isMe(c) ? 'Me: ' : ''}${c.name}${c.whole && !c.still ? c.stream.getAudioTracks().length ? ' 🔊' : ' (no sound)' : ''}` })),
       ...groupFound.filter(c => !isOn(c)).sort((a, b) => isVirtual(a) - isVirtual(b)).map(c => {
         const wrong = groupMissing.find(m => m.name === c.name);
         return { c, on: false, text: c.name, say: waits(c) ? groupAsks === c.name ? 'Press Allow at the top' : 'Opening…' : wrong ? `${wrong.why === whyNot('NotReadableError') ? 'Used by another program, or this USB socket is full' : `Not working: ${wrong.why.split('.')[0]}`}. Press to try again` : isVirtual(c) ? '+ Add (a program)' : '+ Add this camera' };
       })
     ];
-    const now = JSON.stringify([tiles.map(t => [t.c.id, t.c.stream?.id, t.on, t.text, t.say]), groupWindows.length, !!recorder, !!duo.now, groupBlind]);
+    const now = JSON.stringify([tiles.map(t => [t.c.id, t.c.stream?.id, t.on, t.text, t.say]), groupPics && pics[picAt]?.thumb.length + ' ' + picAt, groupWindows.length, !!recorder, !!duo.now, groupBlind]);
     if (now !== stripFor) {
       stripFor = now;
       const old = new Map([...strip.querySelectorAll('video')].map(v => [v.dataset.of, v]));
@@ -4708,7 +5079,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           if (!on) { if (!recorder) addCam(c); return; }
           pickPicture(c.id);
         });
-        if (on) {
+        if (c.still) {
+          see.append(Object.assign(document.createElement('img'), { src: pics[picAt]?.thumb || '', alt: '' }));
+        } else if (on) {
           const of = c.id + ' ' + c.video.srcObject.getVideoTracks()[0]?.id;
           const v = old.get(of) || Object.assign(document.createElement('video'), { muted: true, playsInline: true, autoplay: true, className: c.whole ? 'whole' : '', srcObject: new MediaStream(c.video.srcObject.getVideoTracks()) });
           v.dataset.of = of;
@@ -4723,12 +5096,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         box.append(see);
         if (on && !(recorder && !c.whole)) box.append(button('out', '✕', `Take ${c.name} out`, () => {
           if (list.length < 2) groupSay('This is the only picture. Add another one first.');
+          else if (c.still) dropGroupPics();
           else if (c.whole) dropWindow(c);
           else closeCam(c);
         }));
         if (on && !c.whole && !isMe(c) && !recorder) box.append(button('me', 'Me', `${c.name} is my own camera`, () => setMe(c)));
         return box;
-      }), add, more, ...(groupBlind && !recorder ? [web] : []));
+      }), add, more, ...(groupPics ? [] : [button('more', '+ Picture or slides', '', () => $('cam-pic').click())]), ...(groupBlind && !recorder ? [web] : []));
       old.forEach(v => { v.srcObject = null; });
     }
     strip.querySelectorAll('.tile').forEach(b => b.classList.toggle('on', settings.groupLayout === 'split' ? groupPair.includes(b.dataset.id) : settings.groupLayout !== 'grid' && b.dataset.id === groupBig));
@@ -4812,11 +5186,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (!groupFound.some(isMe)) settings.groupMe = { id: here.id, name: here.name };
     settings.groupOff = settings.groupOff.filter(o => !sameCam(o, here));
     freeCamera(duo.main);
-    duo.others.push(...groupWindows);
+    duo.others.push(...groupWindows, ...(groupPics ? [groupPics] : []));
     duo.seen = true;
     layoutDuo();
     const canvas = $('duo-canvas'), pen = canvas.getContext('2d', { alpha: false });
-    const cover = ({ video, whole }, [x, y, w, h]) => {
+    const cover = ({ video, whole, still }, [x, y, w, h]) => {
+      if (still) { pen.drawImage(picFor(w, h), x, y, w, h); return; }
       const vw = video.videoWidth, vh = video.videoHeight;
       if (!vw) return;
       if (whole) { // nothing of a window may be cut off
@@ -4864,7 +5239,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     duo = null;
     clearTimeout(was.slow);
     clearTimeout(was.micWait);
-    prompterView.classList.remove('duo', 'duo-app', 'group');
+    prompterView.classList.remove('duo', 'duo-app', 'group', 'pics');
     document.documentElement.classList.remove('see-through');
     $('duo-canvas').classList.remove('on');
     if (was.stream) was.stream.getTracks().forEach(t => t.stop());
@@ -4880,13 +5255,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   camDuoBtn.addEventListener('click', () => {
     camPanel.classList.remove('show');
     lookPanel.classList.remove('show');
+    $('pic-panel').classList.remove('show');
     if (onComputer()) {
       if (!duoOn) setGroup(true);
       groupPanel.classList.toggle('show', !groupPanel.classList.contains('show'));
       return;
     }
     // The first press starts it at once; the panel then offers the variations.
-    if (!duoOn) {
+    if (!duoOn || picOn) {
       duoPanel.classList.add('show');
       setDuo(true);
     } else {
@@ -5300,6 +5676,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       case 'f':
       case 'F':
         fullscreenBtn.click();
+        break;
+      case 'n':
+      case 'N':
+        stepPic(1);
+        break;
+      case 'b':
+      case 'B':
+        stepPic(-1);
         break;
       case 'r':
       case 'R':

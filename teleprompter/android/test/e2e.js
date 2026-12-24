@@ -76,6 +76,23 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   }
   await page.waitForFunction(() => document.getElementById('camera-bg').videoWidth > 0 && !document.getElementById('cam-record').disabled, null, { timeout: 30000 });
   check('one camera goes on afterwards', true);
+  // A picture instead of the guest: works with one camera.
+  check('this app can offer pictures', await page.evaluate(() => TeleprompterNative.pictures()));
+  await page.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), pen = c.getContext('2d');
+    pen.fillStyle = '#c8281e'; pen.fillRect(0, 0, 1200, 900);
+    const files = new DataTransfer();
+    files.items.add(new File([await new Promise(done => c.toBlob(done))], 'red.png', { type: 'image/png' }));
+    document.getElementById('pic-file').files = files.files;
+    document.getElementById('pic-file').dispatchEvent(new Event('change'));
+  });
+  await page.waitForFunction(() => document.getElementById('duo-canvas').classList.contains('on') && !document.getElementById('cam-record').disabled, null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await shot('2e-picture');
+  const spot = await page.evaluate(() => { const c = document.getElementById('duo-canvas'); return [...c.getContext('2d').getImageData(c.width / 2, c.height / 4, 1, 1).data].slice(0, 3).join(); });
+  check('the picture is on top', /^(19\d|20\d),[34]\d,[23]\d$/.test(spot), spot);
+  await page.evaluate(() => document.getElementById('pic-off').click());
+  await page.waitForFunction(() => !document.getElementById('duo-canvas').classList.contains('on') && !document.getElementById('cam-record').disabled, null, { timeout: 30000 });
   // A Bluetooth selfie button presses "volume up".
   await sh('input keyevent 24');
   await page.waitForTimeout(1500);

@@ -21,7 +21,16 @@ Apple doesn't let an iPhone install this file directly. It has to be signed with
 
 **Computer: `Teleprompter.html`**
 
-The full version, with the studio: Interview, several cameras, windows, microphones, a look for each. Open it in Edge or Chrome. A saved file gets its cameras one at a time ("+ Add a camera"). From https://emisembe.github.io/quote-script/studio/ all cameras open at once.
+The full version, with the studio: Interview, pictures and slides, several cameras, windows, microphones, a look for each. Open it in Edge or Chrome. A saved file gets its cameras one at a time ("+ Add a camera"). From https://emisembe.github.io/quote-script/studio/ all cameras open at once.
+
+**New in version 2.2: Picture mode**
+
+The third mode, next to one camera and Interview. Tap Picture in camera mode and choose photos, or slides and pages saved as pictures (JPG or PNG). The picture takes the guest's place, you are below it, and the script runs on top.
+- Other layouts: you on top, you small in the corner, the picture small in the corner. "Fill the whole space" cuts off the edges instead of showing them blurred.
+- Several pictures: ‹ and › or a swipe to the side changes them, also while recording. On a computer also the keys B and N.
+- Looks change you, never the picture.
+- On a computer the pictures are one more source in the studio: "Picture" on the first page starts with the picture large and you small in the corner.
+- The iPhone needs version 2.2 so that the app films it. Older iPhone apps can do it in the page. The Android app needs 2.2 to choose pictures.
 
 **New in version 2.1**
 - iPhone: the app itself now films in the ordinary one-camera mode too, as it already did in interview mode. The picture and the recording no longer wait for the page. Looks also work in 4K. Install it over the old app with the same Apple ID and your scripts stay.

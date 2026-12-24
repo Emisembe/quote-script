@@ -3,6 +3,7 @@ package io.github.emisembe.teleprompter;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -155,8 +156,11 @@ public class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (pendingFile != null) pendingFile.onReceiveValue(null);
             pendingFile = callback;
+            String[] kinds = params.getAcceptTypes();
+            boolean pictures = kinds != null && kinds.length > 0 && kinds[0].startsWith("image/");
             Intent pick = new Intent(Intent.ACTION_GET_CONTENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("text/*");
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType(pictures ? "image/*" : "text/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, pictures);
             try {
                 startActivityForResult(pick, PICK_FILE);
                 return true;
@@ -209,7 +213,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         if (code != PICK_FILE || pendingFile == null) return;
-        pendingFile.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        ClipData several = result == RESULT_OK && data != null ? data.getClipData() : null;
+        if (several != null && several.getItemCount() > 0) {
+            Uri[] all = new Uri[several.getItemCount()];
+            for (int i = 0; i < all.length; i++) all[i] = several.getItemAt(i).getUri();
+            pendingFile.onReceiveValue(all);
+        } else {
+            pendingFile.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        }
         pendingFile = null;
     }
 
@@ -246,6 +257,12 @@ public class MainActivity extends Activity {
         public boolean needsBluetooth() {
             return Build.VERSION.SDK_INT >= 31
                     && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED;
+        }
+
+        /** This app can offer pictures to choose from; older ones only had text files. */
+        @JavascriptInterface
+        public boolean pictures() {
+            return true;
         }
 
         @JavascriptInterface

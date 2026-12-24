@@ -48,7 +48,7 @@
     await wait(1500);
     // With one camera the app films too. The other parts test the way of the page,
     // which is still used when the app's camera does not open.
-    const inApp = window.TESTPART === 'buttons';
+    const inApp = ['buttons', 'slides'].includes(window.TESTPART);
     if (!inApp) TeleprompterNative.soloCamera = false;
     const ready = (what = 'camera') => until(what, () => !$('cam-record').disabled && (inApp || cam.videoWidth > 0), 60000);
     // The app's own recorder, with pretend cameras: blue = front (F), red = back (b).
@@ -149,6 +149,48 @@
       dual('offer'); await wait(2500); dual('unwatch'); await wait(1500);
       $('start-camera-btn').click(); await until('camera', () => cam.videoWidth > 0 && !$('cam-record').disabled, 60000);
       check('and the usual camera works', !$('cam-duo').classList.contains('on'));
+    }
+    if (window.TESTPART === 'slides') {
+      // Pictures instead of a guest. They are red (b), I am blue (F); the second one is blue too.
+      const drawn = (w, h, colour) => new Promise(done => {
+        const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = c.getContext('2d');
+        pen.fillStyle = colour; pen.fillRect(0, 0, w, h);
+        c.toBlob(b => done(new File([b], colour.slice(1) + '.png', { type: 'image/png' })), 'image/png');
+      });
+      const files = new DataTransfer();
+      files.items.add(await drawn(1600, 1424, '#c8281e')); files.items.add(await drawn(1000, 1800, '#1e28dc'));
+      tone = 'Test tone';
+      $('pic-file').files = files.files;
+      $('pic-file').dispatchEvent(new Event('change'));
+      await until('the pictures', () => $('pic-count').textContent === '1 / 2' && $('cam-pic').classList.contains('on'));
+      await ready('camera with a picture'); await wait(1500);
+      check('the app films it', $('prompter-view').classList.contains('duo-app') && !cam.srcObject, $('mic-status').textContent);
+      say('ready for a picture'); await wait(5000);
+      say('EXPECT picture (b) on top, me (F) below, all F at the end');
+      await film('take 1, next picture in the middle', 6000, () => $('pic-next').click());
+      $('pic-back').click(); document.querySelector('[data-pic=under]').click(); await wait(800);
+      say('EXPECT me (F) on top, picture (b) below');
+      await film('take 2', 4000);
+      document.querySelector('[data-pic=me]').click(); [...document.querySelectorAll('#look-chips button')].find(c => c.textContent === 'Golden').click(); await wait(800);
+      say('EXPECT picture whole, me in the corner with Golden; the picture keeps about 200 40 30');
+      await film('take 3', 4000);
+      document.querySelector('[data-pic=pic]').click(); await wait(800);
+      say('EXPECT me whole with Golden, picture in the corner');
+      await film('take 4', 4000);
+      document.querySelector('[data-pic=top]').click();
+      for (let i = 0; i < 20; i++) { $(i % 2 ? 'pic-back' : 'pic-next').click(); await wait(60); }
+      await wait(1000); const freeze = longestFreeze(3000); $('cam-flip').click(); await wait(1000); await ready(); $('cam-flip').click(); await ready();
+      check('changed 20 times quickly, flipped twice', $('pic-count').textContent === '1 / 2', `longest pause ${await freeze} ms`);
+      await film('take 5, 20 seconds', 20000, () => $('pic-next').click());
+      for (let i = 0; i < 3; i++) { $('pic-off').click(); await wait(400); await ready(); $('cam-pic').click(); await wait(400); await ready(); }
+      if (TeleprompterNative.dualCamera) { $('cam-duo').click(); await wait(400); await ready('interview'); $('cam-pic').click(); await wait(400); await ready(); }
+      check('off and on, and between the modes', $('cam-pic').classList.contains('on') && !$('pic-nav').hidden);
+      await film('take 6 afterwards', 4000);
+      $('pic-off').click(); await wait(400); await ready();
+      say('EXPECT one camera: all F');
+      await film('take 7, one camera again', 4000);
+      $('cam-close').click(); await wait(800);
+      check('closing goes back to the script', $('editor-view').classList.contains('active'));
     }
     if (window.TESTPART === 'buttons') {
       say('ready signal for looks: ' + !!document.createElement('canvas').getContext('webgl').getExtension('KHR_parallel_shader_compile'));
@@ -341,7 +383,7 @@
       await wait(800);
     }
     }
-    if (!['picture', 'buttons', 'interview'].includes(window.TESTPART)) {
+    if (!['picture', 'buttons', 'interview', 'slides'].includes(window.TESTPART)) {
     // The app's own microphone, with a steady tone instead of a real one.
     const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
     navigator.mediaDevices.enumerateDevices = async () => [...await list(), { kind: 'audioinput', deviceId: 'tone', label: 'Test tone' }];
