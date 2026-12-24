@@ -23,6 +23,9 @@ Apple doesn't let an iPhone install this file directly. It has to be signed with
 
 Open it in a browser. For the camera, use https://emisembe.github.io/quote-script/teleprompter/ instead.
 
+**New in version 2.1**
+- iPhone: the app itself now films in the ordinary one-camera mode too, as it already did in interview mode. The picture and the recording no longer wait for the page. Looks also work in 4K. Install it over the old app with the same Apple ID and your scripts stay.
+
 **Interview mode (from version 2.0)**
 
 Tap Interview in camera mode. The back camera films your guest, the front camera films you, and both go into one video.

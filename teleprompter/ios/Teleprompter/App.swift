@@ -26,7 +26,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     // The page calls the first three to save a file, piece by piece. `mic` opens a
     // microphone by name in the app itself, or closes it when the name is empty.
-    // `dual` films with both cameras at once.
+    // `dual` films in the app, with one camera or with two at once.
     private static let bridge = """
     window.TeleprompterNative = {
       begin: (name, type) => { webkit.messageHandlers.save.postMessage({ step: 'begin', name, type }); },
@@ -35,6 +35,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
       mic: (name, quick) => { webkit.messageHandlers.save.postMessage({ step: 'mic', name, quick: !!quick }); },
       micShare: () => { webkit.messageHandlers.save.postMessage({ step: 'micShare' }); },
       dualCamera: \(DualCamera.isPossible),
+      soloCamera: true,
       dual: (what, details) => { webkit.messageHandlers.save.postMessage({ ...details, step: 'dual', what }); },
       remoteButtons: (on) => { webkit.messageHandlers.save.postMessage({ step: 'remote', on }); }
     };
@@ -68,7 +69,6 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         web.navigationDelegate = self
         web.uiDelegate = self
         dual.screen.frame = view.bounds
-        dual.screen.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         dual.screen.isHidden = true
         view.addSubview(dual.screen)
         view.addSubview(web)
@@ -78,6 +78,13 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         } else {
             web.load(URLRequest(url: Self.home, timeoutInterval: 10))
         }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Not by its frame, which means nothing while the picture is mirrored.
+        dual.screen.bounds = CGRect(origin: .zero, size: view.bounds.size)
+        dual.screen.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
     }
 
     /// The copy inside the app, for when there is no internet. It keeps the same
@@ -117,7 +124,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         microphone.stop()
-        closeDual() // a running interview is finished, and offered once the page is back
+        closeDual() // a running video is finished, and offered once the page is back
         pageKnowsFilm = false
         webView.reload()
     }
@@ -126,22 +133,22 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.offerLeftover() }
     }
 
-    /// An interview is not lost when the app was closed before it was saved.
+    /// A video is not lost when the app was closed before it was saved.
     private func offerLeftover() {
         guard dual.screen.isHidden, dual.file == nil || !pageKnowsFilm, presentedViewController == nil,
               let film = DualCamera.leftover() else { return }
         let length = String(format: "%d:%02d", Int(film.seconds) / 60, Int(film.seconds) % 60)
         #if DEBUG
-        print("TEST leftover interview offered, \(length)")
+        print("TEST leftover video offered, \(length)")
         fflush(stdout)
         #endif
-        let alert = UIAlertController(title: "An interview was not saved", message: "The app was closed before this video (\(length)) was saved.", preferredStyle: .alert)
+        let alert = UIAlertController(title: "A video was not saved", message: "The app was closed before this video (\(length)) was saved.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Save or send", style: .default) { [weak self] _ in self?.share(film.url, keep: true) })
         alert.addAction(UIAlertAction(title: "Not now", style: .cancel))
         alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { _ in try? FileManager.default.removeItem(at: film.url) })
         present(alert, animated: true)
     }
-    private var pageKnowsFilm = false // the page that is open shows the finished interview
+    private var pageKnowsFilm = false // the page that is open shows the finished video
 
     // MARK: Camera, and the page's questions
 
@@ -238,7 +245,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         present(share, animated: true)
     }
 
-    // MARK: Both cameras at once
+    // MARK: Filming in the app
 
     private lazy var dual: DualCamera = {
         let dual = DualCamera()
@@ -262,6 +269,8 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             dual.open(layout(body))
         case "mic":
             microphone.start((body["mic"] as? String) ?? "", quick: false)
+        case "mics":
+            microphone.list()
         case "layout":
             dual.change(layout(body))
         case "record":
@@ -318,6 +327,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         layout.front = CGRect(x: front[0], y: front[1], width: front[2], height: front[3])
         layout.back = CGRect(x: back[0], y: back[1], width: back[2], height: back[3])
         layout.frontIsSmall = (body["small"] as? String) != "back"
+        layout.only = (body["only"] as? String) ?? ""
         layout.framed = (body["framed"] as? Bool) ?? false
         let look = numbers("look")
         if look.count == 5 { layout.look = look }
@@ -409,6 +419,7 @@ final class Microphone {
     init(tell: @escaping (String) -> Void) {
         self.tell = { script in DispatchQueue.main.async { tell(script) } }
         let center = NotificationCenter.default
+        center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: arrivals) { [weak self] _ in self?.list() }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: arrivals) { [weak self] _ in self?.away = true }
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: arrivals) { [weak self] _ in
             self?.away = false
@@ -467,6 +478,15 @@ final class Microphone {
         }
     }
     func share() { queue.async { self.mixIn() } }
+    /// Tells the page which microphones are connected.
+    func list() {
+        queue.async {
+            guard !self.name.isEmpty || self.engine != nil else { return }
+            let names = (self.session.availableInputs ?? []).map { $0.portName }
+            guard !names.isEmpty, let data = try? JSONSerialization.data(withJSONObject: names) else { return }
+            self.tell("inputs?.(\(String(decoding: data, as: UTF8.self)))")
+        }
+    }
 
     private func note(_ what: @autoclosure () -> String) {
         #if DEBUG
@@ -709,7 +729,10 @@ final class Microphone {
         ]
     }
 
-    private func report() { tell("state(true, \(quoted(name)))") }
+    private func report() {
+        tell("state(true, \(quoted(name)))")
+        list()
+    }
 
     private func fail(_ why: String, _ reason: String = "") {
         halt()

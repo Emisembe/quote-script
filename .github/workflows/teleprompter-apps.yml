@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: '2.0'
+  VERSION: '2.1'
 
 jobs:
   # A Mac is not always free, and then only the iPhone app is missing. This lets a

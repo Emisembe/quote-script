@@ -377,7 +377,7 @@ label.field-label {
 }
 
 /* Over a live camera picture the text needs its own dark edge to stay readable. */
-.camera-on #script-track {
+.camera-on #script-track, .duo-app #script-track {
   text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 10px rgba(0,0,0,0.85);
 }
 #camera-bg.selfie { transform: scaleX(-1); }
@@ -672,7 +672,7 @@ footer.hint {
 #prompter-view.cam-mode.duo-app { background: transparent; }
 html.see-through, html.see-through body { background: transparent; }
 .duo-app #camera-bg, .duo-app #cam-canvas { display: none; }
-.duo #quality-pick, .duo-app #cam-pick { display: none; }
+.duo #quality-pick, .duo.duo-app #cam-pick { display: none; }
 #cam-top #cam-duo { width: auto; padding: 0 14px; border-radius: 22px; }
 #cam-still { display: none; flex: 1; min-height: 0; position: relative; }
 .native-clip #cam-still { display: block; }
@@ -1247,6 +1247,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     // id between visits, so the name is kept to find it again.
     fourK: false, // record in 4K where the camera can
     cameraId: '',
+    lens: '', // the camera chosen in the iPhone app: front, back, wide or tele
     cameraName: '',
     micId: '',
     micName: '',
@@ -2096,6 +2097,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   let appMic = null;
   window.teleprompterMic = {
     state: (ok, text, reason) => duo?.way === 'app' ? duoMicState(ok, text) : appMic?.state(ok, text, reason),
+    inputs: (names) => {
+      const now = names.map(n => ({ id: knownMics.find(m => m.name === n)?.id || (/^(iphone|ipad)/i.test(n) ? USUAL_MIC : n), name: n }));
+      if (duo?.way !== 'app' || JSON.stringify(now) === JSON.stringify(knownMics)) return;
+      knownMics = now;
+      showDuoMics();
+    },
     level: (v) => { if (duo) { duo.level = v; if (v > 0) duo.loudAt = performance.now(); } },
     sound: (text, rate, latency) => appMic?.sound(text, rate, latency)
   };
@@ -2476,7 +2483,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }, { capture: true, passive: true });
   function doing() {
     const look = Object.keys(LOOKS).find(n => LOOK_KEYS.every(k => LOOKS[n][k] === settings.look[k])) || 'own look';
-    return `${duoOn ? 'interview, ' : ''}${recorder ? `recording for ${Math.round((Date.now() - takeStart) / 1000)} s` : clip ? 'review' : 'not recording'}, ${look}, ${micTrack()?.label || 'no microphone'}${micBusy ? ' opening' : ''}, ${settings.fourK ? '4K' : 'HD'}`;
+    return `${duoOn ? 'interview, ' : ''}${recorder ? `recording for ${Math.round((Date.now() - takeStart) / 1000)} s` : clip ? 'review' : 'not recording'}, ${look}, ${duo?.mic || micTrack()?.label || 'no microphone'}${micBusy ? ' opening' : ''}, ${settings.fourK ? '4K' : 'HD'}`;
   }
   function noteFreeze(what, seconds) {
     const time = new Date().toTimeString().slice(0, 5);
@@ -2558,6 +2565,15 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // What this camera can do, and the size a recording would have right now.
   function showQuality() {
+    if (duo?.solo) {
+      const can4k = duo.most >= 3840;
+      $('q-4k').disabled = !!recorder || !can4k;
+      $('q-hd').classList.toggle('on', !settings.fourK || !can4k);
+      $('q-4k').classList.toggle('on', settings.fourK && can4k);
+      $('quality-note').textContent = !duo.seen ? '' : `Records at ${duo.film[0]} × ${duo.film[1]}.`
+        + (!can4k ? ' This camera has no 4K here.' : settings.fourK ? ' A minute needs about 300 MB.' : '');
+      return;
+    }
     const track = cameraStream && cameraStream.getVideoTracks()[0];
     if (!track || !camMode) return;
     const most = track.getCapabilities ? track.getCapabilities() : {};
@@ -2578,6 +2594,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (settings.fourK === value) return;
     settings.fourK = value;
     saveSettings();
+    if (duo?.solo) { reopenSolo(); return; }
     stopCamera();
     startCamera();
   }));
@@ -2632,9 +2649,15 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('bt-ask').hidden = !window.TeleprompterNative?.needsBluetooth?.();
   }
 
+  // The iPhone app films by itself, so that the picture never waits for the page.
+  // Older apps, and an app whose camera did not open, leave it to the browser part.
+  let soloFailed = false;
+  const appFilms = () => camMode && (duoOn ? !!window.TeleprompterNative?.dualCamera : !!window.TeleprompterNative?.soloCamera && !soloFailed);
+  let letGo = -Infinity; // when the browser part last closed a camera
   async function startCamera() {
+    if (cameraStream && appFilms()) stopCamera();
     const request = ++cameraRequest;
-    if (camMode && duoOn && window.TeleprompterNative?.dualCamera) {
+    if (appFilms()) {
       cameraError.classList.remove('show');
       openAppDuo(request);
       return;
@@ -2693,6 +2716,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (cameraStream) {
       cameraStream.getTracks().forEach(t => t.stop());
       cameraStream = null;
+      letGo = performance.now();
     }
     cameraBg.srcObject = null;
     cameraBg.classList.remove('on');
@@ -2719,6 +2743,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function flipCamera() {
     if (duoOn) { swapDuo(); return; }
+    if (duo?.solo) {
+      if (recorder) return;
+      facingMode = soloLens() === 'front' ? 'environment' : 'user';
+      settings.lens = '';
+      saveSettings();
+      reopenSolo();
+      return;
+    }
     facingMode = facingMode === 'user' ? 'environment' : 'user';
     settings.cameraId = settings.cameraName = '';
     saveSettings();
@@ -2762,6 +2794,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
   // Opening the microphone afresh makes the phone search for new ones.
   $('mic-again').addEventListener('click', () => {
+    if (duo?.way === 'app') {
+      duo.spare = false;
+      openDuoMic();
+      return;
+    }
     stopCamera();
     startCamera();
   });
@@ -2771,7 +2808,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   document.addEventListener('touchstart', () => {}, { passive: true });
   navigator.mediaDevices?.addEventListener?.('devicechange', refreshDevices);
   // Phones don't always announce a newly connected microphone, so look while the panel is open.
-  setInterval(() => { if (cameraStream && $('cam-panel').classList.contains('show')) { refreshDevices(); showQuality(); } }, 2000);
+  setInterval(() => {
+    if (!$('cam-panel').classList.contains('show')) return;
+    if (duo?.way === 'app' && window.TeleprompterNative.soloCamera) tellDuo('mics');
+    if (cameraStream) { refreshDevices(); showQuality(); }
+  }, 2000);
 
   // ---------- Camera mode: clear text over the camera, with recording ----------
   const camRecordBtn = $('cam-record');
@@ -2873,7 +2914,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // Two lines each way, a third apart, laid over the picture exactly as it is recorded.
   function showGrid() {
-    const w = duo?.seen ? duo.plan.size[0] : cameraBg.videoWidth, h = duo?.seen ? duo.plan.size[1] : cameraBg.videoHeight;
+    const [w, h] = duo?.seen ? duo.plan.size : [cameraBg.videoWidth, cameraBg.videoHeight];
     $('cam-grid').classList.toggle('on', settings.camGrid && (!!cameraStream || !!duo?.seen) && !!w);
     if (!w) return;
     $('cam-grid').setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -2902,6 +2943,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     prompterStage.classList.remove('mirror-h', 'mirror-v', 'mirror-hv');
     camMode = true;
     duoOn = false;
+    soloFailed = false;
     window.TeleprompterNative?.remoteButtons?.(true);
     facingMode = 'user';
     scrollPos = 0;
@@ -3249,7 +3291,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     document.querySelectorAll('.chips button').forEach(b => { b.disabled = !!recorder; });
     showQuality();
     camRecordBtn.disabled = recorder ? !!stopTimer : notReady(); // Stop must always work
-    camFlipBtn.disabled = !!recorder && !duo; // swapping two pictures is fine while recording
+    camFlipBtn.disabled = !!recorder && (!duo || !!duo.solo); // swapping two pictures is fine while recording
     camDuoBtn.disabled = !!recorder;
     camDuoBtn.classList.toggle('on', duoOn);
     camRecordBtn.classList.toggle('rec', !!recorder);
@@ -3548,6 +3590,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   camFlipBtn.addEventListener('click', flipCamera);
 
   // ---------- Interview: the front and the back camera in one video ----------
+  // The iPhone app films one camera the same way: then the plan has one name, `only`.
   // You are on the front camera, your guest on the back one. In the iPhone app the
   // app films and joins the pictures, since browsers there open only one camera.
   // Elsewhere the page opens a second camera and paints both onto one canvas.
@@ -3555,6 +3598,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const view = prompterView.getBoundingClientRect();
     const upright = recorder && duo?.plan ? duo.plan.size[1] > duo.plan.size[0] : view.height >= view.width;
     const [W, H] = upright ? [1080, 1920] : [1920, 1080];
+    if (!duoOn) {
+      const k = settings.fourK ? 2 : 1, all = [0, 0, W * k, H * k];
+      return { size: [W * k, H * k], only: soloLens(), front: all, back: all, small: 'front', framed: false, look: LOOK_KEYS.map(key => settings.look[key] / 100) };
+    }
     const even = (box) => box.map(v => Math.round(v / 2) * 2);
     const plan = { size: [W, H], small: settings.duoSmall, framed: !settings.duoSplit, look: LOOK_KEYS.map(k => settings.look[k] / 100) };
     if (settings.duoSplit) {
@@ -3579,6 +3626,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   function layoutDuo() {
     if (!duo) return;
     duo.plan = duoPlan();
+    if (duo.solo && (duo.plan.size[0] > duo.plan.size[1]) !== (duo.film[0] > duo.film[1])) duo.film.reverse(); // turned
     if (duo.way === 'app' && duo.asked) tellDuo('layout', duo.plan);
     showGrid();
   }
@@ -3616,7 +3664,58 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     layoutDuo();
     showDuo();
   }
+  // -- one camera, filmed by the iPhone app
+  const soloLens = () => settings.lens || (facingMode === 'user' ? 'front' : 'back');
+  const LENSES = { front: 'Front', back: 'Back', wide: 'Back, wide', tele: 'Back, close' };
+  function reopenSolo() {
+    duo.seen = false;
+    cameraError.classList.remove('show');
+    layoutDuo();
+    if (duo.asked) awaitAppCamera();
+    showLenses();
+    updateCamButtons();
+  }
+  function showLenses() {
+    $('cam-pick').hidden = !(duo.cameras?.length > 1);
+    $('cam-choices').replaceChildren(...(duo.cameras || []).map(name => {
+      const b = document.createElement('button');
+      const on = name === duo.plan.only;
+      b.type = 'button';
+      b.textContent = LENSES[name] || name;
+      b.className = on ? 'on' : '';
+      b.setAttribute('aria-pressed', on);
+      b.disabled = !!recorder;
+      b.addEventListener('click', () => {
+        if (!duo?.solo || recorder || name === soloLens()) return;
+        settings.lens = name;
+        saveSettings();
+        reopenSolo();
+      });
+      return b;
+    }));
+  }
+  function awaitAppCamera() {
+    const mine = duo;
+    clearTimeout(mine.slow);
+    mine.slow = setTimeout(() => {
+      if (duo === mine) duoFailed(mine.solo ? 'no answer' : 'The two cameras did not open. Close other camera apps and try again.');
+    }, 15000);
+  }
+
   function duoFailed(why) {
+    if (duo?.solo) {
+      noteFreeze(`the app's camera failed: ${why}`);
+      // A chosen camera that does not open: the usual one. That too: the browser part.
+      if (settings.lens) {
+        settings.lens = '';
+        saveSettings();
+      } else {
+        soloFailed = true;
+      }
+      stopCamera();
+      startCamera();
+      return;
+    }
     duoOn = false;
     duoPanel.classList.remove('show');
     stopCamera();
@@ -3637,21 +3736,22 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // -- in the iPhone app
   async function openAppDuo(request) {
-    duo = { way: 'app', seen: false, heard: false, asked: false, level: 0, mic: '', spare: false, plan: null };
+    duo = { way: 'app', solo: !duoOn, seen: false, heard: false, asked: false, level: 0, mic: '', spare: false, plan: null, film: [0, 0], most: 3840 };
     duo.plan = duoPlan();
-    prompterView.classList.add('duo', 'duo-app');
+    prompterView.classList.add('duo-app');
+    prompterView.classList.toggle('duo', duoOn);
     document.documentElement.classList.add('see-through');
     updateCamButtons();
     showDuo();
     showDuoMics();
     if (duoClosing) await duoClosing;
-    await pauseFor(500); // the browser part needs a moment to let go of the camera
+    await pauseFor(Math.max(0, letGo + 500 - performance.now())); // the browser part needs a moment to let go of the camera
     if (request !== cameraRequest || !duo) return;
     duo.asked = true;
     micStatus('Opening the microphone…');
     tellDuo('open', { ...duo.plan, mic: duoMicName() });
     awaitDuoMic();
-    duo.slow = setTimeout(() => { if (request === cameraRequest) duoFailed('The two cameras did not open. Close other camera apps and try again.'); }, 15000);
+    awaitAppCamera();
   }
   // The iPhone's own microphone is asked for with an empty name.
   const duoMicName = () => /^(iphone|ipad)/i.test(settings.micName) ? '' : settings.micName;
@@ -3694,6 +3794,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
   function showDuoMics() {
     if (duo?.way !== 'app') return;
+    $('mic-pick').hidden = !knownMics.length;
+    $('mic-note').hidden = $('mic-again').hidden = knownMics.length !== 1;
     $('mic-choices').replaceChildren(...knownMics.map(m => {
       const b = document.createElement('button');
       const on = duo.mic ? m.name === duo.mic : false;
@@ -3749,8 +3851,17 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     if (what === 'closed') { duoClosed(); return; }
     if (what === 'finished') { finishDuoTake(d); return; }
     if (duo?.way !== 'app') return;
-    if (what === 'ready') duoIsUp();
-    else if (what === 'still') { noteFreeze('the picture (interview)'); showCameraError(STILL_TEXT); }
+    if (what === 'ready') {
+      if (duo.solo) {
+        if (d.only !== duo.plan.only) return; // another one was chosen meanwhile
+        duo.film = [d.width, d.height];
+        duo.most = d.most;
+        duo.cameras = d.cameras;
+        showLenses();
+      }
+      duoIsUp();
+    }
+    else if (what === 'still') { noteFreeze(duo.solo ? "the app's camera" : 'the picture (interview)'); showCameraError(STILL_TEXT); }
     else if (what === 'moving') { if (cameraError.textContent === STILL_TEXT) cameraError.classList.remove('show'); }
     else if (what === 'failed') duoFailed(d.why);
     else if (what === 'recording') {

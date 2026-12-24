@@ -3,9 +3,10 @@ import AVKit
 import CoreImage
 import UIKit
 
-/// Interview mode: films with the front and the back camera at once and joins both
-/// pictures into one video. A web page on iOS can only open one camera, so the app
-/// does it, and shows the joined picture behind the page, which adds the words.
+/// Films in the app itself, with one camera or, for an interview, with the front and
+/// the back camera at once, joined into one video. The picture lies behind the page,
+/// which only adds the words. A page that films by itself stands still now and then,
+/// and on iOS it can only open one camera.
 final class DualCamera: NSObject {
     /// Shows exactly the picture that is recorded.
     let screen = PictureView()
@@ -21,6 +22,8 @@ final class DualCamera: NSObject {
         var framed = false
         var look: [CGFloat] = [0, 0, 0, 0, 0] // lift, haze, warm, rich, soft, as in the page
         var orientation = AVCaptureVideoOrientation.portrait
+        var only = "" // front, back, wide or tele: this camera alone. Empty: an interview
+        var long: CGFloat { max(size.width, size.height) }
     }
 
     static var isPossible: Bool {
@@ -32,11 +35,13 @@ final class DualCamera: NSObject {
 
     // Everything about pictures and the video file happens on this queue.
     private let queue = DispatchQueue(label: "dual camera", qos: .userInitiated)
-    private var session: AVCaptureMultiCamSession?
+    private var session: AVCaptureSession?
     private var frontOutput: AVCaptureVideoDataOutput?
     private var backOutput: AVCaptureVideoDataOutput?
     private var observers: [NSObjectProtocol] = []
     private var layout = Layout()
+    private var asked: CGFloat = 0 // the long side the page wants
+    private var most: CGFloat = 3840 // the longest side this camera can film
     private var run = 0
     private var announced = false
     private var arrivedAt = 0.0 // when the last picture came
@@ -62,25 +67,29 @@ final class DualCamera: NSObject {
     func open(_ wanted: Layout) {
         DispatchQueue.global(qos: .utility).async { _ = Self.looks } // read from the app before it is needed
         watchBattery()
-        queue.async {
-            self.close()
-            self.run += 1
-            self.announced = false
-            self.still = false
-            self.use(wanted)
-            self.mind(self.run)
-            #if DEBUG
-            if ProcessInfo.processInfo.environment["SELFTEST"] != nil { self.pretend(self.run); return }
-            #endif
-            let current = self.run
-            AVCaptureDevice.requestAccess(for: .video) { allowed in
-                self.queue.async {
-                    guard self.run == current else { return }
-                    guard allowed else { self.say("failed", ["why": "The camera is not allowed. Allow it for Teleprompter in Settings, Apps."]); return }
-                    do { try self.start() } catch {
-                        self.close()
-                        self.say("failed", ["why": (error as? Problem)?.text ?? error.localizedDescription])
-                    }
+        queue.async { self.begin(wanted) }
+    }
+
+    private func begin(_ wanted: Layout) {
+        close()
+        run += 1
+        announced = false
+        still = false
+        asked = wanted.long
+        most = 3840
+        use(wanted)
+        mind(run)
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["SELFTEST"] != nil { pretend(run); return }
+        #endif
+        let current = run
+        AVCaptureDevice.requestAccess(for: .video) { allowed in
+            self.queue.async {
+                guard self.run == current else { return }
+                guard allowed else { self.say("failed", ["why": "The camera is not allowed. Allow it for Teleprompter in Settings, Apps."]); return }
+                do { try self.start() } catch {
+                    self.close()
+                    self.say("failed", ["why": (error as? Problem)?.text ?? error.localizedDescription])
                 }
             }
         }
@@ -104,7 +113,13 @@ final class DualCamera: NSObject {
         }
     }
 
-    func change(_ wanted: Layout) { queue.async { self.use(wanted) } }
+    /// Another camera or another quality opens afresh, everything else changes at once.
+    func change(_ wanted: Layout) {
+        queue.async {
+            let other = wanted.only != self.layout.only || (!wanted.only.isEmpty && wanted.long != self.asked)
+            if other, self.writer == nil { self.begin(wanted) } else { self.use(wanted) }
+        }
+    }
 
     func shut() {
         queue.async {
@@ -118,6 +133,60 @@ final class DualCamera: NSObject {
     private struct Problem: Error { let text: String }
 
     private func start() throws {
+        if layout.only.isEmpty { try startBoth() } else { try startOne() }
+    }
+
+    private static func camera(_ name: String) -> AVCaptureDevice? {
+        let kinds: [String: AVCaptureDevice.DeviceType] = ["wide": .builtInUltraWideCamera, "tele": .builtInTelephotoCamera]
+        return AVCaptureDevice.default(kinds[name] ?? .builtInWideAngleCamera, for: .video, position: name == "front" ? .front : .back)
+    }
+
+    /// The names of the cameras this iPhone has.
+    private static let cameras: [String] = {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["SELFTEST"] != nil { return ["front", "back"] }
+        #endif
+        return ["front", "back", "wide", "tele"].filter { DualCamera.camera($0) != nil }
+    }()
+
+    private func startOne() throws {
+        guard let device = Self.camera(layout.only) else { throw Problem(text: "This camera was not found.") }
+        let session = AVCaptureSession()
+        session.automaticallyConfiguresApplicationAudioSession = false
+        session.automaticallyConfiguresCaptureDeviceForWideColor = false
+        let input = try AVCaptureDeviceInput(device: device)
+        let output = pictureOutput()
+        session.beginConfiguration()
+        guard session.canAddInput(input), session.canAddOutput(output) else {
+            session.commitConfiguration()
+            throw Problem(text: "The camera cannot be used now. Close other apps that use it and try again.")
+        }
+        session.addInput(input)
+        session.addOutput(output)
+        most = session.canSetSessionPreset(.hd4K3840x2160) ? 3840 : 1920
+        use(layout) // smaller, if this camera cannot do what was asked
+        let preset = layout.long > 1920 ? AVCaptureSession.Preset.hd4K3840x2160 : .hd1920x1080
+        session.sessionPreset = session.canSetSessionPreset(preset) ? preset : .high
+        session.commitConfiguration()
+        pace(device, slow: false)
+        devices = [input]
+        self.session = session
+        if layout.only == "front" { frontOutput = output } else { backOutput = output }
+        turn()
+        watch(session)
+        session.startRunning()
+        guard session.isRunning else { throw Problem(text: "The camera did not start. Close other apps that use it and try again.") }
+    }
+
+    private func pictureOutput() -> AVCaptureVideoDataOutput {
+        let output = AVCaptureVideoDataOutput()
+        output.alwaysDiscardsLateVideoFrames = true
+        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        output.setSampleBufferDelegate(self, queue: queue)
+        return output
+    }
+
+    private func startBoth() throws {
         guard AVCaptureMultiCamSession.isMultiCamSupported else {
             throw Problem(text: "This iPhone cannot use both cameras at once.")
         }
@@ -163,10 +232,7 @@ final class DualCamera: NSObject {
         session.addInputWithNoConnections(input)
         devices.append(input)
         try setFormat(device, most: 1920)
-        let output = AVCaptureVideoDataOutput()
-        output.alwaysDiscardsLateVideoFrames = true
-        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
-        output.setSampleBufferDelegate(self, queue: queue)
+        let output = pictureOutput()
         guard session.canAddOutput(output),
               let port = input.ports(for: .video, sourceDeviceType: device.deviceType, sourceDevicePosition: position).first else {
             throw Problem(text: "The \(name) camera cannot be used now.")
@@ -208,7 +274,7 @@ final class DualCamera: NSObject {
         }
     }
 
-    private func watch(_ session: AVCaptureMultiCamSession) {
+    private func watch(_ session: AVCaptureSession) {
         let current = run
         func on(_ name: Notification.Name, _ work: @escaping (Notification) -> Void) {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: session, queue: nil) { [weak self] note in
@@ -219,7 +285,11 @@ final class DualCamera: NSObject {
             // Another app, or this one in the background: keep what has been filmed.
             self?.finish()
         }
-        // Two cameras make an iPhone hot. Fewer pictures keep it going; without this
+        // Back in the app: the time away was not a picture that stands still.
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { [weak self] _ in
+            self?.queue.async { self?.arrivedAt = ProcessInfo.processInfo.systemUptime }
+        })
+        // Filming makes an iPhone hot. Fewer pictures keep it going; without this
         // iOS switches the cameras off in the end.
         pressure = devices.map { input in
             input.device.observe(\.systemPressureState, options: [.initial, .new]) { [weak self] device, _ in
@@ -233,18 +303,18 @@ final class DualCamera: NSObject {
             let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
             if error?.code == .mediaServicesWereReset { self.session?.startRunning(); return }
             self.close()
-            self.say("failed", ["why": "The two cameras stopped. \(error?.localizedDescription ?? "")"])
+            self.say("failed", ["why": "The camera stopped. \(error?.localizedDescription ?? "")"])
         }
     }
 
     private func pace(_ device: AVCaptureDevice, slow: Bool) {
         let wanted: Int32 = slow ? 20 : 30
         let each = CMTime(value: 1, timescale: wanted), rate = Double(wanted)
-        guard device.activeVideoMaxFrameDuration != each,
+        guard device.activeVideoMaxFrameDuration != each || device.activeVideoMinFrameDuration != each,
               device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= rate && $0.maxFrameRate >= rate }),
               (try? device.lockForConfiguration()) != nil else { return }
         // In this order the shortest time is never longer than the longest.
-        if slow {
+        if each > device.activeVideoMaxFrameDuration {
             device.activeVideoMaxFrameDuration = each
             device.activeVideoMinFrameDuration = each
         } else {
@@ -312,9 +382,13 @@ final class DualCamera: NSObject {
 
     private func use(_ wanted: Layout) {
         var wanted = wanted
+        if !wanted.only.isEmpty, wanted.long > most {
+            let k = most / wanted.long
+            wanted.size = CGSize(width: (wanted.size.width * k).rounded(), height: (wanted.size.height * k).rounded())
+        }
         // The size of a video cannot change while it is being recorded.
         if writer != nil {
-            if wanted.size != layout.size { return }
+            if wanted.size != layout.size || wanted.only != layout.only { return }
             wanted.orientation = layout.orientation
         }
         if wanted.size.width < 16 || wanted.size.height < 16 { wanted.size = layout.size }
@@ -325,6 +399,9 @@ final class DualCamera: NSObject {
             backPicture = nil
             turn()
         }
+        // A mirror is what people expect of a front camera. The video itself is not mirrored.
+        let mirrored = wanted.only == "front"
+        DispatchQueue.main.async { self.screen.mirrored = mirrored }
         mask = nil
         frame = nil
         guard wanted.framed else { return }
@@ -374,27 +451,30 @@ final class DualCamera: NSObject {
         arrivedAt = ProcessInfo.processInfo.systemUptime
         if still { still = false; say("moving") }
         if isFront { frontPicture = picture } else { backPicture = picture }
-        // The big picture sets the pace. If it ever stands still, the other one does.
-        if isFront == layout.frontIsSmall {
-            if lastBig.isValid, (time - lastBig).seconds < 0.2 { return }
-        } else {
-            lastBig = time
+        if layout.only.isEmpty {
+            // The big picture sets the pace. If it ever stands still, the other one does.
+            if isFront == layout.frontIsSmall {
+                if lastBig.isValid, (time - lastBig).seconds < 0.2 { return }
+            } else {
+                lastBig = time
+            }
+            guard frontPicture != nil, backPicture != nil else { return }
         }
-        guard let front = frontPicture, let back = backPicture else { return }
         #if DEBUG
         let since = ProcessInfo.processInfo.systemUptime
         defer { joining.append(ProcessInfo.processInfo.systemUptime - since) }
         #endif
-        guard let joined = join(front, back) else { return }
+        guard let joined = join() else { return }
         screen.show(joined, at: time)
         if !announced {
             announced = true
-            say("ready", ["width": Int(layout.size.width), "height": Int(layout.size.height)])
+            say("ready", ["width": Int(layout.size.width), "height": Int(layout.size.height),
+                          "only": layout.only, "most": Int(most), "cameras": Self.cameras])
         }
         write(joined, at: time)
     }
 
-    private func join(_ front: CVPixelBuffer, _ back: CVPixelBuffer) -> CVPixelBuffer? {
+    private func join() -> CVPixelBuffer? {
         if pool == nil || poolSize != layout.size {
             poolSize = layout.size
             pool = nil
@@ -414,20 +494,27 @@ final class DualCamera: NSObject {
         CVBufferSetAttachment(joined, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
         CVBufferSetAttachment(joined, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
 
-        let big = layout.frontIsSmall ? fit(back, layout.back) : fit(front, layout.front)
-        var small = layout.frontIsSmall ? fit(front, layout.front) : fit(back, layout.back)
-        if let mask = mask {
-            small = small.applyingFilter("CIBlendWithAlphaMask", parameters: [
-                kCIInputBackgroundImageKey: big, kCIInputMaskImageKey: mask])
+        let whole = CGRect(origin: .zero, size: layout.size)
+        var all: CIImage
+        if layout.only.isEmpty {
+            guard let front = frontPicture, let back = backPicture else { return nil }
+            let big = layout.frontIsSmall ? fit(back, layout.back) : fit(front, layout.front)
+            var small = layout.frontIsSmall ? fit(front, layout.front) : fit(back, layout.back)
+            if let mask = mask {
+                small = small.applyingFilter("CIBlendWithAlphaMask", parameters: [
+                    kCIInputBackgroundImageKey: big, kCIInputMaskImageKey: mask])
+            }
+            all = small.composited(over: big)
+        } else {
+            guard let picture = layout.only == "front" ? frontPicture : backPicture else { return nil }
+            all = fit(picture, whole)
         }
-        var all = small.composited(over: big)
         if layout.look.contains(where: { $0 != 0 }), let looks = Self.looks {
-            let whole = CGRect(origin: .zero, size: layout.size)
             all = looks.apply(extent: whole, roiCallback: { _, part in part.insetBy(dx: -10, dy: -10) },
                               arguments: [all.clampedToExtent()] + layout.look.map { $0 as Any }) ?? all
         }
         if let frame = frame { all = frame.composited(over: all) }
-        painter.render(all, to: joined, bounds: CGRect(origin: .zero, size: layout.size), colorSpace: nil)
+        painter.render(all, to: joined, bounds: whole, colorSpace: nil)
         return joined
     }
 
@@ -459,14 +546,15 @@ final class DualCamera: NSObject {
         queue.async {
             guard self.writer == nil else { return }
             self.cut = ""
-            guard Self.freeSpace > 300_000_000 else {
-                self.say("recordFailed", ["why": "The iPhone's storage is full. Free some space and try again: a minute needs about 100 MB."])
+            let large = self.layout.long > 1920
+            guard Self.freeSpace > (large ? 900_000_000 : 300_000_000) else {
+                self.say("recordFailed", ["why": "The iPhone's storage is full. Free some space and try again: a minute needs about \(large ? 300 : 100) MB."])
                 return
             }
             let stamp = DateFormatter()
             stamp.locale = Locale(identifier: "en_US_POSIX")
             stamp.dateFormat = "yyyy-MM-dd-HHmmss"
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("interview-\(stamp.string(from: Date())).mp4")
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(self.layout.only.isEmpty ? "interview" : "video")-\(stamp.string(from: Date())).mp4")
             try? FileManager.default.removeItem(at: url)
             do {
                 let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -477,7 +565,7 @@ final class DualCamera: NSObject {
                     AVVideoWidthKey: Int(self.layout.size.width),
                     AVVideoHeightKey: Int(self.layout.size.height),
                     AVVideoCompressionPropertiesKey: [
-                        AVVideoAverageBitRateKey: 12_000_000,
+                        AVVideoAverageBitRateKey: large ? 40_000_000 : 12_000_000,
                         AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
                         AVVideoMaxKeyFrameIntervalDurationKey: 1
                     ]
@@ -669,10 +757,12 @@ final class DualCamera: NSObject {
     private static let savedKey = "savedInterview"
     static func remember(saved url: URL) { UserDefaults.standard.set(url.lastPathComponent, forKey: savedKey) }
 
-    /// The newest interview that was never saved, because the app was closed before.
+    /// The newest video that was never saved, because the app was closed before.
     static func leftover() -> (url: URL, seconds: Double)? {
         let files = (try? FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
-        let films = files.filter { $0.lastPathComponent.hasPrefix("interview-") }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+        // The names end with the time: 2026-01-31-235959.mp4
+        let films = files.filter { $0.lastPathComponent.hasPrefix("interview-") || $0.lastPathComponent.hasPrefix("video-") }
+            .sorted { $0.lastPathComponent.suffix(21) > $1.lastPathComponent.suffix(21) }
         for film in films {
             if film.lastPathComponent == UserDefaults.standard.string(forKey: savedKey) {
                 try? FileManager.default.removeItem(at: film)
@@ -764,8 +854,8 @@ final class DualCamera: NSObject {
             guard run == current else { return }
             if hold { queue.asyncAfter(deadline: .now() + 0.1, execute: tick); return }
             let now = CMClockGetTime(CMClockGetHostTimeClock())
-            arrived(front: true, front, at: now)
-            arrived(front: false, back, at: now)
+            if layout.only.isEmpty || layout.only == "front" { arrived(front: true, front, at: now) }
+            if layout.only != "front" { arrived(front: false, back, at: now) }
             queue.asyncAfter(deadline: .now() + 1.0 / 30, execute: tick)
         }
         tick()
@@ -867,6 +957,10 @@ final class PictureView: UIView {
     override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
     private var pictures: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
     private lazy var target: AVSampleBufferDisplayLayer = pictures
+
+    var mirrored = false {
+        didSet { if mirrored != oldValue { transform = mirrored ? CGAffineTransform(scaleX: -1, y: 1) : .identity } }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
