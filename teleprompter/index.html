@@ -2003,6 +2003,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
 
   function requestCamera(sound) {
+    if (sound) mixIn(false); // an iPhone refuses the browser's sound otherwise
     const size = camMode ? { width: { ideal: settings.fourK ? 3840 : 1920 }, height: { ideal: settings.fourK ? 2160 : 1080 }, frameRate: { ideal: 30 } } : {};
     return navigator.mediaDevices.getUserMedia({
       video: settings.cameraId ? { ...size, deviceId: { exact: settings.cameraId } } : { ...size, facingMode },
@@ -2084,6 +2085,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
   async function openMic(audio) {
     let late = false;
+    mixIn(false);
     const asked = navigator.mediaDevices.getUserMedia({ audio });
     asked.then(s => { if (late) s.getTracks().forEach(t => t.stop()); }, () => {});
     const noAnswer = new Promise((_, no) => setTimeout(() => { late = true; no(new Error('no answer')); }, 6000));
@@ -2132,13 +2134,16 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       else if (navigator.audioSession.type === 'ambient') navigator.audioSession.type = 'auto';
     } catch { /* not offered here */ }
   }
-  async function openAppMic(id, name, quick) {
+  async function openAppMic(id, name, quick, over) {
+    const stillWanted = () => { if (over()) throw new Error('no longer wanted'); };
     if (window.TeleprompterNative.micShare) mixIn(true);
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const mine = { level: 0, delay: 0, sound() {}, state() {} };
     let watchdog = 0;
+    let giveUp = null;
     const close = () => {
       clearInterval(watchdog);
+      giveUp?.(new Error('closed'));
       if (appMic === mine) {
         appMic = null;
         window.TeleprompterNative.mic('');
@@ -2151,6 +2156,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       await ctx.audioWorklet.addModule(code);
       URL.revokeObjectURL(code);
       await Promise.race([ctx.resume(), pauseFor(2000)]);
+      stillWanted();
       if (ctx.state !== 'running') throw new Error('sound is blocked');
       const player = new AudioWorkletNode(ctx, 'app-mic', { numberOfInputs: 0, outputChannelCount: [1] });
       const out = ctx.createMediaStreamDestination();
@@ -2166,11 +2172,15 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         const now = data + latency;
         mine.delay = mine.delay ? mine.delay * 0.95 + now * 0.05 : now;
       };
-      appMic?.close();
+      if (appMic) {
+        appMic.close();
+        if (window.TeleprompterNative.micShare) mixIn(true); // closing the old one ended that
+      }
       appMic = mine;
       mine.close = close;
       await new Promise((resolve, reject) => {
         const tooLong = setTimeout(() => reject(new Error('no sound came')), 22000);
+        giveUp = (err) => { clearTimeout(tooLong); reject(err); };
         mine.state = (ok, text, reason) => {
           if (ok) { call(text); return; }
           call(`nothing (${text})`);
@@ -2194,6 +2204,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         };
         window.TeleprompterNative.mic(name, quick);
       });
+      stillWanted();
       // The page has to be playing too, otherwise the video would be silent.
       const plays = async () => {
         for (let i = 0; i < 8; i++) {
@@ -2365,7 +2376,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           between = await openMic({ deviceId: { exact: other.deviceId } });
           await pauseFor(400);
         }
-        if (!over()) track = await (isAppWay(w) ? openAppMic(id, name, w === APP_WAY) : openMic({ deviceId: { exact: id }, ...extra }));
+        if (!over()) track = await (isAppWay(w) ? openAppMic(id, name, w === APP_WAY, over) : openMic({ deviceId: { exact: id }, ...extra }));
       } catch (err) {
         why = err.name && err.name !== 'Error' ? err.name : err.message;
         onCall = onCall || !!err.onCall;
@@ -2593,7 +2604,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     // is still the way back to the phone's own.
     if (appOwnsMic(settings.micName) && !mics.some(m => m.name !== settings.micName)) {
       if (!mics.length) mics.push({ id: settings.micId, name: settings.micName, on: isMic(micTrack(), settings.micId, settings.micName) });
-      mics.unshift({ id: USUAL_MIC, name: 'iPhone Microphone', on: !mics[0].on });
+      const now = micTrack();
+      mics.unshift({ id: USUAL_MIC, name: 'iPhone Microphone', on: !micBusy && !appMic && now?.readyState === 'live' && !/^nothing/.test(now.label) });
     }
     // Only touch the page when something changed, so a tap is never lost.
     const now = JSON.stringify([cams, mics]);
@@ -2676,6 +2688,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     holdSoundSession(false);
     if (camMode) cancelCountdown();
     closeDuo();
+    appMic?.close(); // also one that is still opening
     if (looksState === 'failed') looksState = ''; // the next time may work
     if (cameraStream) {
       cameraStream.getTracks().forEach(t => t.stop());
