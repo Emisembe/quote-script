@@ -599,7 +599,16 @@ final class DualCamera: NSObject {
                 CGContext(data: raw.baseAddress, width: 12, height: 12, bitsPerComponent: 8, bytesPerRow: 48, space: space,
                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(image, in: CGRect(x: 0, y: 0, width: 12, height: 12))
             }
-            return (0..<12).map { y in (0..<12).map { x in dots[(y * 12 + x) * 4] > dots[(y * 12 + x) * 4 + 2] ? "b" : "F" }.joined() }.joined(separator: "/")
+            var map = ""
+            for y in 0..<12 {
+                if y > 0 { map += "/" }
+                for x in 0..<12 {
+                    let at: Int = (y * 12 + x) * 4
+                    let red: UInt8 = dots[at], blue: UInt8 = dots[at + 2]
+                    map += red > blue ? "b" : "F"
+                }
+            }
+            return map
         }
         let long = asset.duration.seconds
         var good = 0, parts = 0, gaps: [String] = []
@@ -617,7 +626,8 @@ final class DualCamera: NSObject {
             let step = 2400
             for at in stride(from: 0, to: all.count - step, by: step) {
                 parts += 1
-                let loud = all[at..<at + step].reduce(0.0) { $0 + Double($1) * Double($1) }
+                var loud: Double = 0
+                for value in all[at..<(at + step)] { loud += Double(value) * Double(value) }
                 if sqrt(loud / Double(step)) > 4000 { good += 1 } else { gaps.append(String(format: "%.2f", Double(at) / 48000)) }
             }
         }
