@@ -24,15 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { part: buttons, os: macos-15-intel }
-          - { part: picture, os: macos-15-intel }
-          - { part: microphone, os: macos-15-intel }
-          - { part: buttons, os: macos-15 }
-          - { part: picture, os: macos-15 }
-          - { part: microphone, os: macos-15 }
-          - { part: interview, os: macos-15 }
-          - { part: interview, os: macos-15-intel }
+        # "[interview only]" in the commit message repeats just that part.
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[interview only]') && '[{"part":"interview","os":"macos-15"},{"part":"interview","os":"macos-15-intel"},{"part":"interview","os":"macos-26"}]' || '[{"part":"buttons","os":"macos-15-intel"},{"part":"picture","os":"macos-15-intel"},{"part":"microphone","os":"macos-15-intel"},{"part":"buttons","os":"macos-15"},{"part":"picture","os":"macos-15"},{"part":"microphone","os":"macos-15"},{"part":"interview","os":"macos-15"},{"part":"interview","os":"macos-15-intel"}]') }}
     name: check (${{ matrix.part }}) ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45

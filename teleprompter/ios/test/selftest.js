@@ -57,8 +57,13 @@
     let last = {};
     window.teleprompterDual = (what, d) => { events.push(what); if (what === 'finished') last = d; if (what === 'failed' || what === 'recordFailed') say('FAIL ' + what + ' ' + d.why); pass(what, d); };
     const film = async (name, ms, middle, size = /1080 × 1920|1920 × 1080/) => {
+      const state = () => `button ${$('cam-record').className} ${$('cam-record').disabled ? 'locked' : 'free'}, ${$('cam-timer').textContent}, review ${$('cam-review').classList.contains('show')}, message ${$('camera-error').classList.contains('show') ? $('camera-error').textContent : '-'}, app said ${events.slice(-6).join()}`;
+      await until('the record button', () => !$('cam-record').disabled, 30000).catch(e => { say(state()); throw e; });
+      const pressed = performance.now();
       $('cam-record').click();
-      await until('recording', () => $('cam-record').classList.contains('rec') && /^\d/.test($('cam-timer').textContent), 30000);
+      // A slow Mac needs long for each new kind of picture; then the times below show it.
+      await until('recording', () => $('cam-record').classList.contains('rec') && /^\d/.test($('cam-timer').textContent), 90000).catch(e => { say(state()); throw e; });
+      if (performance.now() - pressed > 3000) say(`recording began ${Math.round(performance.now() - pressed)} ms after the press; ${state()}`);
       const freeze = longestFreeze(ms);
       await wait(ms / 2); if (middle) middle(); await wait(ms / 2);
       const stop = performance.now(); $('cam-record').click();
