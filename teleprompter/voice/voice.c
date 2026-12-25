@@ -7,6 +7,7 @@
 #define FRAME 480            // 10 ms, what RNNoise works on
 #define AHEAD 240            // the limiter sees 5 ms into the future
 #define TAPS 32              // on each side, for another sample rate
+#define ROWS 256
 #define KEEP 16384           // room for sound that waits
 
 static const double PI = 3.14159265358979323846;
@@ -45,6 +46,7 @@ struct Voice {
   double rate, at;           // at: where the next 48000 sample lies in `wait`
   int clean, even, full;
   float wait[KEEP]; int waiting;       // as it came in
+  float (*shape)[2 * TAPS];            // for another sample rate, one row for each place between two samples
   float todo[KEEP]; int ready;         // at 48000, not a whole frame yet
   double came, went;
   DenoiseState *noise;
@@ -65,11 +67,35 @@ int voice_room(Voice *v, int n) { return (int)(n * 48000.0 / v->rate) + 2 * FRAM
 
 void voice_set(Voice *v, int clean, int even, int full) { v->clean = clean; v->even = even; v->full = full; }
 
+void voice_free(Voice *v) {
+  if (!v) return;
+  rnnoise_destroy(v->noise);
+  free(v->shape);
+  free(v);
+}
+
+static int shapes(Voice *v) {
+  double narrow = v->rate > 48000 ? 48000 / v->rate : 1;
+  v->shape = malloc((ROWS + 1) * sizeof *v->shape);
+  if (!v->shape) return 0;
+  for (int row = 0; row <= ROWS; row++) {
+    double all = 0, w[2 * TAPS];
+    for (int i = 0; i < 2 * TAPS; i++) {
+      double d = i + 1 - TAPS - (double)row / ROWS, z = PI * d * narrow * 0.94;
+      w[i] = fabs(d) >= TAPS ? 0 : (fabs(z) < 1e-9 ? 1 : sin(z) / z) * (0.42 + 0.5 * cos(PI * d / TAPS) + 0.08 * cos(2 * PI * d / TAPS));
+      all += w[i];
+    }
+    for (int i = 0; i < 2 * TAPS; i++) v->shape[row][i] = (float)(w[i] / all);
+  }
+  return 1;
+}
+
 Voice *voice_new(double rate) {
   Voice *v = calloc(1, sizeof(Voice));
   if (!v) return 0;
   v->rate = rate;
   v->noise = rnnoise_create(0);
+  if (rate != 48000 && !shapes(v)) { voice_free(v); return 0; }
   v->cut = filter(LOW_CUT, 70, 0.707, 0);
   v->tone[0] = filter(LOW_SHELF, 210, 0.7, 3.5);   // body
   v->tone[1] = filter(BELL, 380, 1.0, -2.5);       // less of the hollow sound of a room
@@ -81,11 +107,6 @@ Voice *voice_new(double rate) {
   return v;
 }
 
-void voice_free(Voice *v) {
-  if (!v) return;
-  rnnoise_destroy(v->noise);
-  free(v);
-}
 
 double voice_offset(const Voice *v) { return (v->went - FRAME - AHEAD) / 48000 - v->came / v->rate; }
 
@@ -161,18 +182,13 @@ static void work(Voice *v, const float *in, float *out) {
 
 // Any other sample rate to 48000, without a dull or metallic sound.
 static void other_rate(Voice *v) {
-  double step = v->rate / 48000, narrow = v->rate > 48000 ? 48000 / v->rate : 1;
+  double step = v->rate / 48000;
   while (v->at + TAPS < v->waiting && v->ready < KEEP) {
-    int mid = (int)v->at;
-    double part = v->at - mid, sum = 0, all = 0;
-    for (int k = 1 - TAPS; k <= TAPS; k++) {
-      double d = k - part, z = PI * d * narrow * 0.94;
-      double shape = 0.42 + 0.5 * cos(PI * d / TAPS) + 0.08 * cos(2 * PI * d / TAPS);
-      double w = (fabs(z) < 1e-9 ? 1 : sin(z) / z) * (fabs(d) < TAPS ? shape : 0);
-      all += w;
-      if (mid + k >= 0) sum += w * v->wait[mid + k];
-    }
-    v->todo[v->ready++] = (float)(sum / all);
+    int mid = (int)v->at, row = (int)((v->at - mid) * ROWS);
+    float part = (float)((v->at - mid) * ROWS - row), sum = 0;
+    const float *a = v->shape[row], *b = v->shape[row + 1];
+    for (int i = mid + 1 < TAPS ? TAPS - 1 - mid : 0; i < 2 * TAPS; i++) sum += (a[i] + (b[i] - a[i]) * part) * v->wait[mid + 1 - TAPS + i];
+    v->todo[v->ready++] = sum;
     v->at += step;
   }
   int done = (int)v->at - TAPS;

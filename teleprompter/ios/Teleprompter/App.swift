@@ -806,9 +806,8 @@ final class VoiceSound {
     private var wish: [Int32] = []
     private var voice: OpaquePointer?
     private var rate = 0.0
-    #if DEBUG
-    private var worked = 0.0, heard = 0.0
-    #endif
+    private var worked = 0.0, heard = 0.0 // seconds
+    private var tooSlow = false // this iPhone cannot keep up: better plain sound than a hole
 
     init(_ wish: [Int32]) { set(wish) }
     deinit { voice_free(voice) }
@@ -823,7 +822,7 @@ final class VoiceSound {
         lock.lock()
         let wish = self.wish
         lock.unlock()
-        guard !wish.isEmpty, !sound.isEmpty else {
+        guard !wish.isEmpty, !sound.isEmpty, !tooSlow else {
             voice_free(voice)
             voice = nil
             next(sound, rate, at)
@@ -835,25 +834,24 @@ final class VoiceSound {
             self.rate = rate
         }
         guard let voice = voice else { next(sound, rate, at); return }
-        #if DEBUG
         let began = ProcessInfo.processInfo.systemUptime
-        #endif
         voice_set(voice, wish[0], wish[1], wish[2])
         // What comes out was heard a little earlier than what goes in now.
         let time = at + CMTime(seconds: voice_offset(voice), preferredTimescale: 1_000_000_000)
         let come = sound.map { Float($0) / 32768 }
         var out = [Float](repeating: 0, count: Int(voice_room(voice, Int32(come.count))))
         let made = Int(voice_run(voice, come, Int32(come.count), &out))
-        #if DEBUG
         worked += ProcessInfo.processInfo.systemUptime - began
         heard += Double(sound.count) / rate
         if heard > 5 {
+            #if DEBUG
             print(String(format: "TEST native better sound took %.1f ms for 100 ms", worked / heard * 100))
             fflush(stdout)
+            #endif
+            tooSlow = worked > heard * 0.9
             worked = 0
             heard = 0
         }
-        #endif
         if made > 0 { next(out[0..<made].map { Int16(max(-1, min(1, $0)) * 32767) }, 48000, time) }
     }
 }

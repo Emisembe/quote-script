@@ -77,11 +77,10 @@
     // The steady test tone as the chosen microphone.
     const dual = TeleprompterNative.dual; let tone = '';
     TeleprompterNative.dual = (what, d = {}) => dual(what, tone && 'mic' in d ? { ...d, mic: tone } : d);
-    // A steady tone is noise for the app, so clearing it would leave silence.
-    if ($('voice-clean').checked) $('voice-clean').click();
     $('start-camera-btn').click();
     const cam = $('camera-bg');
     await ready();
+    $('voice-clean').click(); // the steady test tone is noise for the app: clearing it leaves silence
     if (inApp) say(`the app films: ${$('prompter-view').classList.contains('duo-app')}, the page has a camera: ${!!cam.srcObject}, microphone: ${$('mic-status').textContent}`);
     await wait(1000);
     const st = cam.srcObject?.getVideoTracks()[0].getSettings() || {};

@@ -972,7 +972,7 @@ final class DualCamera: NSObject {
                 parts += 1
                 var loud: Double = 0
                 for value in all[at..<(at + step)] { loud += Double(value) * Double(value) }
-                if sqrt(loud / Double(step)) > 4000 {
+                if sqrt(loud / Double(step)) > 1500 { // the app evens out the volume
                     good += 1
                     quiet = 0
                 } else {
