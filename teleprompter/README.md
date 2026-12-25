@@ -15,6 +15,7 @@ Shows the front camera full screen with the script floating over it, close to th
 - **Aa**: text size, speed, width and height of the text, and an optional darkening of the picture.
 - **Look**: picture presets (Deep skin, Chocolate, Golden, Studio, Low light) with sliders, recorded into the video. Brightening scales the colours together, so skin keeps its own tone. **Screen light** turns the edges of the screen into a warm lamp.
 - **Aa → Camera / Microphone**: choose which one to use, for example a USB webcam or a wireless microphone. The camera list shows when there is more than one. The choice is remembered.
+- **Aa → Microphone**: three switches for the recorded sound: clear background noise, even volume, fuller voice. `voice/voice.c` with RNNoise does it, compiled into the iPhone app and, as WebAssembly inside `index.html` (`voice/build.sh`), into the page. If it cannot start, the sound is recorded as it comes.
 - **Save or send**: opens the phone's share menu (Photos, Google Drive, WhatsApp and so on).
 - **Top**: back to the start. **Scroll**: practise without recording. **Flip**: front or back camera.
 

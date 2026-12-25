@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: '2.2'
+  VERSION: '2.3'
 
 jobs:
   # A Mac is not always free, and then only the iPhone app is missing. This lets a
@@ -45,7 +45,7 @@ jobs:
           # Only the page changed since the last iPhone app? Then that app is reused, without a Mac.
           FROM=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select((.tag_name | startswith("teleprompter-v")) and any(.assets[]; .name == "Teleprompter-iPhone-unsigned.ipa"))][0].tag_name // ""')
           same() {
-            [ -n "$FROM" ] && git diff --quiet "$FROM" HEAD -- teleprompter/ios/Teleprompter &&
+            [ -n "$FROM" ] && git diff --quiet "$FROM" HEAD -- teleprompter/ios/Teleprompter teleprompter/voice &&
               ! git diff "$FROM" HEAD -- teleprompter/ios/Teleprompter.xcodeproj | grep '^[-+][^-+]' | sed -E 's/^.//; s/(CURRENT_PROJECT|MARKETING)_VERSION = [^;]*;//g' | sort | uniq -c | grep -vqE '^ *(2|4|6) '
           }
           if echo "$HAVE" | grep -qx "Teleprompter-iPhone-unsigned.ipa"; then echo "ios=no"; elif same; then echo "ios=reuse"; echo "from=$FROM"; else echo "ios=yes"; fi | tee -a "$GITHUB_OUTPUT"

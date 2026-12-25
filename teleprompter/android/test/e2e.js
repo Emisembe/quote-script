@@ -15,6 +15,8 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   await new Promise(r => setTimeout(r, 12000)); // first start is slow; attach once the page has settled
   await shot('0-start');
   const page = await (await device.webView({ pkg: PKG }, { timeout: 60000 })).page();
+  let said = '';
+  page.on('console', m => { said += m.text() + '\n'; });
   await page.waitForSelector('#start-camera-btn', { timeout: 30000 });
   await page.waitForTimeout(1500);
   await shot('1-editor');
@@ -51,6 +53,7 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   await page.waitForTimeout(2500);
   await page.waitForFunction(() => !document.getElementById('cam-record').disabled, null, { timeout: 15000 });
   check('chosen microphone is on', await page.evaluate(() => document.getElementById('camera-bg').srcObject.getAudioTracks()[0].readyState === 'live'));
+  check('better sound is on and runs', await page.evaluate(() => !document.getElementById('voice-row').hidden && document.getElementById('voice-clean').checked) && !/stays as it is/.test(said), said.slice(0, 200));
   // Interview: both cameras in one video where the phone can do it. Where it can't,
   // it has to say so and go on with one camera.
   await page.evaluate(() => document.getElementById('cam-duo').click());

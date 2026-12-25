@@ -23,6 +23,17 @@ Apple doesn't let an iPhone install this file directly. It has to be signed with
 
 The full version, with the studio: Interview, pictures and slides, several cameras, windows, microphones, a look for each. Open it in Edge or Chrome. A saved file gets its cameras one at a time ("+ Add a camera"). From https://emisembe.github.io/quote-script/studio/ all cameras open at once.
 
+**New in version 2.3: better sound**
+
+Three switches under Aa, Microphone. All are on; each can be switched off before recording.
+- Clear background noise: fans, traffic, keyboards and hum are taken out while you film.
+- Even volume, loud or quiet: near or far from the microphone, your voice stays at the same volume and never distorts.
+- Fuller, clearer voice: more body, less hollow room, words are easier to understand.
+- Made for speaking. Switch them off to record music.
+- iPhone: needs this version 2.3. Install it over the old app with the same Apple ID and your scripts stay. It works with one camera, Interview and Picture. An iPhone browser does not have it.
+- Android: an installed app shows it by itself after it is closed and opened again. No new installation.
+- Computer: works with every microphone and with audio interfaces. The sound of a window you added stays as it is.
+
 **New in version 2.2: Picture mode**
 
 The third mode, next to one camera and Interview. Tap Picture in camera mode and choose photos, or slides and pages saved as pictures (JPG or PNG). The picture takes the guest's place, you are below it, and the script runs on top.
