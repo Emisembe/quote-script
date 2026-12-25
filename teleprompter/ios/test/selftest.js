@@ -200,6 +200,12 @@
       if (TeleprompterNative.dualCamera) { $('cam-duo').click(); await wait(400); await ready('interview'); $('cam-pic').click(); await wait(400); await ready(); }
       check('off and on, and between the modes', $('cam-pic').classList.contains('on') && !$('pic-nav').hidden);
       await film('take 6 afterwards', 4000);
+      // The same in 4K: twice as large, everything in its place.
+      $('q-4k').click(); await wait(400); await ready('Picture in 4K'); await wait(1500);
+      say($('quality-note').textContent);
+      say('EXPECT in 4K: as take 1, with Golden');
+      await film('take 4K with a picture', 6000, () => $('pic-next').click(), /2160 × 3840/);
+      $('q-hd').click(); await wait(400); await ready('Picture in Full HD again');
       $('pic-off').click(); await wait(400); await ready();
       say('EXPECT one camera: all F');
       await film('take 7, one camera again', 4000);

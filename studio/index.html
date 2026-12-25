@@ -676,7 +676,7 @@ footer.hint {
 #prompter-view.cam-mode.duo-app { background: transparent; }
 html.see-through, html.see-through body { background: transparent; }
 .duo-app #camera-bg, .duo-app #cam-canvas { display: none; }
-.duo #quality-pick, .duo.duo-app #cam-pick, .group #cam-pick { display: none; }
+.duo:not(.with-pics) #quality-pick, .duo.duo-app #cam-pick, .group #cam-pick { display: none; }
 #group-windows { display: contents; }
 /* For the host only, never in the video: everything that is connected, live. */
 #group-strip { position: absolute; z-index: 5; left: 12px; top: 12px; bottom: 150px; width: 176px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; }
@@ -2117,7 +2117,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   function requestCamera(sound) {
     if (sound) mixIn(false); // an iPhone refuses the browser's sound otherwise
-    const size = camMode ? { width: { ideal: settings.fourK ? 3840 : 1920 }, height: { ideal: settings.fourK ? 2160 : 1080 }, frameRate: { ideal: 30 } } : {};
+    const size = camMode ? { width: { ideal: settings.fourK && !picOn ? 3840 : 1920 }, height: { ideal: settings.fourK && !picOn ? 2160 : 1080 }, frameRate: { ideal: 30 } } : {};
     return navigator.mediaDevices.getUserMedia({
       video: settings.cameraId ? { ...size, deviceId: { exact: settings.cameraId } } : { ...size, facingMode },
       audio: sound // the usual microphone; useMic then switches to the chosen one
@@ -2879,6 +2879,20 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         + (!can4k ? ' This camera has no 4K here.' : settings.fourK ? ' A minute needs about 300 MB.' : '');
       return;
     }
+    if (duo && picsOn()) {
+      const can4k = paints4k !== false, [w, h] = inGroupNow() && camCanvas.classList.contains('on') ? [camCanvas.width, camCanvas.height] : duo.plan.size, here = onComputer() ? 'computer' : 'phone';
+      $('q-4k').disabled = !!recorder || !can4k;
+      $('q-hd').classList.toggle('on', !settings.fourK || !can4k);
+      $('q-4k').classList.toggle('on', settings.fourK && can4k);
+      $('quality-note').textContent = !duo.canvas || !duo.seen ? '' : `Records at ${w} × ${h}.`
+        + (!can4k ? ` This ${here} is not fast enough for 4K with pictures.`
+          : !settings.fourK ? ' 4K makes small writing sharper.'
+          : paints4k !== true ? ` Trying whether this ${here} is fast enough for 4K…`
+          : inGroupNow() && lookIsOn() ? ' Looks record in Full HD at most. For 4K, choose Original and switch off "Improve every camera" under Look.'
+          : ' 4K files are large, so keep takes short.');
+      try4k();
+      return;
+    }
     const track = cameraStream && cameraStream.getVideoTracks()[0];
     if (!track || !camMode) return;
     const most = track.getCapabilities ? track.getCapabilities() : {};
@@ -2900,6 +2914,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     settings.fourK = value;
     saveSettings();
     if (duo?.solo) { reopenSolo(); return; }
+    if (duo && picsOn()) { layoutDuo(); showQuality(); return; }
     stopCamera();
     startCamera();
   }));
@@ -3851,7 +3866,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       }
       mix = takeMix = mixInputs(micTrack());
       if (mix) stream = new MediaStream([...stream.getVideoTracks(), mix.track]);
-      rec = new MediaRecorder(stream, { ...(mimeType && { mimeType }), videoBitsPerSecond: canvasTrack || Math.max(cameraBg.videoWidth, cameraBg.videoHeight) < 3000 ? 12000000 : 30000000 });
+      rec = new MediaRecorder(stream, { ...(mimeType && { mimeType }), videoBitsPerSecond: Math.max(...(canvasTrack ? [canvasTrack.getSettings().width || 0, duo?.pics || (duo && !painted) ? duo.canvas.width : 0, duo?.pics ? duo.canvas.height : 0] : [cameraBg.videoWidth, cameraBg.videoHeight])) < 3000 ? 12000000 : 30000000 });
       rec.ondataavailable = (e) => {
         if (!e.data.size) return;
         chunks.push(e.data);
@@ -4128,7 +4143,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         : upright ? cut(how === 'under') : how === 'under' ? [0, 0, W - most, H] : cut(false);
       const shown = how === 'pic' ? cornerBox(W * (upright ? 0.5 : 0.36), W * (upright ? 0.375 : 0.2025)) : how === 'me' ? all
         : upright ? cut(how === 'top') : how === 'under' ? [W - most, 0, most, H] : cut(true);
-      return { size: [W, H], only: soloLens(), slide: true, front: me, back: shown, small: how === 'pic' ? 'back' : 'front', framed: how === 'me' || how === 'pic', look: LOOK_KEYS.map(key => settings.look[key] / 100) };
+      const k = picScale(), big = (box) => box.map(v => v * k);
+      return { size: [W * k, H * k], k, only: soloLens(), slide: true, front: big(me), back: big(shown), small: how === 'pic' ? 'back' : 'front', framed: how === 'me' || how === 'pic', look: LOOK_KEYS.map(key => settings.look[key] / 100) };
     }
     if (!duoOn) {
       const k = settings.fourK ? 2 : 1, all = [0, 0, W * k, H * k];
@@ -4146,6 +4162,51 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     plan.front = plan.small === 'front' ? box : [0, 0, W, H];
     plan.back = plan.small === 'front' ? [0, 0, W, H] : box;
     return plan;
+  }
+  // Pictures in 4K. The iPhone app joins them itself. A browser has to paint and pack every
+  // one, and not every device keeps up: that is tried once, before 4K is used.
+  let paints4k = null; // not tried yet, 'busy', true or false
+  const picScale = () => !settings.fourK ? 1 : duo?.way === 'app' ? (duo.most >= 3840 ? 2 : 1) : paints4k === true ? 2 : 1;
+  async function try4k() {
+    if (paints4k !== null || !settings.fourK || !duo?.seen || !duo.canvas || recorder || countdownTimer) return;
+    paints4k = 'busy';
+    const canvas = Object.assign(document.createElement('canvas'), { width: 3840, height: 2160 });
+    let good = false, packer = null;
+    try {
+      const pen = canvas.getContext('2d', { alpha: false }), warm = 4, count = 28;
+      let done = 0, broken = false, began = 0;
+      packer = new VideoEncoder({ output: () => { done++; }, error: () => { broken = true; } });
+      packer.configure({ codec: /mp4/.test(pickRecordingType()) ? 'avc1.640033' : 'vp09.00.51.08', width: 3840, height: 2160, bitrate: 30000000, framerate: 30, latencyMode: 'realtime' });
+      const from = performance.now(), late = () => broken || recorder || !duo?.canvas || performance.now() - from > 4000;
+      for (let i = 0; i < count && !late(); i++) {
+        if (i === warm) { await packer.flush(); began = performance.now(); }
+        pen.drawImage(duo.canvas, 0, 0, 3840, 2160);
+        pen.fillStyle = '#888';
+        pen.fillRect(i * 100, 0, 90, 90);
+        const frame = new VideoFrame(canvas, { timestamp: i * 33333 });
+        packer.encode(frame, { keyFrame: i === 0 || i === warm });
+        frame.close();
+        do await pauseFor(0); while (packer.encodeQueueSize > 1 && !late());
+      }
+      if (!late()) {
+        await Promise.race([packer.flush(), pauseFor(1500)]);
+        good = !broken && done === count && (performance.now() - began) / (count - warm) < 27; // 33 ms are there for each
+      }
+    } catch { good = false; }
+    try { packer?.close(); } catch { /* closed by its own error */ }
+    canvas.width = canvas.height = 0;
+    paints4k = recorder || !duo?.canvas ? null : good; // interrupted: try again another time
+    if (duo && picsOn()) { layoutDuo(); showQuality(); }
+  }
+  // It was fast enough, but is not any more? Back to Full HD, never during a recording.
+  let slow4k = { at: 0, since: 0, count: 0 };
+  function mind4k(now) {
+    if (duo.plan.k !== 2 || recorder || now - slow4k.at > 1000) { slow4k = { at: now, since: now, count: 0 }; return; }
+    slow4k.at = now;
+    slow4k.count++;
+    if (now - slow4k.since < 3000) return;
+    if (slow4k.count < 54) { paints4k = false; layoutDuo(); showQuality(); }
+    slow4k = { at: now, since: now, count: 0 };
   }
   const tellDuo = (what, details = {}) => window.TeleprompterNative.dual(what, details);
   function layoutDuo() {
@@ -4202,6 +4263,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   const LENSES = { front: 'Front', back: 'Back', wide: 'Back, wide', tele: 'Back, close' };
   function reopenSolo() {
     duo.seen = false;
+    duo.most = 3840; // the next camera tells what it can do
     cameraError.classList.remove('show');
     layoutDuo();
     if (duo.asked) awaitAppCamera();
@@ -4390,6 +4452,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         if (d.only !== duo.plan.only) return; // another one was chosen meanwhile
         duo.film = [d.width, d.height];
         duo.most = d.most;
+        if (duo.pics && d.most < Math.max(...duo.plan.size)) { layoutDuo(); return; } // no 4K on this camera: once more in Full HD
         duo.cameras = d.cameras;
         showLenses();
       }
@@ -4650,7 +4713,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       $('pic-note').textContent = files.length > 1 ? `Loading ${i + 1} of ${files.length}…` : 'Loading…';
       const url = URL.createObjectURL(f);
       try {
-        const img = await readPicture(url), big = smaller(img, 2560);
+        const img = await readPicture(url), big = smaller(img, 3840);
         const blob = await new Promise(done => big.toBlob(done, 'image/jpeg', 0.93));
         if (!blob) throw new Error('no room');
         pics.push({ name: f.name, url: URL.createObjectURL(blob), thumb: smaller(img, 240).toDataURL('image/jpeg', 0.8) });
@@ -4723,7 +4786,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
   // My painted picture is gone right after painting, so what is needed of it is kept.
   function keepLooked() {
-    const [, , w, h] = duo.plan.front, c = duo.looked ||= document.createElement('canvas');
+    const [w, h] = duo.plan.front.slice(2).map(v => v / duo.plan.k), c = duo.looked ||= document.createElement('canvas');
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const k = Math.max(w / camCanvas.width, h / camCanvas.height), sw = w / k, sh = h / k;
     c.getContext('2d', { alpha: false }).drawImage(camCanvas, (camCanvas.width - sw) / 2, (camCanvas.height - sh) / 2, sw, sh, 0, 0, w, h);
@@ -4742,10 +4805,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       requestAnimationFrame(paint);
       if (now - last < 30) return;
       last = now;
-      const { size: [W, H], front, back, small, framed } = duo.plan;
+      mind4k(now);
+      const { size: [W, H], front, back, small, framed, k } = duo.plan;
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       const me = () => {
-        if (camCanvas.classList.contains('on') && performance.now() - (duo.lookedAt || 0) < 1500 && duo.looked.width === front[2]) pen.drawImage(duo.looked, ...front);
+        if (camCanvas.classList.contains('on') && performance.now() - (duo.lookedAt || 0) < 1500 && duo.looked.width === front[2] / k) pen.drawImage(duo.looked, ...front);
         else cover(cameraBg, front);
       };
       const picture = () => pen.drawImage(picFor(back[2], back[3]), ...back);
@@ -4758,8 +4822,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       pen.clip();
       little();
       pen.restore();
-      outline(box, 2, r - 2);
-      pen.lineWidth = 4;
+      outline(box, 2 * k, r - 2 * k);
+      pen.lineWidth = 4 * k;
       pen.strokeStyle = '#fff';
       pen.stroke();
     };
@@ -5084,6 +5148,12 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     showGroup();
   }
   function groupPlan() {
+    // 4K only with pictures, where it shows. A video cannot change its size while it is recorded.
+    const plan = groupPlanHD(), k = recorder ? duo.plan.k || 1 : groupScale(), big = ([c, box]) => [c, box.map(v => v * k)];
+    return { size: plan.size.map(v => v * k), k, boxes: plan.boxes.map(big), small: plan.small.map(big) };
+  }
+  const groupScale = () => groupPics && !lookIsOn() ? picScale() : 1;
+  function groupPlanHD() {
     const W = 1920, H = 1080, g = 4, list = groupList(), n = list.length, layout = settings.groupLayout;
     const plan = { size: [W, H], boxes: [], small: [] };
     if (!n) return plan;
@@ -5123,7 +5193,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     return plan;
   }
   function groupSize() {
-    const w = camCanvas.classList.contains('on') ? camCanvas.width : 1920, h = Math.round(w * 9 / 16);
+    const w = camCanvas.classList.contains('on') ? camCanvas.width : duo?.plan.size[0] || 1920, h = Math.round(w * 9 / 16);
     return `Records at ${w} × ${h}. ${w < 1920 ? 'This computer is too slow for looks in Full HD. For Full HD, choose Original and switch off "Improve every camera" under Look. ' : ''}`;
   }
   function showGroup() {
@@ -5460,13 +5530,15 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       if (now - last < 30) return;
       last = now;
       duo.drawn++;
-      const { size: [W, H], boxes, small } = duo.plan;
+      mind4k(now);
+      if (!recorder && duo.plan.k !== groupScale()) { layoutDuo(); showQuality(); }
+      const { size: [W, H], boxes, small, k: scale } = duo.plan;
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       if (boxes.length !== 1) { pen.fillStyle = '#000'; pen.fillRect(0, 0, W, H); }
       boxes.forEach(([c, box]) => cover(c, box));
       small.forEach(([c, box]) => {
         cover(c, box);
-        pen.lineWidth = 4;
+        pen.lineWidth = 4 * scale;
         pen.strokeStyle = '#fff';
         pen.strokeRect(...box);
       });

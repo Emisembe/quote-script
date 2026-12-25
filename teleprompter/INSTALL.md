@@ -40,6 +40,7 @@ The third mode, next to one camera and Interview. Tap Picture in camera mode and
 - Other layouts: you on top, you small in the corner, the picture small in the corner. "Fill the whole space" cuts off the edges instead of showing them blurred.
 - Several pictures: ‹ and › or a swipe to the side changes them, also while recording. On a computer also the keys B and N.
 - Looks change you, never the picture.
+- 4K: tap Aa, then Video quality, 4K. Small writing on slides gets sharper. On an iPhone the app does it (about 300 MB a minute). An Android phone or a computer first tries for a few seconds whether it is fast enough, and otherwise stays in Full HD.
 - On a computer the pictures are one more source in the studio: "Picture" on the first page starts with the picture large and you small in the corner.
 - The iPhone needs version 2.2 so that the app films it. Older iPhone apps can do it in the page. The Android app needs 2.2 to choose pictures.
 
