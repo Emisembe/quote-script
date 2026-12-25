@@ -2,7 +2,7 @@
 
 No version may have less than the one before it: `.github/workflows/teleprompter-html.yml` refuses an HTML file in which something is missing.
 
-The whole app is `index.html`. The studio for computers is `studio/index.html` at the top of the repo; it is also the `Teleprompter.html` in the downloads. Change only `teleprompter/index.html`: the studio is the same page with three lines changed (no manifest, no service worker, its own title), so copy every change over. Everything it needs is in this folder, and nothing here is shared with the other projects in this repo.
+The whole app is `index.html`. The studio for computers is `studio/index.html` at the top of the repo; it is also the `Teleprompter.html` in the downloads. Change only `teleprompter/index.html`: the studio is the same page with two lines changed (no manifest, its own title) and has its own `sw.js`, which lets it open without internet after the first visit, so copy every change over. Everything it needs is in this folder, and nothing here is shared with the other projects in this repo.
 
 Paste a script or upload a `.txt` file. Scripts and settings are stored in the browser on that device only.
 

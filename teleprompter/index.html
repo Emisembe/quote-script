@@ -1025,6 +1025,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       </span>
     </div>
     <div id="cam-panel" class="cam-panel">
+      <div class="chips" id="to-mic" hidden><button type="button">🎤 Microphone and better sound</button></div>
       <label>Text size <input type="range" id="cam-font" min="18" max="80"><output id="cam-font-out"></output></label>
       <label>Speed <input type="range" id="cam-speed" min="5" max="150"><output id="cam-speed-out"></output></label>
       <small class="note" id="read-time"></small>
@@ -1059,7 +1060,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           <button type="button" id="duo-me">Me in the corner</button><button type="button" id="duo-guest">Guest in the corner</button><button type="button" id="duo-split">Split screen</button>
         </div>
         <div class="chips">
-          <button type="button" id="duo-move">Next corner</button><button type="button" id="duo-swap">Swap us</button><button type="button" id="duo-off">Off</button>
+          <button type="button" id="duo-move">Next corner</button><button type="button" id="duo-swap">Swap us</button><button type="button" id="duo-both" hidden>Try both cameras at once again</button><button type="button" id="duo-off">Off</button>
         </div>
         <small id="duo-note" role="status"></small>
       </div>
@@ -1337,6 +1338,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     voiceClean: true, // the recorded sound: background noise taken out,
     voiceEven: true, // the same volume, near or far,
     voiceFull: true, // and a fuller, clearer voice
+    duoTurns: false, // interview on a phone that gives only one camera at a time
     duoCorner: 2, // 0 top left, 1 top right, 2 bottom right, 3 bottom left
     duoSplit: false,
     picLayout: 'top', // a picture or slides: top, under, me (small) or pic (small)
@@ -2436,6 +2438,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   // allowed. From a web address one Allow is enough for all of them.
   const STUDIO_WEB = 'https://emisembe.github.io/quote-script/studio/';
   const openWebStudio = () => {
+    if (navigator.onLine === false && !confirm('There is no internet. The studio opens if it was opened on this computer before. If not, use "Studio in this file". Open it?')) return;
     const text = scriptText.value.trim();
     location.href = STUDIO_WEB + (text ? '#script=' + encodeURIComponent(text) : ''); // stays on this computer: a browser never sends that part
   };
@@ -2444,8 +2447,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('start-studio-btn').hidden = false;
     $('studio-file-btn').hidden = !file;
     $('interview-btn').hidden = $('picture-btn').hidden = false;
-    if (file) $('start-studio-btn').textContent = '🎛 Studio with all cameras at once (needs internet)';
-    document.querySelector('.subtitle').textContent = file ? 'Add your script, then press Studio. In this saved file the browser gives the cameras only one by one, so the studio opens from its web address. Your script comes along, and videos stay on your computer.'
+    if (file) $('start-studio-btn').textContent = '🎛 Studio with all cameras at once';
+    document.querySelector('.subtitle').textContent = file ? 'Add your script, then press Studio. In this saved file the browser gives the cameras only one by one, so the studio opens from its web address. That needs internet only the first time. Your script comes along, and videos stay on your computer.'
       : 'Add your script, then press Studio: every camera and window is shown live and recorded in one video.';
     $('start-camera-btn').textContent = 'One camera only';
   }
@@ -2546,9 +2549,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       ctx.resume().catch(() => {});
       mine = voice = { ctx, wish, track, end: null };
       const made = (async () => {
-        const file = URL.createObjectURL(new Blob([VOICE_WORKER], { type: 'text/javascript' }));
-        await ctx.audioWorklet.addModule(file);
-        URL.revokeObjectURL(file);
+        // Written out, because a saved file may not load it from a blob.
+        await ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,' + encodeURIComponent(VOICE_WORKER));
         const code = Uint8Array.from(atob(VOICE_CODE), c => c.charCodeAt(0)).buffer;
         const node = new AudioWorkletNode(ctx, 'voice', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1], processorOptions: { code, wish } });
         await new Promise((ok, no) => {
@@ -2833,7 +2835,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     // The phone can take the camera away while the clock of the picture runs on.
     const taken = videos.some(v => v.srcObject?.getVideoTracks()[0]?.muted);
     const opening = duoOn && !duo?.canvas;
-    if (!camMode || !cameraStream || clip || micBusy || stopTimer || opening || !cameraBg.videoWidth || (at !== picture.at && !taken)) {
+    if (!camMode || !cameraStream || clip || micBusy || stopTimer || opening || duo?.turning || !cameraBg.videoWidth || (at !== picture.at && !taken)) {
       if (picture.noted && at !== picture.at && !taken) picture.tries = 0;
       if (cameraError.textContent === STILL_TEXT && !taken && duo?.way !== 'app') cameraError.classList.remove('show');
       picture = { ...picture, at, since: now, noted: false };
@@ -2903,6 +2905,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     startCamera();
   }));
 
+  function showSound() {
+    if (!camPanel.classList.contains('show')) $('cam-settings').click();
+    camPanel.scrollTop += $('mic-pick').getBoundingClientRect().top - camPanel.getBoundingClientRect().top - 12;
+  }
+  $('to-mic').firstElementChild.addEventListener('click', showSound);
   const USUAL_MIC = 'usual';
   let knownMics = [];
   let shownDevices = '';
@@ -2948,7 +2955,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('p-cam-select').replaceChildren(...cams.map(d => new Option(d.name, d.id, false, d.on)));
     $('cam-pick').hidden = cams.length < 2;
     $('p-cam-select').style.display = cams.length > 1 ? 'inline-block' : 'none';
-    $('mic-pick').hidden = !mics.length;
+    $('mic-pick').hidden = $('to-mic').hidden = !mics.length;
     $('mic-note').hidden = $('mic-again').hidden = mics.length !== 1;
     $('bt-ask').hidden = !window.TeleprompterNative?.needsBluetooth?.();
   }
@@ -2972,7 +2979,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         await duoClosing; // the app needs a moment to let go of the cameras
         if (request !== cameraRequest) return;
       }
-      const stream = await openCamera();
+      const stream = await openCamera().catch(async err => {
+        // Some phones need a moment before a camera that was just closed opens again.
+        if (performance.now() - letGo > 2500 || !/NotReadable|Abort|TrackStart/.test(err.name) || request !== cameraRequest) throw err;
+        await pauseFor(1000);
+        if (request !== cameraRequest) throw err;
+        return openCamera();
+      });
       // The user may have closed or flipped the camera while we waited.
       if (request !== cameraRequest) {
         stream.getTracks().forEach(t => t.stop());
@@ -3744,7 +3757,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     document.querySelectorAll('.chips button').forEach(b => { b.disabled = !!recorder; });
     showQuality();
     camRecordBtn.disabled = recorder ? !!stopTimer : notReady(); // Stop must always work
-    camFlipBtn.disabled = !!recorder && (!duo || !!duo.solo || !!duo.pics); // swapping two pictures is fine while recording
+    camFlipBtn.disabled = !!duo?.turning || !!recorder && (!duo || !!duo.solo || !!duo.pics); // swapping two pictures is fine while recording
     camDuoBtn.disabled = !!recorder && duo?.way !== 'group';
     camDuoBtn.classList.toggle('on', duoOn && !picOn);
     showGroup();
@@ -4122,6 +4135,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const k = settings.fourK ? 2 : 1, all = [0, 0, W * k, H * k];
       return { size: [W * k, H * k], only: soloLens(), front: all, back: all, small: 'front', framed: false, look: LOOK_KEYS.map(key => settings.look[key] / 100) };
     }
+    if (duo?.turns) return { size: [W, H], front: [0, 0, W, H], back: [0, 0, W, H], small: 'front', framed: false, look: LOOK_KEYS.map(k => settings.look[k] / 100) };
     const plan = { size: [W, H], small: settings.duoSmall, framed: !settings.duoSplit, look: LOOK_KEYS.map(k => settings.look[k] / 100) };
     if (settings.duoSplit) {
       const first = upright ? [0, 0, W, H / 2] : [0, 0, W / 2, H], second = upright ? [0, H / 2, W, H / 2] : [W / 2, 0, W / 2, H];
@@ -4144,16 +4158,20 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     showGrid();
   }
   function showDuo() {
-    const on = duoOn && !picOn;
+    const on = duoOn && !picOn, turns = on && !!duo?.turns;
+    for (const id of ['duo-me', 'duo-guest', 'duo-split']) $(id).hidden = turns;
+    $('duo-both').hidden = !turns;
+    $('duo-swap').textContent = turns ? 'Switch camera' : 'Swap us';
     const small = on && !settings.duoSplit && settings.duoSmall;
     $('duo-me').classList.toggle('on', small === 'front');
     $('duo-guest').classList.toggle('on', small === 'back');
     $('duo-split').classList.toggle('on', on && settings.duoSplit);
     $('duo-off').classList.toggle('on', !on);
-    $('duo-move').hidden = !on || settings.duoSplit;
+    $('duo-move').hidden = !on || turns || settings.duoSplit;
     $('duo-swap').hidden = !on;
     $('duo-note').textContent = !on ? 'You are filmed by the front camera, your guest by the back camera.'
       : !duo?.seen ? 'Opening both cameras…'
+      : turns ? `This phone gives only one camera at a time${duo.why ? ` (${duo.why})` : ''}. Whoever speaks fills the picture. Tap Switch to change over, also while recording: the picture waits for about a second, the sound goes on.`
       : duo.way === 'app' && !duo.heard ? 'Opening the microphone…'
       : duo.way === 'app' && !duo.mic ? 'There is no sound. Tap Aa and choose a microphone.'
       : `${duo.mic ? `Sound: ${duo.mic}. ` : ''}Point the back of the phone at your guest. Flip swaps you two, also while recording.`;
@@ -4173,6 +4191,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     updateCamButtons();
   }
   function swapDuo() {
+    if (duo?.turns) { takeTurn(); return; }
     if (settings.duoSplit) settings.duoTop = settings.duoTop === 'front' ? 'back' : 'front';
     else settings.duoSmall = settings.duoSmall === 'front' ? 'back' : 'front';
     saveSettings();
@@ -4413,38 +4432,39 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     updateCamButtons();
     showDuo();
     const over = () => request !== cameraRequest || duo !== mine;
-    const first = cameraStream.getVideoTracks()[0], had = first.getSettings();
-    const size = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
-    const other = had.facingMode === 'environment' ? 'user' : 'environment';
-    let stream = null, none = false;
-    const ask = async (video) => {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { ...size, ...video } });
-      if (s.getVideoTracks()[0].getSettings().deviceId === had.deviceId) { s.getTracks().forEach(t => t.stop()); return null; }
-      return s;
-    };
-    if (had.facingMode) stream = await ask({ facingMode: { exact: other } }).catch(() => null);
-    if (!stream && !over()) {
-      const more = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'videoinput' && d.deviceId && d.deviceId !== had.deviceId);
-      none = !more.length;
-      for (const d of had.facingMode ? [] : more) {
-        stream = await ask({ deviceId: { exact: d.deviceId } }).catch(() => null);
-        if (stream || over()) break;
+    let pair = null, none = false, why2 = '';
+    const facing = cameraStream.getVideoTracks()[0].getSettings().facingMode || facingMode;
+    // The camera that is open stays, and the other one opens beside it.
+    const beside = async (size) => {
+      const first = cameraStream.getVideoTracks()[0], had = first.getSettings();
+      const ask = async (video) => {
+        const s = await navigator.mediaDevices.getUserMedia({ video: { ...size, ...video } });
+        if (s.getVideoTracks()[0].getSettings().deviceId === had.deviceId) { s.getTracks().forEach(t => t.stop()); return null; }
+        return s;
+      };
+      const no = (err) => { why2 = err.name; return null; };
+      const other = had.facingMode === 'environment' ? 'user' : 'environment';
+      let stream = had.facingMode ? await ask({ facingMode: { exact: other } }).catch(no) : null;
+      if (!stream && !over()) {
+        const more = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'videoinput' && d.deviceId && d.deviceId !== had.deviceId);
+        none = !more.length;
+        for (const d of had.facingMode ? [] : more) {
+          stream = await ask({ deviceId: { exact: d.deviceId } }).catch(no);
+          if (stream || over()) break;
+        }
       }
-    }
-    if (over()) {
-      if (stream) stream.getTracks().forEach(t => t.stop());
-      return;
-    }
-    const cannot = none ? 'Interview needs two cameras, and only one was found here.'
-      : 'This device cannot use both cameras at the same time, so Interview does not work on it.';
-    if (!stream) { duoFailed(cannot); return; }
-    duo.stream = stream;
-    const second = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
-    keepPlaying(second);
-    second.play().catch(() => {});
-    duo.second = second;
+      if (!stream) return null;
+      const second = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
+      second.play().catch(() => {});
+      const good = !over() && await alive(first, stream, second);
+      if (good) return { stream, second, had };
+      stream.getTracks().forEach(t => t.stop());
+      second.srcObject = null;
+      why2 = why2 || 'one camera went off';
+      return null;
+    };
     // Some phones open the second camera but take the first one away.
-    const alive = async () => {
+    const alive = async (first, stream, second) => {
       let from = null;
       for (let i = 0; i < 24; i++) {
         await pauseFor(250);
@@ -4456,9 +4476,22 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       }
       return false;
     };
-    const good = await alive();
-    if (over()) return;
-    if (!good) { duoFailed(cannot); return; }
+    const sized = (w, h) => ({ width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30 } });
+    if (!settings.duoTurns) {
+      pair = await beside(sized(1920, 1080));
+      // Many phones can do it, but only with smaller pictures.
+      if (!pair && !none && !over() && await reopenVideo(facing, sized(1280, 720), over)) pair = await beside(sized(1280, 720));
+    }
+    if (over()) {
+      pair?.stream.getTracks().forEach(t => t.stop());
+      return;
+    }
+    if (none) { duoFailed('Interview needs two cameras, and only one was found here.'); return; }
+    if (!pair) { await openTurns(mine, facing, why2, over); return; }
+    const { stream, second, had } = pair;
+    duo.stream = stream;
+    keepPlaying(second);
+    duo.second = second;
     stream.getVideoTracks()[0].addEventListener('ended', () => { if (duo === mine) stopRecording(); });
     const canvas = $('duo-canvas'), pen = canvas.getContext('2d', { alpha: false });
     const mainIsBack = had.facingMode === 'environment';
@@ -4490,6 +4523,89 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     paint(performance.now());
     canvas.classList.add('on');
     duoIsUp();
+  }
+
+  // Another picture for the open camera: the sound goes on meanwhile.
+  async function reopenVideo(facing, size, over) {
+    const stream = cameraStream;
+    stream.getVideoTracks().forEach(t => { t.stop(); stream.removeTrack(t); });
+    let t = null;
+    for (const wait of [80, 400, 900]) { // some phones need a moment to let go of the other one
+      await pauseFor(wait);
+      if (over()) return false;
+      t = (await navigator.mediaDevices.getUserMedia({ video: { ...size, facingMode: { exact: facing } } }).catch(() => null))?.getVideoTracks()[0];
+      if (t) break;
+    }
+    if (!t) return false;
+    if (over() || cameraStream !== stream) { t.stop(); return false; }
+    stream.addTrack(t);
+    t.addEventListener('ended', () => { if (cameraStream === stream && stream.getTracks().includes(t)) stopRecording(); });
+    facingMode = facing;
+    cameraBg.classList.toggle('selfie', facing === 'user');
+    cameraBg.srcObject = null;
+    cameraBg.srcObject = stream;
+    cameraBg.play().catch(() => {});
+    for (let i = 0; i < 100 && !over(); i++) {
+      if (cameraBg.readyState >= 2 && cameraBg.videoWidth && cameraBg.currentTime > 0) return true;
+      await pauseFor(50);
+    }
+    return false;
+  }
+  // -- interview on a phone that gives only one camera at a time: whoever speaks fills
+  // the picture, and Switch changes over, also in the middle of a recording.
+  const TURN_SIZE = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+  async function openTurns(mine, facing, why, over) {
+    if (!settings.duoTurns) {
+      if (!await reopenVideo(facing, TURN_SIZE, over)) {
+        if (!over()) duoFailed('The camera did not open again. Tap Interview once more.');
+        return;
+      }
+      settings.duoTurns = true;
+      saveSettings();
+      const text = 'This phone gives only one camera at a time, so you take turns: tap Switch when the other one speaks, also while recording.';
+      showCameraError(text);
+      setTimeout(() => { if (cameraError.textContent === text) cameraError.classList.remove('show'); }, 9000);
+    }
+    mine.turns = true;
+    mine.why = why;
+    mine.facing = facing;
+    mine.plan = duoPlan();
+    const canvas = $('duo-canvas'), pen = canvas.getContext('2d', { alpha: false }), { cover } = penFor(pen);
+    let last = 0;
+    const paint = (now) => {
+      if (duo !== mine) return;
+      requestAnimationFrame(paint);
+      if (now - last < 30 || mine.turning || !cameraBg.videoWidth) return; // the last picture stays until the other camera is there
+      last = now;
+      const [W, H] = mine.plan.size;
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      cover(cameraBg, [0, 0, W, H]);
+    };
+    mine.canvas = canvas;
+    paint(performance.now());
+    canvas.classList.add('on');
+    duoIsUp();
+  }
+  async function takeTurn() {
+    const mine = duo, request = cameraRequest, over = () => request !== cameraRequest || duo !== mine;
+    if (!mine.seen || mine.turning || stopTimer) return;
+    mine.turning = true;
+    updateCamButtons();
+    const to = mine.facing === 'user' ? 'environment' : 'user';
+    let good = await reopenVideo(to, TURN_SIZE, over);
+    if (good) mine.facing = to;
+    else if (!over()) {
+      good = await reopenVideo(mine.facing, TURN_SIZE, over);
+      if (good) showCameraError('The other camera did not open. Tap Switch again.');
+    }
+    if (over()) return;
+    mine.turning = false;
+    if (!good) {
+      if (recorder) stopRecording();
+      showCameraError('The camera did not open. Close the camera and open it again.');
+    }
+    showDuo();
+    updateCamButtons();
   }
 
   function penFor(pen) {
@@ -5014,7 +5130,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   function showGroup() {
     camDuoBtn.textContent = onComputer() ? 'Cameras' : 'Interview';
     camDuoBtn.setAttribute('aria-label', onComputer() ? 'Film with several cameras' : 'Interview: film with both cameras');
-    camFlipBtn.textContent = onComputer() ? 'Next' : 'Flip';
+    camFlipBtn.textContent = onComputer() ? 'Next' : duo?.turns ? 'Switch' : 'Flip';
     if (!onComputer()) return;
     camFlipBtn.setAttribute('aria-label', 'Next camera');
     const list = groupList();
@@ -5236,7 +5352,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         }));
         if (on && !c.whole && !isMe(c) && !recorder) box.append(button('me', 'Me', `${c.name} is my own camera`, () => setMe(c)));
         return box;
-      }), add, more, ...(groupPics ? [] : [button('more', '+ Picture or slides', '', () => $('cam-pic').click())]), ...(groupBlind && !recorder ? [web] : []));
+      }), add, more, ...(groupPics ? [] : [button('more', '+ Picture or slides', '', () => $('cam-pic').click())]), ...(recorder ? [] : [button('more', '🎤 Microphone and sound', '', showSound)]), ...(groupBlind && !recorder ? [web] : []));
       old.forEach(v => { v.srcObject = null; });
     }
     strip.querySelectorAll('.tile').forEach(b => b.classList.toggle('on', settings.groupLayout === 'split' ? groupPair.includes(b.dataset.id) : settings.groupLayout !== 'grid' && b.dataset.id === groupBig));
@@ -5417,6 +5533,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     setDuo(true);
   });
   $('duo-swap').addEventListener('click', swapDuo);
+  $('duo-both').addEventListener('click', () => {
+    if (recorder) return;
+    settings.duoTurns = false;
+    saveSettings();
+    stopCamera();
+    startCamera();
+  });
   $('duo-off').addEventListener('click', () => {
     duoPanel.classList.remove('show');
     setDuo(false);

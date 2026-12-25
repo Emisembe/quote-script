@@ -21,7 +21,7 @@ Apple doesn't let an iPhone install this file directly. It has to be signed with
 
 **Computer: `Teleprompter.html`**
 
-The full version, with the studio: Interview, pictures and slides, several cameras, windows, microphones, a look for each. Open it in Edge or Chrome. A saved file gets its cameras one at a time ("+ Add a camera"). From https://emisembe.github.io/quote-script/studio/ all cameras open at once.
+The full version, with the studio: Interview, pictures and slides, several cameras, windows, microphones, a look for each. Open it in Edge or Chrome. A saved file gets its cameras one at a time ("+ Add a camera"). From https://emisembe.github.io/quote-script/studio/ all cameras open at once. That address needs internet only the first time; after that it also opens without. Without internet your cameras, script and videos work the same, because they never leave the computer.
 
 **New in version 2.3: better sound**
 
@@ -49,6 +49,8 @@ The third mode, next to one camera and Interview. Tap Picture in camera mode and
 **Interview mode (from version 2.0)**
 
 Tap Interview in camera mode. The back camera films your guest, the front camera films you, and both go into one video.
+
+Some Android phones give an app only one camera at a time. Then you take turns: whoever speaks fills the picture, and Switch changes over, also while recording. The picture waits for about a second, the sound goes on.
 - iPhone: needs the app, version 2.0 or newer, and an iPhone XS, XR or newer. It does not work in the iPhone's browser.
 - Android and computers: works where the device can open two cameras at once. Many Android phones cannot; the page then says so and goes on with one camera.
 - Record in parts and save each one: a video that is still being recorded is lost if the app crashes.

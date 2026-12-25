@@ -63,7 +63,7 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name
   }, null, { timeout: 30000 }).then(h => h.jsonValue(), () => 'no answer');
   await page.waitForTimeout(1500);
   await shot('2d-interview');
-  check('interview answers', outcome === 'both' || /cannot use both|two cameras/.test(outcome), outcome);
+  check('interview answers', outcome === 'both' || /one camera at a time|two cameras/.test(outcome), outcome);
   if (outcome === 'both') {
     await page.evaluate(() => document.getElementById('cam-record').click());
     await page.waitForSelector('#cam-record.rec', { timeout: 15000 });
