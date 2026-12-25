@@ -53,6 +53,7 @@ struct Voice {
   float before[FRAME];                 // RNNoise answers one frame late; without it the sound waits as long
   Filter cut, tone[4], hiss;
   float hissing;
+  double level, floor, least[5]; int block, count; // how loud now, and the quietest moment of the last 2.5 s
   float open; int since;               // a pause is quieter still, but never dead
   // Even volume
   double loud;                         // how loud this voice is, as power
@@ -102,6 +103,7 @@ Voice *voice_new(double rate) {
   v->tone[2] = filter(BELL, 3200, 0.8, 3.0);       // words are easier to understand
   v->tone[3] = filter(HIGH_SHELF, 9000, 0.7, 2.0); // air
   v->hiss = filter(LOW_CUT, 5500, 0.707, 0);
+  for (int i = 0; i < 5; i++) v->least[i] = 1;
   v->gain = v->squeeze = v->down = v->open = 1;
   for (int i = 0; i <= AHEAD; i++) v->hold[i] = 1;
   return v;
@@ -118,12 +120,25 @@ static void work(Voice *v, const float *in, float *out) {
     for (int i = 0; i < FRAME; i++) big[i] = in[i] * 32768;
     speech = rnnoise_process_frame(v->noise, answer, big);
   }
+  // RNNoise can take a steady hiss for a voice until somebody has spoken. A voice goes up
+  // and down all the time, so something as loud as its own quietest moment is none.
+  int voice = 0;
+  if (v->clean || v->even) {
+    double power = 1e-8;
+    for (int i = 0; i < FRAME; i++) power += answer[i] * answer[i] / (32768.0 * 32768 * FRAME);
+    v->level += (power - v->level) * (power > v->level ? 0.5 : 0.2);
+    if (++v->count % 50 == 10) v->least[v->block = (v->block + 1) % 5] = v->level;
+    if (v->count > 10 && v->level < v->least[v->block]) v->least[v->block] = v->level;
+    v->floor = v->least[0]; // the very first tenth of a second is always silent and does not count
+    for (int i = 1; i < 5; i++) if (v->least[i] < v->floor) v->floor = v->least[i];
+    voice = v->level > v->floor * 5;
+  }
   for (int i = 0; i < FRAME; i++) x[i] = v->clean ? answer[i] / 32768 : v->before[i];
   memcpy(v->before, in, sizeof v->before);
 
   if (v->clean) {
-    v->since = speech > 0.15f ? 0 : v->since + 1;
-    float goal = v->since > 40 ? 0.4f : 1;
+    v->since = voice && speech > 0.15f ? 0 : v->since + 1;
+    float goal = v->since > 40 ? 0.15f : 1;
     for (int i = 0; i < FRAME; i++) {
       v->open = toward(v->open, goal, goal > v->open ? 4 : 150);
       x[i] *= v->open;
@@ -144,7 +159,7 @@ static void work(Voice *v, const float *in, float *out) {
     for (int i = 0; i < FRAME; i++) power += x[i] * x[i];
     power /= FRAME;
     // Only speech counts, or a pause would turn up the room.
-    if (speech > 0.6f && power > 1e-7) {
+    if (voice && speech > 0.6f && power > 1e-7) {
       v->known++;
       double part = 1.0 / (v->known < 60 ? v->known : 60); // quickly at first, then over most of a second of speech
       v->loud += (power - v->loud) * part;

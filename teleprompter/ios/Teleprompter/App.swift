@@ -781,7 +781,9 @@ final class Microphone {
         // As if an interruption had silenced it, without a word from iOS.
         if name == "Test drop", !dropped, start >= 112000 { dropped = true; return }
         let step: Double = 2 * Double.pi * 440 / 16000
+        let hiss = name == "Test hiss"
         let sound: [Int16] = (0..<1600).map { (i: Int) -> Int16 in
+            if hiss { return Int16.random(in: -9000...9000) }
             let height: Double = sin(Double(start + i) * step) * 12000
             return Int16(height)
         }

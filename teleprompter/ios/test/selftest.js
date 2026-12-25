@@ -80,7 +80,7 @@
     $('start-camera-btn').click();
     const cam = $('camera-bg');
     await ready();
-    $('voice-clean').click(); // the steady test tone is noise for the app: clearing it leaves silence
+    $('voice-clean').click(); // the test tone should stay as it is
     if (inApp) say(`the app films: ${$('prompter-view').classList.contains('duo-app')}, the page has a camera: ${!!cam.srcObject}, microphone: ${$('mic-status').textContent}`);
     await wait(1000);
     const st = cam.srcObject?.getVideoTracks()[0].getSettings() || {};
@@ -110,9 +110,12 @@
       say('EXPECT split with Golden, warmer and brighter');
       await film('take 3', 4000);
       check('the switches for the sound are there', !$('voice-row').hidden && $('voice-even').checked && $('voice-full').checked && !$('voice-clean').checked);
-      $('voice-clean').click(); await wait(1500);
-      say('EXPECT no sound: the tone is cleared away as noise');
-      await film('take 3b, noise cleared', 4000);
+      tone = 'Test hiss'; dual('mic', { mic: tone }); await wait(2000);
+      say('EXPECT sound everywhere: a loud hiss');
+      await film('hiss as it comes', 3000);
+      $('voice-clean').click(); await wait(2000);
+      say('EXPECT sound 0: the hiss is cleared away');
+      await film('hiss, noise cleared', 3000);
       $('voice-clean').click(); await wait(500);
       // The microphone falls silent without a word, as after some calls: the app has to
       // notice, open it again, and Stop has to work all the time.
