@@ -541,13 +541,14 @@ final class DualCamera: NSObject {
                 // The look is for the person. A document keeps its own colours.
                 let me = graded(fit(picture, layout.front), flipped(layout.front))
                 let shown = slidePicture.map { fit($0, layout.back) } ?? CIImage(color: .black).cropped(to: flipped(layout.back))
-                let big = layout.frontIsSmall ? shown : me
-                var small = layout.frontIsSmall ? me : shown
                 if let mask = mask {
-                    small = small.applyingFilter("CIBlendWithAlphaMask", parameters: [
-                        kCIInputBackgroundImageKey: big, kCIInputMaskImageKey: mask])
+                    let big = layout.frontIsSmall ? shown : me, small = layout.frontIsSmall ? me : shown
+                    all = small.applyingFilter("CIBlendWithAlphaMask", parameters: [
+                        kCIInputBackgroundImageKey: big, kCIInputMaskImageKey: mask]).composited(over: big)
+                } else {
+                    // Side by side the picture has to be on top: a look can paint beyond its place.
+                    all = shown.composited(over: me)
                 }
-                all = small.composited(over: big)
             } else {
                 all = graded(fit(picture, whole), whole)
             }

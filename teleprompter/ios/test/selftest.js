@@ -151,7 +151,7 @@
       check('and the usual camera works', !$('cam-duo').classList.contains('on'));
     }
     if (window.TESTPART === 'slides') {
-      // Pictures instead of a guest. They are red (b), I am blue (F); the second one is blue too.
+      // Pictures instead of a guest. They are red (b), I am blue (F); the second one has the colours the other way round.
       // The first one has a blue edge above and on the left: neither upside down nor mirrored.
       const drawn = (w, h, colour, edge) => new Promise(done => {
         const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = c.getContext('2d');
@@ -160,7 +160,7 @@
         c.toBlob(b => done(new File([b], colour.slice(1) + '.png', { type: 'image/png' })), 'image/png');
       });
       const files = new DataTransfer();
-      files.items.add(await drawn(1600, 1424, '#c8281e', '#1e28dc')); files.items.add(await drawn(1000, 1800, '#1e28dc'));
+      files.items.add(await drawn(1600, 1424, '#c8281e', '#1e28dc')); files.items.add(await drawn(1600, 1424, '#1e28dc', '#c8281e'));
       tone = 'Test tone';
       $('pic-file').files = files.files;
       $('pic-file').dispatchEvent(new Event('change'));
@@ -170,7 +170,7 @@
       say('ready for a picture'); await wait(5000);
       const lay = TeleprompterNative.dual;
       TeleprompterNative.dual = (what, d = {}) => { if (what === 'slide') say(`slide sent, ${d.data.length} letters, shows ${$('pic-count').textContent}`); return lay(what, d); };
-      say('EXPECT picture (b) on top with F above and on the left, me (F) below, all F at the end');
+      say('EXPECT picture (b) on top with F above and on the left, me (F) below; at the end b above and on the left, F in it');
       await film('take 1, next picture in the middle', 10000, () => $('pic-next').click());
       $('pic-back').click(); document.querySelector('[data-pic=under]').click(); await wait(800);
       say('EXPECT me (F) on top, picture (b) below');
@@ -185,6 +185,7 @@
       for (let i = 0; i < 20; i++) { $(i % 2 ? 'pic-back' : 'pic-next').click(); await wait(60); }
       await wait(1000); const freeze = longestFreeze(3000); $('cam-flip').click(); await wait(1000); await ready(); $('cam-flip').click(); await ready();
       check('changed 20 times quickly, flipped twice', $('pic-count').textContent === '1 / 2', `longest pause ${await freeze} ms`);
+      say('EXPECT with Golden: as take 1, first and second picture, both there');
       await film('take 5, 20 seconds', 20000, () => $('pic-next').click());
       for (let i = 0; i < 3; i++) { $('pic-off').click(); await wait(400); await ready(); $('cam-pic').click(); await wait(400); await ready(); }
       if (TeleprompterNative.dualCamera) { $('cam-duo').click(); await wait(400); await ready('interview'); $('cam-pic').click(); await wait(400); await ready(); }
