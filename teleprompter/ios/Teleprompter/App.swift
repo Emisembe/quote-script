@@ -37,6 +37,7 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
       dualCamera: \(DualCamera.isPossible),
       soloCamera: true,
       slides: true,
+      voice: true,
       dual: (what, details) => { webkit.messageHandlers.save.postMessage({ ...details, step: 'dual', what }); },
       remoteButtons: (on) => { webkit.messageHandlers.save.postMessage({ step: 'remote', on }); }
     };
@@ -266,10 +267,13 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             web.backgroundColor = .clear
             web.scrollView.backgroundColor = .clear
             microphone.listener = { [weak self] samples, rate, time in self?.dual.hear(samples, rate: rate, at: time) }
+            microphone.improve(numbers(body["voice"]))
             microphone.start((body["mic"] as? String) ?? "", quick: false)
             dual.open(layout(body))
         case "mic":
             microphone.start((body["mic"] as? String) ?? "", quick: false)
+        case "voice":
+            microphone.improve(numbers(body["voice"]))
         case "mics":
             microphone.list()
         case "layout":
@@ -310,6 +314,8 @@ class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             break
         }
     }
+
+    private func numbers(_ list: Any?) -> [Int32] { ((list as? [NSNumber]) ?? []).map { $0.int32Value } }
 
     private func closeDual() {
         guard !dual.screen.isHidden else { return }
@@ -481,6 +487,16 @@ final class Microphone {
             if let then = then { DispatchQueue.main.async(execute: then) }
         }
     }
+    /// What to do with the sound that `listener` gets: noise out, even volume, fuller voice.
+    func improve(_ wish: [Int32]) {
+        queue.async {
+            self.wish = wish
+            self.voice?.set(wish)
+        }
+    }
+    private var wish: [Int32] = []
+    private var voice: VoiceSound?
+
     func share() { queue.async { self.mixIn() } }
     /// Tells the page which microphones are connected.
     func list() {
@@ -666,6 +682,8 @@ final class Microphone {
         }
         let latency = session.inputLatency
         let listener = self.listener
+        let voice = VoiceSound(wish)
+        self.voice = voice
         input.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, when in
             guard let channels = buffer.floatChannelData else { return }
             let rate = buffer.format.sampleRate
@@ -678,7 +696,7 @@ final class Microphone {
             }
             if let listener = listener {
                 let heard = when.isHostTimeValid ? CMClockMakeHostTimeFromSystemUnits(when.hostTime) : CMClockGetTime(CMClockGetHostTimeClock())
-                listener(sound, rate, heard - CMTime(seconds: latency, preferredTimescale: 1_000_000_000))
+                voice.improve(sound, rate, heard - CMTime(seconds: latency, preferredTimescale: 1_000_000_000), listener)
                 self?.level(sound, current)
                 return
             }
@@ -756,6 +774,7 @@ final class Microphone {
             // Holds the sound the way a real microphone does: the page must go on playing.
             try? session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth])
             try? session.setActive(true)
+            voice = VoiceSound(wish)
             report()
             keepHearing(current)
         }
@@ -767,7 +786,7 @@ final class Microphone {
             return Int16(height)
         }
         if let listener = listener {
-            listener(sound, 16000, CMClockGetTime(CMClockGetHostTimeClock()))
+            voice?.improve(sound, 16000, CMClockGetTime(CMClockGetHostTimeClock()), listener)
             level(sound, current)
         } else {
             heard()
@@ -778,6 +797,65 @@ final class Microphone {
         queue.asyncAfter(deadline: since + Double(next) / 16000) { [weak self] in self?.testTone(current, at: next, since: since) }
     }
     #endif
+}
+
+/// Makes a voice sound better while it is recorded (../../voice/voice.c). It runs where the
+/// microphone delivers, so the pictures never wait for it.
+final class VoiceSound {
+    private let lock = NSLock()
+    private var wish: [Int32] = []
+    private var voice: OpaquePointer?
+    private var rate = 0.0
+    #if DEBUG
+    private var worked = 0.0, heard = 0.0
+    #endif
+
+    init(_ wish: [Int32]) { set(wish) }
+    deinit { voice_free(voice) }
+
+    func set(_ wish: [Int32]) {
+        lock.lock()
+        self.wish = wish.count == 3 && wish.contains(1) ? wish : []
+        lock.unlock()
+    }
+
+    func improve(_ sound: [Int16], _ rate: Double, _ at: CMTime, _ next: ([Int16], Double, CMTime) -> Void) {
+        lock.lock()
+        let wish = self.wish
+        lock.unlock()
+        guard !wish.isEmpty, !sound.isEmpty else {
+            voice_free(voice)
+            voice = nil
+            next(sound, rate, at)
+            return
+        }
+        if voice == nil || rate != self.rate {
+            voice_free(voice)
+            voice = voice_new(rate)
+            self.rate = rate
+        }
+        guard let voice = voice else { next(sound, rate, at); return }
+        #if DEBUG
+        let began = ProcessInfo.processInfo.systemUptime
+        #endif
+        voice_set(voice, wish[0], wish[1], wish[2])
+        // What comes out was heard a little earlier than what goes in now.
+        let time = at + CMTime(seconds: voice_offset(voice), preferredTimescale: 1_000_000_000)
+        let come = sound.map { Float($0) / 32768 }
+        var out = [Float](repeating: 0, count: Int(voice_room(voice, Int32(come.count))))
+        let made = Int(voice_run(voice, come, Int32(come.count), &out))
+        #if DEBUG
+        worked += ProcessInfo.processInfo.systemUptime - began
+        heard += Double(sound.count) / rate
+        if heard > 5 {
+            print(String(format: "TEST native better sound took %.1f ms for 100 ms", worked / heard * 100))
+            fflush(stdout)
+            worked = 0
+            heard = 0
+        }
+        #endif
+        if made > 0 { next(out[0..<made].map { Int16(max(-1, min(1, $0)) * 32767) }, 48000, time) }
+    }
 }
 
 /// Moves the sound of a finished video earlier, without touching its quality.

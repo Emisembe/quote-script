@@ -77,6 +77,8 @@
     // The steady test tone as the chosen microphone.
     const dual = TeleprompterNative.dual; let tone = '';
     TeleprompterNative.dual = (what, d = {}) => dual(what, tone && 'mic' in d ? { ...d, mic: tone } : d);
+    // A steady tone is noise for the app, so clearing it would leave silence.
+    if ($('voice-clean').checked) $('voice-clean').click();
     $('start-camera-btn').click();
     const cam = $('camera-bg');
     await ready();
@@ -108,6 +110,11 @@
       [...document.querySelectorAll('#look-chips button')].find(c => c.textContent === 'Golden').click(); await wait(500);
       say('EXPECT split with Golden, warmer and brighter');
       await film('take 3', 4000);
+      check('the switches for the sound are there', !$('voice-row').hidden && $('voice-even').checked && $('voice-full').checked && !$('voice-clean').checked);
+      $('voice-clean').click(); await wait(1500);
+      say('EXPECT no sound: the tone is cleared away as noise');
+      await film('take 3b, noise cleared', 4000);
+      $('voice-clean').click(); await wait(500);
       // The microphone falls silent without a word, as after some calls: the app has to
       // notice, open it again, and Stop has to work all the time.
       tone = 'Test drop'; dual('mic', { mic: tone }); await wait(300);
