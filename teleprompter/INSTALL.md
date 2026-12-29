@@ -34,7 +34,11 @@ Three switches under Aa, Microphone. All are on; each can be switched off before
 - Android: an installed app shows it by itself after it is closed and opened again. No new installation.
 - Computer: works with every microphone and with audio interfaces. The sound of a window you added stays as it is.
 
-**New on the computer (`Teleprompter.html` 2.5)**
+**New on the computer (`Teleprompter.html` 2.6)**
+
+- Every icon is a drawn SVG, no emojis, so they look the same on every device.
+
+**New in 2.5**
 
 - **The voice switches are everywhere:** "Clear background noise", "Even volume" and "Fuller, clearer voice" are under Aa in One camera, Interview, Picture and Studio, also in the saved file.
 - **Any camera and microphone in every way of recording:** the browser shows a saved file only one of each, so Interview, Picture and One camera now open from the web address like the studio, with your script. To stay in the file, switch off "Open from the web address". Without internet it stays there by itself.
