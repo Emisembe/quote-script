@@ -250,6 +250,13 @@ steps([('G1  ', 'Pick your town from the list (all about 400 cities and district
        ('G4  ', 'Part 4 shows each share from 0.1% to 5% next to your break-even; the five charts show the same.')])
 warn('a market share is won customer by customer: by being better, closer or different. One business rarely wins more than 1–2% of a town. '
      'Purchasing power is money to spend after tax, not what people spend in shops.')
+h2('Sales_Trends, Openings_Closures, World_Food_Prices and Festival_Calendar')
+para('Four tabs that answer the questions owners ask most: is the market growing, is it risky, will my prices go up, and when do I stock up?')
+bullets([('Sales_Trends ', 'monthly sales of food shops and restaurants in Germany, in euros and in real volume (prices taken out). Euros up and volume flat = people pay more but do not buy more.'),
+         ('Openings_Closures ', 'new businesses and bankruptcies in trade and in restaurants, quarter by quarter (2021 = 100). It shows how hard it is to work alone.'),
+         ('World_Food_Prices ', 'the FAO world prices of cereals (rice, maize, wheat), vegetable oils (palm oil), sugar, meat and dairy. When a group rises fast, wholesalers follow after 2 to 6 months: buy ahead, together.'),
+         ('Festival_Calendar ', 'the big days of our communities in the next 12 months, what sells more and the date to stock up by. Press Compute to update the days to go.')])
+warn('Sales_Trends covers all food shops in Germany, supermarkets included, and Openings_Closures is an index, not a count. Ramadan and the Eids can move by one day with the moon.')
 h2('Household_Reach – the wider circle (an estimate)')
 para('Not every customer has an African passport. Africans who became German, their partners, their children with a German passport, '
      'and friends and colleagues buy African food too. Only the first group is counted officially. The others are our estimates – '

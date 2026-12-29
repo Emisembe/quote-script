@@ -568,9 +568,15 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   ok(/^NOW SHOWING: Kassel – Restaurant: local market €[\d,]+ a year\. At 0\.50% you win €[\d,]+ \(about 218 customers a day\)\. To cover your costs you need 0\.16% \(69 customers a day\)\.$/.test(v(L.show, 1)), 'NOW SHOWING: ' + v(L.show, 1));
   ok(v(L.ladFirst, 1) === '0.1% of the market' && near(v(L.ladFirst + 3, 3), loc * 0.01) && v(L.ladFirst, 5) === 'No' && v(L.ladFirst + 3, 5) === 'Yes' && near(v(L.ladFirst + 6, 2), 250000 / loc), 'ladder: ' + [0, 1, 2, 3, 4, 5].map(i => v(L.ladFirst + i, 5)).join(','));
   ok(sh.getCharts().length === 5, 'five charts: ' + sh.getCharts().length);
-  const list = s7.value('Germany_Market', L.inFirst, 10);
+  const tt = sh.getCharts().map(x => x.opts.title);
+  ok(tt.some(x => x === 'Kassel, restaurant: what each market share brings (€ a year)') && tt.some(x => x === 'Kassel, restaurant: customers a day for each market share') &&
+    tt.some(x => x === 'Purchasing power per person a year: Kassel and Germany (€)'), 'town charts name the town: ' + tt.slice(2).join(' | '));
+  ok(sh.hiddenCols && sh.hiddenCols.has(20) && sh.get(L.inFirst, 10) === '' && String(sh.get(L.inFirst, 20)).indexOf('SORT(FILTER(') > 0, 'city list in a hidden column, not under the charts');
+  const list = s7.value('Germany_Market', L.inFirst, 20);
   ok(Array.isArray(list) ? list.length > 300 : true, 'place list');
   IN.getCell(1, 1).setValue('Berlin');
+  c7.onEdit({ range: IN.getCell(1, 1), source: c7.SpreadsheetApp.getActive() });
+  ok(sh.getCharts().length === 5 && sh.getCharts().some(x => x.opts.title === 'Berlin, restaurant: customers a day for each market share') && sh.getCharts().some(x => x.opts.title === 'Purchasing power per person a year: Berlin and Germany (€)'), 'picking Berlin renames the town charts');
   s7 = fromMock(m7); s7.run();
   ok(v(L.inFirst + 8) === 3550890 && near(v(R + 3), pp * 3550890), 'pick Berlin: ' + v(L.inFirst + 8));
   IN.getCell(1, 1).setValue('Nowhere town');
@@ -604,6 +610,66 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   c7.runFullAudit();
   ok(/No problems found/.test(tab(m7, 'Health_Check').get(c7.auditRow_(), 1)), 'audit clean with Germany_Market');
   ok(findText(tab(m7, 'Data_Sources'), /NIQ/).length > 0 && findText(tab(m7, 'FAQ_Glossary'), /^Break-even share$/).length === 1 && findText(tab(m7, 'Guide'), /^Germany_Market$/).length === 1, 'sources, glossary and guide');
+}
+
+// ------------------------------------------------------------- 14c. Sales_Trends, Openings_Closures, World_Food_Prices, Festival_Calendar
+{
+  const m9 = fresh(), c9 = m9.ctx;
+  c9.quickStart();
+  ['Sales_Trends', 'Openings_Closures', 'World_Food_Prices'].forEach(n => ok(tab(m9, n).getCharts().length === 2, n + ' has two charts with sample data'));
+  ok(/SAMPLE/.test(P(m9, 'P_TREND_STATUS')), 'trend status SAMPLE');
+  m9.named.P_YEAR.setValue(Y); fakeFetch(c9); c9.getRealData();
+  ok(/^Eurostat trends and FAO world prices: \d+ rows, loaded/.test(P(m9, 'P_TREND_STATUS')) && P(m9, 'P_SOURCE') === 'REAL', 'trend status: ' + P(m9, 'P_TREND_STATUS'));
+  const raw = c9.readRaw_('rawTrend'), topics = [...new Set(raw.map(r => r[0]))].sort().join(',');
+  ok(topics === 'BIZ,FAO,REST,RETAIL' && raw.every(r => typeof r[3] === 'string' && /^\d{4}-(\d\d|Q\d)$/.test(r[3])) && !raw.some(r => /SAMPLE/.test(r[5])), 'raw trends: ' + topics + ', ' + raw.length + ' rows');
+  // Independent check against the Eurostat answer: food shops, euros, newest month on a year before
+  const js = JSON.parse(fx('tRETAIL')), ti = js.dimension.time.category.index, ii = js.dimension.indic_bt.category.index, nT = js.size[js.id.indexOf('time')];
+  const val = (ind, tm) => js.value[String(ii[ind] * nT + ti[tm])], months = Object.keys(ti).filter(tm => val('NETTUR', tm) !== undefined).sort();
+  const last = months[months.length - 1], prev = String(Number(last.slice(0, 4)) - 1) + last.slice(4), want = val('NETTUR', last) / val('NETTUR', prev) - 1;
+  const SL = c9.trendLayout_('sales'), ss9 = tab(m9, 'Sales_Trends');
+  ok(Math.abs(ss9.get(SL.facts + 1, 2) - want) < 1e-9 && ss9.get(SL.facts + 1, 1).indexOf(last) > 0, `food shops euros ${last}: ${(want * 100).toFixed(1)}%`);
+  ok(/^Food shops in \d{4}-\d\d: sales in euros [+−]\d+\.\d%, real volume [+−]\d+\.\d% on a year before/.test(ss9.get(SL.read, 1)), 'sales reading: ' + ss9.get(SL.read, 1).slice(0, 120));
+  ok(ss9.get(SL.monFirst, 1) < ss9.get(SL.monFirst + 1, 1) && typeof ss9.get(SL.monFirst, 1) === 'string', 'months in order, as text');
+  const OL = c9.trendLayout_('openings'), os = tab(m9, 'Openings_Closures'), bk = raw.filter(r => r[0] === 'BIZ' && r[1] === 'G|BKRT').sort((x, y) => x[3] < y[3] ? -1 : 1);
+  ok(os.get(OL.facts + 2, 3) === bk[bk.length - 1][4] && os.get(OL.facts + 2, 1).indexOf(bk[bk.length - 1][3]) > 0, 'trade bankruptcies newest quarter: ' + bk[bk.length - 1][3] + ' ' + bk[bk.length - 1][4]);
+  const WL = c9.trendLayout_('world'), ws = tab(m9, 'World_Food_Prices');
+  ok(ws.get(WL.facts + 1, 1) === 'Food (all)' && ws.get(WL.facts + 3, 1) === 'Vegetable oils' && ws.get(WL.facts + 3, 2) > 50 && /Rising|Stable|Falling/.test(ws.get(WL.facts + 3, 4)), 'world prices: oils ' + ws.get(WL.facts + 3, 2) + ' ' + ws.get(WL.facts + 3, 4));
+  ok(checkCharts(m9, 'trends') >= 25, 'chart rules');
+  // Calendar
+  const today = new Date(), t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()), rows = c9.calendarRows_(today);
+  ok(rows.length > 40 && rows.every((r, i) => r[0] >= t0 && (i === 0 || rows[i - 1][0] <= r[0])), 'calendar: ' + rows.length + ' days, sorted, from today');
+  ok(['Christmas', 'Ramadan begins', 'Eid al-Adha', 'Nigeria', 'Ghana', 'Fasika', 'Africa Day', 'Genna'].every(w => rows.some(r => r[2].indexOf(w) >= 0)), 'calendar has the big days');
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  ok(iso(c9.easter_(2026)) === '2026-04-05' && iso(c9.easter_(2027)) === '2027-03-28' && iso(c9.orthodoxEaster_(2026)) === '2026-04-12' && iso(c9.orthodoxEaster_(2027)) === '2027-05-02', 'Easter and Fasika dates');
+  ok(iso(c9.firstAdvent_(2026)) === '2026-11-29' && iso(c9.firstAdvent_(2027)) === '2027-11-28' && iso(c9.nthSunday_(2026, 5, 2)) === '2026-05-10', 'Advent and Mother\'s Day');
+  const cs = tab(m9, 'Festival_Calendar'), CT = c9.top_('calendar');
+  ok(/^COMING UP: /.test(cs.get(CT + 1, 1)) && cs.get(CT + 4, 3) === rows[0][2], 'calendar tab: ' + cs.get(CT + 1, 1).slice(0, 90));
+  // FAO file formats
+  let stale = ''; try { c9.parseFao_('MONTHLY FOOD PRICE INDICES (2002-2004=100),,,\n,,,\nDate,Food Price Index,Meat Price Index,Dairy Price Index,Cereals Price Index,Oils Price Index,Sugar Price Index\nJan-18,168.4,167.5,179.9,156.6,163.1,199.9\nMar-18,172.8,169.8,197.4,165.6,156.8,185.9'); } catch (e) { stale = e.message; }
+  ok(/out of date \(newest month 2018-03\)/.test(stale), 'an old FAO file is refused: ' + stale);
+  const fao = raw.filter(r => r[0] === 'FAO' && r[1] === 'OILS').sort((x, y) => x[3] < y[3] ? -1 : 1);
+  ok(fao.length > 100 && fao[fao.length - 1][3] === '2026-11' && fao[fao.length - 1][4] === 198.3, 'FAO oils newest: ' + fao[fao.length - 1].slice(3, 5));
+  ok(c9.faoMonth_('Jan-90') === '1990-01' && c9.faoMonth_('01/2026') === '2026-01' && c9.faoMonth_('2026-03-01') === '2026-03' && c9.faoMonth_('Date') === '', 'FAO month formats');
+  // FAO fails: the Eurostat parts still load, the old world prices stay, the Health_Check says CHECK on that line only
+  const faoBefore = raw.filter(r => r[0] === 'FAO').length;
+  fakeFetch(c9, { tFAO: -1 }); c9.getRealData();
+  ok(/missing: tFAO/.test(P(m9, 'P_TREND_STATUS')) && c9.readRaw_('rawTrend').filter(r => r[0] === 'FAO').length === faoBefore && P(m9, 'P_SOURCE') === 'REAL', 'FAO down: old prices kept, ' + P(m9, 'P_TREND_STATUS'));
+  let s9 = fromMock(m9); s9.run();
+  const hr = c9.healthChecks_().findIndex(x => x[0] === 'Trends and world food prices'), HT = c9.top_('health') + 2;
+  ok(hr >= 0 && s9.value('Health_Check', HT + hr, 3) === 'CHECK' && s9.value('Health_Check', HT, 3) === 'OK', 'health: FAO line CHECK, data source OK');
+  fakeFetch(c9); c9.getRealData();
+  c9.upgradeWorkbook();
+  ok(/^Eurostat trends/.test(P(m9, 'P_TREND_STATUS')) && tab(m9, 'World_Food_Prices').getCharts().length === 2, 'update keeps the trend status and charts');
+  s9 = fromMock(m9); s9.run();
+  ok(s9.errors().length === 0 && s9.value('Health_Check', HT + hr, 3) === 'OK', 'no formula errors, health OK');
+  c9.runFullAudit();
+  ok(/No problems found/.test(tab(m9, 'Health_Check').get(c9.auditRow_(), 1)), 'audit clean with the new tabs');
+  // A step that took long last time is not started late in a run: the job pauses and goes on by itself
+  c9._props.afrokaufStepMs = JSON.stringify({ 'Tables: food prices, home countries': 250000 });
+  c9.computeAll();
+  ok(/^In progress: 1 of \d+ steps done/.test(P(m9, 'P_BUILD')) && m9.triggers.some(t => t.fn === c9.APP.buildHandler), 'long step waits for a fresh run: ' + P(m9, 'P_BUILD'));
+  c9.continueBuild();
+  ok(/^Done \(compute/.test(P(m9, 'P_BUILD')) && JSON.parse(c9._props.afrokaufStepMs)['Tables: food prices, home countries'] < 250000, 'then it finishes: ' + P(m9, 'P_BUILD'));
 }
 
 // ------------------------------------------------------------- 15. Hair: products, imports from every country, the estimate

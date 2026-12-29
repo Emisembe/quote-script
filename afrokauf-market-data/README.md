@@ -29,6 +29,10 @@ The full guide with screenshots is built by `afrokauf-brand/guide/build_market_d
 | City_Potential | How many small shops, supermarkets and restaurants each place can carry (verified market × editable share ÷ editable sales needed), next to the shops you count there | Eurostat + AfroKauf assumptions |
 | Germany_Market | Pick a city or district (people from the Census 2022) and a business type (restaurant, snack bar, coffee shop, bakery-café, food shop, hair and beauty). Eating out (€88.6 B, chains 41%), craft bakeries (€18.14 B), food and personal care (Eurostat per person), coffee shops and snack bars (estimates), purchasing power (€31,193 a person); for your town and business: local market, what each share brings, customers a day, break-even share; 5 charts | BdS/Circana, Zentralverband des Deutschen Bäckerhandwerks, NIQ Kaufkraft 2026, Destatis, AfroKauf estimate |
 | Household_Reach | Estimate of the wider circle (Africans who became German, partners, children, friends) with editable low/middle/high assumptions; kept apart from the verified figure | Eurostat migr_acq + AfroKauf assumptions |
+| Sales_Trends | Monthly sales of food shops and restaurants in Germany, in euros and in real volume (index 2021 = 100) | Eurostat `sts_trtu_m`, `sts_setu_m` |
+| Openings_Closures | New businesses and bankruptcies in trade, restaurants and hotels, and all businesses, quarterly (index 2021 = 100) | Eurostat `sts_rb_q` |
+| World_Food_Prices | FAO Food Price Index: cereals, vegetable oils, sugar, meat, dairy (2014–2016 = 100); when to buy ahead together | FAO (Food_price_indices_data.csv) |
+| Festival_Calendar | The next 12 months: Ramadan and the Eids, Christmas, Easter and Fasika, Ethiopian and Eritrean feasts, independence days; what sells more and when to stock up | worked out in the sheet |
 | Business_Costs | Other food shops (NACE 47.29) next to supermarkets (47.11): margin, staff, rent/energy, left over; number of shops; minimum wage 2024–2027; member shops vs benchmark | Eurostat sbs_ovw_act, Mindestlohn |
 | Money_Survey | How customers send money home (own 4-question Google Form); shown only from 30 answers | AfroKauf survey |
 | Survey_Poster | QR poster for the survey (EN/DE/FR), PDF to Drive | – |
@@ -45,7 +49,7 @@ The money survey asks no name, email or phone number; results show only from 30 
 ## Tests
 
 ```
-node tests/workflows.js            # 1917 checks: build, real data from fixtures, pickers, charts, report, money home, survey, network, market size, hair, city potential, Germany market, wider circle, costs, failures
+node tests/workflows.js            # 2347 checks: build, real data from fixtures, pickers, charts, report, money home, survey, network, market size, hair, city potential, Germany market, sales trends, openings and closures, world food prices, festival calendar, wider circle, costs, failures
 COVERAGE=1 node tests/workflows.js # also lists functions that are never called
 node tests/fetch_fixtures.js       # refresh tests/fixtures with real API answers (needs network)
 node tests/make_screens.js <out> <path to node_modules with chart.js and chartjs-plugin-datalabels>

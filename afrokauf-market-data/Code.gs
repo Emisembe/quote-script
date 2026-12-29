@@ -16,7 +16,7 @@
 const APP = {
   name: 'AfroKauf Market Data',
   menu: 'AfroKauf Data',
-  version: '1.8',
+  version: '1.9.1',
   versionProp: 'AKMD_VERSION',
   buildProp: 'AKMD_BUILD',
   backupProp: 'AKMD_BACKUP',
@@ -27,6 +27,7 @@ const APP = {
     guide: 'Guide', health: 'Health_Check', dashboard: 'Dashboard', report: 'Monthly_Report',
     market: 'Market_Size', reach: 'Household_Reach', city: 'City_Potential', costs: 'Business_Costs', germany: 'Germany_Market',
     communities: 'Communities', imports: 'Imports', prices: 'Import_Prices', food: 'Food_Prices', home: 'Home_Countries',
+    sales: 'Sales_Trends', openings: 'Openings_Closures', world: 'World_Food_Prices', calendar: 'Festival_Calendar', rawTrend: 'Raw_Trends',
     survey: 'Money_Survey', poster: 'Survey_Poster', rawSurvey: 'Survey_Responses',
     network: 'Network', settings: 'Settings', products: 'Products', countries: 'Countries',
     sources: 'Data_Sources', faq: 'FAQ_Glossary',
@@ -41,9 +42,9 @@ const APP = {
 // The order of the tabs, and their colour: blue = explanation, green = results, orange = your inputs, grey = data.
 const TAB_ORDER = [
   ['guide', 'blue'], ['dashboard', 'green'], ['report', 'green'], ['market', 'green'], ['reach', 'green'], ['city', 'green'], ['germany', 'green'], ['communities', 'green'], ['imports', 'green'],
-  ['prices', 'green'], ['food', 'green'], ['costs', 'green'], ['home', 'green'], ['survey', 'green'], ['poster', 'green'], ['network', 'green'], ['health', 'green'],
+  ['prices', 'green'], ['food', 'green'], ['sales', 'green'], ['openings', 'green'], ['world', 'green'], ['calendar', 'green'], ['costs', 'green'], ['home', 'green'], ['survey', 'green'], ['poster', 'green'], ['network', 'green'], ['health', 'green'],
   ['settings', 'orange'], ['products', 'orange'], ['countries', 'orange'], ['sources', 'blue'], ['faq', 'blue'],
-  ['rawPop', 'grey'], ['rawCensus', 'grey'], ['rawImports', 'grey'], ['rawFood', 'grey'], ['rawHome', 'grey'], ['rawEcon', 'grey'],
+  ['rawPop', 'grey'], ['rawCensus', 'grey'], ['rawImports', 'grey'], ['rawFood', 'grey'], ['rawHome', 'grey'], ['rawEcon', 'grey'], ['rawTrend', 'grey'],
   ['netShops', 'grey'], ['netCats', 'grey'], ['netZones', 'grey'],
 ];
 // The network figures never show for fewer shops than this, whatever Settings says.
@@ -68,6 +69,7 @@ const PARAMS = [
   ['P_FOOD_STATUS', 'Food price data', '—', 'Eurostat: change in consumer prices in Germany by food group.', false, true],
   ['P_HOME_STATUS', 'Home country data', '—', 'World Bank and IMF: currencies, inflation, money sent home.', false, true],
   ['P_ECON_STATUS', 'Economy and business data', '—', 'Eurostat: household spending, shop costs, students, new arrivals, new German citizens.', false, true],
+  ['P_TREND_STATUS', 'Trends and world food prices data', '—', 'Eurostat: sales of food shops and restaurants, new businesses and bankruptcies. FAO: world food prices.', false, true],
   ['P_NET_STATUS', 'Network data', '—', 'AfroKauf Hub: figures that member shops share.', false, true],
   ['P_BUILD', 'Workbook update status', '—', 'Long jobs (Quick start, Update, Get the real data, Compute, charts, Hub, auto-refresh) run in steps and go on by themselves near Google\'s 6-minute limit. "Done" means finished.', false],
   ['P_LAST', 'Last computed', '—', 'When the tables, charts and report were last made.', false, true],
@@ -200,6 +202,7 @@ const URLS = {
   comext: 'https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/DS-045409',
   worldBank: 'https://api.worldbank.org/v2/country/',
   imf: 'https://www.imf.org/external/datamapper/api/v1/PCPIPCH',
+  fao: 'https://www.fao.org/media/docs/worldfoodsituationlibraries/wfs-library/food_price_indices_data.csv',
 };
 // World Bank indicators: [key in Raw_Home, indicator id, label]
 const WB_INDICATORS = [
@@ -255,6 +258,26 @@ const TAB_HELP = {
     say: ['"Germans spend about €88.6 billion a year on eating out. In our town that is this much. If we win just this small share, that is this many customers a day – enough to cover our costs."'],
     watch: ['The national figures are verified (part 2, with sources). The coffee-shop and snack-bar shares are our estimates (yellow): no one publishes reliable figures for them alone.',
       'A market share is won customer by customer: by being better, closer or different. Most of a town\'s market goes to chains (about 41% of eating out).'] },
+  sales: { title: 'Sales_Trends – are food shops and restaurants in Germany selling more?',
+    what: ['Every month: what food shops and restaurants in Germany take in (euros) and what people really buy (volume, prices taken out). Index 2021 = 100.'],
+    read: ['Euros up but volume flat = people pay more but do not buy more. Volume up = the market really grows.'],
+    say: ['"Food shops take in more euros than a year ago, but people buy about the same amount – prices do the growing. Buying together keeps our prices low."'],
+    watch: ['All food shops in Germany, supermarkets included, not only African shops. Eurostat publishes about 6 weeks after the month.'] },
+  openings: { title: 'Openings_Closures – new businesses and bankruptcies in Germany',
+    what: ['Every quarter: how many new businesses register and how many go bankrupt, in trade (shops, wholesale) and in restaurants and hotels, next to all businesses. Index 2021 = 100.'],
+    read: ['Above 100 = more than in 2021. Bankruptcies rising faster than new businesses = a hard time for small businesses.'],
+    say: ['"Many more shops and restaurants go bankrupt than a few years ago. Alone it is risky; together we share costs and buy better."'],
+    watch: ['An index, not a count of businesses. Trade includes car dealers and wholesale; NACE I includes hotels. Eurostat sts_rb_q.'] },
+  world: { title: 'World_Food_Prices – early warning for the prices of rice, oil, sugar, meat and milk',
+    what: ['The FAO Food Price Index every month: the world price of cereals (rice, maize, wheat), vegetable oils (palm oil), sugar, meat and dairy. 2014–2016 = 100.'],
+    read: ['When a group rises more than 10% on a year before, wholesalers usually follow after 2 to 6 months: buy those products ahead and together.'],
+    say: ['"World prices of vegetable oil rose this much in a year. Our wholesalers will follow – let us order together now."'],
+    watch: ['World prices in US dollars, not German shop prices. Fish, cassava, yams and plantain are not in the index: for those see Import_Prices.'] },
+  calendar: { title: 'Festival_Calendar – the big days of our communities in the next 12 months',
+    what: ['Ramadan and the Eids, Christmas, Easter and Fasika, Ethiopian and Eritrean feasts, independence days, Africa Day, Mother\'s Day: what sells more and when to stock up.'],
+    read: ['Order by the "Stock up by" date. Big days (Ramadan, Christmas, Eid al-Adha) need about three weeks: plan the group order early.'],
+    say: ['"Ramadan starts in this many days: let us put one group order together for rice, oil, dates and sugar now."'],
+    watch: ['Ramadan and the Eids follow the moon and can move by one day. Press Compute to update the days to go.'] },
   costs: { title: 'Business_Costs – what it costs to run a shop like ours',
     what: ['Official figures for all "other food shops" in Germany (the group African shops belong to) next to supermarkets: sales, margin, staff, rent and energy, what is left over.',
       'The minimum wage from 2024 to 2027, and the member shops compared with the benchmark.'],
@@ -378,6 +401,8 @@ const RAW = {
     note: 'World Bank (FX, REMIT, COST_IN, COST_DE) and IMF (INFL) figures. FX_EUR = local currency per euro, worked out from FX.' },
   rawEcon: { head: ['Topic', 'Code', 'Name', 'Year', 'Value', 'Source'],
     note: 'Eurostat: household spending (SPEND, million €), population (POPDE), yearly prices (PRICE), business statistics (SBS), students (STUD), first asylum applications (ASYL), new German citizens (NATUR).' },
+  rawTrend: { head: ['Topic', 'Code', 'Name', 'Month or quarter', 'Value', 'Source'],
+    note: 'Eurostat: sales of food shops (RETAIL) and restaurants (REST), index 2021 = 100; new businesses and bankruptcies (BIZ). FAO Food Price Index (FAO), 2014–2016 = 100.' },
   netShops: { head: ['Shop reference', 'City', 'Date', 'Products', 'Stock value (€)', 'Sales 30 days (€)', 'Margin %', 'Expiring', 'Slow movers', 'To reorder', 'Source'],
     note: 'One row per shop: its latest daily summary from the AfroKauf Hub. Private: never share this tab.' },
   netCats: { head: ['Shop reference', 'Category', 'Products', 'Sales 30 days (€)', 'Margin 30 days (€)', 'Source'],
@@ -385,7 +410,7 @@ const RAW = {
   netZones: { head: ['Shop reference', 'Zone', 'Shelf metres', 'Sales 30 days (€)', 'Source'],
     note: 'Sales per shop floor zone over the last 30 days (from the Hub). Private.' },
 };
-const RAW_COLS = { rawPop: 5, rawCensus: 6, rawImports: 8, rawFood: 5, rawHome: 6, rawEcon: 6, netShops: 11, netCats: 6, netZones: 5 };
+const RAW_COLS = { rawPop: 5, rawCensus: 6, rawImports: 8, rawFood: 5, rawHome: 6, rawEcon: 6, rawTrend: 6, netShops: 11, netCats: 6, netZones: 5 };
 
 // Fixed positions on the result tabs.
 const YEARS_BACK = 10;
@@ -498,7 +523,7 @@ function checkVersion_() {
   } catch (e) { /* simple triggers may lack permission; the reminder is optional */ }
 }
 
-/** Simple trigger: a picker redraws its tab's charts so their titles name the choice; the chart credit updates every chart. */
+/** Simple trigger: a picker redraws its tab's charts so their titles name the choice (also the town and business type on Germany_Market); the chart credit updates every chart. */
 function onEdit(e) {
   try {
     if (!e || !e.range) return;
@@ -507,6 +532,10 @@ function onEdit(e) {
     if (at('PICK_NAT')) commLiveCharts_(sh);
     else if (at('PICK_PRODUCT')) importsLiveCharts_(sh);
     else if (at('PICK_HOME')) homeLiveCharts_(sh);
+    else if (name === APP.sheets.germany && c === 2 && e.source.getRangeByName('GERMANY_INPUTS')) {
+      const g = e.source.getRangeByName('GERMANY_INPUTS').getRow();
+      if (r === g || r === g + 3) germanyTownCharts_(sh); // town or type of business
+    }
     else if (at('P_CREDIT')) refreshChartCredits_();
   } catch (err) { /* not fatal: Compute redraws every chart */ }
 }
@@ -566,6 +595,8 @@ function computeSteps_() {
       } }],
     ['Tables: business costs, Germany market', ss => { if (has(ss, 'costs')) writeCosts_(ss, runResults_());
       if (has(ss, 'germany') && getRange_('GERMANY_INPUTS')) writeGermany_(ss); }],
+    ['Tables: sales, openings and closures, world food prices, festival calendar', ss => {
+      if (has(ss, 'sales')) writeSales_(ss); if (has(ss, 'openings')) writeOpenings_(ss); if (has(ss, 'world')) writeWorld_(ss); if (has(ss, 'calendar')) writeCalendar_(ss); }],
     ['Dashboard and monthly report', ss => { const R = runResults_(); writeDashboard_(ss, R); writeReport_(ss, R); setParam_('P_LAST', stamp_()); }],
   ];
 }
@@ -595,9 +626,12 @@ function runBuild_() {
   const st = JSON.parse(saved), steps = buildSteps_(st.mode), ss = SpreadsheetApp.getActive(), started = Date.now();
   const progress = t => { try { setParam_('P_BUILD', t); } catch (e) { /* Settings not built yet */ } };
   ScriptApp.newTrigger(APP.buildHandler).timeBased().after(8 * 60 * 1000).create(); // safety net
+  // How long each step took last time: a step starts only if it can finish well before Google's 6 minutes.
+  let took = {}; try { took = JSON.parse(props.getProperty('afrokaufStepMs') || '{}'); } catch (e) { took = {}; }
   let ran = 0;
   while (st.step < steps.length) {
-    if (ran > 0 && Date.now() - started > 3 * 60 * 1000) {
+    const need = took[steps[st.step][0]] || 60 * 1000, used = Date.now() - started;
+    if (ran > 0 && (used > 3 * 60 * 1000 || used + need > 4 * 60 * 1000)) {
       deleteTriggers_(APP.buildHandler);
       ScriptApp.newTrigger(APP.buildHandler).timeBased().after(60 * 1000).create();
       const m = `In progress: ${st.step} of ${steps.length} steps done. It continues by itself in about a minute; please wait.`;
@@ -610,7 +644,9 @@ function runBuild_() {
     props.setProperty(APP.buildProp, JSON.stringify(st));
     progress(`In progress: step ${st.step + 1} of ${steps.length} (${label})…`);
     notify_(`Step ${st.step + 1} of ${steps.length}: ${label}…`);
+    const t0 = Date.now();
     try { fn(ss); } catch (e) { return stopBuild_(props, progress, `Stopped at step "${label}": ${e.message}`); }
+    took[label] = Date.now() - t0; props.setProperty('afrokaufStepMs', JSON.stringify(took));
     st.step++; st.tries = 0; ran++;
     props.setProperty(APP.buildProp, JSON.stringify(st));
   }
@@ -670,7 +706,7 @@ function dataSheet_(ss, key, clear) {
   header_(sh.getRange(2, 1, 1, cols), RAW[key].head);
   sh.setFrozenRows(2);
   // Plain text, so Sheets does not turn codes like 071430 into numbers or months like 2026-11 into dates.
-  const textCol = { rawImports: 7, rawFood: 1, netShops: 3 }[key];
+  const textCol = { rawImports: 7, rawFood: 1, netShops: 3, rawTrend: 4 }[key];
   if (textCol) sh.getRange(DATA_FIRST, textCol, sh.getMaxRows() - DATA_FIRST + 1, 1).setNumberFormat('@');
   trimColumns_(sh, cols + 1);
   return sh;
@@ -929,6 +965,10 @@ const TAB_MAP = [
   ['Import_Prices', 'Results', 'Price per kg at the EU border: this year, last year, five years ago.'],
   ['Food_Prices', 'Results', 'How consumer prices in Germany change, by food group, and electricity.'],
   ['Germany_Market', 'Results', 'Eating out, bakeries, coffee shops and purchasing power in Germany; what one business can win in your town and the share it needs to cover its costs.'],
+  ['Sales_Trends', 'Results', 'Are food shops and restaurants selling more? Euros and real volume, month by month.'],
+  ['Openings_Closures', 'Results', 'New businesses and bankruptcies in trade and in restaurants, quarter by quarter.'],
+  ['World_Food_Prices', 'Results', 'World prices of cereals, oils, sugar, meat and dairy (FAO): when to buy ahead together.'],
+  ['Festival_Calendar', 'Results', 'The big days of our communities in the next 12 months: what sells more and when to stock up.'],
   ['Business_Costs', 'Results', 'Shops like ours next to supermarkets: margin, staff, rent and energy, what is left; the minimum wage to 2027.'],
   ['Home_Countries', 'Results', 'Currencies against the euro, inflation, money sent home and what the fees mean in euros.'],
   ['Money_Survey', 'Results', 'Our own survey: how customers send money home (shown from 30 answers).'],
@@ -956,6 +996,8 @@ const TALK = [
   '2b. (Communities) "Here is where our customers live and which communities grow. That tells us where to open and what to stock."',
   '3. (Imports) "This is what Europe buys from Africa of our products. Most of it comes through Dutch, Belgian and French ports."',
   '4. (Import_Prices and Food_Prices) "Here we see when prices rise at the border and in German shops, before our wholesaler tells us."',
+  '4a. (Sales_Trends, Openings_Closures) "Shops take in more euros, but people do not buy more – and more shops go bankrupt than in 2021. Alone it is hard."',
+  '4b. (World_Food_Prices, Festival_Calendar) "World prices of oil and rice are rising, and Ramadan and Christmas are coming: let us order together now."',
   '5. (Home_Countries) "The euro now buys much more in many of our home countries: buying direct can pay off. And sending money home is expensive – a chance for our shops."',
   '6. (Network) "And this part nobody else has: what sells and what margin is normal in shops like ours. It grows with every shop that joins."',
   '7. (Monthly_Report) "Every member gets this page each month, and can ask us one question a month. That is your own advisory team."',
@@ -1006,6 +1048,10 @@ const SOURCES = [
   ['Craft bakeries', 'Zentralverband des Deutschen Bäckerhandwerks', 'Sales of craft bakeries (€18.14 billion in 2025, +1.3%) and the number of businesses (8,659, −2.8%)', 'Yearly', 'Bread from supermarkets and big industrial bakeries is not in it.', 'baeckerhandwerk.de; reported by handwerksblatt.de, deutsche-handwerks-zeitung.de'],
   ['Purchasing power', 'NIQ (NielsenIQ, formerly GfK) Kaufkraft 2026', 'What people have to spend a year after tax and social charges: €31,193 per person (+5%), €2,607 billion in all; per state and town (index, Germany = 100)', 'Yearly (December)', 'It is income to spend, not spending: rent, insurance and savings come out of it. Town figures: NIQ, GfK or the local IHK.', 'nielseniq.com (press release Kaufkraft 2026)'],
   ['Coffee shops and cafés', 'AfroKauf estimate', 'Part of eating out spent in coffee shops and cafés (8%)', 'When we find a better figure', 'No reliable public figure exists for cafés alone. Shown in yellow so you can change it.', 'The Germany_Market tab, part 2'],
+  ['Sales of food shops and restaurants', 'Eurostat short-term business statistics', 'Monthly sales of food shops (NACE 47 food) in euros and in volume (prices taken out), and of food and drink service (NACE 56); index 2021 = 100', 'Monthly, about 6 weeks late', 'All food shops in Germany, supermarkets included, not only African shops.', 'ec.europa.eu/eurostat (sts_trtu_m, sts_setu_m)'],
+  ['New businesses and bankruptcies', 'Eurostat short-term business statistics', 'Registrations of new businesses and bankruptcy declarations in trade (G), accommodation and food service (I) and all businesses; index 2021 = 100', 'Quarterly', 'An index, not a number of businesses. Trade includes car dealers and wholesale.', 'ec.europa.eu/eurostat (sts_rb_q)'],
+  ['World food prices', 'FAO (Food and Agriculture Organization of the United Nations)', 'FAO Food Price Index: world prices of cereals, vegetable oils, sugar, meat and dairy; 2014–2016 = 100', 'Monthly, early in the month', 'World prices in US dollars. Fish, cassava, yams and plantain are not in it.', 'fao.org/worldfoodsituation/foodpricesindex (CSV: food_price_indices_data.csv)'],
+  ['Festival calendar', 'Worked out in the sheet', 'Christian and Orthodox Easter by the church rules, Ramadan and the Eids by the Umm al-Qura calendar, fixed feasts and national days', 'Every Compute', 'Ramadan and the Eids can move by one day with the moon sighting.', 'The Festival_Calendar tab'],
   ['Network figures', 'AfroKauf Hub (member shops that agree to share)', 'Each shop\'s daily summary: sales, margin, stock, categories, zones', 'Daily', 'Shown only when at least 5 shops are in a group. Private: never share shop references.', 'Your AfroKauf Hub sheet'],
 ];
 function buildSources_(ss) {
@@ -1024,7 +1070,7 @@ const FAQ = [
   ['Why does the Network tab say "not enough shops"?', 'Network figures show only when at least 5 shops share data, so nobody can work out one shop\'s figures. Invite more shops to share through the Shop Manager.'],
   ['Can I send the Network tab to shops?', 'No. Send the monthly report: it only has network averages. The shop comparison is for advising that one shop.'],
   ['A download failed. What now?', 'The old data stays. Settings shows which source failed. Try again later: the statistics websites are sometimes busy.'],
-  ['"Exceeded maximum execution time" – what now?', 'Google stops scripts after 6 minutes. The build continues by itself a minute later; wait and watch "Workbook update status" on Settings.'],
+  ['"Exceeded maximum execution time" – what now?', 'Google stops any script after 6 minutes. Nothing is lost: the job goes on by itself within about 8 minutes, from the step where it stopped. Do not start it again; watch Settings › "Workbook update status" until it says Done. From version 1.9 the jobs pause by themselves before the limit, so this message should not come back.'],
   ['A chart looks empty or old.', `Menu ${APP.menu} › Charts: redraw charts. If it stays empty, run Compute.`],
   ['How often should I refresh?', 'Once a month is enough. Switch on Monthly auto-refresh, or run "Get the real data" before you make the report.'],
   ['Is the money survey private?', 'Yes. It asks no name, no email and no phone number. Results show only from 30 answers and only as totals. Keep the Survey_Responses tab to yourself.'],
@@ -1036,6 +1082,9 @@ const FAQ = [
   ['Why is there no exact figure for coffee shops or snack bars?', 'Statistics count "eating out" as a whole. No one publishes reliable sales figures for cafés or snack bars alone, so the sheet uses our estimates (8% and 15% of eating out). They are yellow: change them when you find better.'],
   ['Which business types can I pick on Germany_Market?', 'Restaurant, Snack bar or takeaway (Imbiss), Coffee shop, Bakery-café, Food shop (groceries) and Hair and beauty (shop or salon). Food shop and Hair and beauty use the Eurostat spending per person that the sheet downloads, so run Get the real data first.'],
   ['What is purchasing power?', 'The money people have left to spend in a year after tax and social charges (NIQ: €31,193 per person in 2026). Rent, insurance and savings also come out of it, so it is not what people spend in shops.'],
+  ['Why do world food prices matter for a small shop?', 'World_Food_Prices: rice, palm oil, sugar and milk powder are bought on the world market. When the FAO index of a group rises fast, wholesalers raise their prices a few months later. Buy those products ahead, together.'],
+  ['Why does Sales_Trends show euros and volume?', 'Euros include price rises; volume takes them out. Euros up and volume flat means people pay more but do not buy more.'],
+  ['Are the festival dates exact?', 'Christmas, Easter and the national days are exact. Ramadan and the Eids follow the moon and can move by one day. Press Compute to update the days to go.'],
   ['Is this tax or legal advice?', 'No. These are market figures. For tax and legal questions, AfroKauf connects members with licensed tax advisers (Steuerberater) and lawyers.'],
 ];
 const GLOSSARY = [
@@ -1055,6 +1104,8 @@ const GLOSSARY = [
   ['Purchasing power (Kaufkraft)', 'What people have to spend in a year after tax and social charges. Index 100 = the German average; 110 = 10% more.'],
   ['Break-even share', 'The market share at which your sales just cover your costs. Below it you lose money, above it you make money.'],
   ['Chains (Systemgastronomie)', 'Restaurant and café brands with many branches, such as burger, coffee or bakery chains. They take about 41% of eating out in Germany.'],
+  ['Index (2021 = 100)', 'A number that shows change: 110 means 10% more than the average of 2021, 90 means 10% less.'],
+  ['Volume of sales', 'Sales with price rises taken out: what people really buy.'],
   ['Customs code (HS)', 'The world list of product codes used at every border. 6 digits name a product.'],
 ];
 function buildFaq_(ss) {
@@ -1073,7 +1124,7 @@ function buildFaq_(ss) {
 function writeRaw_(key, rows) {
   const ss = SpreadsheetApp.getActive(), sh = dataSheet_(ss, key, true), cols = RAW_COLS[key];
   ensureRows_(sh, DATA_FIRST + rows.length + 5);
-  const textCol = { rawImports: 7, rawFood: 1, netShops: 3 }[key];
+  const textCol = { rawImports: 7, rawFood: 1, netShops: 3, rawTrend: 4 }[key];
   if (textCol && rows.length) sh.getRange(DATA_FIRST, textCol, rows.length, 1).setNumberFormat('@');
   if (rows.length) sh.getRange(DATA_FIRST, 1, rows.length, cols).setValues(rows);
   const f = { rawPop: [null, null, null, FMT.count], rawCensus: [null, null, null, FMT.count, FMT.count],
@@ -1229,8 +1280,9 @@ function loadSample_() {
     econ.push(['HAIRKG', 'ALL|EXT_EU27_2020', 'Outside the EU', y, Math.round(ext / 60), SH]);
   }
   writeRaw_('rawEcon', econ);
+  writeRaw_('rawTrend', sampleTrend_(rnd, S));
   const st = `SAMPLE data (made up, not real), loaded ${stamp_()}`;
-  ['P_POP_STATUS', 'P_CENSUS_STATUS', 'P_IMP_STATUS', 'P_FOOD_STATUS', 'P_HOME_STATUS', 'P_ECON_STATUS', 'P_NET_STATUS'].forEach(p => setParam_(p, st));
+  ['P_POP_STATUS', 'P_CENSUS_STATUS', 'P_IMP_STATUS', 'P_FOOD_STATUS', 'P_HOME_STATUS', 'P_ECON_STATUS', 'P_NET_STATUS', 'P_TREND_STATUS'].forEach(p => { if (getRange_(p)) setParam_(p, st); });
   setParam_('P_SOURCE', 'SAMPLE');
 }
 
@@ -1283,7 +1335,7 @@ function realRequests_(Y, C, P) {
     ['COST_IN', wbUrl_(iso3, 'SI.RMT.COST.IB.ZS', Y)],
     ['COST_DE', wbUrl_(['DEU'], 'SI.RMT.COST.OB.ZS', Y)],
     ['INFL', URLS.imf],
-  ].concat(econUrls_(Y, C));
+  ].concat(econUrls_(Y, C), trendUrls_(Y));
 }
 
 function getRealData() {
@@ -1294,19 +1346,22 @@ function getRealData() {
 
 /** Downloads every source at the same time. A source that fails keeps its old data; the others still load. */
 function fetchReal_() {
-  const Y = year_(), C = readCountries_(), P = readProducts_(false), reqs = realRequests_(Y, C, P), when = stamp_();
+  const Y = year_(), C = readCountries_(), P = readProducts_(false), reqs = realRequests_(Y, C, P), when = stamp_(), t0 = Date.now();
+  const late = () => Date.now() - t0 > 150 * 1000; // after 2.5 minutes no more second tries: Google stops scripts at 6
   const res = UrlFetchApp.fetchAll(reqs.map(r => ({ url: r[1], muteHttpExceptions: true, headers: { Accept: 'application/json' } })));
   const body = {}, errors = {};
   const get = url => readJson_(UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { Accept: 'application/json' } }));
-  reqs.forEach((r, i) => { try { body[r[0]] = readJson_(res[i]); } catch (e) { errors[r[0]] = e.message; } });
+  reqs.forEach((r, i) => { try { body[r[0]] = r[2] === 'csv' ? readText_(res[i]) : readJson_(res[i]); } catch (e) { errors[r[0]] = e.message; } });
   // Second try, one at a time: the statistics servers sometimes refuse several big requests at once.
   Object.keys(errors).forEach(k => {
+    if (late()) { errors[k] += ' (no second try: time limit; run Get the real data again later)'; return; }
     Utilities.sleep(3000);
-    try { body[k] = get(reqs.filter(r => r[0] === k)[0][1]); delete errors[k]; return; } catch (e) { errors[k] = e.message; }
+    const rq = reqs.filter(r => r[0] === k)[0];
+    try { body[k] = rq[2] === 'csv' ? readText_(UrlFetchApp.fetch(rq[1], { muteHttpExceptions: true })) : get(rq[1]); delete errors[k]; return; } catch (e) { errors[k] = e.message; }
     if (k === 'impEU' || k === 'impDE') { // third try: smaller requests of 6 products each
       try {
         const parts = []; for (let i = 0; i < P.length; i += 6) parts.push(P.slice(i, i + 6).map(p => p.code));
-        body[k] = parts.map(codes => get(comextUrl_(k === 'impDE' ? 'DE' : 'EU27_2020', C.map(c => c.iso2), codes, Y)));
+        body[k] = parts.map(codes => { if (late()) throw new Error('time limit, run Get the real data again later'); return get(comextUrl_(k === 'impDE' ? 'DE' : 'EU27_2020', C.map(c => c.iso2), codes, Y)); });
         delete errors[k];
       } catch (e) { errors[k] = e.message; }
     }
@@ -1314,7 +1369,7 @@ function fetchReal_() {
   const out = [], fail = (k, e) => `Failed: ${e} (old data kept, ${when})`;
   const run = (param, keys, label, fn) => {
     const bad = keys.filter(k => errors[k]);
-    if (bad.length === keys.length || (keys.length && bad.length && ['P_HOME_STATUS', 'P_ECON_STATUS'].indexOf(param) < 0)) {
+    if (bad.length === keys.length || (keys.length && bad.length && ['P_HOME_STATUS', 'P_ECON_STATUS', 'P_TREND_STATUS'].indexOf(param) < 0)) {
       setParam_(param, fail(label, errors[bad[0]])); out.push(`${label}: failed (${errors[bad[0]]}). Old data kept.`); return;
     }
     try { const n = fn(); setParam_(param, `${label}: ${n}, loaded ${when}` + (bad.length ? ` (missing: ${bad.join(', ')})` : '')); out.push(`${label}: ${n}.`); }
@@ -1338,6 +1393,15 @@ function fetchReal_() {
     const r = keep.concat(...EK.filter(k => !errors[k]).map(k => parseEcon_(k, body[k], C))); need_(r, 'economy');
     writeRaw_('rawEcon', r); return `${r.length} rows`;
   });
+  if (getRange_('P_TREND_STATUS')) { // from version 1.9
+    const TK = Object.keys(TREND_TOPICS);
+    run('P_TREND_STATUS', TK, 'Eurostat trends and FAO world prices', () => {
+      const failed = TK.filter(k => errors[k]).map(k => TREND_TOPICS[k]);
+      const keep = readRaw_('rawTrend').filter(r => failed.indexOf(String(r[0])) >= 0 && !/SAMPLE/.test(String(r[5])));
+      const r = keep.concat(...TK.filter(k => !errors[k]).map(k => parseTrend_(k, body[k]))); need_(r, 'trend');
+      writeRaw_('rawTrend', r); return `${r.length} rows`;
+    });
+  }
   // Made-up shops must never appear next to real figures: they go when real data arrives.
   if (/SAMPLE/.test(String(getParam_('P_NET_STATUS')))) {
     ['netShops', 'netCats', 'netZones'].forEach(k => writeRaw_(k, []));
@@ -1890,10 +1954,12 @@ function rr_(key, col) { return `${APP.sheets[key]}!$${col}$${DATA_FIRST}:$${col
 
 // ------------------------------------------------------------------ result tabs: built once (boxes, pickers, live formulas)
 function buildResultTabs_(ss) {
-  ['dashboard', 'report', 'prices', 'food'].forEach(k => { const sh = resetSheet_(ss, APP.sheets[k]); writeBanner_(sh, k); });
+  ['dashboard', 'report', 'prices', 'food', 'sales', 'openings', 'world', 'calendar'].forEach(k => { const sh = resetSheet_(ss, APP.sheets[k]); writeBanner_(sh, k); });
   buildCommunities_(ss); buildImports_(ss); buildHome_(ss); buildSurvey_(ss); buildPoster_(ss); buildNetwork_(ss);
   buildMarket_(ss); buildReach_(ss); buildCity_(ss); buildCosts_(ss); buildGermany_(ss);
-  const widths = { dashboard: [300, 150, 520, 260], report: [780, 40], prices: [220, 130, 130, 130, 130, 130], food: [220, 150, 150, 150, 40, 120] };
+  const widths = { dashboard: [300, 150, 520, 260], report: [780, 40], prices: [220, 130, 130, 130, 130, 130], food: [220, 150, 150, 150, 40, 120],
+    sales: [360, 130, 130, 130, 130, 30], openings: [360, 130, 130, 160, 160, 160, 30], world: [200, 110, 130, 230, 300, 100, 100, 30],
+    calendar: [150, 80, 320, 300, 320, 110, 320] };
   Object.keys(widths).forEach(k => widths[k].forEach((w, i) => ss.getSheetByName(APP.sheets[k]).setColumnWidth(i + 1, w)));
 }
 
@@ -2092,9 +2158,294 @@ function buildCity_(ss) {
   ss.setNamedRange('CITY_INPUTS', sh.getRange(I, 2, CITY_INPUTS.length, 1));
   [330, 130, 130, 130, 130, 130, 110, 110, 110, 120, 120, 100, 300, 230, 30].forEach((w, i) => sh.setColumnWidth(i + 1, w));
 }
+// ------------------------------------------------------------------ Sales_Trends, Openings_Closures, World_Food_Prices: downloads (Raw_Trends)
+const TREND_TOPICS = { tRETAIL: 'RETAIL', tREST: 'REST', tBIZ: 'BIZ', tFAO: 'FAO' };
+const FAO_GROUPS = [['FOOD', 'Food (all)', 'Everything below together'], ['CEREALS', 'Cereals', 'Rice, maize, wheat flour, semolina'],
+  ['OILS', 'Vegetable oils', 'Palm oil, sunflower and soy oil, groundnut oil'], ['SUGAR', 'Sugar', 'Sugar, drinks, sweets'],
+  ['MEAT', 'Meat', 'Chicken, goat, beef, fish is not in it'], ['DAIRY', 'Dairy', 'Milk powder, evaporated milk, butter']];
+function trendUrls_(Y) {
+  const E = URLS.eurostat;
+  return [
+    ['tRETAIL', `${E}sts_trtu_m?geo=DE&nace_r2=G47_FOOD&indic_bt=VOL_SLS&indic_bt=NETTUR&s_adj=CA&unit=I21&sinceTimePeriod=${Y - 3}-01`],
+    ['tREST', `${E}sts_setu_m?geo=DE&nace_r2=I56&indic_bt=VOL_SLS&indic_bt=NETTUR&s_adj=CA&unit=I21&sinceTimePeriod=${Y - 3}-01`],
+    ['tBIZ', `${E}sts_rb_q?geo=DE&nace_r2=G&nace_r2=I&nace_r2=B-S_X_O_S94&indic_bt=REG&indic_bt=BKRT&s_adj=SCA&unit=I21&sinceTimePeriod=${Y - 4}-Q1`],
+    ['tFAO', URLS.fao, 'csv'],
+  ];
+}
+/** Raw_Trends rows from one answer: [topic, code, name, period, value, source]. */
+function parseTrend_(key, d) {
+  if (key === 'tFAO') return parseFao_(d);
+  const rows = jsonStatRows_(d), topic = TREND_TOPICS[key];
+  const src = { tRETAIL: 'Eurostat sts_trtu_m', tREST: 'Eurostat sts_setu_m', tBIZ: 'Eurostat sts_rb_q' }[key];
+  const lab = (dim, code) => (rows.labels[dim] || {})[code] || code;
+  return rows.map(r => key === 'tBIZ'
+    ? [topic, `${r.nace_r2}|${r.indic_bt}`, `${lab('nace_r2', r.nace_r2)}: ${lab('indic_bt', r.indic_bt)}`, String(r.time), r.value, src]
+    : [topic, r.indic_bt, lab('indic_bt', r.indic_bt), String(r.time), r.value, src]);
+}
+/** The FAO Food Price Index file (CSV): a few title lines, a header with the groups, then one line per month. */
+function parseFao_(text) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l => splitCsv_(l));
+  const h = lines.findIndex(c => c.some(x => /cereal/i.test(x)) && c.some(x => /sugar/i.test(x)));
+  if (h < 0) throw new Error('the FAO file has no header with Cereals and Sugar');
+  const col = {};
+  lines[h].forEach((x, j) => {
+    const t = x.toLowerCase();
+    const g = /food price index|^food$/.test(t) ? 'FOOD' : /cereal/.test(t) ? 'CEREALS' : /oil/.test(t) ? 'OILS' : /sugar/.test(t) ? 'SUGAR' : /meat/.test(t) ? 'MEAT' : /dairy/.test(t) ? 'DAIRY' : '';
+    if (g && col[g] === undefined) col[g] = j;
+  });
+  if (col.FOOD === undefined) col.FOOD = 1;
+  const name = {}; FAO_GROUPS.forEach(g => { name[g[0]] = g[1]; });
+  const out = [], minY = new Date().getFullYear() - 10;
+  lines.slice(h + 1).forEach(c => {
+    const m = faoMonth_(c[0]);
+    if (!m || Number(m.slice(0, 4)) < minY) return;
+    Object.keys(col).forEach(g => { const v = Number(String(c[col[g]] || '').replace(',', '.')); if (c[col[g]] !== '' && isFinite(v) && v > 0) out.push(['FAO', g, name[g], m, v, 'FAO Food Price Index']); });
+  });
+  // FAO has moved the file before, and the old address kept an old file: never show stale prices as new.
+  const newest = out.reduce((a, r) => (r[3] > a ? r[3] : a), ''), d = new Date(), limit = new Date(d.getFullYear(), d.getMonth() - 9, 1);
+  const lim = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}`;
+  if (!newest || newest < lim) throw new Error(`the FAO file is out of date (newest month ${newest || 'none'}); FAO may have moved it – see Data_Sources`);
+  return out;
+}
+function splitCsv_(line) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+    else if ((ch === ',' || ch === ';') && !q) { out.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+/** "1990-01", "1990-01-01", "01/1990", "1/1/1990" or "Jan-90" → "1990-01". */
+function faoMonth_(s) {
+  s = String(s || '').trim();
+  let m = /^(\d{4})-(\d{1,2})(-\d{1,2})?$/.exec(s); if (m) return `${m[1]}-${m[2].padStart(2, '0')}`;
+  m = /^(\d{1,2})\/(\d{4})$/.exec(s); if (m) return `${m[2]}-${m[1].padStart(2, '0')}`;
+  m = /^(\d{1,2})\/\d{1,2}\/(\d{4})$/.exec(s); if (m) return `${m[2]}-${m[1].padStart(2, '0')}`;
+  m = /^([A-Za-z]{3})[- ](\d{2,4})$/.exec(s);
+  if (m) { const k = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[1].toLowerCase()); if (k >= 0) { const y = m[2].length === 2 ? (Number(m[2]) > 50 ? 1900 : 2000) + Number(m[2]) : Number(m[2]); return `${y}-${String(k + 1).padStart(2, '0')}`; } }
+  return '';
+}
+function readText_(res) {
+  const code = res.getResponseCode(), text = res.getContentText();
+  if (code !== 200) throw new Error(`the website answered ${code}`);
+  if (/^\s*</.test(text)) throw new Error('the answer was a web page, not the data file');
+  return text;
+}
+function sampleTrend_(rnd, S) {
+  const out = [], now = new Date();
+  for (let k = 35; k >= 0; k--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - 2 - k, 1), m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, t = 35 - k;
+    const season = Math.sin((d.getMonth() + 1) / 12 * 2 * Math.PI) * 3, r = () => (rnd() - 0.5) * 2;
+    out.push(['RETAIL', 'VOL_SLS', 'Volume of sales', m, Math.round((96 + season + r()) * 10) / 10, S], ['RETAIL', 'NETTUR', 'Net turnover', m, Math.round((112 + t * 0.35 + season + r()) * 10) / 10, S]);
+    out.push(['REST', 'VOL_SLS', 'Volume of sales', m, Math.round((92 + season * 2 + r()) * 10) / 10, S], ['REST', 'NETTUR', 'Net turnover', m, Math.round((118 + t * 0.4 + season * 2 + r()) * 10) / 10, S]);
+    [['FOOD', 125], ['CEREALS', 112], ['OILS', 150], ['SUGAR', 115], ['MEAT', 118], ['DAIRY', 140]].forEach(([g, b]) =>
+      out.push(['FAO', g, FAO_GROUPS.filter(x => x[0] === g)[0][1], m, Math.round((b + Math.sin(t / 6 + b) * 8 + r() * 2) * 10) / 10, S]));
+  }
+  for (let k = 15; k >= 0; k--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - 4 - 3 * k, 1), q = `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`, t = 15 - k;
+    [['G|REG', 92], ['G|BKRT', 110 + t * 3], ['I|REG', 98], ['I|BKRT', 120 + t * 4], ['B-S_X_O_S94|BKRT', 115 + t * 3]].forEach(([code, v]) =>
+      out.push(['BIZ', code, code, q, Math.round((v + (rnd() - 0.5) * 8) * 10) / 10, S]));
+  }
+  return out;
+}
+/** Every trend topic as { code: { period: value } }, with the periods sorted. */
+function trendData_() {
+  const by = {};
+  readRaw_('rawTrend').forEach(r => {
+    const t = String(r[0]), c = String(r[1]), p = String(r[3]);
+    by[t] = by[t] || { periods: [], v: {} }; by[t].v[c] = by[t].v[c] || {};
+    if (by[t].periods.indexOf(p) < 0) by[t].periods.push(p);
+    by[t].v[c][p] = num_(r[4]);
+  });
+  Object.keys(by).forEach(t => by[t].periods.sort());
+  return by;
+}
+/** Change of the newest period on the same period a year before (12 months or 4 quarters back). */
+function yoy_(series, periods, back) {
+  const have = periods.filter(p => series && series[p] > 0);
+  if (!have.length) return { p: '', v: '', ch: '' };
+  const p = have[have.length - 1], i = periods.indexOf(p), b = periods[i - back];
+  return { p, v: series[p], ch: b && series[b] > 0 ? series[p] / series[b] - 1 : '' };
+}
+function fmtPct_(x) { return x === '' ? 'no figure' : `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`; }
+function trendLayout_(key) {
+  const T = top_(key), facts = T + 1, factsN = 6, read = facts + factsN + 2, monT = Math.max(read + 3, facts + CHART_ROWS + 1), monHead = monT + 1, monFirst = monHead + 1;
+  return { T, facts, factsN, read, monT, monHead, monFirst, monN: 36 };
+}
+function writeSales_(ss) {
+  const sh = ss.getSheetByName(APP.sheets.sales), L = trendLayout_('sales'), D = trendData_(), S = src_('P_TREND_STATUS', 'Eurostat sts_trtu_m, sts_setu_m');
+  sh.getCharts().forEach(x => sh.removeChart(x));
+  clearBelow_(sh, L.T, 8);
+  heading_(sh, L.T, '1. Are food shops and restaurants in Germany selling more? (newest month against the same month a year before)');
+  const R = D.RETAIL, Q = D.REST;
+  if (!R && !Q) return noData_(sh, L.facts);
+  const f = (t, c) => t ? yoy_(t.v[c], t.periods, 12) : { p: '', v: '', ch: '' };
+  const rv = f(R, 'VOL_SLS'), re = f(R, 'NETTUR'), qv = f(Q, 'VOL_SLS'), qe = f(Q, 'NETTUR'), gap = (e, v) => e.ch === '' || v.ch === '' ? '' : e.ch - v.ch;
+  const facts = [
+    [`Food shops: sales in euros (${re.p})`, re.ch, 'What the tills take in, prices included.'],
+    [`Food shops: what people really buy, prices taken out (${rv.p})`, rv.ch, 'Volume of sales: the same basket at the same prices.'],
+    ['Food shops: part that is only higher prices', gap(re, rv), 'Euros minus volume. Big = people pay more but do not buy more.'],
+    [`Restaurants, cafés, snack bars: sales in euros (${qe.p})`, qe.ch, 'Food and drink service (NACE 56), prices included.'],
+    [`Restaurants, cafés, snack bars: real volume (${qv.p})`, qv.ch, 'Prices taken out.'],
+    ['Restaurants: part that is only higher prices', gap(qe, qv), 'Euros minus volume.'],
+  ];
+  table_(sh, L.facts, 1, ['What', 'Change on a year before', 'What it means'], facts, [null, FMT.pct, null]);
+  const word = x => x === '' ? 'no figure' : x > 0.01 ? 'more' : x < -0.01 ? 'less' : 'about the same';
+  sh.getRange(L.read, 1).setValue(`Food shops in ${rv.p || 'the newest month'}: sales in euros ${fmtPct_(re.ch)}, real volume ${fmtPct_(rv.ch)} on a year before – people buy ${word(rv.ch)}. ` +
+    `Restaurants: euros ${fmtPct_(qe.ch)}, volume ${fmtPct_(qv.ch)}.`).setFontWeight('bold').setFontColor('#0d652d').setBackground('#e6f4ea').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const months = [...new Set([].concat(R ? R.periods : [], Q ? Q.periods : []))].sort().slice(-L.monN), g = (t, c, p) => (t && t.v[c] && t.v[c][p]) || '';
+  heading_(sh, L.monT, '2. Month by month (index, 2021 = 100; calendar adjusted)');
+  sh.getRange(L.monFirst, 1, L.monN, 1).setNumberFormat('@');
+  table_(sh, L.monHead, 1, ['Month', 'Food shops: euros', 'Food shops: volume', 'Restaurants: euros', 'Restaurants: volume'],
+    months.map(p => [p, g(R, 'NETTUR', p), g(R, 'VOL_SLS', p), g(Q, 'NETTUR', p), g(Q, 'VOL_SLS', p)]), [null, '0.0', '0.0', '0.0', '0.0']);
+  const n = months.length + 1, a = months[0] || '', b = months[months.length - 1] || '';
+  if (months.length) {
+    chart_(sh, { kind: 'line', ranges: [sh.getRange(L.monHead, 1, n, 1), sh.getRange(L.monHead, 2, n, 2)], series: 2, format: '0',
+      colors: [PALETTE.accent, PALETTE.main], title: `Food shops in Germany: sales in euros and real volume, ${a} to ${b}`, src: S, row: L.facts, col: 7, height: 400 });
+    chart_(sh, { kind: 'line', ranges: [sh.getRange(L.monHead, 1, n, 1), sh.getRange(L.monHead, 4, n, 2)], series: 2, format: '0',
+      colors: [PALETTE.accent, PALETTE.clay], title: `Restaurants, cafés, snack bars: euros and real volume, ${a} to ${b}`, src: S, row: L.facts + CHART_ROWS, col: 7, height: 400 });
+  }
+  note_(sh, L.monFirst + months.length + 1, 1, 'Index 2021 = 100: 110 means 10% more than the average of 2021. Food shops = NACE 47.11 food part and 47.2 (all food shops, supermarkets included).');
+}
+function writeOpenings_(ss) {
+  const sh = ss.getSheetByName(APP.sheets.openings), L = trendLayout_('openings'), D = trendData_(), S = src_('P_TREND_STATUS', 'Eurostat sts_rb_q');
+  sh.getCharts().forEach(x => sh.removeChart(x));
+  clearBelow_(sh, L.T, 8);
+  heading_(sh, L.T, '1. New businesses and bankruptcies in Germany (newest quarter against the same quarter a year before)');
+  const B = D.BIZ;
+  if (!B) return noData_(sh, L.facts);
+  const f = c => yoy_(B.v[c], B.periods, 4), tr = f('G|REG'), tb = f('G|BKRT'), ir = f('I|REG'), ib = f('I|BKRT'), ab = f('B-S_X_O_S94|BKRT');
+  const facts = [
+    [`Trade (shops and wholesale): new businesses (${tr.p})`, tr.ch, tr.v, 'Registrations of new businesses.'],
+    [`Trade: bankruptcies (${tb.p})`, tb.ch, tb.v, 'Bankruptcy declarations.'],
+    [`Restaurants and hotels: new businesses (${ir.p})`, ir.ch, ir.v, 'NACE I: food service and accommodation.'],
+    [`Restaurants and hotels: bankruptcies (${ib.p})`, ib.ch, ib.v, ''],
+    [`All businesses: bankruptcies (${ab.p})`, ab.ch, ab.v, 'Industry, building and services together, for comparison.'],
+  ];
+  table_(sh, L.facts, 1, ['What', 'Change on a year before', 'Index (2021 = 100)', 'Note'], facts, [null, FMT.pct, '0', null]);
+  sh.getRange(L.read, 1).setValue(`Bankruptcies in trade are at ${tb.v === '' ? '–' : Math.round(tb.v)} (2021 = 100), ${fmtPct_(tb.ch)} on a year before; restaurants and hotels at ${ib.v === '' ? '–' : Math.round(ib.v)}, ${fmtPct_(ib.ch)}. ` +
+    (tb.v > 120 || ib.v > 120 ? 'Many more businesses fail than in 2021: working alone is risky – buying together lowers costs.' : 'Watch the trend every quarter.'))
+    .setFontWeight('bold').setFontColor('#0d652d').setBackground('#e6f4ea').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const qs = B.periods.slice(-16), g = (c, p) => (B.v[c] && B.v[c][p]) || '';
+  heading_(sh, L.monT, '2. Quarter by quarter (index, 2021 = 100; seasonally adjusted)');
+  table_(sh, L.monHead, 1, ['Quarter', 'Trade: new', 'Trade: bankruptcies', 'Restaurants and hotels: new', 'Restaurants and hotels: bankruptcies', 'All businesses: bankruptcies'],
+    qs.map(p => [p, g('G|REG', p), g('G|BKRT', p), g('I|REG', p), g('I|BKRT', p), g('B-S_X_O_S94|BKRT', p)]), [null, '0', '0', '0', '0', '0']);
+  const n = qs.length + 1, a = qs[0] || '', b = qs[qs.length - 1] || '';
+  if (qs.length) {
+    chart_(sh, { kind: 'line', ranges: [sh.getRange(L.monHead, 1, n, 1), sh.getRange(L.monHead, 3, n, 1), sh.getRange(L.monHead, 5, n, 2)], series: 3, format: '0',
+      colors: [PALETTE.clay, PALETTE.accent, PALETTE.slate], title: `Bankruptcies in Germany: trade, restaurants and hotels, all (2021 = 100), ${a} to ${b}`, src: S, row: L.facts, col: 8, height: 400 });
+    chart_(sh, { kind: 'line', ranges: [sh.getRange(L.monHead, 1, n, 1), sh.getRange(L.monHead, 2, n, 1), sh.getRange(L.monHead, 4, n, 1)], series: 2, format: '0',
+      colors: [PALETTE.main, PALETTE.blue], title: `New businesses in Germany: trade, restaurants and hotels (2021 = 100), ${a} to ${b}`, src: S, row: L.facts + CHART_ROWS, col: 8, height: 400 });
+  }
+  note_(sh, L.monFirst + qs.length + 1, 1, 'An index, not a number of businesses: 150 = half as many again as in 2021. Trade also includes car dealers and wholesale; NACE I also includes hotels.');
+}
+function writeWorld_(ss) {
+  const sh = ss.getSheetByName(APP.sheets.world), L = trendLayout_('world'), D = trendData_(), S = src_('P_TREND_STATUS', 'FAO Food Price Index');
+  sh.getCharts().forEach(x => sh.removeChart(x));
+  clearBelow_(sh, L.T, 9);
+  heading_(sh, L.T, '1. World food prices: newest month against a year before (FAO, 2014–2016 = 100)');
+  const F = D.FAO;
+  if (!F) return noData_(sh, L.facts, `No figures yet. Run ${APP.menu} › Get the real data (free). If it stays empty, Settings › Trends and world food prices data says why.`);
+  const rows = FAO_GROUPS.map(([c, name, what]) => { const y = yoy_(F.v[c], F.periods, 12);
+    const read = y.ch === '' ? '' : y.ch > 0.1 ? 'Rising fast: buy ahead together' : y.ch > 0.03 ? 'Rising: watch wholesaler prices' : y.ch < -0.03 ? 'Falling: do not buy far ahead' : 'Stable';
+    return [name, y.v, y.ch, read, what]; });
+  table_(sh, L.facts, 1, ['Group', `Index, ${yoy_(F.v.FOOD, F.periods, 12).p}`, 'Change on a year before', 'What it means', 'Products in our shops'], rows, [null, '0.0', FMT.pct, null, null]);
+  const up = rows.filter(r => r[2] !== '' && r[2] > 0.03).map(r => r[0].toLowerCase());
+  sh.getRange(L.read, 1).setValue(up.length ? `Rising on a year before: ${up.join(', ')}. Wholesalers usually follow world prices after 2 to 6 months – a good moment to buy these together and ahead.`
+    : 'No group rose more than 3% on a year before: no need to buy far ahead.').setFontWeight('bold').setFontColor('#0d652d').setBackground('#e6f4ea').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const months = F.periods.slice(-L.monN), g = (c, p) => (F.v[c] && F.v[c][p]) || '';
+  heading_(sh, L.monT, '2. Month by month (index, 2014–2016 = 100)');
+  sh.getRange(L.monFirst, 1, L.monN, 1).setNumberFormat('@');
+  table_(sh, L.monHead, 1, ['Month'].concat(FAO_GROUPS.map(x => x[1])), months.map(p => [p].concat(FAO_GROUPS.map(x => g(x[0], p)))), [null].concat(FAO_GROUPS.map(() => '0.0')));
+  const n = months.length + 1, a = months[0] || '', b = months[months.length - 1] || '', ch = rows.filter(r => r[2] !== '');
+  if (ch.length) chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.facts, 1, FAO_GROUPS.length + 1, 1), sh.getRange(L.facts, 3, FAO_GROUPS.length + 1, 1)], format: 'percent',
+    max: maxOf_(ch.map(r => [r[2]])), min: minOf_(ch.map(r => [r[2]])), colors: [PALETTE.clay], title: `World food prices: change on a year before by group, ${yoy_(F.v.FOOD, F.periods, 12).p}`, src: S, row: L.facts, col: 7, height: 380 });
+  if (months.length) chart_(sh, { kind: 'line', ranges: [sh.getRange(L.monHead, 1, n, 1), sh.getRange(L.monHead, 2, n, FAO_GROUPS.length)], series: FAO_GROUPS.length, format: '0',
+    colors: ['#1F2933', PALETTE.accent, PALETTE.clay, PALETTE.blue, PALETTE.main, PALETTE.slate], title: `World food prices by group (2014–2016 = 100), ${a} to ${b}`, src: S, row: L.monHead, col: 9, height: 420, width: 700 });
+  note_(sh, L.monFirst + months.length + 1, 1, 'World market prices in US dollars, not shop prices in Germany. Transport, the euro rate and the wholesaler come on top. Fish, cassava and yams are not in the index.');
+}
+
+// ------------------------------------------------------------------ Festival_Calendar: no download, worked out from the date
+// Ramadan begins, Eid al-Fitr, Eid al-Adha (Umm al-Qura calendar; the real day can move by one day with the moon sighting)
+const ISLAMIC_DATES = { 2025: ['2025-03-01', '2025-03-30', '2025-06-06'], 2026: ['2026-02-18', '2026-03-20', '2026-05-27'], 2027: ['2027-02-08', '2027-03-09', '2027-05-16'],
+  2028: ['2028-01-28', '2028-02-26', '2028-05-05'], 2029: ['2029-01-16', '2029-02-14', '2029-04-24'], 2030: ['2030-01-05', '2030-02-04', '2030-04-13'], 2031: ['2031-12-16', '2031-01-24', '2031-04-02'] };
+const NATIONAL_DAYS = [ // [month, day, country]
+  [1, 1, 'Sudan'], [2, 18, 'Gambia'], [3, 6, 'Ghana'], [3, 20, 'Tunisia'], [4, 4, 'Senegal'], [4, 18, 'Zimbabwe'], [4, 27, 'Togo'], [4, 27, 'Sierra Leone'], [4, 27, 'South Africa (Freedom Day)'],
+  [5, 20, 'Cameroon (National Day)'], [5, 24, 'Eritrea'], [6, 30, 'DR Congo'], [7, 1, 'Somalia'], [7, 5, 'Algeria'], [7, 23, 'Egypt (Revolution Day)'], [7, 26, 'Liberia'],
+  [8, 1, 'Benin'], [8, 5, 'Burkina Faso'], [8, 7, "Côte d'Ivoire"], [9, 22, 'Mali'], [10, 1, 'Nigeria'], [10, 2, 'Guinea'], [10, 9, 'Uganda'], [11, 11, 'Angola'],
+  [11, 18, 'Morocco'], [12, 9, 'Tanzania'], [12, 12, 'Kenya (Jamhuri Day)'],
+];
+function easter_(y) { // Gregorian (Western) Easter Sunday
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, month - 1, day);
+}
+function orthodoxEaster_(y) { // Julian computus, + 13 days (1900–2099): Orthodox, Ethiopian and Eritrean Easter (Fasika)
+  const a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7, month = Math.floor((d + e + 114) / 31), day = ((d + e + 114) % 31) + 1;
+  return new Date(y, month - 1, day + 13);
+}
+function firstAdvent_(y) { const d = new Date(y, 11, 3); d.setDate(3 - d.getDay()); return d; } // the Sunday from 27 November to 3 December
+function nthSunday_(y, month, n) { const d = new Date(y, month - 1, 1); d.setDate(1 + ((7 - d.getDay()) % 7) + 7 * (n - 1)); return d; }
+const CAL = {
+  ramadan: ['Muslim communities (Somalia, Sudan, Senegal, Gambia, Guinea, Mali, North Africa, Nigeria and others)', 'Dates, rice, flour, cooking oil, sugar, tea, meat, juice, milk', 'Open late for evening shoppers; WhatsApp a Ramadan basket offer a week before.', 21],
+  fitr: ['Muslim communities', 'Meat, rice, drinks, sweets; hair styling, new clothes', 'Post an Eid offer 5 days before; hair and beauty bookings.', 10],
+  adha: ['Muslim communities (Tabaski in West Africa)', 'Goat and lamb meat, rice, onions, spices, drinks', 'Take meat orders early – suppliers sell out.', 21],
+  christmas: ['Christian communities (Nigeria, Ghana, Cameroon, Kenya, DR Congo, Togo and many more)', 'Rice, chicken, goat meat, palm oil, tomatoes, drinks, party packs; wigs and hair styling', 'The busiest weeks: order together early, plan staff and opening hours.', 21],
+  newyear: ['Everyone', 'Drinks, rice, chicken, party food', 'Party packs and drinks offers.', 10],
+  easter: ['Christian communities', 'Meat, rice, eggs, drinks', 'Post an Easter offer a week before.', 10],
+  fasika: ['Ethiopian, Eritrean (Orthodox) communities', 'Meat, butter, eggs after the long fast; teff and injera, berbere, coffee', 'Before Fasika people fast (no meat): stock vegan items first, then meat.', 14],
+  genna: ['Ethiopian and Eritrean communities', 'Teff and injera, berbere, meat, coffee and incense for the coffee ceremony', 'Remind customers in Tigrinya and Amharic groups.', 14],
+  timkat: ['Ethiopian and Eritrean communities', 'Food for family gatherings, coffee', '', 7],
+  enkutatash: ['Ethiopian and Eritrean communities', 'Food for family gatherings, coffee, drinks', '', 7],
+  meskel: ['Ethiopian and Eritrean communities', 'Food for gatherings, coffee', '', 7],
+  national: ['The community of that country', 'Party food and drinks of that country; flags, fabrics', 'Communities hold parties: offer catering and drinks.', 10],
+  africa: ['Everyone', 'Events and parties', 'A good day for posts, tastings and events.', 7],
+  bhm: ['Everyone', 'Events, culture', 'A month for posts and events about African food and shops.', 7],
+  mother: ['Everyone', 'Hair and beauty, gifts, flowers', 'Offer gift sets.', 7],
+  advent: ['Everyone', 'Christmas shopping starts', 'Start the Christmas offers and the group order for December.', 14],
+};
+/** All occasions of one year: [date, occasion, kind]. */
+function calendarYear_(y) {
+  const D = (m, d) => new Date(y, m - 1, d), leapNext = (y + 1) % 4 === 0, leap = y % 4 === 0, out = [];
+  const isl = ISLAMIC_DATES[y]; if (isl) { const p = s => { const a = s.split('-').map(Number); return new Date(a[0], a[1] - 1, a[2]); };
+    out.push([p(isl[0]), 'Ramadan begins (about 30 days)', 'ramadan'], [p(isl[1]), 'Eid al-Fitr (end of Ramadan)', 'fitr'], [p(isl[2]), 'Eid al-Adha / Tabaski', 'adha']); }
+  if (y === 2030) out.push([new Date(2030, 11, 26), 'Ramadan begins (about 30 days)', 'ramadan']);
+  out.push([D(1, 1), 'New Year', 'newyear'], [D(1, 7), 'Ethiopian and Eritrean Christmas (Genna / Lidet)', 'genna'], [D(1, leap ? 20 : 19), 'Timkat (Epiphany, Ethiopia and Eritrea)', 'timkat'],
+    [D(2, 1), 'Black History Month begins', 'bhm'], [easter_(y), 'Easter Sunday', 'easter'], [orthodoxEaster_(y), 'Orthodox, Ethiopian and Eritrean Easter (Fasika)', 'fasika'],
+    [nthSunday_(y, 5, 2), "Mother's Day (Germany)", 'mother'], [D(5, 25), 'Africa Day', 'africa'], [D(9, leapNext ? 12 : 11), 'Ethiopian New Year (Enkutatash)', 'enkutatash'],
+    [D(9, leapNext ? 28 : 27), 'Meskel (Ethiopia and Eritrea)', 'meskel'], [firstAdvent_(y), 'First Sunday of Advent', 'advent'],
+    [D(12, 25), 'Christmas (24–26 December)', 'christmas'], [D(12, 31), "New Year's Eve", 'newyear']);
+  NATIONAL_DAYS.forEach(([m, d, c]) => out.push([D(m, d), `Independence / national day: ${c}`, 'national']));
+  return out;
+}
+function calendarRows_(today) {
+  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()), end = new Date(t0.getTime() + 366 * 864e5), DAY = 864e5;
+  const all = calendarYear_(t0.getFullYear()).concat(calendarYear_(t0.getFullYear() + 1)).filter(e => e[0] >= t0 && e[0] < end).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
+  return all.map(([d, name, k]) => { const c = CAL[k], days = Math.round((d - t0) / DAY), stock = new Date(d.getTime() - c[3] * DAY);
+    return [d, days, name, c[0], c[1], stock < t0 ? 'Now' : stock, c[2]]; });
+}
+function writeCalendar_(ss) {
+  const sh = ss.getSheetByName(APP.sheets.calendar), T = top_('calendar'), rows = calendarRows_(new Date());
+  clearBelow_(sh, T, 8);
+  heading_(sh, T, `1. The next 12 months (worked out on ${stamp_().slice(0, 10)}; press Compute to bring it up to date)`);
+  const next = rows.filter(r => r[1] <= 60).slice(0, 4).map(r => `${r[2]} in ${r[1]} days`).join(' · ');
+  sh.getRange(T + 1, 1).setValue(next ? `COMING UP: ${next}` : 'COMING UP: nothing in the next 60 days.').setFontWeight('bold').setFontColor('#0d652d').setBackground('#e6f4ea').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  table_(sh, T + 3, 1, ['Date', 'Days to go', 'Occasion', 'Who celebrates', 'What sells more', 'Stock up by', 'Idea'], rows);
+  if (rows.length) {
+    sh.getRange(T + 4, 1, rows.length, 1).setNumberFormat('ddd d mmm yyyy'); sh.getRange(T + 4, 6, rows.length, 1).setNumberFormat('ddd d mmm');
+    sh.getRange(T + 4, 3, rows.length, 5).setWrap(true).setVerticalAlignment('top');
+  }
+  note_(sh, T + 5 + rows.length, 1, 'Ramadan and the Eids follow the moon: the real day can be one day earlier or later. Add your own dates (shop anniversary, local festivals) below the list.');
+}
+
 // ------------------------------------------------------------------ Germany_Market: market shares, purchasing power, what one business can win
 const GERMANY_TYPES = ['Restaurant', 'Snack bar or takeaway (Imbiss)', 'Coffee shop', 'Bakery-café', 'Food shop (groceries)', 'Hair and beauty (shop or salon)'];
 // [label, default, number format (null = text, 'list' = business type), why]
+const GERMANY_LIST_COL = 20; // column T, hidden
 const GERMANY_INPUTS = [
   ['Your town or city (pick from the list)', 'Kassel', 'place', 'All about 400 cities and districts of the Census 2022. Type the first letters to find yours. "(district)" = the Landkreis around the city.'],
   ['People living there – only if you want your own figure', '', '#,##0', 'Leave empty: the sheet takes the Census 2022 figure for the place you picked. Type a number for a town that is not on the list or for a newer figure.'],
@@ -2132,7 +2483,7 @@ function buildGermany_(ss) {
   GERMANY_INPUTS.forEach((x, i) => {
     const c = row3(I + i, x[0], null, x[3]).setValue(x[1]).setBackground(APP.color.input).setFontWeight('bold');
     if (x[2] === 'list') dropdown_(c, GERMANY_TYPES);
-    else if (x[2] === 'place') c.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(sh.getRange(I, 10, 451, 1), true).setAllowInvalid(true)
+    else if (x[2] === 'place') c.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(sh.getRange(I, GERMANY_LIST_COL, 451, 1), true).setAllowInvalid(true)
       .setHelpText('Pick a city or district from the list, or type any town and put its people in the next cell.').build());
     else if (x[2]) c.setNumberFormat(x[2]);
   });
@@ -2142,9 +2493,10 @@ function buildGermany_(ss) {
   sh.getRange(I + GERMANY_INPUTS.length, 2).setFormula(`=IF(ISNUMBER(${own}),${own},IFERROR(VLOOKUP(${town},${cen},4,FALSE),""))`).setNumberFormat('#,##0').setFontWeight('bold');
   sh.getRange(I + GERMANY_INPUTS.length, 3).setFormula(`=IF(ISNUMBER(${own}),"Your own figure (yellow cell above).",IF(${P}="","Not on the list: pick a place from the list, or type the people living there in the yellow cell above.",` +
     `"Census 2022: all residents of "&${town}&" ("&IFERROR(VLOOKUP(${town},${cen},2,FALSE),"")&"). Worked out, do not type here."))`).setFontStyle('italic').setFontColor('#5f6b7a').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
-  // The list behind the picker (column J), sorted A–Z
-  header_(sh.getRange(I - 1, 10, 1, 1), ['Places (for the list)']);
-  sh.getRange(I, 10).setFormula(`=IFERROR(SORT(FILTER(${APP.sheets.rawCensus}!$B$${DATA_FIRST}:$B,${APP.sheets.rawCensus}!$B$${DATA_FIRST}:$B<>"")),"Run Get the real data")`).setFontColor('#9AA5B1');
+  // The list behind the picker, sorted A–Z, in a hidden column so it never shows next to the charts
+  header_(sh.getRange(I - 1, GERMANY_LIST_COL, 1, 1), ['Places (for the list)']);
+  sh.hideColumns(GERMANY_LIST_COL);
+  sh.getRange(I, GERMANY_LIST_COL).setFormula(`=IFERROR(SORT(FILTER(${APP.sheets.rawCensus}!$B$${DATA_FIRST}:$B,${APP.sheets.rawCensus}!$B$${DATA_FIRST}:$B<>"")),"Run Get the real data")`).setFontColor('#9AA5B1');
   ss.setNamedRange('GERMANY_INPUTS', sh.getRange(I, 2, GERMANY_INPUTS.length, 1));
   // 2. National figures
   heading_(sh, L.figT, '2. Germany: the verified figures (with sources)');
@@ -2211,7 +2563,7 @@ function buildGermany_(ss) {
   tbl(D + 4, ['Market', 'Sales a year'], [['Food and drinks (all shops)', `=IFERROR(${eu(0)}*${g(0)},0)`], ['Eating out (all places)', `=${g(2)}`],
     ['Personal care (shops and salons)', `=IFERROR(${eu(1)}*${g(0)},0)`], ['Craft bakeries', `=${g(4)}`], ['Snack bars and takeaways (estimate)', `=${g(2)}*${g(9)}`], ['Coffee shops and cafés (estimate)', `=${g(2)}*${g(6)}`]], FMT.eurB);
   tbl(D + 12, ['Purchasing power per person', 'Euros a year'], [['Bayern (highest)', `=${g(7)}`], ['Germany average', `=${g(1)}`], [`=${n(0)}&" (index "&${n(2)}&")"`, `=${g(1)}*${n(2)}/100`], ['Bremen (lowest)', `=${g(8)}`]], '€#,##0');
-  [330, 150, 150, 150, 150, 30, 30, 30, 30, 200].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  [330, 150, 150, 150, 150, 30, 30, 30, 30, 100].forEach((w, i) => sh.setColumnWidth(i + 1, w));
 }
 function writeGermany_(ss) {
   const sh = ss.getSheetByName(APP.sheets.germany), L = germanyLayout_(), D = L.datT + 1, C = L.chartT;
@@ -2220,11 +2572,21 @@ function writeGermany_(ss) {
   const A = (row, k, col) => sh.getRange(row, col || 1, k + 1, 1), S1 = 'BdS from Circana CREST, 2025', S2 = 'Eurostat, BdS, ZV Bäckerhandwerk; estimates';
   chart_(sh, { kind: 'column', ranges: [A(D, 2), A(D, 2, 2)], title: 'Eating out in Germany: chains and independent places (€ a year)', src: S1, row: C + 1, col: 1, format: 'short' });
   chart_(sh, { kind: 'bar', ranges: [A(D + 4, 6), A(D + 4, 6, 2)], colors: [PALETTE.accent], title: 'The German markets: food, eating out, care, bakeries, cafés (€ a year)', src: S2, row: C + 1, col: 4, format: 'short' });
-  chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 3, L.ladN + 1, 1)], title: 'What each market share brings in your town (sales € a year)',
+  germanyTownCharts_(sh);
+}
+/** The three charts about your town: their titles name the town and the type of business (redrawn when you pick another). */
+function germanyTownCharts_(sh) {
+  sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.germany);
+  const L = germanyLayout_(), D = L.datT + 1, C = L.chartT, A = (row, k, col) => sh.getRange(row, col || 1, k + 1, 1);
+  removeCharts_(sh, C + 1 + CHART_ROWS, C + 1 + 3 * CHART_ROWS);
+  SpreadsheetApp.flush();
+  const town = String(sh.getRange(L.inFirst, 2).getValue() || '').trim() || 'Your town', type = String(sh.getRange(L.inFirst + 3, 2).getValue() || '').replace(/ \(.*\)$/, '');
+  const who = type ? `${town}, ${type.toLowerCase()}` : town;
+  chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 3, L.ladN + 1, 1)], title: `${who}: what each market share brings (€ a year)`,
     src: 'AfroKauf, from part 1 and 2', row: C + 1 + CHART_ROWS, col: 1, format: 'short' });
-  chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 4, L.ladN + 1, 1)], colors: [PALETTE.clay], title: 'Customers a day you need for each market share (number)',
+  chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 4, L.ladN + 1, 1)], colors: [PALETTE.clay], title: `${who}: customers a day for each market share`,
     src: 'AfroKauf, from part 1 and 2', row: C + 1 + CHART_ROWS, col: 4, format: '#,##0' });
-  chart_(sh, { kind: 'bar', ranges: [A(D + 12, 4), A(D + 12, 4, 2)], colors: [PALETTE.blue], title: 'Purchasing power per person a year: your town and Germany (€)',
+  chart_(sh, { kind: 'bar', ranges: [A(D + 12, 4), A(D + 12, 4, 2)], colors: [PALETTE.blue], title: `Purchasing power per person a year: ${town} and Germany (€)`,
     src: 'NIQ Kaufkraft 2026', row: C + 1 + 2 * CHART_ROWS, col: 1, format: '#,##0' });
 }
 function buildCosts_(ss) {
@@ -3209,6 +3571,7 @@ function healthChecks_() {
     ['Newest consumer price month', `=IF(COUNTA(${rr_('rawFood', 'A')})=0,"–",IFERROR(INDEX(${rr_('rawFood', 'A')},COUNTA(${rr_('rawFood', 'A')})),"–"))`, '="INFO"', 'Eurostat publishes about two weeks after the month ends.'],
     ['Economy and business rows', `=COUNTA(${rr_('rawEcon', 'A')})`, '=IF({B}>0,"OK","CHECK")', 'Run Get the real data. Market_Size, Household_Reach and Business_Costs need it.'],
     ['Countries with a currency figure for the analysis year', `=COUNTIFS(${rr_('rawHome', 'C')},"FX_EUR",${rr_('rawHome', 'D')},P_YEAR)`, '=IF({B}>=30,"OK","CHECK")', 'The World Bank adds a year in spring. If few countries have one, set an earlier Analysis year.'],
+    ['Trends and world food prices', '=IFERROR(P_TREND_STATUS,"—")', '=IF(OR({B}="—",ISNUMBER(SEARCH("Failed",{B})),ISNUMBER(SEARCH("missing",{B}))),"CHECK","OK")', 'Run Get the real data. "missing: tFAO" = the FAO world prices did not load (try again later); the other tabs still work.'],
     ['Shops sharing network data', `=COUNTA(${rr_('netShops', 'A')})`, `=IF({B}>=${min},"OK","INFO")`, 'Network figures show from 5 shops. Paste the Hub link on Settings and run Load network figures.'],
     ['Network data source', '=P_NET_STATUS', '=IF(ISNUMBER(SEARCH("SAMPLE",{B})),"CHECK",IF(ISNUMBER(SEARCH("Failed",{B})),"CHECK","OK"))', 'SAMPLE = made-up shops. Run Load network figures from the Hub (or leave it if you have no Hub yet).'],
     ['Minimum shops for network figures', `=${min}`, '=IF({B}>=5,"OK","CHECK")', 'Never below 5, so no single shop can be recognised.'],
@@ -3246,10 +3609,10 @@ function auditRow_() { return top_('health') + 2 + healthChecks_().length + 3; }
 function auditProblems_() {
   const ss = SpreadsheetApp.getActive(), out = [];
   Object.keys(APP.sheets).filter(k => k !== 'rawSurvey').forEach(k => { if (!ss.getSheetByName(APP.sheets[k])) out.push([APP.sheets[k], '–', 'Tab is missing', 'Run Update workbook.']); });
-  PARAMS.map(p => p[0]).concat(['PICK_NAT', 'PICK_PRODUCT', 'PICK_HOME', 'PICK_SHOP', 'REACH_INPUTS', 'CITY_INPUTS', 'HAIR_INPUTS', 'GERMANY_INPUTS', 'GERMANY_FIGURES']).forEach(n => {
+  PARAMS.map(p => p[0]).concat(['PICK_NAT', 'PICK_PRODUCT', 'PICK_HOME', 'PICK_SHOP', 'REACH_INPUTS', 'CITY_INPUTS', 'HAIR_INPUTS', 'GERMANY_INPUTS', 'GERMANY_FIGURES', 'P_TREND_STATUS']).forEach(n => {
     if (!ss.getRangeByName(n)) out.push(['Settings', n, 'Named range is missing', 'Run Update workbook.']);
   });
-  ['dashboard', 'report', 'market', 'reach', 'city', 'germany', 'communities', 'imports', 'prices', 'food', 'costs', 'home', 'survey', 'poster', 'network', 'health'].forEach(k => {
+  ['dashboard', 'report', 'market', 'reach', 'city', 'germany', 'sales', 'openings', 'world', 'calendar', 'communities', 'imports', 'prices', 'food', 'costs', 'home', 'survey', 'poster', 'network', 'health'].forEach(k => {
     const sh = ss.getSheetByName(APP.sheets[k]);
     if (!sh || sh.getLastRow() === 0) return;
     const v = sh.getRange(1, 1, sh.getLastRow(), Math.min(sh.getMaxColumns(), 20)).getDisplayValues();
@@ -3258,7 +3621,7 @@ function auditProblems_() {
     }));
   });
   [['communities', 'rawPop'], ['imports', 'rawImports'], ['prices', 'rawImports'], ['food', 'rawFood'], ['home', 'rawHome'], ['dashboard', 'rawPop'],
-    ['market', 'rawEcon'], ['reach', 'rawEcon'], ['city', 'rawEcon'], ['costs', 'rawEcon']].forEach(([k, raw]) => {
+    ['market', 'rawEcon'], ['reach', 'rawEcon'], ['city', 'rawEcon'], ['costs', 'rawEcon'], ['sales', 'rawTrend'], ['openings', 'rawTrend']].forEach(([k, raw]) => {
     const sh = ss.getSheetByName(APP.sheets[k]);
     if (sh && readRaw_(raw).length && sh.getCharts().length === 0) out.push([APP.sheets[k], '–', 'No charts although there is data', 'Menu: Charts: redraw charts.']);
   });
