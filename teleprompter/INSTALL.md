@@ -34,6 +34,14 @@ Three switches under Aa, Microphone. All are on; each can be switched off before
 - Android: an installed app shows it by itself after it is closed and opened again. No new installation.
 - Computer: works with every microphone and with audio interfaces. The sound of a window you added stays as it is.
 
+**New on the computer (`Teleprompter.html` 2.4)**
+
+- **Desktop or Mobile:** choose on the first page, or at the bottom left while the camera is on. Mobile films upright, 1080 × 1920, for TikTok, Reels and WhatsApp. It works with one camera, the studio, Interview and Picture. With one camera the middle of the picture is cut out, so sit in the middle. The shape cannot change during a recording.
+- **PDF:** press Picture and choose a PDF. Every page becomes a slide, up to 200. PowerPoint and Word: save as PDF first. Nothing is sent to the internet.
+- **Explain a video:** press Picture and choose a video from the computer. ▶ or the key V plays and pauses it, −10 goes back ten seconds, also while recording. Its sound is recorded with your voice, and the slider beside it changes how loud it is. Wear headphones, so that the microphone does not hear it a second time.
+- **Highest quality:** tap Aa, then "How much is saved". About 270 MB a minute in Full HD instead of 90, as an original to cut and convert later.
+- **Files other programs can open:** videos are now saved as MP4 with H.264 and, where Windows offers it, AAC sound. Before, Edge and Chrome put VP9 and Opus into the MP4, which iPhones and some programs cannot open. The line under a finished video says what is in it.
+
 **New in version 2.2: Picture mode**
 
 The third mode, next to one camera and Interview. Tap Picture in camera mode and choose photos, or slides and pages saved as pictures (JPG or PNG). The picture takes the guest's place, you are below it, and the script runs on top.
