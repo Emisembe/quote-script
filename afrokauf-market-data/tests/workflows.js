@@ -552,6 +552,41 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   ok(/No problems found/.test(tab(m6, 'Health_Check').get(c6.auditRow_(), 1)), 'audit clean with City_Potential');
 }
 
+// ------------------------------------------------------------- 14b. Germany_Market: market shares, purchasing power, what one business can win
+{
+  const m7 = fresh(), c7 = m7.ctx;
+  c7.quickStart();
+  const L = c7.germanyLayout_(), sh = tab(m7, 'Germany_Market'), IN = m7.named.GERMANY_INPUTS, FG = m7.named.GERMANY_FIGURES, R = L.resFirst;
+  let s7 = fromMock(m7); s7.run();
+  const v = (r, cc) => s7.value('Germany_Market', r, cc || 2), near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6) * Math.max(1, Math.abs(b));
+  ok(s7.errors().length === 0, 'Germany_Market: no formula errors ' + JSON.stringify(s7.errors().slice(0, 2)));
+  const nat = 88.6e9 * 0.92, pp = nat / 83.6e6, loc = pp * 200000;
+  ok(near(v(R), 200000 * 31193) && near(v(R + 1), nat) && near(v(R + 2), pp) && near(v(R + 3), loc), 'restaurant market: Germany €' + Math.round(v(R + 1) / 1e9) + 'B, town €' + Math.round(v(R + 3) / 1e6) + 'M');
+  ok(near(v(R + 5), loc * 0.005) && near(v(R + 6), loc * 0.005 / 12 / 300) && near(v(R + 8), 250000 / loc) && near(v(R + 9), 250000 / 12 / 300), 'win, customers a day, break-even');
+  ok(v(R + 10) === 'Your target covers your costs', 'reading green: ' + v(R + 10));
+  ok(/^NOW SHOWING: Kassel – Restaurant: local market €[\d,]+ a year\. At 0\.50% you win €[\d,]+ \(about 271 customers a day\)\. To cover your costs you need 0\.13% \(69 customers a day\)\.$/.test(v(L.show, 1)), 'NOW SHOWING: ' + v(L.show, 1));
+  ok(v(L.ladFirst, 1) === '0.1% of the market' && near(v(L.ladFirst + 3, 3), loc * 0.01) && v(L.ladFirst, 5) === 'No' && v(L.ladFirst + 3, 5) === 'Yes' && near(v(L.ladFirst + 6, 2), 250000 / loc), 'ladder: ' + [0, 1, 2, 3, 4, 5].map(i => v(L.ladFirst + i, 5)).join(','));
+  ok(sh.getCharts().length === 5, 'five charts: ' + sh.getCharts().length);
+  // Change the yellow cells: a bakery-café in a richer town, a small target
+  IN.getCell(1, 1).setValue('München'); IN.getCell(2, 1).setValue(1500000); IN.getCell(3, 1).setValue(120); IN.getCell(4, 1).setValue('Bakery-café'); IN.getCell(5, 1).setValue(0.0001);
+  s7 = fromMock(m7); s7.run();
+  const loc2 = 18.14e9 / 83.6e6 * 1500000 * 1.2;
+  ok(near(v(R + 3), loc2) && near(v(R + 8), 250000 / loc2) && /^Your target is below break-even/.test(v(R + 10)), 'bakery in München: town €' + Math.round(v(R + 3) / 1e6) + 'M, break-even ' + (v(R + 8) * 100).toFixed(3) + '%');
+  ok(/München \(index 120\)/.test(v(L.datT + 1 + 9 + 3, 1)) && near(v(L.datT + 1 + 9 + 3, 2), 31193 * 1.2), 'purchasing power row names the town');
+  IN.getCell(4, 1).setValue('Coffee shop'); FG.getCell(7, 1).setValue(0.1);
+  s7 = fromMock(m7); s7.run();
+  ok(near(v(R + 1), 88.6e9 * 0.1), 'coffee shop uses the café estimate');
+  c7.upgradeWorkbook();
+  ok(IN.getCell(1, 1).getValue() === 'München' && IN.getCell(4, 1).getValue() === 'Coffee shop' && m7.named.GERMANY_INPUTS.getCell(2, 1).getValue() === 1500000 && m7.named.GERMANY_FIGURES.getCell(7, 1).getValue() === 0.1, 'update keeps inputs and figures');
+  ok(tab(m7, 'Germany_Market').getCharts().length === 5, 'five charts after update');
+  ok(checkCharts(m7, 'germany') >= 20, 'chart rules');
+  s7 = fromMock(m7); s7.run();
+  ok(s7.errors().length === 0, 'no formula errors after update');
+  c7.runFullAudit();
+  ok(/No problems found/.test(tab(m7, 'Health_Check').get(c7.auditRow_(), 1)), 'audit clean with Germany_Market');
+  ok(findText(tab(m7, 'Data_Sources'), /NIQ/).length > 0 && findText(tab(m7, 'FAQ_Glossary'), /^Break-even share$/).length === 1 && findText(tab(m7, 'Guide'), /^Germany_Market$/).length === 1, 'sources, glossary and guide');
+}
+
 // ------------------------------------------------------------- 15. Hair: products, imports from every country, the estimate
 {
   const m7 = fresh(), c7 = m7.ctx;

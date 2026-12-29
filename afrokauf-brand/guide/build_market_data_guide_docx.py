@@ -240,6 +240,16 @@ steps([('C1  ', 'Check the yellow cells at the top: the share spent in African s
 warn('a supermarket also needs its customers close by (about 15–20 minutes). A big city like Berlin can carry several, '
      'but only where African customers live – check the boroughs before choosing a place.')
 para('The order we recommend: buy together first (lower prices, one brand), then share a warehouse or delivery, and only then merge shops into one bigger shop or supermarket.')
+h2('Germany_Market – how much of the German market one business can win')
+para('The question behind it: how big is the market for a restaurant, a bakery-café or a coffee shop in our town, and what share do we need to cover our costs? '
+     'Part 2 holds the verified national figures with their sources: eating out €88.6 billion a year (2025, chains 41%), craft bakeries €18.14 billion, '
+     'purchasing power €31,193 a person (2026). The coffee-shop share is our estimate, in yellow, because no reliable figure exists for cafés alone.')
+steps([('G1  ', 'Type your town, the people living there and its purchasing-power index (Germany = 100; search “Kaufkraftindex” and the town name).'),
+       ('G2  ', 'Pick the type of business, your target share, the spend per customer, the opening days and your costs a year.'),
+       ('G3  ', 'Read the green line: the local market, what you win at your target, how many customers a day that is, and the share you need to cover your costs.'),
+       ('G4  ', 'Part 4 shows each share from 0.1% to 5% next to your break-even; the five charts show the same.')])
+warn('a market share is won customer by customer: by being better, closer or different. One business rarely wins more than 1–2% of a town. '
+     'Purchasing power is money to spend after tax, not what people spend in shops.')
 h2('Household_Reach – the wider circle (an estimate)')
 para('Not every customer has an African passport. Africans who became German, their partners, their children with a German passport, '
      'and friends and colleagues buy African food too. Only the first group is counted officially. The others are our estimates – '

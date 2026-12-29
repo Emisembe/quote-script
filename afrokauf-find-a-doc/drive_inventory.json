@@ -182,7 +182,7 @@
 },
 {
 "id": "1biQ7gBnv86aALE3s8YndjtVgMGqdUgfA",
-"title": "AfroKauf Market Data – Code.gs v1.5 (paste into Apps Script).txt",
+"title": "OLD – AfroKauf Market Data – Code.gs v1.5 (paste into Apps Script).txt",
 "mimeType": "text/plain",
 "modifiedTime": "2026-12-22T21:58:18.181Z"
 },
@@ -1355,6 +1355,12 @@
 "title": "AfroKauf Verbund – recruiting message v2: join the team, with job titles (WhatsApp EN-DE-FR)",
 "mimeType": "application/vnd.google-apps.document",
 "modifiedTime": "2026-12-29T12:11"
+},
+{
+"id": "14H9OnSoYnIEhPmPMW19EfPIXL3NIKwSy",
+"title": "AfroKauf Market Data – Code.gs v1.6 with Germany_Market (paste into Apps Script).txt",
+"mimeType": "text/plain",
+"modifiedTime": "2026-12-29T12:20"
 }
 ]
 }
