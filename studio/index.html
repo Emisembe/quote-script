@@ -6089,7 +6089,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     // Too slow for the looks in full size: a little softer on the faces, never during a recording.
     let speed = { at: 0, since: 0, count: 0, low: 0 };
     const mindLooks = (now) => {
-      if (!mine.looked || recorder || micBusy || now - speed.at > 1000) { speed = { at: now, since: now, count: 0, low: 0 }; return; }
+      if (!mine.looked || recorder || micBusy || document.hidden || !document.hasFocus() || now - speed.at > 700) { speed = { at: now, since: now, count: 0, low: 0 }; return; }
       speed.at = now;
       speed.count++;
       if (now - speed.since < 2500) return;
@@ -6099,7 +6099,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       if (low < 2 || duo.plan.k === 2) return; // 4K gives way first
       speed.low = 0;
       if (paintSize > 0) { paintSize--; showGroup(); return; }
-      if (each > 6) return;
+      if (each > 2.5) return;
       settings.look = { ...LOOKS.Original };
       settings.groupLooks = {};
       settings.groupAuto = false;
