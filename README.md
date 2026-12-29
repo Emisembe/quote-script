@@ -37,6 +37,7 @@ Seven example products come with it (broiler chicken, pigs, goats, beef cattle, 
 | `docs/` | The phone app. Put your web app URL in `docs/config.js`, then host the folder on GitHub Pages (or Netlify / Cloudflare Pages). `docs/texts.js` holds the English phone texts. |
 | `texts/` | English office texts (`office.js`) and the Kiswahili (`sw.js`) and French (`fr.js`) translations. |
 | `guide/` | Setup guide (`Cooperative-Manager-Setup-Guide.docx`) and its pictures. |
+| `demo/` | `Cooperative-Manager-Demo.html`: a working demo in one file (guided tour, the real phone app and a live office Sheet, demo data, no Google account needed). Rebuild with `npm run demo` after changing the app or server code. |
 | `tests/` | Tests that run the real server code on a simulated Sheet. |
 | `tools/` | `sync-texts.js`: after editing `docs/texts.js` or `texts/*.js`, run `npm run texts` to update `apps-script/Texts.gs` and check the translations. |
 
@@ -58,6 +59,7 @@ The full step-by-step guide with pictures is in `guide/`.
 npm test        # 34 server tests (no install needed, Node 18+)
 npm run e2e     # phone app in a headless browser against the real server code (needs Playwright)
 npm run dev     # app on http://localhost:8787 with demo data (DEMO-1 / 111111 chicken, DEMO-5 / 555555 mushrooms in Kiswahili, DEMO-6 / 666666 field officer)
+npm run demo    # rebuild demo/Cooperative-Manager-Demo.html
 npm run texts   # after editing docs/texts.js or texts/*.js
 python3 guide/build_guide.py   # rebuild the guide .docx from guide/screens
 ```

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooperative Manager demo</title>
+<meta name="claude:search" content="An interactive demo of a farm cooperative system: a guided tour, a working member phone app and a live view of the office Google Sheet, side by side. Visitors log in as made-up farmers, record daily data, go offline, share a big buyer order among farms, record payments and pay members. Runs entirely in the page with demo data.">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="in">
+    <h1>Cooperative Manager: try it</h1>
+    <p>A working demo with made-up farmers. Follow the tour; the phone and the office Sheet react to what you do.</p>
+  </div>
+  <nav id="parts" aria-label="Parts of the demo"><button data-part="tour" class="on">Tour</button><button data-part="phone">Phone</button><button data-part="office">Office Sheet</button></nav>
+</header>
+
+<main class="layout">
+  <section id="tour" class="part" aria-label="Tour">
+    <div id="steps" class="dots"></div>
+    <h2 id="steptitle"></h2>
+    <div id="stepbody" class="body"></div>
+    <div id="stepactions" class="acts"></div>
+    <div class="nav"><button id="prev" class="btn sec">Back</button><button id="next" class="btn">Next</button></div>
+  </section>
+
+  <section id="phonepart" class="part" aria-label="Member phone">
+    <div class="device">
+      <div class="status"><span>Member app</span><span id="signal">Signal</span></div>
+      <iframe id="phone" title="Member phone app (demo)"></iframe>
+    </div>
+    <div class="under"><button id="sigbtn" class="btn sec">Turn signal off</button><button id="newphone" class="btn sec">Fresh phone</button></div>
+    <div id="phonenote" class="note" role="status"></div>
+  </section>
+
+  <section id="officepart" class="part" aria-label="Office Google Sheet">
+    <div class="sheet">
+      <div class="sbar"><b>Green Valley Farmers Cooperative</b> <span class="muted">Google Sheet (demo) · tab:</span> <span id="sheetname"></span>
+        <label class="follow"><input type="checkbox" id="follow" checked> Jump to changes</label></div>
+      <details class="menu">
+        <summary>Cooperative menu (what the office clicks)</summary>
+        <div class="groups">
+          <fieldset><legend>Input requests</legend>
+            <select id="m_req" aria-label="Input request"></select>
+            <div class="row"><button class="btn small" data-do="approve">Approve</button><button class="btn small" data-do="deliverReq">Mark delivered (charge member)</button></div>
+          </fieldset>
+          <fieldset><legend>Orders</legend>
+            <select id="m_order" aria-label="Order"></select>
+            <div class="row"><button class="btn small" data-do="share">Share among farmers</button><button class="btn small" data-do="deliver">Mark delivered (pay farmers)</button><button class="btn small" data-do="invoice">Make invoice</button></div>
+            <div class="row"><input id="m_payamt" type="number" min="1" value="3000" aria-label="Amount received"><select id="m_paymethod" aria-label="Payment method"></select><button class="btn small" data-do="pay">Record buyer payment</button></div>
+          </fieldset>
+          <fieldset><legend>Money</legend>
+            <select id="m_member" aria-label="Member"></select>
+            <div class="row"><input id="m_outamt" type="number" min="1" value="500" aria-label="Amount paid"><select id="m_outmethod" aria-label="Payment method"></select><button class="btn small" data-do="payout">Record payout</button><button class="btn small" data-do="statement">Make statement</button></div>
+            <div class="row"><button class="btn small" data-do="prepList">Prepare payout list</button><button class="btn small" data-do="recList">Record payouts from the list</button></div>
+          </fieldset>
+        </div>
+      </details>
+      <div id="officenote" class="note" role="status"></div>
+      <div id="grid" class="grid"></div>
+      <div id="sheettabs" class="tabs"></div>
+    </div>
+  </section>
+</main>
+
+<div id="doc" class="doc" hidden><div class="docbox"><div class="dochead"><b id="doctitle"></b><button id="docclose" class="btn small">Close</button></div><iframe id="docframe" title="Document"></iframe></div></div>
+
+<p class="foot">Demo data only: names, numbers and places are made up. Nothing you type leaves this page.</p>
+
+<script>
+/*SCRIPTS*/
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#m_payamt,#m_outamt').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
