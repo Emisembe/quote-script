@@ -5173,7 +5173,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     return canvas;
   }
-  // The same for a video. What is blurred around it is small and only renewed ten times a
+  // The same for a video. What is blurred around it is small and only renewed five times a
   // second, and only the part beside the video is painted, so that it costs next to nothing.
   const blurs = [];
   let blurAt = 0, blurFor = '';
@@ -5183,27 +5183,32 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const full = Math.max(w / vw, h / vh), whole = Math.min(w / vw, h / vh);
     const cut = (source, sw, sh, to, tx, ty, tw, th) => { const k = Math.max(tw / sw, th / sh); to.drawImage(source, (sw - tw / k) / 2, (sh - th / k) / 2, tw / k, th / k, tx, ty, tw, th); };
     if (settings.picFill || (!area && full <= whole * 1.005)) { cut(film, vw, vh, pen, x, y, w, h); return; }
-    const now = performance.now(), key = `${film.src} ${w} ${h}`;
-    if (now - blurAt > 95 || key !== blurFor) {
+    const now = performance.now(), key = `${film.src} ${w} ${h} ${area || ''}`, [fx, fy, fw, fh] = placeIn(area || [0, 0, w, h], vw, vh);
+    const beside = [[0, 0, w, fy + 1], [0, fy + fh - 1, w, h - fy - fh + 1], [0, fy, fx + 1, fh], [fx + fw - 1, fy, w - fx - fw + 1, fh]].filter(([, , bw, bh]) => bw > 1 && bh > 1);
+    if (now - blurAt > 190 || key !== blurFor) {
+      const soft = key === blurFor; // goes over into the new colours instead of jumping
       blurAt = now;
       blurFor = key;
-      let from = film, fw = vw, fh = vh;
+      let from = film, sw = vw, sh = vh;
       [12, 40, 130].forEach((size, i) => {
         const c = blurs[i] ||= document.createElement('canvas'), cw = Math.max(2, Math.round(size * w / Math.max(w, h))), ch = Math.max(2, Math.round(size * h / Math.max(w, h)));
         if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
         const p = c.getContext('2d', { alpha: false });
         p.imageSmoothingQuality = i ? 'high' : 'low';
-        cut(from, fw, fh, p, 0, 0, cw, ch);
-        from = c; fw = cw; fh = ch;
+        cut(from, sw, sh, p, 0, 0, cw, ch);
+        from = c; sw = cw; sh = ch;
       });
       const p = blurs[2].getContext('2d', { alpha: false });
       p.fillStyle = 'rgba(0,0,0,0.5)';
-      p.fillRect(0, 0, fw, fh);
+      p.fillRect(0, 0, sw, sh);
+      // Enlarged only now, because that is the slow part. Every picture in between just copies it.
+      const large = blurs[3] ||= document.createElement('canvas'), lw = Math.ceil(w), lh = Math.ceil(h);
+      if (large.width !== lw || large.height !== lh) { large.width = lw; large.height = lh; }
+      const l = large.getContext('2d', { alpha: false }), kx = sw / w, ky = sh / h;
+      l.globalAlpha = soft ? 0.6 : 1;
+      for (const [bx, by, bw, bh] of beside) l.drawImage(blurs[2], bx * kx, by * ky, bw * kx, bh * ky, bx, by, bw, bh);
     }
-    const back = blurs[2], kx = back.width / w, ky = back.height / h, [fx, fy, fw, fh] = placeIn(area || [0, 0, w, h], vw, vh);
-    for (const [bx, by, bw, bh] of [[0, 0, w, fy + 1], [0, fy + fh - 1, w, h - fy - fh + 1], [0, fy, fx + 1, fh], [fx + fw - 1, fy, w - fx - fw + 1, fh]]) {
-      if (bw > 1 && bh > 1) pen.drawImage(back, bx * kx, by * ky, bw * kx, bh * ky, x + bx, y + by, bw, bh);
-    }
+    for (const [bx, by, bw, bh] of beside) pen.drawImage(blurs[3], bx, by, bw, bh, x + bx, y + by, bw, bh);
     pen.drawImage(film, x + fx, y + fy, fw, fh);
   }
   // The iPhone app gets the finished picture; elsewhere the page paints it itself.
