@@ -38,6 +38,7 @@ Seven example products come with it (broiler chicken, pigs, goats, beef cattle, 
 | `texts/` | English office texts (`office.js`) and the Kiswahili (`sw.js`) and French (`fr.js`) translations. |
 | `guide/` | Setup guide (`Cooperative-Manager-Setup-Guide.docx`) and its pictures. |
 | `demo/` | `Cooperative-Manager-Demo.html`: a working demo in one file (guided tour, the real phone app and a live office Sheet, demo data, no Google account needed). Rebuild with `npm run demo` after changing the app or server code. |
+| `android/` | The Android app (APK): the member app inside a WebView, a first-start screen for the server address, and the demo. Build with `tools/build-apk.sh` (needs the Android SDK; the signing key is not in git). |
 | `tests/` | Tests that run the real server code on a simulated Sheet. |
 | `tools/` | `sync-texts.js`: after editing `docs/texts.js` or `texts/*.js`, run `npm run texts` to update `apps-script/Texts.gs` and check the translations. |
 

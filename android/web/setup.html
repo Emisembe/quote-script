@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooperative member app: setup</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  .setup { padding-top: 28px; }
+  .setup .logo { width: 72px; height: 72px; display: block; margin: 0 auto 10px; }
+  .setup h1 { text-align: center; font-size: 22px; margin: 0 0 6px; color: var(--green-dark); }
+  .setup p { color: var(--muted); }
+  .langs { display: flex; gap: 8px; justify-content: center; margin: 4px 0 18px; }
+  .langs button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+  .langs button.on { background: var(--green); color: #fff; border-color: var(--green); }
+  #url { width: 100%; font-size: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .msg { margin: 12px 0; padding: 10px 12px; border-radius: 10px; display: none; }
+  .msg.show { display: block; } .msg.ok { background: var(--green-soft); } .msg.bad { background: var(--bad-soft); color: var(--bad); } .msg.warn { background: var(--warn-soft); }
+  .or { text-align: center; color: var(--muted); margin: 22px 0 10px; }
+  .ver { text-align: center; color: var(--muted); font-size: 12px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<main class="wrap setup">
+  <img class="logo" src="icons/icon-192.png" alt="">
+  <h1 id="t_title"></h1>
+  <div class="langs"><button data-l="en">English</button><button data-l="sw">Kiswahili</button><button data-l="fr">Français</button></div>
+  <p id="t_intro"></p>
+  <form id="f">
+    <label for="url" id="t_label" style="font-weight:600;display:block;margin-bottom:6px"></label>
+    <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
+    <div id="msg" class="msg" role="status"></div>
+    <button class="btn" id="save" type="submit" style="margin-top:12px"></button>
+  </form>
+  <div class="or" id="t_or"></div>
+  <a class="btn sec" href="demo.html" id="t_demo" style="display:block;text-align:center;text-decoration:none"></a>
+  <p id="t_demo_hint" style="font-size:14px;margin-top:8px"></p>
+  <div class="ver">Version 3.0</div>
+</main>
+<script>
+{
+  const T = {
+    en: { title: 'Cooperative member app', intro: 'To start, the app needs your cooperative’s server address. Ask the cooperative office: it is a link that ends in /exec. You type it only once.',
+      label: 'Server address', save: 'Save and continue', checking: 'Checking…', or: 'Not set up yet?', demo: 'Try the demo', demoHint: 'The demo works without a server or internet, with made-up farmers. It shows the member app and what the office sees.',
+      bad: 'This does not look like the server address. It starts with https:// and ends in /exec.', ok: 'Connected. You can now log in with your member ID and PIN.',
+      offline: 'Saved. The server could not be reached now (no signal?). Log in when you have a connection.', notcoop: 'Saved, but the server did not answer like a cooperative server. Check the address with the office.' },
+    sw: { title: 'Programu ya mwanachama', intro: 'Kuanza, programu inahitaji anwani ya seva ya ushirika wenu. Uliza ofisi ya ushirika: ni kiungo kinachoishia na /exec. Unakiandika mara moja tu.',
+      label: 'Anwani ya seva', save: 'Hifadhi na endelea', checking: 'Inakagua…', or: 'Bado haijawekwa?', demo: 'Jaribu onyesho', demoHint: 'Onyesho linafanya kazi bila seva wala intaneti, na wakulima wa mfano. Linaonyesha programu ya mwanachama na kile ofisi inaona.',
+      bad: 'Hii haionekani kama anwani ya seva. Inaanza na https:// na kuishia na /exec.', ok: 'Imeunganishwa. Sasa unaweza kuingia kwa kitambulisho na PIN yako.',
+      offline: 'Imehifadhiwa. Seva haikupatikana sasa (hakuna mtandao?). Ingia ukipata mtandao.', notcoop: 'Imehifadhiwa, lakini seva haikujibu kama seva ya ushirika. Hakikisha anwani na ofisi.' },
+    fr: { title: 'Application des membres', intro: 'Pour commencer, l’application a besoin de l’adresse du serveur de votre coopérative. Demandez-la au bureau : c’est un lien qui finit par /exec. Vous ne la tapez qu’une fois.',
+      label: 'Adresse du serveur', save: 'Enregistrer et continuer', checking: 'Vérification…', or: 'Pas encore installé ?', demo: 'Essayer la démo', demoHint: 'La démo marche sans serveur ni internet, avec des agriculteurs fictifs. Elle montre l’application des membres et ce que voit le bureau.',
+      bad: 'Ce n’est pas une adresse de serveur. Elle commence par https:// et finit par /exec.', ok: 'Connecté. Vous pouvez vous connecter avec votre identifiant et votre PIN.',
+      offline: 'Enregistré. Le serveur est injoignable pour le moment (pas de réseau ?). Connectez-vous quand vous aurez du réseau.', notcoop: 'Enregistré, mais le serveur n’a pas répondu comme un serveur de coopérative. Vérifiez l’adresse avec le bureau.' }
+  };
+  const $ = (s) => document.querySelector(s);
+  let lang = (navigator.language || 'en').slice(0, 2);
+  if (!T[lang]) lang = 'en';
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  if (store.get('coop.setupLang')) lang = store.get('coop.setupLang');
+  function draw() {
+    const t = T[lang];
+    document.documentElement.lang = lang;
+    $('#t_title').textContent = t.title; $('#t_intro').textContent = t.intro; $('#t_label').textContent = t.label;
+    $('#save').textContent = t.save; $('#t_or').textContent = t.or; $('#t_demo').textContent = t.demo; $('#t_demo_hint').textContent = t.demoHint;
+    document.querySelectorAll('.langs button').forEach((b) => b.classList.toggle('on', b.dataset.l === lang));
+  }
+  const say = (cls, text) => { const m = $('#msg'); m.className = 'msg show ' + cls; m.textContent = text; };
+  document.querySelector('.langs').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) { lang = b.dataset.l; store.set('coop.setupLang', lang); draw(); } });
+  $('#url').value = store.get('coop.serverUrl') || '';
+  $('#f').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = T[lang], url = $('#url').value.trim();
+    if (!/^https:\/\/\S+\/exec\/?$/.test(url)) { say('bad', t.bad); return; }
+    store.set('coop.serverUrl', url.replace(/\/$/, ''));
+    $('#save').disabled = true; $('#save').textContent = t.checking;
+    const done = (cls, text) => { say(cls, text); $('#save').disabled = false; $('#save').textContent = t.save; if (cls !== 'bad') setTimeout(() => location.replace('index.html'), 1800); };
+    fetch(url, { method: 'POST', body: JSON.stringify({ action: 'texts' }), redirect: 'follow' })
+      .then((r) => r.json()).then((r) => done(r && r.ok ? 'ok' : 'warn', r && r.ok ? t.ok : t.notcoop))
+      .catch(() => done('warn', navigator.onLine === false ? t.offline : t.notcoop));
+  });
+  draw();
+}
+</script>
+</body>
+</html>

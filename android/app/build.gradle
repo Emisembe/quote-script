@@ -1,0 +1,41 @@
+// The Android app: the member app from docs/ inside a WebView, plus a setup screen and the demo.
+// Build with tools/build-apk.sh (it copies docs/ and the demo into the app first).
+plugins { id 'com.android.application' }
+
+def keyProps = new Properties()
+def keyFile = rootProject.file('keystore.properties')   // not in git: holds the signing key's passwords
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+android {
+    namespace 'org.coopmanager.member'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.coopmanager.member'
+        minSdk 24            // Android 7.0 and newer
+        targetSdk 35
+        versionCode 30000
+        versionName '3.0.0'
+    }
+    signingConfigs {
+        release {
+            if (keyFile.exists()) {
+                storeFile rootProject.file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keyFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}

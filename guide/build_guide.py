@@ -178,7 +178,7 @@ def table(head, rows, widths=None):
 # =====================================================================================
 doc.add_heading('Cooperative Manager: Setup and User Guide', level=0)
 p('A cooperative system for any farm product, built on Google Sheets, Google Apps Script and an Android phone app that works offline.', italic=True)
-p('Version 3.0 · December 2026', size=9)
+p('Version 3.1 · December 2026', size=9)
 
 h1('1. What this system does')
 p('Many small farmers can supply together what one farm cannot. This system lets a cooperative run that '
@@ -366,6 +366,14 @@ box('Keep the Sheet private.', 'Never share the Sheet with members: it contains 
 
 # -------------------------------------------------------------------------------------
 h1('7. Install the app on an Android phone')
+p('There are two ways. Both are the same app with the same screens; a cooperative can use both at once.')
+table(['', 'A: from Chrome (web app)', 'B: Android app file (APK)'], [
+    ['What the member gets', 'A link (in the PIN email or by SMS/WhatsApp)', 'A file, "Cooperative Member App 3.0.0.apk", from the Drive folder or sent by WhatsApp'],
+    ['What the office must do first', 'Put the phone app online (section 5)', 'Nothing more than section 4: give members the server address (the /exec link)'],
+    ['Updates', 'Automatic', 'Install the new APK over the old one (data and login are kept)'],
+    ['Best for', 'Most members', 'Phones where Chrome’s "Install app" is missing or confusing, or a cooperative that does not want to host the app'],
+], widths=[1.6, 2.5, 2.5])
+h2('7.1 Way A: from Chrome')
 steps([
     'Open the app link (from the email) in Chrome.',
     'Type the Member ID and PIN and tap Log in. The first login needs internet.',
@@ -373,6 +381,22 @@ steps([
     'From now on the app opens without internet. The phone stays logged in (180 days by default) until the member taps Log out or the office resets the PIN.',
 ])
 phones([('01-login.png', 'Login with member ID and PIN.'), ('02-home.png', 'Home screen of a chicken farmer: big buttons and active batches.')])
+
+h2('7.2 Way B: the Android app file (APK)')
+p('The APK is in the Drive folder "Cooperative Manager > 6 Android app (APK)". It contains the member app and the demo. It is not in the Google Play Store, so Android asks once whether to allow it.')
+steps([
+    'Send the APK to the member’s phone (WhatsApp, Bluetooth, or open the Drive folder on the phone) and tap it.',
+    'Android says the app is from an unknown source: tap Settings, turn on "Allow from this source" for the app you opened it with (Drive, WhatsApp, Files), go back and tap Install. If Play Protect warns about an unknown developer, tap "More details" > "Install anyway". This is normal for apps not from the Play Store.',
+    'Open the app ("Cooperative", with the green barn icon). The first time it asks for the server address: paste the web app link from step 4 (it starts with https://script.google.com/ and ends in /exec). The office can send it by WhatsApp or SMS so members can copy and paste it. The app checks it and says "Connected".',
+    'Log in with the Member ID and PIN, as in way A. From then on it works without internet, like the web app.',
+    'If the address ever changes, tap "Server settings" under the login form.',
+])
+phones([('36-apk-setup.png', 'First start of the APK: paste the server address, or try the demo.'), ('37-apk-login.png', 'Then the usual login, with "Server settings" below it.')])
+box('Keep the signing key safe:', 'The APK is signed with a key that is in the backup folder ("Signing key – keep private"). An update of the app installs over the old one only if it is signed with the same key. Do not share the key or its passwords.', 'FFF3E0')
+
+h2('Try the demo first')
+p('The Drive folder "5 Demo app" (and the "Try the demo" button in the APK) has a working demo with made-up farmers: a guided tour, the member app and a live copy of the office Sheet side by side. '
+  'It needs no Google account or internet. Use it to show members and the board how the system works before you set it up.')
 
 # -------------------------------------------------------------------------------------
 h1('8. Daily use by farmers')
@@ -674,6 +698,8 @@ table(['Path', 'What it is'], [
     ['apps-script/appsscript.json', 'Manifest (time zone, web app settings)'],
     ['docs/', 'The phone app (upload to GitHub Pages); docs/config.js holds the server URL, docs/texts.js the English texts'],
     ['tools/sync-texts.js', 'After editing docs/texts.js or texts/*.js: npm run texts (makes apps-script/Texts.gs and checks the translations)'],
+    ['demo/', 'The demo in one file (npm run demo rebuilds it from the app and server code)'],
+    ['android/, tools/build-apk.sh', 'The Android app (APK): the member app in a WebView, its setup screen, and the build script (needs the Android SDK)'],
     ['tests/', 'Automatic tests: npm test (server, 34 tests) and npm run e2e (phone app in a browser: chicken farmer, Kiswahili mushroom grower, field officer with photo and GPS)'],
 ], widths=[2.2, 4.4])
 p('For developers: "npm run dev" starts the app on http://localhost:8787 with the demo data and the real server code on a simulated Sheet.', size=9)
