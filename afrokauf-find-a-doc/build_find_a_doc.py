@@ -39,7 +39,7 @@ def table(rows):
     return s+'</table>'
 P=[]
 P.append(f'<h1 style="color:{G}">AfroKauf Find a Doc – where everything is</h1>')
-P.append('<p><b>Updated:</b> 24 December 2026 (video scripts). Click any blue link to open the file.</p>')
+P.append('<p><b>Updated:</b> 24 December 2026 (job descriptions). Click any blue link to open the file.</p>')
 P.append(f'<p><b>How this doc stays up to date:</b> every time we change or add something, I make a new Find a Doc. The old one is not deleted: it moves to the "Old versions" folder inside. So the link to this doc can change, but the folder {FL("finder","00 AfroKauf Find a Doc (start here)")} always has the newest one on top. Bookmark that folder.</p>')
 P.append(f'<p><b>Main folder:</b> {FL("root","AfroKauf (everything)")} &nbsp;·&nbsp; <b>Market map:</b> <a href="https://claude.ai/artifact/FUvVTVusPbZ4E45yHsfe37">AfroKauf Market Map</a> &nbsp;·&nbsp; <b>Code:</b> <a href="https://github.com/emisembe/quote-script/tree/claude/vibrant-faraday-5zgzq9">GitHub</a></p>')
 P.append('<p><b>Contents:</b> 1 Live show · 2 Talk to shops (pitch and vision) · 3 Market data and map · 4 Events and tickets · 5 Shop Manager and app · 6 Website · 7 Brand and Inkscape · 8 Video and streaming · 9 Older versions · 10 Open points</p>')
@@ -67,8 +67,9 @@ P.append(table([
  ['<b>After the live: follow-up (NEW)</b>', L('AfroKauf Verbund – follow-up after the live, 20 attendees (WhatsApp EN-DE-FR)','Open (EN · DE · FR)'), 'A: for the 20 who came. B: for everyone else (contact, feedback, call). Status caption and tips inside.'],
  ['<b>After the live: follow-up email</b>', 'In your Gmail <b>Drafts</b>: "20 shop owners came on Sunday – I saved the video for you"', 'Paste the video link where it says [PASTE THE VIDEO LINK HERE]. Put contacts in BCC.'],
  ['<b>Team plan: who we need (NEW)</b>', L('AfroKauf Verbund – Team plan: who we need (roles, order, how to find them)','Open'), '6 roles incl. marketing and production, order, how to choose, where to find people.'],
- ['<b>Message 2: recruiting (NEW)</b>', L('AfroKauf Verbund – recruiting message: join the team (WhatsApp EN-DE-FR)','Open (EN · DE · FR)'), 'Send 1–2 days after the follow-up. Also for people who tried this before.'],
- ['<b>Message 2: recruiting email</b>', 'In your Gmail <b>Drafts</b>: "AfroKauf Verbund needs people – maybe you?"', 'Put contacts in BCC.'],
+ ['<b>Job titles and job descriptions (NEW)</b>', L('AfroKauf Verbund – job titles and job descriptions (6 roles)','Open'), 'Professional titles (now, German, big organisations) and a full job description for each of the 6 roles.'],
+ ['<b>Message 2: recruiting v2</b>', L('AfroKauf Verbund – recruiting message v2: join the team, with job titles (WhatsApp EN-DE-FR)','Open (EN · DE · FR)'), 'With the job titles. Send 1–2 days after the follow-up.'],
+ ['<b>Message 2: recruiting email</b>', 'In your Gmail <b>Drafts</b>: "AfroKauf Verbund is building its team – which role fits you?"', 'With the job titles. Put contacts in BCC. Do not send the older draft "…needs people – maybe you?".'],
  ['<b>Video scripts: template + 7 scripts (NEW)</b>', L('AfroKauf Video Scripts – template and 7 ready scripts (English)','Open'), 'Thank you, recruiting, what is AfroKauf, buying step by step, market numbers, founder story, your questions. Posting plan and filming tips inside.'],
  ['<b>Video script: Why we must organise</b>', L('AfroKauf Video Script v2 – Why we must organise (70 sec, English)','Open v2 (70 sec, English)'), 'Short phone video for WhatsApp status, Instagram, TikTok. No "fighting", no launch date, so it works any day. Filming tips inside.'],
  ['<b>Christmas email</b>', 'In your Gmail <b>Drafts</b>: "Merry Christmas – I\'m launching something new for our shops"', 'Christmas poster inside, A4 PDF attached. Put contacts in BCC. Don\'t send the older draft "…and an invitation for Sunday".'],
@@ -172,6 +173,7 @@ P.append('<p>These are replaced by newer files above. We keep them, nothing is d
  ['Vision deck (6 Dec)', ' · '.join([L('AfroKauf Vision deck (English) – for potential members','EN','presentation'),L('AfroKauf Visions-Präsentation (Deutsch) – für künftige Mitglieder','DE','presentation'),L('AfroKauf Présentation vision (Français) – pour les futurs membres','FR')]), 'Replaced by the Vision deck with advisory slide.'],
  ['Pitch (22 and 24 Nov)', ' · '.join([L('AfroKauf Pitch (English)','EN','presentation'),L('AfroKauf Pitch (Deutsch)','DE','presentation'),L('AfroKauf Pitch (English) – with pricing slide','EN with pricing'),L('AfroKauf Pitch (Deutsch) – mit Preis-Folie','DE with pricing')]), 'Replaced by Pitch v2.'],
  ['Market Data code v1.0 to v1.4', ' · '.join([L('AfroKauf Market Data – Code.gs.txt','v1.0'),L('AfroKauf Market Data – Code.gs v1.1 (paste into Apps Script).txt','v1.1'),L('AfroKauf Market Data – Code.gs v1.2 (paste into Apps Script).txt','v1.2'),L('AfroKauf Market Data – Code.gs v1.3 (paste into Apps Script).txt','v1.3'),L('AfroKauf Market Data – Code.gs v1.4 (paste into Apps Script).txt','v1.4')]), 'Use v1.5.'],
+ ['Recruiting message v1', L('OLD – AfroKauf Verbund – recruiting message v1 (before job titles)','Open'), 'Replaced by v2 with job titles.'],
  ['Video script v1', L('OLD – AfroKauf Video Script – Why we must organise (v1, says fighting and 27 Dec)','Open'), 'Replaced by v2.'],
  ['Market map offline, v2', L('OLD – AfroKauf Market Map – offline version v2 (before image export).html','Open'), 'Replaced by v3.'],
  ['Market map offline, v1', L('OLD – AfroKauf Market Map – offline version v1 (before light-dark and compare).html','Open'), 'Replaced by v2.'],
