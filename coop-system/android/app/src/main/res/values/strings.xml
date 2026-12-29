@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_title">Connect to your cooperative</string>
+    <string name="setup_text">Paste the link your cooperative gave you. You only do this once; the app remembers it.</string>
+    <string name="link_hint">https://script.google.com/macros/s/…/exec</string>
+    <string name="paste">Paste</string>
+    <string name="connect">Connect</string>
+    <string name="setup_note">Ask your cooperative\'s office for the link if you do not have it. It starts with https://script.google.com/. The app shows only your cooperative\'s own pages, and you log in with your member ID and PIN.</string>
+    <string name="bad_link">This is not a cooperative link. It must start with https://script.google.com/ and end with /exec. Copy it again from the message your cooperative sent you.</string>
+    <string name="nothing_to_paste">Nothing to paste. Copy the link first.</string>
+    <string name="error_title">No connection</string>
+    <string name="error_text">The app could not reach your cooperative. Check that the phone has internet, then try again.</string>
+    <string name="retry">Try again</string>
+    <string name="change_link">Change cooperative link</string>
+    <string name="close_app">Close the app</string>
+    <string name="no_app">No app on this phone can open this.</string>
+    <string name="no_file_app">No app on this phone can choose a file.</string>
+</resources>

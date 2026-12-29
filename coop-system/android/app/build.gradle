@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' }
+
+// The app name can be changed per cooperative: gradle assembleRelease -PappName="Harvest Coop"
+def appName = project.findProperty('appName') ?: 'Coop System'
+
+// Signing details come from keystore.properties (not in git). Without it, only a debug build is possible.
+def ksFile = rootProject.file('keystore.properties')
+def ks = new Properties()
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace 'app.coopsystem.member'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.coopsystem.member'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.1'
+        resValue 'string', 'app_name', appName
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile.exists()) {
+                storeFile rootProject.file(ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
