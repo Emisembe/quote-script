@@ -160,6 +160,39 @@
     });
   }
 
+  // Human voices (Kokoro, see human.js): the sentence is generated as audio and played here, and
+  // the words are spread over the audio so captions and the host's mouth follow the speech.
+  let actx = null, current = null;
+  const isHuman = uri => typeof uri === 'string' && uri.startsWith('human:');
+  const humanReady = () => !!(root.KIHuman && root.KIHuman.ready());
+  async function humanChunk(chunk, job, opts, gen) {
+    const { samples, rate } = await job;
+    if (gen !== generation) return false;
+    actx = actx || new AudioContext();
+    if (actx.state === 'suspended' && !paused) { try { await Promise.race([actx.resume(), wait(1500)]); } catch (e) { /* ignore */ } }
+    // The browser blocked sound (no click yet): let the backup voice read this sentence.
+    if (actx.state !== 'running' && !paused) throw new Error('audio blocked by the browser');
+    const buf = actx.createBuffer(1, samples.length, rate); buf.copyToChannel(samples, 0);
+    const src = actx.createBufferSource(); src.buffer = buf;
+    const gain = actx.createGain(); gain.gain.value = opts.volume ?? 1; src.connect(gain).connect(actx.destination);
+    const words = [...chunk.matchAll(/\S+/g)];
+    const weights = words.map(m => 1 + m[0].replace(/[^a-z0-9]/gi, '').length + (/[.!?]$/.test(m[0]) ? 3 : /[,;:]$/.test(m[0]) ? 2 : 0));
+    const total = weights.reduce((a, b) => a + b, 0) || 1, dur = buf.duration;
+    let acc = 0; const times = weights.map(w => { const t = 0.05 + (acc / total) * dur * 0.94; acc += w; return t; });
+    opts.onChunk && opts.onChunk(chunk);
+    let ended = false; src.onended = () => { ended = true; };
+    current = src; const start = actx.currentTime; src.start();
+    let wi = 0;
+    while (!ended) {
+      if (gen !== generation) { try { src.stop(); } catch (e) { /* ignore */ } current = null; return false; }
+      const t = actx.currentTime - start;
+      while (wi < words.length && t >= times[wi]) { opts.onWord && opts.onWord(words[wi][0], words[wi].index, chunk); wi++; }
+      await wait(30);
+    }
+    current = null;
+    return gen === generation;
+  }
+
   // Captions-only speech: words appear at a natural reading pace, with mouth movement.
   async function silentChunk(chunk, opts, gen) {
     opts.onChunk && opts.onChunk(chunk);
@@ -183,15 +216,29 @@
     if (!clean) return 'done';
     opts.onStart && opts.onStart(clean);
     const list = chunks(clean);
+    // A human voice that is not loaded (offline before its first download) uses the browser voice.
+    const human = isHuman(opts.voiceURI) && humanReady() && !silent, humanVoice = human ? opts.voiceURI.slice(6) : null;
+    if (isHuman(opts.voiceURI) && !human) opts.voiceURI = opts.fallbackVoiceURI || '';
+    const make = c => { const j = root.KIHuman.synth(c, humanVoice, opts.rate); j.catch(() => {}); return j; };
+    let ahead = null;
     for (let ci = 0; ci < list.length; ci++) {
       const c = list[ci];
       // No voices installed (or still none loaded): fall back to captions so the show never stalls.
       let ok;
-      try { ok = silent || !synth || !voiceList.length ? await silentChunk(c, opts, gen) : await speakChunk(c, opts, gen); }
-      catch (err) { console.warn('Voice failed, showing this sentence as captions:', err); opts.onVoiceError && opts.onVoiceError(err); ok = await silentChunk(c, opts, gen); }
+      try {
+        if (human) { const job = ahead || make(c); ahead = ci + 1 < list.length ? make(list[ci + 1]) : null; ok = await humanChunk(c, job, opts, gen); }
+        else ok = silent || !synth || !voiceList.length ? await silentChunk(c, opts, gen) : await speakChunk(c, opts, gen);
+      }
+      catch (err) {
+        // A human voice that fails falls back to the browser voice; any voice that fails falls back to captions.
+        if (human && synth && voiceList.length && opts.fallbackVoiceURI) {
+          console.warn('Human voice failed, using the browser voice for this sentence:', err); opts.onHumanError && opts.onHumanError(err);
+          try { ok = await speakChunk(c, { ...opts, voiceURI: opts.fallbackVoiceURI }, gen); } catch (e2) { ok = await silentChunk(c, opts, gen); }
+        } else { console.warn('Voice failed, showing this sentence as captions:', err); opts.onVoiceError && opts.onVoiceError(err); ok = await silentChunk(c, opts, gen); }
+      }
       if (!ok || gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; }
       // A short, slightly varied breath between sentences makes the delivery less mechanical.
-      if (!captionsOnly() && /[.!?]["']?$/.test(c)) { await wait(140 + Math.random() * 140); if (gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; } }
+      if ((human || !captionsOnly()) && /[.!?]["']?$/.test(c)) { await wait(140 + Math.random() * 140); if (gen !== generation) { opts.onEnd && opts.onEnd(false); return 'cancelled'; } }
       // Something wants the floor (a button pressed mid-reading): stop at the end of this
       // sentence and hand back the rest, so the reading can carry on from here afterwards.
       if (ci < list.length - 1 && opts.shouldYield && opts.shouldYield()) { opts.rest = list.slice(ci + 1).join(' '); opts.onEnd && opts.onEnd(false); return 'yield'; }
@@ -205,10 +252,13 @@
   // Stop everything immediately.
   function cancel() {
     generation++; paused = false;
+    if (current) { try { current.stop(); } catch (e) { /* ignore */ } current = null; }
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
     if (synth) synth.cancel();
   }
   function setPaused(v) {
     paused = !!v;
+    if (actx) { if (paused) actx.suspend().catch(() => {}); else actx.resume().catch(() => {}); }
     if (synth && !silent) { if (paused) synth.pause(); else synth.resume(); }
   }
   // Pause that can be cancelled (used for paced beats).
@@ -220,7 +270,7 @@
   }
 
   root.KIVoice = {
-    supported: !!synth, onVoices, voices, pickDefault, quality, gender, sanitize, chunks, speak, cancel, pause,
+    supported: !!synth, onVoices, voices, pickDefault, quality, gender, isHuman, sanitize, chunks, speak, cancel, pause,
     get generation() { return generation; },
     get silent() { return captionsOnly(); }, setSilent(v) { silent = !!v; },
     get paused() { return paused; }, setPaused,

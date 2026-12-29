@@ -74,7 +74,7 @@
   const clearCaption = () => { $('#caption').innerHTML = ''; };
 
   // ---------- speaking ----------
-  let stopAll = false, skipLayer = false, busy = false, voiceWarned = false;
+  let stopAll = false, skipLayer = false, busy = false, voiceWarned = false, humanWarned = false;
   function setSpeaker(key) {
     ['lady', 'guy'].forEach(k => {
       $('#frame-' + k).classList.toggle('is-speaking', k === key);
@@ -89,7 +89,8 @@
     if (!(ctl && ctl.noLog)) logLine(hostKey, text, logLabel);
     const opts = {
       shouldYield: ctl && ctl.yieldable ? () => interrupts.length > 0 && !stopAll : undefined,
-      voiceURI: h.voice, rate: h.rate, pitch: h.pitch, volume: h.volume,
+      voiceURI: h.voice, fallbackVoiceURI: V.isHuman(h.fallbackVoice) ? '' : (h.fallbackVoice || V.pickDefault(h.character)), rate: h.rate, pitch: h.pitch, volume: h.volume,
+      onHumanError: () => { if (!humanWarned) { humanWarned = true; toast(`${h.name}'s human voice had a problem, so the backup voice is reading for now.`); } },
       onStart: () => setSpeaker(hostKey),
       onChunk: c => captionChunk(hostKey, c),
       onWord: (w, i) => { hosts[hostKey].word(w); captionWord(i); },
@@ -484,14 +485,22 @@
     const GL = { f: 'Woman', m: 'Man', '': 'Not sure' };
     const opt = (v, sel) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === sel ? 'selected' : ''}>${GL[V.gender(v)]} · ${nice(v)} · ${TIER[V.quality(v)]}</option>`;
     const rank = v => ['natural', 'good', 'basic'].indexOf(V.quality(v));
-    const opts = (sel, g) => {
+    const HV = window.KIHuman, humanOn = !!(HV && HV.ready());
+    const humanGroup = (sel, g) => {
+      if (!HV || (!humanOn && !V.isHuman(sel))) return '';
+      const list = HV.VOICES.slice().sort((a, b) => (a.gender === g ? 0 : 1) - (b.gender === g ? 0 : 1));
+      return `<optgroup label="Human voices (Kokoro)${humanOn ? '' : ': not loaded, the backup voice is used'}">${list.map(v => `<option value="human:${v.id}" ${'human:' + v.id === sel ? 'selected' : ''}>${GL[v.gender]} · ${esc(v.name)}, ${esc(v.accent)} · human</option>`).join('')}</optgroup>`;
+    };
+    const opts = (sel, g) => humanGroup(sel, g) + browserOpts(sel, g);
+    const browserOpts = (sel, g) => {
       if (!voices.length) return '<option value="">No voices found</option>';
       const og = g === 'f' ? 'm' : 'f';
       const groups = [[g, g === 'f' ? "Women's voices (matches this host)" : "Men's voices (matches this host)"], ['', 'Not sure: press Test voice to hear'], [og, og === 'f' ? "Women's voices" : "Men's voices"]];
       return groups.map(([gg, label]) => { const vs = voices.filter(v => V.gender(v) === gg).sort((a, b) => rank(a) - rank(b)); return vs.length ? `<optgroup label="${label}">${vs.map(v => opt(v, sel)).join('')}</optgroup>` : ''; }).join('');
     };
     const hostGender = k => (H.CAST.find(c => c.id === S.hosts[k].character) || { gender: k === 'lady' ? 'f' : 'm' }).gender;
-    const mismatch = k => { const v = voices.find(x => x.voiceURI === S.hosts[k].voice), vg = V.gender(v), hg = hostGender(k); return v && vg && vg !== hg ? `<p class="hint"><span class="warn">This is a ${vg === 'f' ? "woman's" : "man's"} voice, but ${esc(S.hosts[k].name)} is a ${hg === 'f' ? 'woman' : 'man'}.</span> Pick one from the top group.</p>` : ''; };
+    const mismatch = k => { const hv = V.isHuman(S.hosts[k].voice) && HV ? HV.VOICES.find(x => 'human:' + x.id === S.hosts[k].voice) : null;
+      const v = hv ? { name: hv.name } : voices.find(x => x.voiceURI === S.hosts[k].voice), vg = hv ? hv.gender : V.gender(v), hg = hostGender(k); return v && vg && vg !== hg ? `<p class="hint"><span class="warn">This is a ${vg === 'f' ? "woman's" : "man's"} voice, but ${esc(S.hosts[k].name)} is a ${hg === 'f' ? 'woman' : 'man'}.</span> Pick one from the top group.</p>` : ''; };
     $('#host-settings').innerHTML = ['lady', 'guy'].map(k => { const h = S.hosts[k]; return `<div class="host-card" data-host="${k}">
       <h3><i style="background:var(--${k})"></i>${k === 'lady' ? 'Left seat' : 'Right seat'}</h3>
       <label class="field">Character<select data-k="character">${H.CAST.map(c => `<option value="${c.id}" ${c.id === h.character ? 'selected' : ''}>${esc(c.name)} · ${esc(c.label)}</option>`).join('')}</select></label>
@@ -503,7 +512,7 @@
       <button class="btn small" type="button" data-test="${k}">Test voice</button></div>`; }).join('');
     const african = voices.filter(v => /Asilia|Chilemba|Ezinne|Abeo|Leah|Luke|Imani|Elimu/i.test(v.name));
     const naturals = voices.filter(v => V.quality(v) === 'natural').length;
-    const chosenBasic = ['lady', 'guy'].filter(k => V.quality(voices.find(v => v.voiceURI === S.hosts[k].voice)) === 'basic');
+    const chosenBasic = ['lady', 'guy'].filter(k => !V.isHuman(S.hosts[k].voice) && V.quality(voices.find(v => v.voiceURI === S.hosts[k].voice)) === 'basic');
     const edgeTip = 'For realistic voices, open this file in <b>Microsoft Edge</b>: it adds free Natural voices, including African English ones (Kenya: Asilia, Chilemba; Nigeria: Ezinne, Abeo; South Africa: Leah, Luke).';
     $('#voice-note').innerHTML = !V.supported ? 'This browser has no speech voices. The show runs in captions-only mode.'
       : !voices.length ? 'Voices are still loading. If none appear, the show runs in captions-only mode.'
@@ -516,6 +525,7 @@
   $('#host-settings').addEventListener('input', e => {
     const card = e.target.closest('[data-host]'); if (!card) return;
     const k = card.dataset.host, key = e.target.dataset.k; if (!key) return;
+    if (key === 'voice' && V.isHuman(e.target.value) && !V.isHuman(S.hosts[k].voice)) S.hosts[k].fallbackVoice = S.hosts[k].voice;
     S.hosts[k][key] = e.target.type === 'range' ? +e.target.value : e.target.value;
     if (key === 'character') { setCharacter(k, e.target.value); return; }
     if (key === 'voice') { saveSettings(); renderHostSettings(); return; }
@@ -556,8 +566,9 @@
   });
   V.onVoices(() => {
     let changed = false;
-    if (!S.hosts.lady.voice || !V.voices().some(v => v.voiceURI === S.hosts.lady.voice)) { S.hosts.lady.voice = V.pickDefault(S.hosts.lady.character); changed = true; }
-    if (!S.hosts.guy.voice || !V.voices().some(v => v.voiceURI === S.hosts.guy.voice)) { S.hosts.guy.voice = V.pickDefault(S.hosts.guy.character, S.hosts.lady.voice); changed = true; }
+    if (!S.hosts.lady.voice || (!V.isHuman(S.hosts.lady.voice) && !V.voices().some(v => v.voiceURI === S.hosts.lady.voice))) { S.hosts.lady.voice = V.pickDefault(S.hosts.lady.character); changed = true; }
+    if (!S.hosts.guy.voice || (!V.isHuman(S.hosts.guy.voice) && !V.voices().some(v => v.voiceURI === S.hosts.guy.voice))) { S.hosts.guy.voice = V.pickDefault(S.hosts.guy.character, S.hosts.lady.voice); changed = true; }
+    ['lady', 'guy'].forEach(k => { if (!S.hosts[k].fallbackVoice || !V.voices().some(v => v.voiceURI === S.hosts[k].fallbackVoice)) { S.hosts[k].fallbackVoice = V.isHuman(S.hosts[k].voice) ? V.pickDefault(S.hosts[k].character) : S.hosts[k].voice; changed = true; } });
     if (changed) saveSettings();
     renderHostSettings();
   });
@@ -647,6 +658,61 @@
   });
   window.addEventListener('beforeunload', () => { V.cancel(); if (stageWin && !stageWin.closed) stageWin.close(); });
 
+  // ---------- version ----------
+  // Shown in the Show tab, so the owner can tell whether the file on the computer is the newest one.
+  const VERSION = '29 December 2026';
+  const WHATS_NEW = [
+    'Human voices (Kokoro): natural-sounding voices that run offline after one download, including Emma, the British voice from your sample. Hosts tab, Human voices.',
+    'The offline AI warms up as soon as it starts, so the first answer is not the slow one, and the AI panel tells you how long answers take and when the Small model would be better.',
+    'This version line, so you always know which file you have.',
+    'Earlier this month: offline AI answers, the question engine, the Stage window, Host talk, interruptions that resume, Large hosts and the Lifelike look.'
+  ];
+  $('#version').innerHTML = `<b>Version: ${VERSION}</b><details><summary>What's new</summary><ul>${WHATS_NEW.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
+
+  // ---------- human voices panel (Hosts tab) ----------
+  const HV = window.KIHuman;
+  if (HV) {
+    if (S.humanFast === undefined) S.humanFast = false;
+    $('#human-fast').checked = !!S.humanFast;
+    let hvDownloaded = false;
+    const usesHuman = () => ['lady', 'guy'].some(k => V.isHuman(S.hosts[k].voice));
+    const sizeOf = f => f ? 'about 330 MB' : 'about 90 MB';
+    function paintHuman(st) {
+      const el = $('#human-status');
+      el.innerHTML = !HV.supported() ? '<span class="warn">This browser cannot play human voices.</span> The normal voices keep working.'
+        : st.state === 'loading' ? `Loading human voices: ${st.detail || ''}${st.progress ? ' ' + st.progress + '%' : ''}. ${hvDownloaded ? 'Reading them from this computer.' : `The first time this downloads ${sizeOf(S.humanFast)}; keep this page open and online until it finishes.`}`
+        : st.state === 'ready' ? `<b>Ready</b>: human voices are running offline on this computer.${usesHuman() ? '' : ' Press "Give both hosts a human voice", or pick one in each host\'s Voice menu below.'}`
+        : st.state === 'error' ? (/fetch|network|download/i.test(st.error) ? '<span class="warn">The voices could not be downloaded.</span> Check the internet connection (only needed the first time) and press the button again.' : `<span class="warn">Human voices could not start</span> (${esc(st.error).slice(0, 120)}). The normal voices keep working.${S.humanFast ? ' Try again without "Faster speech".' : ''}`)
+        : hvDownloaded ? 'Human voices are downloaded. Press Switch on: they start offline.' : `Not downloaded yet. Press Download (${sizeOf(S.humanFast)}, internet needed once).`;
+      $('#human-load').textContent = st.state === 'ready' ? 'Running' : hvDownloaded ? 'Switch on' : 'Download and switch on';
+      $('#human-load').disabled = !HV.supported() || st.state === 'loading' || st.state === 'ready';
+      $('#human-assign').disabled = st.state !== 'ready';
+      $('#human-delete').disabled = !hvDownloaded || st.state === 'loading';
+    }
+    const refreshHuman = async () => { hvDownloaded = await HV.isDownloaded(S.humanFast); paintHuman(HV.status()); };
+    HV.onStatus(st => { paintHuman(st); if (st.state === 'ready' || st.state === 'error') { if (st.state === 'ready') hvDownloaded = true; renderHostSettings(); } });
+    $('#human-fast').addEventListener('change', e => { S.humanFast = e.target.checked; saveSettings(); refreshHuman(); });
+    $('#human-load').addEventListener('click', async () => {
+      try { await HV.load(S.humanFast); toast('Human voices are ready'); ['lady', 'guy'].forEach(k => { if (V.isHuman(S.hosts[k].voice)) HV.prepare(S.hosts[k].voice.slice(6)); }); }
+      catch (err) { toast('Human voices could not start. The normal voices keep working.'); }
+    });
+    $('#human-assign').addEventListener('click', () => {
+      ['lady', 'guy'].forEach(k => {
+        const id = HV.SUGGEST[S.hosts[k].character] || HV.SUGGEST[k];
+        if (!V.isHuman(S.hosts[k].voice)) S.hosts[k].fallbackVoice = S.hosts[k].voice;
+        S.hosts[k].voice = 'human:' + (S.hosts.lady.voice === 'human:' + id && k === 'guy' ? 'bm_george' : id);
+        HV.prepare(S.hosts[k].voice.slice(6));
+      });
+      saveSettings(); renderHostSettings(); toast('Both hosts now have a human voice. Press Test voice to hear them.');
+    });
+    $('#human-delete').addEventListener('click', async () => {
+      if (!confirm('Delete the downloaded human voices from this computer? You can download them again later.')) return;
+      await HV.remove(); refreshHuman(); renderHostSettings(); toast('Human voices deleted. The hosts use their normal voices.');
+    });
+    // A host uses a human voice and they are downloaded: start them again quietly (offline).
+    refreshHuman().then(() => { if (usesHuman() && hvDownloaded) HV.load(S.humanFast).catch(() => {}); });
+  }
+
   // ---------- AI controls (Show tab) ----------
   if (AI) {
     const sel = $('#ai-model');
@@ -659,7 +725,7 @@
       const m = AI.MODELS[S.ai.model], el = $('#ai-status');
       const msg = !st.supported ? '<span class="warn">This browser cannot run the AI.</span> It needs WebGPU: a recent Microsoft Edge or Chrome on a computer with a graphics card. Questions are answered by the built-in engine, which works everywhere.'
         : st.state === 'loading' ? `Loading the ${m.name} model: ${st.progress}%. ${downloaded ? 'Reading it from this computer.' : `The first time this downloads ${m.size}; keep this page open and online until it finishes.`}`
-        : st.state === 'ready' ? `<b>Ready</b>: the ${AI.MODELS[st.model].name} model is running offline on this computer.${S.ai.use ? ' It is writing the answers to questions.' : ' Tick the box below to let it write answers.'}`
+        : st.state === 'ready' ? `<b>Ready</b>: the ${AI.MODELS[st.model].name} model is running offline on this computer.${S.ai.use ? ' It is writing the answers to questions.' : ' Tick the box below to let it write answers.'}${st.avgSecs != null ? ` Answers take about ${st.avgSecs} seconds here.` : ''}${st.avgSecs > 35 && st.model !== 'small' ? ' <span class="warn">That is slow for live use: choose Small above and press Switch on for faster answers.</span>' : ''}`
         : st.state === 'error' ? (/fetch|network|store https/i.test(st.error)
           ? '<span class="warn">The model could not be downloaded.</span> Check the internet connection (it is only needed for the first download) and press the button again. The built-in engine answers questions meanwhile.'
           : /memory|device|adapter|gpu|webgpu/i.test(st.error)

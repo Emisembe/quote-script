@@ -135,6 +135,14 @@
         </select>
       </label>
       <p class="hint" id="speaker-note" hidden>One host is on stage, so they read every layer, welcome the chat and handle requests themselves.</p>
+      <section class="ai-box" id="human-box">
+        <h3>Human voices <small>Kokoro, offline after one download</small></h3>
+        <p class="hint" id="human-status">Checking this computer…</p>
+        <label class="check"><input type="checkbox" id="human-fast"> Faster speech using the graphics card (bigger download: about 330 MB instead of about 90 MB)</label>
+        <div class="form-actions"><button class="btn primary" type="button" id="human-load">Download and switch on</button><button class="btn" type="button" id="human-assign">Give both hosts a human voice</button></div>
+        <p class="hint">Much more natural than browser voices. The accents are British or American (there are no African or Asian English voices yet). Each host's normal voice stays as the backup: if a human voice ever fails, that sentence is read with it. The first download needs internet; after that it works offline.</p>
+        <button class="btn small ghost" type="button" id="human-delete">Delete the downloaded voices</button>
+      </section>
       <div id="host-settings"></div>
       <p class="hint" id="voice-note"></p>
     </section>
@@ -165,6 +173,7 @@
       <label class="check"><input type="checkbox" id="set-captions"> Show captions on stage</label>
       <label class="check"><input type="checkbox" id="set-silent"> Captions only (no voice)</label>
       <div class="keys"><h3>Keyboard</h3><p><kbd>N</kbd> read next · <kbd>P</kbd> pause · <kbd>S</kbd> skip layer · <kbd>Esc</kbd> stop · <kbd>W</kbd> ask chat to wait · <kbd>C</kbd> call for next · <kbd>H</kbd> clean view · <kbd>J</kbd> how to join · <kbd>B</kbd> short break</p><p>During a reading, the Host talk buttons and "Ask chat to wait" do not cut anyone off: the host finishes the sentence, the other host handles it, then the reading carries on from where it stopped.</p><p>To leave clean view: move the mouse and click "Exit clean view" (it shows for a few seconds, then hides so viewers never see it), or press <kbd>Esc</kbd> or <kbd>H</kbd>, or double-click the stage.</p></div>
+      <div class="version" id="version"></div>
     </section>
 
     <section class="tabpanel" id="tab-script" hidden>
@@ -178,6 +187,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script type="text/plain" id="webllm-lib" data-src="vendor/web-llm-0.2.89.js"></script>
+<script type="text/plain" id="kokoro-lib" data-src="vendor/kokoro-1.2.1.js"></script>
 <script src="../../birth-chart/src/vendor/astronomy.browser.min.js"></script>
 <script src="../../birth-chart/src/ephem-data.js"></script>
 <script src="../../birth-chart/src/engine.js"></script>
@@ -203,6 +213,7 @@
 <script src="readings.js"></script>
 <script src="answers.js"></script>
 <script src="ai.js"></script>
+<script src="human.js"></script>
 <script src="report.js"></script>
 <script src="show.js"></script>
 </body>

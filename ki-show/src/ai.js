@@ -20,10 +20,11 @@
   const ENGINE_ONLY = new Set(['crisis', 'abuse', 'health', 'death', 'gamble', 'legal', 'invest', 'hello']);
   const SIGN_NAMES = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 
-  let lib = null, engine = null, worker = null, modelKey = null, state = 'off', progress = 0, lastError = '', busy = Promise.resolve();
+  let lib = null, engine = null, worker = null, modelKey = null, state = 'off', progress = 0, lastError = '', busy = Promise.resolve(), times = [];
   const listeners = [];
   const emit = () => listeners.forEach(fn => { try { fn(status()); } catch (e) { /* ignore */ } });
-  const status = () => ({ state, progress, model: modelKey, error: lastError, supported: supported() });
+  // avgSecs: how long recent answers took on this computer (for the speed tip).
+  const status = () => ({ state, progress, model: modelKey, error: lastError, supported: supported(), avgSecs: times.length ? Math.round(times.reduce((x, y) => x + y, 0) / times.length) : null });
   const supported = () => typeof navigator !== 'undefined' && !!navigator.gpu;
 
   // Turn the embedded library text into a module once.
@@ -80,7 +81,10 @@
         if (worker) { worker.terminate(); worker = null; }
         engine = await L.CreateMLCEngine(id, cfg);
       }
-      state = 'ready'; progress = 100; emit();
+      state = 'ready'; progress = 100; times = []; emit();
+      // Warm the graphics card up now, so the first real answer is not the slow one.
+      const e = engine;
+      busy = busy.then(() => e.chat.completions.create({ messages: [{ role: 'user', content: 'Say hello in three words.' }], max_tokens: 6 })).catch(() => {});
     } catch (err) {
       engine = null; state = 'error'; lastError = String(err && err.message || err); emit(); throw err;
     }
@@ -151,7 +155,9 @@
     const messages = prompt({ question, name: (p && p.name) || entry.name, facts, draft, host: opts.host });
     // One answer at a time; the model is shared.
     const job = busy.then(async () => {
+      const t0 = performance.now();
       const r = await engine.chat.completions.create({ messages, temperature: 0.7, top_p: 0.9, max_tokens: 300 });
+      times = times.concat((performance.now() - t0) / 1000).slice(-3); emit();
       return r.choices[0].message.content;
     });
     busy = job.catch(() => {});
