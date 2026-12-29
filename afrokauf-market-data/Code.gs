@@ -16,7 +16,7 @@
 const APP = {
   name: 'AfroKauf Market Data',
   menu: 'AfroKauf Data',
-  version: '1.9.1',
+  version: '1.9.2',
   versionProp: 'AKMD_VERSION',
   buildProp: 'AKMD_BUILD',
   backupProp: 'AKMD_BACKUP',
@@ -2542,10 +2542,10 @@ function buildGermany_(ss) {
   // 4. The ladder: what each share brings
   heading_(sh, L.ladT, '4. What each market share brings');
   header_(sh.getRange(L.ladHead, 1, 1, 5), ['Market share', 'Share', 'Sales a year', 'Customers a day', 'Covers your costs?']);
-  const lad = GERMANY_LADDER.map(p => [`${String(+(p * 100).toFixed(2))}% of the market`, p]).concat([['Break-even (your costs)', `=${r(8)}`]]);
+  const lad = GERMANY_LADDER.map(p => [`${String(+(p * 100).toFixed(2))}% of the market`, p]).concat([['=IFERROR("To cover your costs: "&TEXT(B' + (L.ladFirst + GERMANY_LADDER.length) + ',"0.00%"),"To cover your costs")', `=${r(8)}`]]);
   lad.forEach((x, i) => {
     const row = L.ladFirst + i;
-    sh.getRange(row, 1).setValue(x[0]);
+    if (String(x[0]).charAt(0) === '=') sh.getRange(row, 1).setFormula(x[0]); else sh.getRange(row, 1).setValue(x[0]);
     if (typeof x[1] === 'number') sh.getRange(row, 2).setValue(x[1]); else sh.getRange(row, 2).setFormula(x[1]);
     sh.getRange(row, 3, 1, 3).setFormulas([[`=IFERROR(${r(3)}*B${row},"")`, `=IFERROR(C${row}/${n(5)}/${n(6)},"")`,
       i < GERMANY_LADDER.length ? `=IF(C${row}="","",IF(C${row}>=${n(7)},"Yes","No"))` : '="–"']]);
@@ -2562,7 +2562,7 @@ function buildGermany_(ss) {
   tbl(D, ['Eating out in Germany 2025', 'Sales a year'], [['Chains', `=${g(2)}*${g(3)}`], ['Independent restaurants, cafés, snack bars', `=${g(2)}*(1-${g(3)})`]], FMT.eurB);
   tbl(D + 4, ['Market', 'Sales a year'], [['Food and drinks (all shops)', `=IFERROR(${eu(0)}*${g(0)},0)`], ['Eating out (all places)', `=${g(2)}`],
     ['Personal care (shops and salons)', `=IFERROR(${eu(1)}*${g(0)},0)`], ['Craft bakeries', `=${g(4)}`], ['Snack bars and takeaways (estimate)', `=${g(2)}*${g(9)}`], ['Coffee shops and cafés (estimate)', `=${g(2)}*${g(6)}`]], FMT.eurB);
-  tbl(D + 12, ['Purchasing power per person', 'Euros a year'], [['Bayern (highest)', `=${g(7)}`], ['Germany average', `=${g(1)}`], [`=${n(0)}&" (index "&${n(2)}&")"`, `=${g(1)}*${n(2)}/100`], ['Bremen (lowest)', `=${g(8)}`]], '€#,##0');
+  tbl(D + 12, ['Purchasing power per person', 'Euros a year'], [['Bayern (highest)', `=${g(7)}`], ['Germany average', `=${g(1)}`], [`=${n(0)}&IF(${n(2)}=100," (index not typed: = average)"," (index "&${n(2)}&")")`, `=${g(1)}*${n(2)}/100`], ['Bremen (lowest)', `=${g(8)}`]], '€#,##0');
   [330, 150, 150, 150, 150, 30, 30, 30, 30, 100].forEach((w, i) => sh.setColumnWidth(i + 1, w));
 }
 function writeGermany_(ss) {
@@ -2570,8 +2570,12 @@ function writeGermany_(ss) {
   sh.getCharts().forEach(x => sh.removeChart(x));
   heading_(sh, C, '6. Charts');
   const A = (row, k, col) => sh.getRange(row, col || 1, k + 1, 1), S1 = 'BdS from Circana CREST, 2025', S2 = 'Eurostat, BdS, ZV Bäckerhandwerk; estimates';
-  chart_(sh, { kind: 'column', ranges: [A(D, 2), A(D, 2, 2)], title: 'Eating out in Germany: chains and independent places (€ a year)', src: S1, row: C + 1, col: 1, format: 'short' });
-  chart_(sh, { kind: 'bar', ranges: [A(D + 4, 6), A(D + 4, 6, 2)], colors: [PALETTE.accent], title: 'The German markets: food, eating out, care, bakeries, cafés (€ a year)', src: S2, row: C + 1, col: 4, format: 'short' });
+  SpreadsheetApp.flush();
+  const fig = getRange_('GERMANY_FIGURES') ? getRange_('GERMANY_FIGURES').getValues().map(x => num_(x[0])) : [], eat = fig[2], chain = fig[3];
+  const big = maxOf_(sh.getRange(D + 5, 2, 6, 1).getValues());
+  chart_(sh, { kind: 'column', ranges: [A(D, 2), A(D, 2, 2)], src: S1, row: C + 1, col: 1, format: 'short',
+    title: eat > 0 && chain > 0 ? `Eating out in Germany: €${Math.round(eat / 1e8) / 10}B a year, ${Math.round(chain * 100)}% chains, ${Math.round((1 - chain) * 100)}% independent places` : 'Eating out in Germany: chains and independent places (€ a year)' });
+  chart_(sh, { kind: 'bar', ranges: [A(D + 4, 6), A(D + 4, 6, 2)], colors: [PALETTE.accent], max: big, title: 'Markets in Germany, € a year (cafés and snack bars are inside eating out)', src: S2, row: C + 1, col: 4, format: 'short' });
   germanyTownCharts_(sh);
 }
 /** The three charts about your town: their titles name the town and the type of business (redrawn when you pick another). */
@@ -2580,11 +2584,12 @@ function germanyTownCharts_(sh) {
   const L = germanyLayout_(), D = L.datT + 1, C = L.chartT, A = (row, k, col) => sh.getRange(row, col || 1, k + 1, 1);
   removeCharts_(sh, C + 1 + CHART_ROWS, C + 1 + 3 * CHART_ROWS);
   SpreadsheetApp.flush();
-  const town = String(sh.getRange(L.inFirst, 2).getValue() || '').trim() || 'Your town', type = String(sh.getRange(L.inFirst + 3, 2).getValue() || '').replace(/ \(.*\)$/, '');
-  const who = type ? `${town}, ${type.toLowerCase()}` : town;
-  chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 3, L.ladN + 1, 1)], title: `${who}: what each market share brings (€ a year)`,
+  const town = String(sh.getRange(L.inFirst, 2).getValue() || '').trim() || 'Your town', type = String(sh.getRange(L.inFirst + 3, 2).getValue() || '').replace(/ \(.*\)$/, '').replace(/ or takeaway$/, '');
+  const who = type ? `${town}, ${type.toLowerCase()}` : town, loc = num_(sh.getRange(L.resFirst + 3, 2).getValue()), spend = num_(sh.getRange(L.inFirst + 5, 2).getValue());
+  const size = loc > 0 ? `€${loc >= 1e9 ? Math.round(loc / 1e8) / 10 + 'B' : loc >= 1e6 ? Math.round(loc / 1e5) / 10 + 'M' : Math.round(loc / 1e3) + 'K'}` : '';
+  chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 3, L.ladN + 1, 1)], title: size ? `${town}, ${size} ${type.toLowerCase()} market: your sales at each share` : `${who}: your sales a year at each share`,
     src: 'AfroKauf, from part 1 and 2', row: C + 1 + CHART_ROWS, col: 1, format: 'short' });
-  chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 4, L.ladN + 1, 1)], colors: [PALETTE.clay], title: `${who}: customers a day for each market share`,
+  chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 4, L.ladN + 1, 1)], colors: [PALETTE.clay], title: `${who}: customers a day at each share` + (spend > 0 ? `, €${spend} a visit` : ''),
     src: 'AfroKauf, from part 1 and 2', row: C + 1 + CHART_ROWS, col: 4, format: '#,##0' });
   chart_(sh, { kind: 'bar', ranges: [A(D + 12, 4), A(D + 12, 4, 2)], colors: [PALETTE.blue], title: `Purchasing power per person a year: ${town} and Germany (€)`,
     src: 'NIQ Kaufkraft 2026', row: C + 1 + 2 * CHART_ROWS, col: 1, format: '#,##0' });

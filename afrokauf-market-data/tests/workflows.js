@@ -569,14 +569,16 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   ok(v(L.ladFirst, 1) === '0.1% of the market' && near(v(L.ladFirst + 3, 3), loc * 0.01) && v(L.ladFirst, 5) === 'No' && v(L.ladFirst + 3, 5) === 'Yes' && near(v(L.ladFirst + 6, 2), 250000 / loc), 'ladder: ' + [0, 1, 2, 3, 4, 5].map(i => v(L.ladFirst + i, 5)).join(','));
   ok(sh.getCharts().length === 5, 'five charts: ' + sh.getCharts().length);
   const tt = sh.getCharts().map(x => x.opts.title);
-  ok(tt.some(x => x === 'Kassel, restaurant: what each market share brings (€ a year)') && tt.some(x => x === 'Kassel, restaurant: customers a day for each market share') &&
+  ok(tt.some(x => /^Kassel, (€[\d.]+[KMB] restaurant market: your sales at each share|restaurant: your sales a year at each share)$/.test(x)) && tt.some(x => x === 'Kassel, restaurant: customers a day at each share, €12 a visit') &&
     tt.some(x => x === 'Purchasing power per person a year: Kassel and Germany (€)'), 'town charts name the town: ' + tt.slice(2).join(' | '));
+  ok(tt[0] === 'Eating out in Germany: €88.6B a year, 41% chains, 59% independent places' && /^Markets in Germany/.test(tt[1]) && tt.every(x => x.length <= 76), 'national chart titles: ' + tt[0]);
+  ok(/^To cover your costs: 0\.\d\d%$/.test(s7.value('Germany_Market', L.ladFirst + 6, 1)), 'last ladder bar: ' + s7.value('Germany_Market', L.ladFirst + 6, 1));
   ok(sh.hiddenCols && sh.hiddenCols.has(20) && sh.get(L.inFirst, 10) === '' && String(sh.get(L.inFirst, 20)).indexOf('SORT(FILTER(') > 0, 'city list in a hidden column, not under the charts');
   const list = s7.value('Germany_Market', L.inFirst, 20);
   ok(Array.isArray(list) ? list.length > 300 : true, 'place list');
   IN.getCell(1, 1).setValue('Berlin');
   c7.onEdit({ range: IN.getCell(1, 1), source: c7.SpreadsheetApp.getActive() });
-  ok(sh.getCharts().length === 5 && sh.getCharts().some(x => x.opts.title === 'Berlin, restaurant: customers a day for each market share') && sh.getCharts().some(x => x.opts.title === 'Purchasing power per person a year: Berlin and Germany (€)'), 'picking Berlin renames the town charts');
+  ok(sh.getCharts().length === 5 && sh.getCharts().some(x => x.opts.title === 'Berlin, restaurant: customers a day at each share, €12 a visit') && sh.getCharts().some(x => x.opts.title === 'Purchasing power per person a year: Berlin and Germany (€)'), 'picking Berlin renames the town charts');
   s7 = fromMock(m7); s7.run();
   ok(v(L.inFirst + 8) === 3550890 && near(v(R + 3), pp * 3550890), 'pick Berlin: ' + v(L.inFirst + 8));
   IN.getCell(1, 1).setValue('Nowhere town');
