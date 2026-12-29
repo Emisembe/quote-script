@@ -6136,9 +6136,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     duoIsUp();
     groupFound.filter(c => !isOff(c)).forEach(addCam);
     if (groupBlind && settings.groupLayout === 'split' && groupList().length < 2) groupSay('You are on. Now press "+ Add a camera" on the left, choose your guest\'s camera in the list at the top and press Allow.');
-    else if (groupBlind) groupSay('This saved file gets one camera at a time. Press "+ Add a camera" on the left for the next one.');
+    else if (groupBlind && !groupPics) groupSay('This saved file gets one camera at a time. Press "+ Add a camera" on the left for the next one.');
     else if (settings.groupLayout === 'split' && groupFound.length > 2) groupSay('You are on one half. Click your guest on the left for the other half. Click yourself to change sides.');
-    else if (groupFound.length < 2 && !groupWindows.length) groupSay('Only one camera was found on this computer. Plug in another one and it appears on the left, or add a window.');
+    else if (groupFound.length < 2 && !groupWindows.length && !groupPics) groupSay('Only one camera was found on this computer. Plug in another one and it appears on the left, or add a window.');
   }
 
   function closeDuo() {
