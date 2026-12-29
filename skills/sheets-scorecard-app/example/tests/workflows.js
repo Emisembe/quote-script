@@ -110,7 +110,8 @@ const checkCharts = (m, c, credit) => {
     const o = ch.opts, t = String(o.title || ''), sub = String(o.subtitle || ''), where = `${ch.sheet}: "${t.slice(0, 50)}"`;
     const seriesCols = ch.ranges.reduce((n, r) => n + r.nc, 0) - 1;
     if (/country chosen|chosen above|placeholder/i.test(t)) problems.push(where + ' has template text');
-    if (!/^Equipment steps|^Enablers, /.test(t) && t.indexOf(year) < 0) problems.push(where + ' has no year');
+    if (!/^Equipment steps|^Enablers, |^Germany market: /.test(t) && t.indexOf(year) < 0) problems.push(where + ' has no year');
+    if (/^Germany market: /.test(t) && !/(figures \d{4}|EUR a year)/.test(t)) problems.push(where + ' has no figures year or unit');
     if (/^Enablers, /.test(t) && !/(data \d{4}|sample values|no data yet)/.test(t)) problems.push(where + ' has no data years');
     if (!new RegExp('^Source: [^|]+ \\| Chart by ' + credit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$').test(sub))
       problems.push(where + ' subtitle not "Source: … | Chart by ' + credit + '": ' + sub);
@@ -148,7 +149,7 @@ const checkCharts = (m, c, credit) => {
 { const m = fresh(), c = m.ctx; c.quickStart();
   const { charts, problems } = checkCharts(m, c, 'Murdock Emisembe');
   console.log('   charts checked against the standards:', charts.length, 'problems:', problems.length);
-  assert(charts.length === 47 && !problems.length, problems.join('\n'));
+  assert(charts.length === 52 && !problems.length, problems.join('\n'));
   // Picking a country redraws the live charts with its name; changing the credit updates every subtitle.
   const ss = c.SpreadsheetApp.getActive(), needs = m.sheets.find(x => x.name === 'Country_Needs'), T = c.top_('needs');
   needs.set(T, 2, 'Kenya'); needs.set(T + 1, 2, 'KEN');
@@ -190,6 +191,17 @@ const checkCharts = (m, c, credit) => {
     step('Capital_Flows with capital data again', () => c.insertCapitalCharts_());
     assert(cf.getCharts().length === 5 && cf.get(c.capLayout_().K + 3, 1) === '', 'Capital_Flows charts back, message cleared');
   }
+  { // Germany_Market: a new area and business type redraw the titles; Update keeps the typed figures.
+    const gm = m.sheets.find(x => x.name === 'Germany_Market'), G = c.gerLayout_();
+    gm.set(G.I + 1, 2, 'Mainz'); gm.set(G.I + 4, 2, 'Coffee shop'); gm.set(G.N + 8, 2, 0.1);
+    step('onEdit: area typed on Germany_Market', () => c.onEdit({ range: gm.getRange(G.I + 1, 2), source: ss }));
+    assert(gm.getCharts().length === 5 && gm.getCharts().slice(0, 3).every(ch => /Mainz/.test(ch.opts.title)) && /Coffee shop/.test(gm.getCharts()[1].opts.title),
+      'Germany_Market titles name Mainz and Coffee shop');
+    step('Update workbook keeps the Germany_Market figures', () => { c.upgradeWorkbook(); });
+    const g2 = m.sheets.find(x => x.name === 'Germany_Market');
+    assert(g2.get(G.I + 1, 2) === 'Mainz' && g2.get(G.I + 4, 2) === 'Coffee shop' && g2.get(G.N + 8, 2) === 0.1 && /Mainz/.test(g2.getCharts()[0].opts.title),
+      'Germany_Market figures and titles kept after Update: ' + g2.get(G.I + 1, 2) + ' / ' + c.getParam_('P_BUILD'));
+  }
   const vlc = m.sheets.find(x => x.name === 'Value_Lost_Charts'), VC = c.vlcLayout_().country;
   vlc.set(VC + 1, 2, 'Ghana');
   step('onEdit: country picked on Value_Lost_Charts', () => c.onEdit({ range: vlc.getRange(VC + 1, 2), source: ss }));
@@ -206,7 +218,7 @@ const checkCharts = (m, c, credit) => {
   step('menu: change the chart credit name', () => c.changeChartCredit());
   assert(c.getParam_('P_CREDIT') === 'EFIC Consultancy', 'credit set from the menu');
   const after = checkCharts(m, c, 'EFIC Consultancy');
-  assert(after.charts.length === 47 && !after.problems.length, after.problems.join('\n')); }
+  assert(after.charts.length === 52 && !after.problems.length, after.problems.join('\n')); }
 
 // Staged Update: data stays in place and identical, edits and settings are kept, layout shifts are handled.
 const vmK = (c, n) => require('vm').runInContext(n, c);

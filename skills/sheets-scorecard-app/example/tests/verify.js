@@ -394,4 +394,21 @@ const TH = c.top_('health'); c.healthChecks_().forEach((h, i) => {
   ok(/European figures not loaded yet: run menu 2d/.test(V('Country_Needs', TN + 2, 1)), 'NOW SHOWING says the European figures are missing');
   ok(!sim.errors().some(e => e.sheet === 'Country_Needs'), 'no errors without European figures');
 }
+// Germany_Market: every result worked out again from the yellow figures.
+{ const G = c.gerLayout_(), v = (r, col) => V('Germany_Market', r, col), I = i => v(G.I + 1 + i, 2), Nn = i => v(G.N + 1 + i, 2);
+  const af = typeof I(4) === 'number' ? I(4) : Math.round(I(1) * Nn(1) / Nn(0)), rest = I(1) - af;
+  const pp = [Nn(6) / Nn(0), Nn(4) * Nn(7) / Nn(0), Nn(4) * (1 - Nn(7)) / Nn(0)];
+  const typ = I(3) === 'Coffee shop' ? pp[1] : I(3) === 'Restaurant' ? pp[2] : pp[0] + pp[1];
+  const fS = I(2) / 100, fP = I(2) / 100 * Nn(3) / 100, near = (x, y) => Math.abs(x - y) < 1e-6 * Math.max(1, Math.abs(y));
+  pp.forEach((x, i) => ok(near(v(G.M + 3 + i, 2), af * x * fP) && near(v(G.M + 3 + i, 3), rest * x * fS), `Germany market row ${i}`));
+  const w = G.W + 2, mP = af * typ * fP, mS = rest * typ * fS, winP = mP * I(5), winS = mS * I(6), win = winP + winS;
+  ok(near(v(w, 2), mP) && near(v(w, 3), mS) && near(v(w + 2, 4), win), 'Germany money won');
+  ok(near(v(w + 3, 4), win / I(7) / I(8)), 'Germany customers a day');
+  ok(near(v(w + 5, 4), win - I(9)), 'Germany left after costs');
+  ok(near(v(G.W + 9, 3), Math.max(I(9) - winP, 0) / mS), 'Germany break-even share');
+  const sent = String(v(G.S + 1, 1));
+  ok(sent.indexOf(I(0)) === 0 + 3 && /a year/.test(sent) && (win >= I(9) ? /covers your yearly costs/ : /short of your yearly costs/).test(sent), 'Germany sentence: ' + sent.slice(0, 80));
+  ok(/^NOW SHOWING: /.test(String(v(G.T + 2, 1))), 'Germany NOW SHOWING');
+  ok(sim.errors().filter(e => e.sheet === 'Germany_Market').length === 0, 'Germany_Market has no formula errors');
+}
 console.log(`\nRESULT: ${oks} checks passed, ${fails} failed`);

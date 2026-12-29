@@ -23,7 +23,7 @@
 // ------------------------------------------------------------------
 
 const APP = {
-  version: '3.15.0',
+  version: '3.16.0',
   sheets: {
     guide: 'Guide',
     health: 'Health_Check',
@@ -59,6 +59,7 @@ const APP = {
     buyers: 'Buyers',
     minerals: 'Minerals',
     capital: 'Capital_Flows',
+    germany: 'Germany_Market',
     production: 'Mineral_Production',
   },
   color: {
@@ -780,6 +781,18 @@ const TAB_HELP = {
     watch: ['Medians and ranks only use the countries with data. Unemployment looks low where many people work informally.',
       'Forecasts are the IMF\'s and change twice a year. With SAMPLE data every number is synthetic.'],
   },
+  germany: {
+    title: 'Germany_Market — how much of the German bakery, café and restaurant market you could win',
+    what: ['Type your area, business type and the shares you aim for. Primary market = people of African origin living in the area;',
+      'secondary market = everyone else. The tab works out what each market spends a year, what your shares are worth, customers a day',
+      'and whether that covers your yearly costs. 5 charts.'],
+    read: ['All values are euros a year. National figures come from BdS, the bakers\' association, NIQ (GfK), BAMF and Destatis, with the year in the Source column.',
+      'Rows marked ESTIMATE (café share, primary-market purchasing power) are guesses: change them when you have better figures.'],
+    say: ['"Our area spends this much a year on what we sell. Winning this share of the African community and this share of everyone else',
+      'brings this much money, so many customers a day, and it does (or does not yet) cover our costs."'],
+    watch: ['A planning estimate from national averages, not a forecast. Big cities have more people of African origin than the national share:',
+      'type the local number if you know it. Your yellow figures are kept when you run Update.'],
+  },
   capital: {
     title: 'Capital_Flows — how much money comes in from abroad, and how big a gap is still left',
     what: ['Pick a country. Section 1: money coming in (foreign investment, money sent home, aid, shares, new loans), its rank and share of Africa.',
@@ -1160,6 +1173,7 @@ function onEdit(e) {
     else if (name === APP.sheets.econView && r === top_('econView') && c === 2) insertEconCharts_(sh);
     else if (name === APP.sheets.minerals && r === top_('minerals') && (c === 2 || c === 5)) insertMineralCharts_(sh);
     else if (name === APP.sheets.capital && r === top_('capital') && c === 2) insertCapitalCharts_(sh);
+    else if (name === APP.sheets.germany && c === 2 && r > gerLayout_().I && r <= gerLayout_().I + GER_INPUTS.length) insertGermanyCharts_(sh);
     else if (name === APP.sheets.vaCharts && r === vlcLayout_().country + 1 && c === 2) insertVlcLiveCharts_(sh);
     else if (name === APP.sheets.market && r === top_('market') + 4 && c === 2) insertMarketLiveChart_(sh);
     else if (name === APP.sheets.settings) {
@@ -1179,6 +1193,7 @@ function redrawCharts() {
   insertEconCharts_();
   insertMineralCharts_();
   insertCapitalCharts_();
+  insertGermanyCharts_();
   if (hs4Count_() > 0) { insertVlcLiveCharts_(); insertMarketLiveChart_(); }
   refreshChartCredits_();
   notify_('Charts redrawn. For the Africa-wide charts with new data, run 3. Compute.');
@@ -1346,6 +1361,7 @@ function buildSteps_(mode) {
   steps.push(['Economy and Economy_View', ss => { buildEconomy_(ss, keep); buildEconView_(ss); }]);
   steps.push(['Minerals and Mineral_Production', ss => { buildMineralProduction_(ss, keep); buildMinerals_(ss); }]);
   steps.push(['Capital_Flows', ss => buildCapital_(ss)]);
+  steps.push(['Germany_Market', ss => buildGermany_(ss)]);
   steps.push(['Charts and Explain_Score', ss => { buildCharts_(ss); buildExplainScore_(ss); }]);
   steps.push(['Explanation tabs', ss => { buildGuide_(ss); buildAbout_(ss); buildMethodology_(ss); buildGlossary_(ss); }]);
   steps.push(['Data_Sources, Refresh_&_Updates, FAQ and Health_Check', ss => {
@@ -1480,7 +1496,7 @@ const BACKUP_SHEET = '_Update_Backup';
 /** Creates the tabs that are missing and puts all tabs in order. */
 function arrangeTabs_(ss) {
   const s = APP.sheets;
-  const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.capital, s.explain, s.score, s.settings,
+  const order = [s.guide, s.health, s.about, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.capital, s.germany, s.explain, s.score, s.settings,
     s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore, s.method, s.glossary, s.sources, s.updates, s.faq,
     s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access, s.production, s.enablers, s.economy, s.buyers, s.raw, s.rawHs4];
   order.forEach((name, i) => {
@@ -1560,6 +1576,11 @@ function snapshot_(ss, skipData) {
     const mh = findHeader(st, 'Outside market (for finished products)');
     if (mh) snap.markets = st.getRange(mh + 1, 1, MARKETS.length + 5, 3).getValues().filter(r => String(r[0]).trim());
   }
+  const gm = ss.getSheetByName(APP.sheets.germany);
+  [['germanyInputs', 'Your input', GER_INPUTS.length], ['germanyNational', 'National figure', GER_NATIONAL.length]].forEach(([k, head, n]) => {
+    const h = findHeader(gm, head);
+    if (h) snap[k] = gm.getRange(h + 1, 1, n + 2, 2).getValues().filter(r => String(r[0]).trim());
+  });
   const ma = ss.getSheetByName(APP.sheets.access);
   const mah = findHeader(ma, 'Outside market'), mch = findHeader(ma, 'Value chain');
   if (mah) snap.accessMarkets = ma.getRange(mah + 1, 1, 15, 6).getValues().filter(r => String(r[0]).trim());
@@ -1644,6 +1665,20 @@ function restore_(snap) {
     clearSheetBody_(sh, L.enFirst);
     ensureRows_(sh, L.enFirst + snap.enablers.length);
     sh.getRange(L.enFirst, 1, snap.enablers.length, snap.enablers[0].length).setValues(snap.enablers);
+  }
+  // Germany_Market: put back the user's yellow figures, matched on the label.
+  const gm = SpreadsheetApp.getActive().getSheetByName(APP.sheets.germany);
+  if (gm && (snap.germanyInputs || snap.germanyNational)) {
+    const G = gerLayout_();
+    [['germanyInputs', G.I + 1, GER_INPUTS.length], ['germanyNational', G.N + 1, GER_NATIONAL.length]].forEach(([k, first, n]) => {
+      if (!snap[k] || !snap[k].length) return;
+      const cur = gm.getRange(first, 1, n, 2).getValues();
+      snap[k].forEach(row => {
+        const i = cur.findIndex(r => String(r[0]).trim() === String(row[0]).trim());
+        if (i >= 0 && row[1] !== null && row[1] !== undefined) gm.getRange(first + i, 2).setValue(row[1]);
+      });
+    });
+    insertGermanyCharts_(gm);
   }
 }
 
@@ -2218,7 +2253,7 @@ function colourTabs_(ss) {
   const s = APP.sheets;
   const groups = [
     ['#4a86e8', [s.guide, s.about, s.method, s.glossary, s.sources, s.updates, s.faq]],
-    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.capital, s.explain, s.score, s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore]],
+    ['#1f4e3d', [s.health, s.dashboard, s.charts, s.top, s.country, s.econView, s.minerals, s.capital, s.germany, s.explain, s.score, s.vaSummary, s.vaCharts, s.market, s.needs, s.vaScore]],
     ['#e8a33d', [s.settings, s.countries, s.products, s.chains, s.equipment, s.suppliers, s.access, s.production]],
     ['#999999', [s.raw, s.enablers, s.economy, s.buyers, s.rawHs4]],
   ];
@@ -2321,6 +2356,7 @@ function buildGuide_(ss) {
       [s.top, 'Results', 'Ranked list of the best trade opportunities. Filter by exporter, importer and sector.'],
       [s.country, 'Results', 'Pick one country: top exports and imports, African buyers and suppliers, best opportunities.'],
       [s.econView, 'Results', 'Pick one country: about 40 economic indicators (growth, jobs, prices, money, government, trade, activity, living standards) vs the African and EU medians, with 6 charts.'],
+      [s.germany, 'Results', 'Type your area and business: what the primary market (people of African origin) and the secondary market (everyone else) spend, what you could win, customers a day, break-even; 5 charts.'],
       [s.capital, 'Results', 'Pick a country: money coming in from abroad (investment, money sent home, aid, shares, loans), the gap still left, its debt burden, Africa as a whole and 10 years of trend; 5 charts.'],
       [s.minerals, 'Results', 'Pick a country and a mineral: exports of 32 minerals and metals with rank and share of Africa, resource rents, production and reserves, the largest African exporters; 4 charts.'],
       [s.explain, 'Results', 'Pick one opportunity and see exactly how its score was built, criterion by criterion.'],
@@ -2553,6 +2589,10 @@ function buildGlossary_(ss) {
       ['Enabler', 'A condition that makes processing possible: electricity, industrial base, logistics, skills, finance, digital connectivity, standards.'],
       ['Readiness', 'Average of the enabler indicators a value chain needs, scaled 0–1 across African countries.'],
       ['African median', 'The middle value of all African countries for an indicator: half are above, half below. Below it = a GAP flag.'],
+      ['Primary market', 'On Germany_Market: people of African origin living in the area, the community a business knows best and reaches first.'],
+      ['Secondary market', 'On Germany_Market: everyone else in the area, the wider German market a business wants to win.'],
+      ['Purchasing power', 'The money people have to spend in a year after tax, including state benefits (NIQ, formerly GfK). 100 = the German average.'],
+      ['Break-even', 'The point where the money coming in just covers the yearly costs: below it the business loses money, above it it makes some.'],
       ['Remittances', 'Money that people working abroad send home to their families. Counted in the current account.'],
       ['Portfolio equity', 'Shares of local companies bought by foreign investors, minus those they sold. Can move in and out quickly.'],
       ['Financing gap', 'The part of the current-account deficit that foreign investment did not cover: it has to be paid for with loans or the reserves.'],
@@ -2614,6 +2654,11 @@ function buildDataSources_(ss) {
     ['p', 'plus bilateral rows between African countries for the analysis year. Values in US dollars (USD).'],
     ['p', 'Raw_HS4 uses the same six columns with 4-digit codes, world partner (WLD) only, for the analysis year — codes listed on the Value_Chains tab.'],
     ['p', 'UN Comtrade (2b) fills both Raw_Trade and Raw_HS4 automatically and then downloads the World Bank enablers and the economic indicators.'],
+    ['gap'],
+    ['h', 'German market (Germany_Market tab)'],
+    ['p', '• Eating out: BdS (Bundesverband der Systemgastronomie, the restaurant chains association), 2025. Bakeries: Zentralverband des Deutschen Bäckerhandwerks, 2025.'],
+    ['p', '• Purchasing power: NIQ (formerly GfK), 2026. People of African origin: BAMF Migration Report 2024. Population: Destatis.'],
+    ['p', '      Typed on the tab itself (yellow cells) and kept on Update. Rows marked ESTIMATE are guesses to check.'],
     ['gap'],
     ['h', 'Capital flows (Capital_Flows tab)'],
     ['p', '• Foreign investment, money sent home, aid, shares, the current account: World Bank WDI (World Development Indicators), downloaded with 2e.'],
@@ -2718,6 +2763,8 @@ function buildFaq_(ss) {
       ['Why does a country have no value-addition rows?', 'It exports little of the raw materials in the 25 chains, or its HS4 data is missing for that year.'],
       ['Can I add a value chain?', 'Yes: add a row on the Value_Chains tab (codes, multiplier, needs), download data again with Refresh, then run step 3.'],
       ['What does "GAP" mean on Country_Needs?', 'The country is below the African median on that enabler. It is a flag to investigate, not a verdict.'],
+      ['Where does the number of people of African origin come from?', 'From the BAMF Migration Report 2024 (Mikrozensus): about 1.14 million people in Germany with an immigration history from Africa; other counts reach 1.33 million. Ethnic origin is not recorded officially, so type the local number on Germany_Market if your city publishes one.'],
+      ['Why is the café share on Germany_Market an estimate?', 'No official figure for cafés and coffee shops is published: they are counted inside eating out. 8% is a starting guess; change it when you find a study (Statista, EHI, Deutscher Kaffeeverband).'],
       ['Does Capital_Flows show all the money leaving Africa?', 'No. It shows recorded flows from the World Bank. Money that leaves illegally, for example through mispriced exports or hidden profits, is not in these figures, so the real gap can be larger.'],
       ['Why is the total of money in not the same as the current-account gap?', 'Money sent home and aid are already part of the current account. The deficit that is left is paid for by foreign investment, loans or the reserves: section 3 of Capital_Flows shows that step by step.'],
       ['Why does a big mining country show small mineral exports?', 'Exports may be reported late or not at all to UN Comtrade, sold as refined metal under a different code (for example refined copper is HS 7403, not ore 2603: the Minerals tab lists both), or leave informally. Check the Year column and the country\'s reporting status on Settings.'],
@@ -4749,7 +4796,7 @@ function runFullAudit() {
     if (found > 20) problems.push([s[k], '…', `${found - 20} more error cells`, 'See above.']);
   });
   if (rawCount_() > 0) {
-    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 5], [s.country, 6], [s.econView, 6], [s.minerals, 4], [s.capital, 5]].forEach(([name, n]) => {
+    [[s.dashboard, 2], [s.charts, 6], [s.vaSummary, 3], [s.vaCharts, 7], [s.needs, 5], [s.country, 6], [s.econView, 6], [s.minerals, 4], [s.capital, 5], [s.germany, 5]].forEach(([name, n]) => {
       const sh = ss.getSheetByName(name);
       if (sh && hs4Count_() === 0 && (name === s.vaSummary || name === s.vaCharts)) return;
       if (sh && name === s.minerals && !mineralRentsReady_(sh)) n = 3; // chart C waits for 2e; the tab says so
@@ -6645,4 +6692,221 @@ function insertCapitalCharts_(sh) {
   cap(K + 46, 1, 'Africa as a whole, each year: money in that does not have to be repaid (blue) and all current accounts added up (grey, below 0 = deficit).');
   sh.insertChart(chart_(sh, { kind: 'column', series: 2, colors: [PALETTE.blue, PALETTE.slate], src, ranges: [sh.getRange(K + 2, D + 6, 11, 3)],
     max: rangeMax_([dR]), min: rangeMin_([dR]), title: `Africa: money in vs current account, USD, ${Y - 9}–${Y}`, width: 1240, height: 420, row: K + 47, col: 1 }));
+}
+
+// ------------------------------------------------------------------
+// Germany_Market: how much of the German bakery, café and restaurant market a business could win.
+// Primary market = people of African origin living in Germany. Secondary market = everyone else.
+// ------------------------------------------------------------------
+
+const FMT_EUR = '[>=1000000000]€#,##0.0,,,"B";[>=1000000]€#,##0.0,,"M";€#,##0';
+const GER_TYPES = ['Bakery-café', 'Coffee shop', 'Restaurant'];
+// [label (matched on Update), default, format, what to type]
+const GER_INPUTS = [
+  ['Area (city or district)', 'Frankfurt am Main', '@', 'The place where the business is or will be. Used in the titles and the sentence.'],
+  ['Population of the area', 775000, '#,##0', 'People living there (city website or Destatis, Germany\'s statistics office).'],
+  ['Local purchasing power index (100 = German average)', 112, '0', 'Above 100 = people there have more money to spend than the average German. Find it in the NIQ/GfK purchasing power map or your city\'s statistics.'],
+  ['Business type', 'Bakery-café', '@', 'Bakery-café = bread, baked goods and coffee. Coffee shop = cafés only. Restaurant = all other eating out.'],
+  ['People of African origin in the area (leave empty if unknown)', '', '#,##0', 'If empty, the national share is used (row 2 of the national figures). Big cities usually have a higher share.'],
+  ['Share of the primary market you aim to win', 0.1, '0.0%', 'Primary market = people of African origin in the area. 10% = one in ten of their bakery or café spending comes to you.'],
+  ['Share of the secondary market you aim to win', 0.005, '0.0%', 'Secondary market = everyone else in the area. Even 0.5% is a lot of money in a big city.'],
+  ['Average spend per customer visit (EUR)', 9, '€#,##0.00', 'What one customer pays on average per visit.'],
+  ['Opening days per year', 300, '0', 'For example 6 days a week, minus holidays: about 300.'],
+  ['Your yearly costs (rent, staff, goods, EUR)', 450000, '€#,##0', 'Everything the business must pay in a year. The tab shows whether the share you aim for covers it.'],
+];
+// [label (matched on Update), value, format, source]
+const GER_NATIONAL = [
+  ['Population of Germany', 83600000, '#,##0', 'Destatis (Federal Statistical Office), end of 2024.'],
+  ['People of African origin in Germany', 1136000, '#,##0', 'BAMF Migration Report 2024 (Mikrozensus, people with an immigration history from Africa). Other counts reach 1.33 million.'],
+  ['Purchasing power per person (EUR a year)', 31193, '€#,##0', 'NIQ (formerly GfK), 2026: net income after tax, including state benefits.'],
+  ['Purchasing power of the primary market (index, 100 = average)', 80, '0', 'ESTIMATE: incomes of people of African origin are on average lower. Change it if you have a better figure.'],
+  ['Consumer spending on eating out (EUR a year)', 88600000000, FMT_EUR, 'BdS (German association of restaurant chains), 2025: restaurants, cafés, bars, fast food.'],
+  ['Share of eating out spent at chains', 0.41, '0%', 'BdS, 2025: chains (system catering) 41%, independent places 59%.'],
+  ['Bakery trade sales (EUR a year)', 18140000000, FMT_EUR, 'Zentralverband des Deutschen Bäckerhandwerks (bakers\' association), 2025.'],
+  ['Share of eating out spent in cafés and coffee shops', 0.08, '0%', 'ESTIMATE: no official figure is published. Change it if you find one (for example in a Statista or EHI study).'],
+];
+const GER_CHART_ROWS = 72;
+
+/** Row positions of the Germany_Market tab. */
+function gerLayout_() {
+  const T = top_('germany'), I = T + 4, N = I + GER_INPUTS.length + 3, K = N + GER_NATIONAL.length + 3;
+  const M = K + GER_CHART_ROWS, W = M + 10, S = W + 16;
+  return { T, I, N, K, M, W, S, last: S + 6 };
+}
+
+function buildGermany_(ss) {
+  const sh = resetSheet_(ss, APP.sheets.germany);
+  writeBanner_(sh, 'germany');
+  const { T, I, N, K, M, W, S } = gerLayout_();
+  const heading = (row, text) => sh.getRange(row, 1).setValue(text).setFontWeight('bold').setFontSize(12)
+    .setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const note = (row, text) => sh.getRange(row, 1).setValue(text).setFontStyle('italic').setFontColor('#555555')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const inp = i => `$B$${I + 1 + i}`, nat = i => `$B$${N + 1 + i}`;
+  steps_(sh, T, 1, ['Step 1: type your figures in the yellow cells of "Your inputs" (and correct the national figures if newer ones come out).',
+    'Step 2: the green NOW SHOWING line confirms them. Step 3: the tables, the sentence and the 5 charts update. Your figures are kept when you run Update.']);
+
+  // Inputs.
+  heading(I - 1, 'Your inputs (yellow cells: type over them)');
+  header_(sh.getRange(I, 1, 1, 3), ['Your input', 'Value', 'What to type']);
+  GER_INPUTS.forEach(([label, v, fmt, help], i) => {
+    sh.getRange(I + 1 + i, 1, 1, 3).setValues([[label, v, help]]);
+    sh.getRange(I + 1 + i, 2).setBackground(APP.color.input).setFontWeight('bold').setNumberFormat(fmt);
+  });
+  dropdown_(sh.getRange(I + 4, 2), GER_TYPES);
+  sh.getRange(I + 1, 3, GER_INPUTS.length, 1).setWrap(true);
+
+  // National figures.
+  heading(N - 1, 'National figures for Germany (yellow: update them when newer figures come out)');
+  header_(sh.getRange(N, 1, 1, 3), ['National figure', 'Value', 'Source and year']);
+  GER_NATIONAL.forEach(([label, v, fmt, src], i) => {
+    sh.getRange(N + 1 + i, 1, 1, 3).setValues([[label, v, src]]);
+    sh.getRange(N + 1 + i, 2).setBackground(APP.color.input).setNumberFormat(fmt);
+    if (/^ESTIMATE/.test(src)) sh.getRange(N + 1 + i, 3).setFontColor('#9a5b00').setFontWeight('bold');
+  });
+  sh.getRange(N + 1, 3, GER_NATIONAL.length, 1).setWrap(true);
+
+  // Helper values (column E–F, beside the national figures): people, spending per person.
+  const H = 5, hv = i => `$${colLetter_(H + 1)}$${N + 1 + i}`;
+  header_(sh.getRange(N, H, 1, 3), ['Worked out from the figures', 'Value', 'How']);
+  const helpers = [
+    ['People of African origin in the area (primary market)', `=IF(ISNUMBER(${inp(4)}),${inp(4)},ROUND(${inp(1)}*${nat(1)}/${nat(0)},0))`, '#,##0',
+      'Your figure, or the population of the area × the national share.'],
+    ['Everyone else in the area (secondary market)', `=MAX(${inp(1)}-${hv(0)},0)`, '#,##0', 'Population of the area minus the primary market.'],
+    ['Spent per person a year: bread and baked goods', `=${nat(6)}/${nat(0)}`, '€#,##0', 'Bakery trade sales ÷ population of Germany.'],
+    ['Spent per person a year: cafés and coffee shops', `=${nat(4)}*${nat(7)}/${nat(0)}`, '€#,##0', 'Eating out × café share ÷ population.'],
+    ['Spent per person a year: restaurants and other eating out', `=${nat(4)}*(1-${nat(7)})/${nat(0)}`, '€#,##0', 'Eating out without cafés ÷ population.'],
+    ['Spending power, secondary market (factor)', `=${inp(2)}/100`, '0.00', 'Local purchasing power index ÷ 100.'],
+    ['Spending power, primary market (factor)', `=${inp(2)}/100*${nat(3)}/100`, '0.00', 'Local index × primary-market index.'],
+    ['Spent per person a year for your business type', `=IF(${inp(3)}="Coffee shop",${hv(3)},IF(${inp(3)}="Restaurant",${hv(4)},${hv(2)}+${hv(3)}))`, '€#,##0',
+      'Bakery-café = bread and baked goods + cafés; coffee shop = cafés; restaurant = other eating out.'],
+  ];
+  helpers.forEach(([label, f, fmt, how], i) => {
+    sh.getRange(N + 1 + i, H, 1, 3).setValues([[label, f, how]]);
+    sh.getRange(N + 1 + i, H + 1).setNumberFormat(fmt);
+  });
+  sh.getRange(N + 1, H + 2, helpers.length, 1).setWrap(true);
+
+  // 1. The market in the area.
+  heading(M, '1. The market in your area (EUR a year)');
+  note(M + 1, 'Primary market = people of African origin in the area. Secondary market = everyone else. Both adjusted for local purchasing power.');
+  header_(sh.getRange(M + 2, 1, 1, 5), ['Market', 'Primary market (EUR)', 'Secondary market (EUR)', 'Whole area (EUR)', 'Germany (EUR)']);
+  const segs = [['Bread and baked goods', 2, nat(6)], ['Cafés and coffee shops (estimate)', 3, `${nat(4)}*${nat(7)}`],
+    ['Restaurants and other eating out', 4, `${nat(4)}*(1-${nat(7)})`]];
+  segs.forEach(([label, h, de], i) => {
+    const r = M + 3 + i;
+    sh.getRange(r, 1, 1, 5).setValues([[label, `=${hv(0)}*${hv(h)}*${hv(6)}`, `=${hv(1)}*${hv(h)}*${hv(5)}`, `=B${r}+C${r}`, `=${de}`]]);
+  });
+  const yr = M + 6;
+  sh.getRange(yr, 1, 1, 5).setValues([[`="Your business type: "&${inp(3)}`, `=${hv(0)}*${hv(7)}*${hv(6)}`, `=${hv(1)}*${hv(7)}*${hv(5)}`,
+    `=B${yr}+C${yr}`, `=${hv(7)}*${nat(0)}`]]).setFontWeight('bold');
+  sh.getRange(M + 3, 2, 4, 4).setNumberFormat(FMT_EUR);
+  note(M + 7, 'Germany column = the whole country, for comparison. A bakery-café competes for both bread and café spending.');
+
+  // 2. What you could win.
+  heading(W, '2. What you could win (your business type)');
+  header_(sh.getRange(W + 1, 1, 1, 4), ['Step', 'Primary market', 'Secondary market', 'Together']);
+  const w = W + 2;
+  sh.getRange(w, 1, 6, 4).setValues([
+    ['Market value (EUR a year)', `=B${yr}`, `=C${yr}`, `=B${w}+C${w}`],
+    ['Share you aim to win', `=${inp(5)}`, `=${inp(6)}`, `=IF(D${w}>0,D${w + 2}/D${w},"")`],
+    ['You win (EUR a year)', `=B${w}*B${w + 1}`, `=C${w}*C${w + 1}`, `=B${w + 2}+C${w + 2}`],
+    ['Customers a day needed', `=IF(AND(${inp(7)}>0,${inp(8)}>0),B${w + 2}/${inp(7)}/${inp(8)},"")`,
+      `=IF(AND(${inp(7)}>0,${inp(8)}>0),C${w + 2}/${inp(7)}/${inp(8)},"")`, `=IF(AND(${inp(7)}>0,${inp(8)}>0),D${w + 2}/${inp(7)}/${inp(8)},"")`],
+    ['Your yearly costs (EUR)', '', '', `=${inp(9)}`],
+    ['Left after costs (EUR a year; negative = short)', '', '', `=D${w + 2}-D${w + 4}`]]);
+  sh.getRange(w, 2, 1, 3).setNumberFormat(FMT_EUR);
+  sh.getRange(w + 1, 2, 1, 3).setNumberFormat('0.0%');
+  sh.getRange(w + 2, 2, 1, 3).setNumberFormat('€#,##0');
+  sh.getRange(w + 3, 2, 1, 3).setNumberFormat('#,##0');
+  sh.getRange(w + 4, 4, 2, 1).setNumberFormat('€#,##0');
+  sh.getRange(w + 2, 1, 1, 4).setFontWeight('bold');
+  const be = w + 7;
+  sh.getRange(be, 1, 2, 4).setValues([
+    ['Share of the secondary market needed to cover your costs', '', `=IF(C${w}>0,MAX(D${w + 4}-B${w + 2},0)/C${w},"")`,
+      `=IF(NOT(ISNUMBER(C${be})),"",IF(C${be}=0,"The primary market alone covers your costs",IF(C${w + 1}>=C${be},"Your target is enough","Your target is too low")))`],
+    ['Share of the whole area needed to cover your costs', '', '', `=IF(D${w}>0,D${w + 4}/D${w},"")`]]);
+  sh.getRange(be, 3).setNumberFormat('0.00%');
+  sh.getRange(be + 1, 4).setNumberFormat('0.00%');
+  sh.getRange(be, 1, 2, 1).setFontWeight('bold');
+  note(be + 2, 'Customers a day = money you win ÷ spend per visit ÷ opening days. A share above 5% of a whole city is very ambitious for one shop.');
+
+  // 3. In one sentence.
+  heading(S, '3. In one sentence');
+  const eu = x => `"€"&TEXT(${x},"#,##0")`;
+  sh.getRange(S + 1, 1).setFormula(`=IF(OR(${inp(0)}="",NOT(ISNUMBER(${inp(1)}))),"Type the area and its population in the yellow cells above.",` +
+    `"In "&${inp(0)}&" ("&TEXT(${inp(1)},"#,##0")&" people, about "&TEXT(${hv(0)},"#,##0")&" of African origin), people spend about "&${eu(`D${w}`)}&` +
+    `" a year on what a "&LOWER(${inp(3)})&" sells. Winning "&TEXT(B${w + 1},"0.0%")&" of the primary market and "&TEXT(C${w + 1},"0.0%")&` +
+    `" of the secondary market brings about "&${eu(`D${w + 2}`)}&" a year"&IF(ISNUMBER(D${w + 3}),", about "&TEXT(D${w + 3},"#,##0")&" customers a day","")&` +
+    `". "&IF(D${w + 5}>=0,"That covers your yearly costs of "&${eu(`D${w + 4}`)}&" with "&${eu(`D${w + 5}`)}&" left.",` +
+    `"That is "&${eu(`-D${w + 5}`)}&" short of your yearly costs of "&${eu(`D${w + 4}`)}&": aim for a larger share, a higher spend per visit or lower costs."))`)
+    .setFontWeight('bold').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  note(S + 2, 'These are planning estimates from national averages, not a forecast. Rows marked ESTIMATE are guesses you should check.');
+
+  // NOW SHOWING and the chart area.
+  nowShowing_(sh.getRange(T + 2, 1), `=IF(OR(${inp(0)}="",NOT(ISNUMBER(${inp(1)}))),"Type the area and its population in the yellow cells below.",` +
+    `"NOW SHOWING: "&${inp(0)}&" — "&${inp(3)}&", aiming for "&TEXT(${inp(5)},"0.0%")&" of the primary market and "&TEXT(${inp(6)},"0.0%")&` +
+    `" of the secondary market. Everything below uses these figures.")`);
+  sh.getRange(K, 1).setValue('Charts — they redraw when you change a yellow input (the titles name the area and business type)')
+    .setFontWeight('bold').setFontSize(12).setFontColor(APP.color.title).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  note(K + 1, 'All values in euros a year. Blue = primary market (people of African origin), teal = secondary market (everyone else).');
+
+  // Chart data (columns P–AB).
+  const D = 16;
+  header_(sh.getRange(K + 2, D, 1, 3), ['Market (chart A)', 'Primary market', 'Secondary market']);
+  [['Bread, baked goods', 0], ['Cafés, coffee shops', 1], ['Restaurants, other', 2]].forEach(([label, i], j) =>
+    sh.getRange(K + 3 + j, D, 1, 3).setValues([[label, `=B${M + 3 + i}`, `=C${M + 3 + i}`]]));
+  header_(sh.getRange(K + 2, D + 4, 1, 3), ['Scenario (chart B)', 'Primary market', 'Secondary market']);
+  [['Half your target', 0.5], ['Your target', 1], ['Double your target', 2]].forEach(([label, f], j) =>
+    sh.getRange(K + 3 + j, D + 4, 1, 3).setValues([[label, `=B${w + 2}*${f}`, `=C${w + 2}*${f}`]]));
+  header_(sh.getRange(K + 2, D + 8, 1, 2), ['Money (chart C)', 'EUR a year']);
+  [['Your yearly costs', `D${w + 4}`], ['You win: primary', `B${w + 2}`], ['You win: secondary', `C${w + 2}`], ['You win: together', `D${w + 2}`]]
+    .forEach(([label, ref], j) => sh.getRange(K + 3 + j, D + 8, 1, 2).setValues([[label, `=${ref}`]]));
+  header_(sh.getRange(K + 9, D, 1, 2), ['Who serves (chart D)', 'EUR a year']);
+  sh.getRange(K + 10, D, 2, 2).setValues([['Independent places', `=${nat(4)}*(1-${nat(5)})`], ['Chains', `=${nat(4)}*${nat(5)}`]]);
+  header_(sh.getRange(K + 9, D + 4, 1, 2), ['A German a month (chart E)', 'EUR a month']);
+  sh.getRange(K + 10, D + 4, 3, 2).setValues([['Eating out (all)', `=${nat(4)}/${nat(0)}/12`], ['Bread and baked goods', `=${hv(2)}/12`],
+    ['Cafés and coffee shops', `=${hv(3)}/12`]]);
+  sh.getRange(K + 3, D + 1, 3, 2).setNumberFormat(FMT_EUR);
+  sh.getRange(K + 3, D + 5, 3, 2).setNumberFormat('€#,##0');
+  sh.getRange(K + 3, D + 9, 4, 1).setNumberFormat('€#,##0');
+  sh.getRange(K + 10, D + 1, 2, 1).setNumberFormat(FMT_EUR);
+  sh.getRange(K + 10, D + 5, 3, 1).setNumberFormat('€#,##0.00');
+  [360, 150, 160, 150, 320, 120, 300, 20, 20, 20, 20, 20, 20, 20, 20, 170, 120, 120, 20, 150, 120, 120, 20, 150, 120]
+    .forEach((x, i) => sh.setColumnWidth(i + 1, x));
+  insertGermanyCharts_(sh);
+}
+
+/** The 5 live charts of Germany_Market (at build, after Update and when a yellow input changes). */
+function insertGermanyCharts_(sh) {
+  sh = sh || SpreadsheetApp.getActive().getSheetByName(APP.sheets.germany);
+  if (!sh) return;
+  const { I, K } = gerLayout_(), D = 16;
+  sh.getCharts().forEach(ch => sh.removeChart(ch));
+  const area = String(sh.getRange(I + 1, 2).getValue() || 'no area typed');
+  const type = String(sh.getRange(I + 4, 2).getValue() || 'Bakery-café');
+  const src = 'BdS, bakers assoc., NIQ, BAMF';
+  const cap = (row, col, text) => sh.getRange(row, col).setValue(text).setFontStyle('italic').setFontSize(9).setFontColor('#555555')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  const r = (row, col, n, c) => sh.getRange(row, col, n, c);
+  cap(K + 2, 1, 'How much the area spends each year on each kind of food business, split into the two markets.');
+  sh.insertChart(chart_(sh, { kind: 'bar', series: 2, colors: [PALETTE.blue, PALETTE.teal], src, ranges: [r(K + 2, D, 4, 3)],
+    max: rangeMax_([r(K + 3, D + 1, 3, 2)]), title: `Germany market: spending in ${area}, EUR a year, figures 2025–26`,
+    width: 620, height: 380, row: K + 3, col: 1 }));
+  cap(K + 2, 4, `What a ${type.toLowerCase()} could win: half your target, your target and double it.`);
+  sh.insertChart(chart_(sh, { kind: 'column', series: 2, colors: [PALETTE.blue, PALETTE.teal], src, ranges: [r(K + 2, D + 4, 4, 3)],
+    max: rangeMax_([r(K + 3, D + 5, 3, 2)]), title: `Germany market: what you could win, ${type}, ${area}, EUR a year`,
+    width: 640, height: 380, row: K + 3, col: 4 }));
+  cap(K + 24, 1, 'First bar = your yearly costs. When the "You win: together" bar is longer, the plan pays for itself.');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.amber], src, ranges: [r(K + 2, D + 8, 5, 2)],
+    max: rangeMax_([r(K + 3, D + 9, 4, 1)]), title: `Germany market: money won vs costs, ${type}, ${area}, EUR a year`,
+    width: 620, height: 380, row: K + 25, col: 1 }));
+  cap(K + 24, 4, 'Who serves Germany\'s eating-out spending today: independent places or chains.');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.slate], src: 'BdS (restaurant chains)', ranges: [r(K + 9, D, 3, 2)],
+    max: rangeMax_([r(K + 10, D + 1, 2, 1)]), title: 'Germany market: eating out, independent vs chains, EUR, figures 2025',
+    width: 640, height: 300, row: K + 25, col: 4 }));
+  cap(K + 46, 1, 'What one German spends a month on average, out of about €2,600 of purchasing power (EUR 31,193 a year ÷ 12).');
+  sh.insertChart(chart_(sh, { kind: 'bar', colors: [PALETTE.blue], src: 'NIQ, BdS, bakers assoc.',
+    ranges: [r(K + 9, D + 4, 4, 2)], max: rangeMax_([r(K + 10, D + 5, 3, 1)]),
+    title: 'Germany market: one German\'s spending a month, EUR, figures 2025–26', width: 620, height: 300, row: K + 47, col: 1 }));
 }
