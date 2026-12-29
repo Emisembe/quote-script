@@ -116,6 +116,14 @@ input[type="range"] {
   line-height: 1.5;
 }
 
+.ic { width: 1.2em; height: 1.2em; flex: none; vertical-align: -0.24em; margin-right: 0.45em; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+/* Alone on its button or in front of a slider. */
+.cam-btn .ic, #pic-nav .ic, #film-bar .ic, .tile .ic, .ico .ic, .shape .ic, #group-strip .ic, #group-windows .ic, #next-para-btn .ic, #start-btn .ic { margin-right: 0; }
+.shape .ic { width: 1.6em; height: 1.6em; }
+#web-start-row:not([hidden]) { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; }
+#cam-close .ic { width: 20px; height: 20px; stroke-width: 2.6; vertical-align: middle; }
+#group-strip .more .ic { margin-right: 0.35em; }
+#pic-thumbs .ic { width: 0.8em; height: 0.8em; margin-right: 0.25em; vertical-align: -0.08em; }
 .btn {
   background: #262626;
   color: #f2f2f2;
@@ -724,9 +732,6 @@ html.see-through, html.see-through body { background: transparent; }
 .shape button.on { background: #fff; color: #000; }
 .shape button:disabled { opacity: 0.45; }
 #start-shape button, #cam-shape button { display: inline-flex; align-items: center; gap: 7px; }
-.shape i { display: inline-block; border: 2px solid currentColor; border-radius: 3px; }
-.as-wide { width: 18px; height: 11px; }
-.as-tall { width: 10px; height: 16px; }
 #start-shape { align-items: center; margin-top: 12px; }
 #start-shape span { margin-right: 12px; font-size: 0.9rem; opacity: 0.85; }
 #cam-shape { margin-left: 10px; margin-right: auto; }
@@ -775,7 +780,7 @@ html.see-through, html.see-through body { background: transparent; }
 #film-bar { position: absolute; z-index: 7; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 212px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 0 14px 0 6px; border-radius: 26px; background: rgba(0,0,0,0.65); color: #fff; font-size: 0.85rem; font-weight: 600; }
 #film-bar[hidden] { display: none; }
 #film-bar button { width: 48px; height: 48px; border: 0; background: none; color: #fff; font-size: 0.95rem; font-weight: 700; cursor: pointer; }
-#film-bar #film-play { font-size: 1.35rem; }
+#film-bar #film-play { font-size: 1.15rem; }
 #film-seek { width: clamp(120px, 20vw, 300px); }
 #film-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 #film-bar label { display: flex; align-items: center; gap: 4px; }
@@ -945,6 +950,41 @@ button:not(:disabled):active { filter: brightness(1.5); transform: scale(0.95); 
 </style>
 </head>
 <body>
+<!-- Every icon, drawn once. No emojis: they look different, or broken, on each device. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.2v15.6L20 12z"/></symbol>
+  <symbol id="ic-pause" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="6" y="5" width="4.2" height="14" rx="1"/><rect fill="currentColor" stroke="none" x="13.8" y="5" width="4.2" height="14" rx="1"/></symbol>
+  <symbol id="ic-stop" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="ic-dot" viewBox="0 0 24 24"><circle fill="currentColor" stroke="none" cx="12" cy="12" r="6"/></symbol>
+  <symbol id="ic-prev" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19 5v14L8.5 12z"/><path d="M5 5v14"/></symbol>
+  <symbol id="ic-next" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 5v14l10.5-7z"/><path d="M19 5v14"/></symbol>
+  <symbol id="ic-fast" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 5.5v13l8.5-6.5zM12.5 5.5v13l8.5-6.5z"/></symbol>
+  <symbol id="ic-reset" viewBox="0 0 24 24"><path d="M4 4v5h5"/><path d="M4.5 9a8.5 8.5 0 1 1-1 4"/></symbol>
+  <symbol id="ic-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></symbol>
+  <symbol id="ic-back" viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="ic-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="ic-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="ic-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="ic-mirror" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="3 3"/><path d="M9 7v10H3z"/><path fill="currentColor" stroke="none" d="M15 7v10h6z"/></symbol>
+  <symbol id="ic-photo" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="ic-video" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/></symbol>
+  <symbol id="ic-flip" viewBox="0 0 24 24"><path d="M20 4v5h-5M4 20v-5h5"/><path d="M19.5 9A8 8 0 0 0 5 8M4.5 15A8 8 0 0 0 19 16"/></symbol>
+  <symbol id="ic-guide" viewBox="0 0 24 24"><path d="M3 12h18M3 8v8M21 8v8"/></symbol>
+  <symbol id="ic-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="ic-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="2.8"/><circle cx="8" cy="17" r="2.8"/></symbol>
+  <symbol id="ic-letters" viewBox="0 0 24 24"><path d="M2.5 19 8 5l5.5 14M4.5 14.5h7M15.5 19l3-8 3 8M16.5 16.5h4"/></symbol>
+  <symbol id="ic-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path fill="currentColor" stroke="none" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></symbol>
+  <symbol id="ic-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
+  <symbol id="ic-sound" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3.5 9.5v5H7l5 4.5V5L7 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="ic-picture" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5.5-5.5 3.5 3.5 3-3 4.5 4.5"/></symbol>
+  <symbol id="ic-studio" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M14 4.5v15M14 12h7"/></symbol>
+  <symbol id="ic-wide" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/></symbol>
+  <symbol id="ic-tall" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/></symbol>
+</svg>
 
 <!-- ============= TELEPROMPTER APP ============= -->
 <div id="teleprompter-app" class="active">
@@ -969,15 +1009,15 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       <button class="btn" id="clear-btn">Clear</button>
       <button class="btn" id="download-btn">Download as .txt</button>
       <div style="flex:1"></div>
-      <button class="btn" id="start-btn">Text-only screen ▶</button>
+      <button class="btn" id="start-btn">Text-only screen <svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg></button>
     </div>
-    <div class="shape" id="start-shape" hidden><span>The video will be</span><button type="button" data-tall=""><i class="as-wide"></i>Desktop, wide</button><button type="button" data-tall="1"><i class="as-tall"></i>Mobile, upright</button></div>
-    <button class="btn primary" id="start-studio-btn" hidden>🎛 Studio: all cameras, windows and microphones</button>
-    <button class="btn primary" id="interview-btn" hidden>🎤 Interview: one camera on me, one on my guest</button>
-    <button class="btn primary" id="picture-btn" hidden>🖼 Picture: me small, talking about a photo, a document or slides</button>
+    <div class="shape" id="start-shape" hidden><span>The video will be</span><button type="button" data-tall=""><svg class="ic" aria-hidden="true"><use href="#ic-wide"/></svg>Desktop, wide</button><button type="button" data-tall="1"><svg class="ic" aria-hidden="true"><use href="#ic-tall"/></svg>Mobile, upright</button></div>
+    <button class="btn primary" id="start-studio-btn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-studio"/></svg>Studio: all cameras, windows and microphones</button>
+    <button class="btn primary" id="interview-btn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-mic"/></svg>Interview: one camera on me, one on my guest</button>
+    <button class="btn primary" id="picture-btn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-picture"/></svg>Picture: me small, talking about a photo, a document or slides</button>
     <button class="btn" id="studio-file-btn" hidden>Studio in this file: add the cameras one by one</button>
     <label class="check" id="web-start-row" hidden><input type="checkbox" id="web-start"> Open from the web address, so every camera and microphone can be chosen. Off: stay in this file, also without internet</label>
-    <button class="btn primary" id="start-camera-btn">🎥 Camera mode: read and record</button>
+    <button class="btn primary" id="start-camera-btn"><svg class="ic" aria-hidden="true"><use href="#ic-video"/></svg>Camera mode: read and record</button>
   </div>
 
   <div class="panel">
@@ -1084,13 +1124,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   <div id="cam-ui">
     <div id="cam-top">
       <span id="cam-timer">0:00</span>
-      <span class="shape" id="cam-shape" hidden><button type="button" data-tall=""><i class="as-wide"></i>Desktop</button><button type="button" data-tall="1"><i class="as-tall"></i>Mobile</button></span>
+      <span class="shape" id="cam-shape" hidden><button type="button" data-tall=""><svg class="ic" aria-hidden="true"><use href="#ic-wide"/></svg>Desktop</button><button type="button" data-tall="1"><svg class="ic" aria-hidden="true"><use href="#ic-tall"/></svg>Mobile</button></span>
       <span>
-        <button class="cam-btn" id="cam-pic" aria-label="Picture: talk about a photo, a document or slides">Picture</button><button class="cam-btn" id="cam-duo" aria-label="Interview: film with both cameras">Interview</button><button class="cam-btn" id="cam-flip" aria-label="Switch front or back camera">Flip</button><button class="cam-btn" id="cam-close" aria-label="Close camera mode">✕</button>
+        <button class="cam-btn" id="cam-pic" aria-label="Picture: talk about a photo, a document or slides">Picture</button><button class="cam-btn" id="cam-duo" aria-label="Interview: film with both cameras">Interview</button><button class="cam-btn" id="cam-flip" aria-label="Switch front or back camera">Flip</button><button class="cam-btn" id="cam-close" aria-label="Close camera mode"><svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg></button>
       </span>
     </div>
     <div id="cam-panel" class="cam-panel">
-      <div class="chips" id="to-mic" hidden><button type="button">🎤 Microphone and better sound</button></div>
+      <div class="chips" id="to-mic" hidden><button type="button"><svg class="ic" aria-hidden="true"><use href="#ic-mic"/></svg>Microphone and better sound</button></div>
       <label>Text size <input type="range" id="cam-font" min="18" max="80"><output id="cam-font-out"></output></label>
       <label>Speed <input type="range" id="cam-speed" min="5" max="150"><output id="cam-speed-out"></output></label>
       <small class="note" id="read-time"></small>
@@ -1133,11 +1173,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     </div>
     <input type="file" id="pic-file" accept="image/*" multiple hidden>
     <div id="film-bar" hidden>
-      <button type="button" id="film-back" aria-label="Back 10 seconds" title="Back 10 seconds">−10</button><button type="button" id="film-play" aria-label="Play the video" title="Play or pause (key V)">▶</button>
+      <button type="button" id="film-back" aria-label="Back 10 seconds" title="Back 10 seconds">−10</button><button type="button" id="film-play" aria-label="Play the video" title="Play or pause (key V)"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg></button>
       <input type="range" id="film-seek" min="0" max="1000" value="0" aria-label="Place in the video"><span id="film-time">0:00 / 0:00</span>
-      <label title="How loud the video is, for you and in the recording">🔊<input type="range" id="film-loud" min="0" max="100" aria-label="Loudness of the video"></label>
+      <label title="How loud the video is, for you and in the recording"><svg class="ic" aria-hidden="true"><use href="#ic-sound"/></svg><input type="range" id="film-loud" min="0" max="100" aria-label="Loudness of the video"></label>
     </div>
-    <div id="pic-nav" hidden><button type="button" id="pic-back" aria-label="Picture before">‹</button><span id="pic-count"></span><button type="button" id="pic-next" aria-label="Next picture">›</button></div>
+    <div id="pic-nav" hidden><button type="button" id="pic-back" aria-label="Picture before"><svg class="ic" aria-hidden="true"><use href="#ic-left"/></svg></button><span id="pic-count"></span><button type="button" id="pic-next" aria-label="Next picture"><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></button></div>
     <div id="pic-panel" class="cam-panel">
       <div class="pick"><span>Picture: talk about a photo, a document or slides</span>
         <div class="chips" id="pic-thumbs"></div>
@@ -1173,7 +1213,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     </div>
     <div id="cam-review">
       <video id="cam-playback" controls playsinline></video>
-      <div id="cam-still"><img alt=""><button class="btn primary" id="cam-watch">▶ Watch</button></div>
+      <div id="cam-still"><img alt=""><button class="btn primary" id="cam-watch"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg>Watch</button></div>
       <div class="row">
         <button class="btn" id="cam-retake">Record again</button>
         <button class="btn primary" id="cam-save">Save or send</button>
@@ -1188,22 +1228,22 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     </div>
   </div>
 
-  <button id="show-controls-tab">⚙ Controls</button>
+  <button id="show-controls-tab"><svg class="ic" aria-hidden="true"><use href="#ic-sliders"/></svg>Controls</button>
 
   <div id="prompter-controls">
     <div class="controls-top">
       <div class="control-group">
-        <span class="ico">🔤</span>
+        <span class="ico"><svg class="ic" aria-hidden="true"><use href="#ic-letters"/></svg></span>
         <input type="range" id="p-font-size" min="20" max="200" value="48">
         <span class="value-readout" id="p-font-size-value">48px</span>
       </div>
       <div class="control-group">
-        <span class="ico">⏩</span>
+        <span class="ico"><svg class="ic" aria-hidden="true"><use href="#ic-fast"/></svg></span>
         <input type="range" id="p-speed" min="5" max="150" value="40">
         <span class="value-readout" id="p-speed-value">40</span>
       </div>
       <div class="control-group">
-        <span class="ico">🌓</span>
+        <span class="ico"><svg class="ic" aria-hidden="true"><use href="#ic-half"/></svg></span>
         <input type="range" id="p-opacity" min="0" max="100" value="100">
         <span class="value-readout" id="p-opacity-value">100%</span>
       </div>
@@ -1215,19 +1255,19 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     </div>
 
     <div class="controls-buttons">
-      <button class="icon-btn" id="back-btn" title="Back to editor">← Back</button>
-      <button class="icon-btn" id="prev-para-btn" title="Previous paragraph">⏮ Prev ¶</button>
-      <button class="icon-btn" id="play-btn" title="Play / Pause (Space)">▶ Play</button>
-      <button class="icon-btn" id="next-para-btn" title="Next paragraph">Next ¶ ⏭</button>
-      <button class="icon-btn" id="reset-btn" title="Reset to top">⟲ Reset</button>
-      <button class="icon-btn" id="mirror-btn" title="Mirror for beamsplitter glass (M)">🪞 Mirror</button>
-      <button class="icon-btn" id="camera-btn" title="Toggle camera see-through background (C)">📷 Camera</button>
-      <button class="icon-btn" id="flip-cam-btn" title="Switch front/back camera" style="display:none;">🔄 Flip cam</button>
+      <button class="icon-btn" id="back-btn" title="Back to editor"><svg class="ic" aria-hidden="true"><use href="#ic-back"/></svg>Back</button>
+      <button class="icon-btn" id="prev-para-btn" title="Previous paragraph"><svg class="ic" aria-hidden="true"><use href="#ic-prev"/></svg>Prev ¶</button>
+      <button class="icon-btn" id="play-btn" title="Play / Pause (Space)"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg>Play</button>
+      <button class="icon-btn" id="next-para-btn" title="Next paragraph">Next ¶ <svg class="ic" aria-hidden="true"><use href="#ic-next"/></svg></button>
+      <button class="icon-btn" id="reset-btn" title="Reset to top"><svg class="ic" aria-hidden="true"><use href="#ic-reset"/></svg>Reset</button>
+      <button class="icon-btn" id="mirror-btn" title="Mirror for beamsplitter glass (M)"><svg class="ic" aria-hidden="true"><use href="#ic-mirror"/></svg>Mirror</button>
+      <button class="icon-btn" id="camera-btn" title="Toggle camera see-through background (C)"><svg class="ic" aria-hidden="true"><use href="#ic-photo"/></svg>Camera</button>
+      <button class="icon-btn" id="flip-cam-btn" title="Switch front/back camera" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#ic-flip"/></svg>Flip cam</button>
       <select class="select-native" id="p-cam-select" aria-label="Choose camera" style="display:none; max-width:220px;"></select>
-      <button class="icon-btn" id="centerline-btn" title="Toggle reading guide">➖ Guide</button>
-      <button class="icon-btn" id="fullscreen-btn" title="Fullscreen (F) — limited on iPhone, use Add to Home Screen instead">⛶ Fullscreen</button>
-      <button class="icon-btn" id="remote-btn" title="Pair a wireless remote control">🔗 Remote</button>
-      <button class="icon-btn" id="hide-controls-btn" title="Hide this bar">▾ Hide</button>
+      <button class="icon-btn" id="centerline-btn" title="Toggle reading guide"><svg class="ic" aria-hidden="true"><use href="#ic-guide"/></svg>Guide</button>
+      <button class="icon-btn" id="fullscreen-btn" title="Fullscreen (F) — limited on iPhone, use Add to Home Screen instead"><svg class="ic" aria-hidden="true"><use href="#ic-full"/></svg>Fullscreen</button>
+      <button class="icon-btn" id="remote-btn" title="Pair a wireless remote control"><svg class="ic" aria-hidden="true"><use href="#ic-link"/></svg>Remote</button>
+      <button class="icon-btn" id="hide-controls-btn" title="Hide this bar"><svg class="ic" aria-hidden="true"><use href="#ic-down"/></svg>Hide</button>
     </div>
   </div>
 
@@ -1260,7 +1300,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 <div id="remote-app">
 
   <div id="r-pairing-screen" class="screen active">
-    <button class="switch-role-link" id="switch-role-from-remote">↩ Back to the teleprompter</button>
+    <button class="switch-role-link" id="switch-role-from-remote"><svg class="ic" aria-hidden="true"><use href="#ic-undo"/></svg>Back to the teleprompter</button>
     <h1>Teleprompter Remote</h1>
     <p class="subtitle">Pairs directly with the teleprompter screen — no account, no app.</p>
     <p id="r-status" class="status">Not connected</p>
@@ -1281,37 +1321,56 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   <div id="r-control-screen" class="screen">
     <div class="status-row">
-      <span id="r-control-status" class="status connected">🟢 Connected</span>
+      <span id="r-control-status" class="status connected"><svg class="ic" aria-hidden="true"><use href="#ic-dot"/></svg>Connected</span>
       <span id="r-time-readout">0:00 / 0:00</span>
     </div>
     <div id="r-progress-bar"><div id="r-progress-fill"></div></div>
 
-    <button id="r-toggle-btn" class="big-btn play">▶ Play</button>
-    <button id="r-back-btn" class="big-btn">↶ Back a sentence</button>
-    <button id="r-record-btn" class="big-btn" hidden>● Record</button>
+    <button id="r-toggle-btn" class="big-btn play"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg>Play</button>
+    <button id="r-back-btn" class="big-btn"><svg class="ic" aria-hidden="true"><use href="#ic-undo"/></svg>Back a sentence</button>
+    <button id="r-record-btn" class="big-btn" hidden><svg class="ic" aria-hidden="true"><use href="#ic-dot"/></svg>Record</button>
     <p id="r-note" class="hint"></p>
 
     <div class="grid">
-      <button class="tile" id="r-prev-btn">⏮<br>Prev ¶</button>
-      <button class="tile" id="r-reset-btn">⟲<br>Reset</button>
-      <button class="tile" id="r-next-btn">⏭<br>Next ¶</button>
+      <button class="tile" id="r-prev-btn"><svg class="ic" aria-hidden="true"><use href="#ic-prev"/></svg><br>Prev ¶</button>
+      <button class="tile" id="r-reset-btn"><svg class="ic" aria-hidden="true"><use href="#ic-reset"/></svg><br>Reset</button>
+      <button class="tile" id="r-next-btn"><svg class="ic" aria-hidden="true"><use href="#ic-next"/></svg><br>Next ¶</button>
 
-      <button class="tile" id="r-speed-down-btn">➖<br>Speed</button>
+      <button class="tile" id="r-speed-down-btn"><svg class="ic" aria-hidden="true"><use href="#ic-minus"/></svg><br>Speed</button>
       <span class="tile readout" id="r-speed-readout">40</span>
-      <button class="tile" id="r-speed-up-btn">➕<br>Speed</button>
+      <button class="tile" id="r-speed-up-btn"><svg class="ic" aria-hidden="true"><use href="#ic-plus"/></svg><br>Speed</button>
 
       <button class="tile" id="r-font-down-btn">A−<br>Font</button>
       <span class="tile readout" id="r-font-readout">48px</span>
       <button class="tile" id="r-font-up-btn">A+<br>Font</button>
 
-      <button class="tile" id="r-mirror-btn">🪞<br>Mirror</button>
-      <button class="tile" id="r-guide-btn">➖<br>Guide</button>
-      <button class="tile danger" id="r-disconnect-btn">✕<br>Disconnect</button>
+      <button class="tile" id="r-mirror-btn"><svg class="ic" aria-hidden="true"><use href="#ic-mirror"/></svg><br>Mirror</button>
+      <button class="tile" id="r-guide-btn"><svg class="ic" aria-hidden="true"><use href="#ic-guide"/></svg><br>Guide</button>
+      <button class="tile danger" id="r-disconnect-btn"><svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg><br>Disconnect</button>
     </div>
   </div>
 
 </div><!-- /#remote-app -->
 
+<script>
+// The icons live once at the top of the page; every button only points to its own.
+function svgIcon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  svg.setAttribute('class', 'ic');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#ic-' + name);
+  svg.append(use);
+  return svg;
+}
+// Icon and words of a button or line. Left alone when nothing changes, so that no tap is lost.
+function withIcon(el, name, text = '') {
+  const now = name + ' ' + text;
+  if (el.withIcon === now && el.textContent === text) return el;
+  el.withIcon = now;
+  el.replaceChildren(...(name ? [svgIcon(name)] : []), text);
+  return el;
+}
+</script>
 <script>
 (() => {
   'use strict';
@@ -2031,7 +2090,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   function setPlaying(v) {
     playing = v;
     lastTs = null;
-    playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
+    withIcon(playBtn, playing ? 'pause' : 'play', playing ? 'Pause' : 'Play');
     playBtn.classList.toggle('active', playing);
     camScrollBtn.textContent = playing ? 'Pause' : 'Scroll';
     camScrollBtn.classList.toggle('on', playing);
@@ -2152,13 +2211,13 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
 
   // ---------- Mirror ----------
   const mirrorClasses = ['', 'mirror-h', 'mirror-v', 'mirror-hv'];
-  const mirrorLabels = ['🪞 Mirror: off', '🪞 Mirror: horiz', '🪞 Mirror: vert', '🪞 Mirror: both'];
+  const mirrorLabels = ['Mirror: off', 'Mirror: horiz', 'Mirror: vert', 'Mirror: both'];
 
   function applyMirrorClass() {
     prompterStage.classList.remove('mirror-h', 'mirror-v', 'mirror-hv');
     const cls = mirrorClasses[settings.mirrorMode];
     if (cls) prompterStage.classList.add(cls);
-    mirrorBtn.textContent = mirrorLabels[settings.mirrorMode];
+    withIcon(mirrorBtn, 'mirror', mirrorLabels[settings.mirrorMode]);
     mirrorBtn.classList.toggle('active', settings.mirrorMode !== 0);
   }
 
@@ -2533,15 +2592,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('start-studio-btn').hidden = false;
     $('studio-file-btn').hidden = !file;
     $('interview-btn').hidden = $('picture-btn').hidden = $('start-shape').hidden = false;
-    $('start-studio-btn').textContent = file ? 'Studio with all cameras at once' : 'Studio: all cameras, windows and microphones';
-    $('interview-btn').textContent = 'Interview: one camera on me, one on my guest';
+    withIcon($('start-studio-btn'), 'studio', file ? 'Studio with all cameras at once' : 'Studio: all cameras, windows and microphones');
     $('web-start-row').hidden = !file;
     $('web-start').checked = settings.webStart;
     $('web-start').addEventListener('change', () => { settings.webStart = $('web-start').checked; saveSettings(); });
     if (file) $('mic-note').textContent = 'The browser shows a saved file only this microphone. To choose your audio interface or another one, switch on "Open from the web address" on the first page.';
     document.querySelector('.subtitle').textContent = file ? 'Add your script, then choose how to record. The browser shows a saved file only one camera and one microphone, so recording opens from its web address, where you can choose any of them. Your script comes along, and videos stay on your computer.'
       : 'Add your script, then press Studio: every camera and window is shown live and recorded in one video.';
-    $('start-camera-btn').textContent = 'One camera only';
+    withIcon($('start-camera-btn'), 'video', 'One camera only');
     // Coming from the saved file: one more press, because a browser starts sound only after one.
     const chosen = $({ studio: 'start-studio-btn', interview: 'interview-btn', picture: 'picture-btn', camera: 'start-camera-btn' }[cameWith.get('go')] || '');
     if (chosen) {
@@ -5084,7 +5142,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     prompterView.classList.toggle('with-film', on);
     if (!on) return;
     const long = Number.isFinite(film.duration) ? film.duration : 0;
-    $('film-play').textContent = film.paused ? '▶' : '❚❚';
+    withIcon($('film-play'), film.paused ? 'play' : 'pause');
     $('film-play').setAttribute('aria-label', film.paused ? 'Play the video' : 'Pause the video');
     $('film-time').textContent = `${fmtTime(Math.floor(film.currentTime))} / ${fmtTime(Math.floor(long))}`;
     if (!filmHeld) $('film-seek').value = long ? film.currentTime / long * 1000 : 0;
@@ -5333,14 +5391,14 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         const b = Object.assign(document.createElement('button'), { type: 'button' });
         b.setAttribute('aria-label', `${p.film ? 'Video' : 'Picture'} ${i + 1}: ${p.name}`);
         b.title = p.name;
-        b.append(Object.assign(document.createElement('img'), { src: p.thumb, alt: '' }), Object.assign(document.createElement('i'), { textContent: `${p.film ? '▶ ' : ''}${i + 1}` }));
+        b.append(Object.assign(document.createElement('img'), { src: p.thumb, alt: '' }), withIcon(document.createElement('i'), p.film ? 'play' : '', String(i + 1)));
         b.addEventListener('click', () => showPic(i));
         return b;
       }));
     }
     [...$('pic-thumbs').children].forEach((b, i) => { b.disabled = false; b.classList.toggle('on', i === picAt); });
     $('pic-note').textContent = !pics.length ? computer ? 'Choose photos, PDF files or videos. PowerPoint and Word: save as PDF first.' : 'Choose photos, or slides and pages saved as pictures.'
-      : `${computer && picShown && Math.max(picShown.naturalWidth, picShown.naturalHeight) < 1200 ? `This picture has only ${picShown.naturalWidth} × ${picShown.naturalHeight} points, so it looks soft. A larger copy gets sharper. ` : ''}${film ? 'Play and pause the video with ▶ or the key V, also while recording. Its sound is recorded with your voice: with headphones it is not heard twice. ' : ''}${pics.length > 1 ? `Change the picture with ‹ and ›${computer ? ' or the keys B and N' : ' or by swiping sideways'}, also while recording. ` : ''}${computer ? '"Cameras" has the other ways the video can look.' : 'Flip chooses the front or back camera.'}${window.TeleprompterNative?.mic && !window.TeleprompterNative.slides ? ' Install Teleprompter 2.2, then the app itself films this mode and it runs smoother.' : ''}`;
+      : `${computer && picShown && Math.max(picShown.naturalWidth, picShown.naturalHeight) < 1200 ? `This picture has only ${picShown.naturalWidth} × ${picShown.naturalHeight} points, so it looks soft. A larger copy gets sharper. ` : ''}${film ? 'Play and pause the video with its play button or the key V, also while recording. Its sound is recorded with your voice: with headphones it is not heard twice. ' : ''}${pics.length > 1 ? `Change the picture with the arrows${computer ? ' or the keys B and N' : ' or by swiping sideways'}, also while recording. ` : ''}${computer ? '"Cameras" has the other ways the video can look.' : 'Flip chooses the front or back camera.'}${window.TeleprompterNative?.mic && !window.TeleprompterNative.slides ? ' Install Teleprompter 2.2, then the app itself films this mode and it runs smoother.' : ''}`;
   }
   // The question for the files has to follow the press directly.
   let picStart = false; // from the first page: opens the studio afterwards
@@ -5358,7 +5416,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('pic-add').textContent = 'Add pictures, a PDF or a video';
     $('pic-panel').querySelector('span').textContent = 'Picture: talk about a photo, slides, a PDF or a video';
     $('cam-pic').setAttribute('aria-label', 'Picture: talk about a photo, slides, a PDF or a video');
-    $('picture-btn').textContent = 'Picture: me small, talking about a photo, slides, a PDF or a video';
+    withIcon($('picture-btn'), 'picture', 'Picture: me small, talking about a photo, slides, a PDF or a video');
   }
   $('pic-file').addEventListener('change', async () => {
     const files = [...$('pic-file').files], start = picStart;
@@ -5755,8 +5813,9 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     const list = groupList();
     camFlipBtn.hidden = !duoOn || settings.groupLayout === 'grid' || (settings.groupLayout === 'split' && list.length < 3);
     const opening = duoOn && !duo?.seen;
-    const chip = (text, on, off, press) => {
+    const chip = (text, on, off, press, icon) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text, className: on ? 'on' : '', disabled: off });
+      if (icon) b.append(' ', svgIcon(icon));
       b.setAttribute('aria-pressed', on);
       b.addEventListener('click', press);
       return b;
@@ -5775,10 +5834,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     $('group-screen').hidden = !navigator.mediaDevices?.getDisplayMedia;
     $('group-screen').disabled = opening;
     $('group-screen').disabled ||= groupWindows.length >= MOST_WINDOWS;
-    $('group-windows').replaceChildren(...groupWindows.map(w => chip(`${w.name} ✕`, true, false, () => {
+    $('group-windows').replaceChildren(...groupWindows.map(w => chip(w.name, true, false, () => {
       if (groupList().length < 2) { groupSay('This is the only picture. Add a camera first.'); return; }
       dropWindow(w);
-    })));
+    }, 'close')));
     showStrip(list);
     showLookFor();
     const mic = micTrack();
@@ -5921,18 +5980,19 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
     }
     const waits = (c) => duo.now?.id === c.id || duo.queue.some(q => q.id === c.id);
     const tiles = [
-      ...list.map((c, i) => ({ c, on: true, text: `${i + 1} ${isMe(c) ? 'Me: ' : ''}${c.name}${c.whole && !c.still ? c.stream.getAudioTracks().length ? ' 🔊' : ' (no sound)' : ''}` })),
+      ...list.map((c, i) => ({ c, on: true, text: `${i + 1} ${isMe(c) ? 'Me: ' : ''}${c.name}${c.whole && !c.still ? c.stream.getAudioTracks().length ? '' : ' (no sound)' : ''}`, ear: !!c.whole && !c.still && c.stream.getAudioTracks().length > 0 })),
       ...groupFound.filter(c => !isOn(c)).sort((a, b) => isVirtual(a) - isVirtual(b)).map(c => {
         const wrong = groupMissing.find(m => m.name === c.name);
         return { c, on: false, text: c.name, say: waits(c) ? groupAsks === c.name ? 'Press Allow at the top' : 'Opening…' : wrong ? `${wrong.why === whyNot('NotReadableError') ? 'Used by another program, or this USB socket is full' : `Not working: ${wrong.why.split('.')[0]}`}. Press to try again` : isVirtual(c) ? '+ Add (a program)' : '+ Add this camera' };
       })
     ];
-    const now = JSON.stringify([tiles.map(t => [t.c.id, t.c.stream?.id, t.on, t.text, t.say]), groupPics && pics[picAt]?.thumb.length + ' ' + picAt, groupWindows.length, !!recorder, !!duo.now, groupBlind]);
+    const now = JSON.stringify([tiles.map(t => [t.c.id, t.c.stream?.id, t.on, t.text, t.say, t.ear]), groupPics && pics[picAt]?.thumb.length + ' ' + picAt, groupWindows.length, !!recorder, !!duo.now, groupBlind]);
     if (now !== stripFor) {
       stripFor = now;
       const old = new Map([...strip.querySelectorAll('video')].map(v => [v.dataset.of, v]));
       const button = (cls, text, label, press) => {
-        const b = Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: text });
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: cls });
+        if (text.icon) withIcon(b, text.icon, text.text); else b.textContent = text;
         if (label) { b.setAttribute('aria-label', label); b.title = label; }
         b.addEventListener('click', () => { press(); b.blur(); });
         return b;
@@ -5942,7 +6002,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       const web = button('more', 'All cameras at once: open the web studio', '', () => { if (confirm('Open the studio from its web address? Your script comes along.')) openWebStudio(); });
       const more = button('more', '+ Window or screen', '', () => $('group-screen').click());
       more.disabled = groupWindows.length >= MOST_WINDOWS;
-      strip.replaceChildren(...tiles.map(({ c, on, text, say }) => {
+      strip.replaceChildren(...tiles.map(({ c, on, text, say, ear }) => {
         const box = Object.assign(document.createElement('div'), { className: on ? 'tile' : 'tile off' });
         box.dataset.id = c.id;
         const see = button('see', '', on ? `Make ${c.name} big` : `Add ${c.name}`, () => {
@@ -5962,9 +6022,11 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
           see.append(Object.assign(document.createElement('i'), { textContent: say }));
           see.disabled = !!recorder;
         }
-        see.append(Object.assign(document.createElement('span'), { textContent: text }));
+        const line = Object.assign(document.createElement('span'), { textContent: text });
+        if (ear) line.append(' ', svgIcon('sound'));
+        see.append(line);
         box.append(see);
-        if (on && !(recorder && !c.whole)) box.append(button('out', '✕', `Take ${c.name} out`, () => {
+        if (on && !(recorder && !c.whole)) box.append(button('out', { icon: 'close' }, `Take ${c.name} out`, () => {
           if (list.length < 2) groupSay('This is the only picture. Add another one first.');
           else if (c.still) dropGroupPics();
           else if (c.whole) dropWindow(c);
@@ -5972,7 +6034,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         }));
         if (on && !c.whole && !isMe(c) && !recorder) box.append(button('me', 'Me', `${c.name} is my own camera`, () => setMe(c)));
         return box;
-      }), add, more, ...(groupPics ? [] : [button('more', '+ Picture, PDF or video', '', () => $('cam-pic').click())]), ...(recorder ? [] : [button('more', '🎤 Microphone and sound', '', showSound)]), ...(groupBlind && !recorder ? [web] : []));
+      }), add, more, ...(groupPics ? [] : [button('more', '+ Picture, PDF or video', '', () => $('cam-pic').click())]), ...(recorder ? [] : [button('more', { icon: 'mic', text: 'Microphone and sound' }, '', showSound)]), ...(groupBlind && !recorder ? [web] : []));
       old.forEach(v => { v.srcObject = null; });
     }
     strip.querySelectorAll('.tile').forEach(b => b.classList.toggle('on', settings.groupLayout === 'split' ? groupPair.includes(b.dataset.id) : settings.groupLayout !== 'grid' && b.dataset.id === groupBig));
@@ -6340,7 +6402,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   }
 
   function setRemoteStatus(text, connected) {
-    remoteStatusEl.textContent = text;
+    withIcon(remoteStatusEl, connected ? 'dot' : '', text);
     remoteStatusEl.classList.toggle('connected', !!connected);
     disconnectRemoteBtn.style.display = connected ? 'inline-block' : 'none';
     remoteBtn.classList.toggle('active', !!connected);
@@ -6349,7 +6411,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   function wireHostDataChannel(channel) {
     rtcDc = channel;
     rtcDc.onopen = () => {
-      setRemoteStatus('🟢 Remote connected', true);
+      setRemoteStatus('Remote connected', true);
       sendStateNow();
     };
     rtcDc.onclose = () => setRemoteStatus('Disconnected', false);
@@ -6419,7 +6481,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
         // "disconnected" is often just a short gap in the Wi-Fi.
         if (rtcPc.connectionState === 'failed') setRemoteStatus('Disconnected', false);
         else if (rtcPc.connectionState === 'disconnected') setRemoteStatus('Reconnecting…', false);
-        else if (rtcPc.connectionState === 'connected' && rtcDc?.readyState === 'open') setRemoteStatus('🟢 Remote connected', true);
+        else if (rtcPc.connectionState === 'connected' && rtcDc?.readyState === 'open') setRemoteStatus('Remote connected', true);
       };
       const offer = await rtcPc.createOffer();
       await rtcPc.setLocalDescription(offer);
@@ -6715,7 +6777,8 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       pc.onconnectionstatechange = () => {
         if (!pc) return;
         if (pc.connectionState === 'failed') showPairingScreen();
-        controlStatus.textContent = pc.connectionState === 'disconnected' ? 'Reconnecting…' : '🟢 Connected';
+        const away = pc.connectionState === 'disconnected';
+        withIcon(controlStatus, away ? '' : 'dot', away ? 'Reconnecting…' : 'Connected');
       };
       await pc.setRemoteDescription(offer);
       const answer = await pc.createAnswer();
@@ -6741,7 +6804,7 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
   function wireDataChannel(channel) {
     dc = channel;
     dc.onopen = () => {
-      statusEl.textContent = '🟢 Connected';
+      withIcon(statusEl, 'dot', 'Connected');
       statusEl.classList.add('connected');
       showControlScreen();
       navigator.wakeLock?.request('screen').catch(() => {});
@@ -6752,10 +6815,10 @@ Tap Camera mode to see yourself with the words floating over the picture, and pr
       let msg;
       try { msg = JSON.parse(e.data); } catch { return; }
       if (msg.type !== 'state') return;
-      toggleBtn.textContent = msg.playing ? '⏸ Pause' : '▶ Play';
+      withIcon(toggleBtn, msg.playing ? 'pause' : 'play', msg.playing ? 'Pause' : 'Play');
       toggleBtn.classList.toggle('playing', msg.playing);
       recordBtn.hidden = !msg.camera;
-      recordBtn.textContent = msg.recording ? '■ Stop recording' : '● Record';
+      withIcon(recordBtn, msg.recording ? 'stop' : 'dot', msg.recording ? 'Stop recording' : 'Record');
       recordBtn.classList.toggle('on', !!msg.recording);
       [recordBtn, toggleBtn, backBtn].forEach(b => { b.disabled = !!msg.review || msg.open === false; });
       document.getElementById('r-note').textContent = msg.open === false ? 'Open your script on the other device first.'

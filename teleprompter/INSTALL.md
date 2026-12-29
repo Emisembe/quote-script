@@ -47,7 +47,7 @@ Three switches under Aa, Microphone. All are on; each can be switched off before
 
 - **Desktop or Mobile:** choose on the first page, or at the bottom left while the camera is on. Mobile films upright, 1080 × 1920, for TikTok, Reels and WhatsApp. It works with one camera, the studio, Interview and Picture. With one camera the middle of the picture is cut out, so sit in the middle. The shape cannot change during a recording.
 - **PDF:** press Picture and choose a PDF. Every page becomes a slide, up to 200. PowerPoint and Word: save as PDF first. Nothing is sent to the internet.
-- **Explain a video:** press Picture and choose a video from the computer. ▶ or the key V plays and pauses it, −10 goes back ten seconds, also while recording. Its sound is recorded with your voice, and the slider beside it changes how loud it is. Wear headphones, so that the microphone does not hear it a second time.
+- **Explain a video:** press Picture and choose a video from the computer. The play button or the key V plays and pauses it, −10 goes back ten seconds, also while recording. Its sound is recorded with your voice, and the slider beside it changes how loud it is. Wear headphones, so that the microphone does not hear it a second time.
 - **Highest quality:** tap Aa, then "How much is saved". About 270 MB a minute in Full HD instead of 90, as an original to cut and convert later.
 - **Files other programs can open:** videos are now saved as MP4 with H.264 and, where Windows offers it, AAC sound. Before, Edge and Chrome put VP9 and Opus into the MP4, which iPhones and some programs cannot open. The line under a finished video says what is in it.
 
@@ -55,7 +55,7 @@ Three switches under Aa, Microphone. All are on; each can be switched off before
 
 The third mode, next to one camera and Interview. Tap Picture in camera mode and choose photos, or slides and pages saved as pictures (JPG or PNG). The picture takes the guest's place, you are below it, and the script runs on top.
 - Other layouts: you on top, you small in the corner, the picture small in the corner. "Fill the whole space" cuts off the edges instead of showing them blurred.
-- Several pictures: ‹ and › or a swipe to the side changes them, also while recording. On a computer also the keys B and N.
+- Several pictures: the arrows or a swipe to the side changes them, also while recording. On a computer also the keys B and N.
 - Looks change you, never the picture.
 - 4K: tap Aa, then Video quality, 4K. Small writing on slides gets sharper. On an iPhone the app does it (about 300 MB a minute). An Android phone or a computer first tries for a few seconds whether it is fast enough, and otherwise stays in Full HD.
 - On a computer the pictures are one more source in the studio: "Picture" on the first page starts with the picture large and you small in the corner.
