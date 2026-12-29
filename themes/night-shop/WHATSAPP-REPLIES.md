@@ -18,9 +18,9 @@ Short, honest, no promises you can't keep. Replace everything in [square bracket
 
 **/kits** – "What kits do you have?"
 > We have three ready kits, all tested, with spares for the first year:
-> 🏠 Home starter: fridge-freezer, washing machine, microwave, pots – [price] €
-> 🔧 Small workshop: grinder, hammer drill, jigsaw, cordless drill, consumables – [price] €
-> 🌱 Small farm: tiller, chainsaw, wheelbarrow, hand tools, spares – [price] €
+> - Home starter: fridge-freezer, washing machine, microwave, pots – [price] €
+> - Small workshop: grinder, hammer drill, jigsaw, cordless drill, consumables – [price] €
+> - Small farm: tiller, chainsaw, wheelbarrow, hand tools, spares – [price] €
 > Prices are for Germany; for Kenya I add shipping and send you the full price. You can swap any item. Which one fits you?
 
 **/swap** – "Can I change the kit?"
@@ -74,9 +74,9 @@ Short, honest, no promises you can't keep. Replace everything in [square bracket
 
 **/kits-sw**
 > Tuna vifurushi vitatu tayari, vyote vimejaribiwa, na vipuri vya mwaka wa kwanza:
-> 🏠 Nyumba mpya: friji, mashine ya kufua, mikrowevu, sufuria – [bei] €
-> 🔧 Karakana ndogo: grinder, drili ya nyundo, jigsaw, drili ya betri, vifaa – [bei] €
-> 🌱 Shamba dogo: tiller, msumeno wa moto, toroli, zana za mkono, vipuri – [bei] €
+> - Nyumba mpya: friji, mashine ya kufua, mikrowevu, sufuria – [bei] €
+> - Karakana ndogo: grinder, drili ya nyundo, jigsaw, drili ya betri, vifaa – [bei] €
+> - Shamba dogo: tiller, msumeno wa moto, toroli, zana za mkono, vipuri – [bei] €
 > Bei ni za Ujerumani; kwa Kenya naongeza usafirishaji na nakutumia bei kamili. Unaweza kubadilisha kitu chochote. Kipi kinakufaa?
 
 **/local-sw**

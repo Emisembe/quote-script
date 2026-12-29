@@ -49,7 +49,7 @@ if (!process.env.OTHER_OFF) {
   ok(last()[col('Shipping')]==='', 'sheet Shipping left empty for the owner', last()[col('Shipping')]);
   ok(last()[col('Delivery time')]==='To be confirmed', 'sheet Delivery time = To be confirmed');
   const owner=mails.find(m=>/New order/.test(m.subject)), buyer=mails.find(m=>/received/.test(m.subject));
-  ok(owner && /chose their own delivery: <strong>UPS Express to my office/.test(owner.htmlBody), 'owner email: yellow note with the buyer\'s delivery');
+  ok(owner && /Own delivery:<\/strong> the buyer chose <strong>UPS Express to my office/.test(owner.htmlBody), 'owner email: yellow note with the buyer\'s delivery');
   ok(owner && /Shipping \(Other: UPS Express to my office\): to be confirmed/.test(owner.body) && /\+ shipping \(to be confirmed\)/.test(owner.body), 'owner plain text: shipping to be confirmed');
   ok(buyer && /To be confirmed/.test(buyer.htmlBody) && /Total \(without shipping\)/.test(buyer.htmlBody), 'buyer email: shipping To be confirmed, total without shipping');
   ok(buyer && !/paypal\.com\/paypalme/.test(buyer.htmlBody) && /Please don't pay yet/.test(buyer.htmlBody), 'buyer email: no PayPal pay-now link, "don\'t pay yet"');

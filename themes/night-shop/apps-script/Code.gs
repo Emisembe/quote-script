@@ -167,7 +167,7 @@ function doPost(e) {
       mail_({
         to: recipients_('orders'),
         replyTo: c.email || undefined,
-        subject: '🛍️ New order #' + id + ' · ' + money_(total, shop.currency) + ' · ' + c.name + ' (' + METHOD_NAMES[method] + ')',
+        subject: 'New order #' + id + ' · ' + money_(total, shop.currency) + ' · ' + c.name + ' (' + METHOD_NAMES[method] + ')',
         body: plainText_(o),
         htmlBody: ownerEmail_(o),
         name: shop.name
@@ -266,14 +266,14 @@ function lead_(data) {
     var reply = /^(\+|00)\d{7,}$/.test(tel) ? button_('https://wa.me/' + tel.replace(/^\+|^00/, ''), 'Reply on WhatsApp', b2)
       : (email ? button_('mailto:' + email + '?subject=' + encodeURIComponent(shop.name + ': ' + type), 'Reply by email', b2) : '');
     mail_({ to: recipients_('requests'), replyTo: email || undefined, name: shop.name,
-      subject: '📩 New request: ' + type + ' · ' + (company || name || email || phone),
+      subject: 'New request: ' + type + ' · ' + (company || name || email || phone),
       body: type + '\n\n' + pairs.map(function (x) { return x[0] + ': ' + x[1]; }).join('\n'),
       htmlBody: wrapEmail_(banner_('New request', type, b2, false) + '<div class="email-body" style="padding:26px 32px;">' +
         detailsTable_(pairs, b2) + reply + '</div>', b2) });
     if (S_('TELEGRAM_BOT_TOKEN') && S_('TELEGRAM_CHAT_ID')) {
       try {
         UrlFetchApp.fetch('https://api.telegram.org/bot' + S_('TELEGRAM_BOT_TOKEN') + '/sendMessage', { method: 'post', muteHttpExceptions: true,
-          payload: { chat_id: S_('TELEGRAM_CHAT_ID'), text: '📩 ' + type + '\n' + pairs.map(function (x) { return x[0] + ': ' + x[1]; }).join('\n') } });
+          payload: { chat_id: S_('TELEGRAM_CHAT_ID'), text: 'New request: ' + type + '\n' + pairs.map(function (x) { return x[0] + ': ' + x[1]; }).join('\n') } });
       } catch (x) { /* the sheet row and email are what count */ }
     }
     return reply_({ ok: true });
@@ -632,9 +632,9 @@ function ownerEmail_(o) {
     ' · ' + esc_(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd.MM.yyyy HH:mm')) + '</p>' +
     (o.method === 'order' ? '' : '<p style="font-size:13px;color:#7A5800;background:#FFF3CD;padding:10px 12px;margin:10px 0 0;">The buyer was sent to ' +
       esc_(METHOD_NAMES[o.method]) + ' to finish the order. Check that the message arrived.</p>') +
-    (o.tbc ? '<p style="font-size:13px;color:#7A5800;background:#FFF3CD;padding:10px 12px;margin:10px 0 0;">🚚 The buyer chose their own delivery: <strong>' +
+    (o.tbc ? '<p style="font-size:13px;color:#7A5800;background:#FFF3CD;padding:10px 12px;margin:10px 0 0;"><strong>Own delivery:</strong> the buyer chose <strong>' +
       esc_(o.option.name.replace(/^Other: /, '')) + '</strong>. Confirm it and the shipping price with them, then write the price in the Shipping column and update the Total.</p>' : '') +
-    (o.returning && o.returning.count ? '<p style="font-size:13px;color:#1f4d40;background:#EEF6F3;padding:10px 12px;margin:10px 0 0;">↩︎ Returning customer: ' +
+    (o.returning && o.returning.count ? '<p style="font-size:13px;color:#1f4d40;background:#EEF6F3;padding:10px 12px;margin:10px 0 0;">Returning customer: ' +
       esc_(o.returning.label) + '</p>' : '') +
     section_('Products', b) + itemsTable_(o, b) +
     section_('Customer', b) + detailsTable_([['Name', c.name], ['Phone', c.phone], ['Email', c.email], ['Address', o.physical ? address_(c) : ''],
@@ -782,7 +782,7 @@ function telegram_(o) {
   try {
     UrlFetchApp.fetch('https://api.telegram.org/bot' + S_('TELEGRAM_BOT_TOKEN') + '/sendMessage', {
       method: 'post', muteHttpExceptions: true,
-      payload: { chat_id: S_('TELEGRAM_CHAT_ID'), text: '🛍️ ' + plainText_(o) }
+      payload: { chat_id: S_('TELEGRAM_CHAT_ID'), text: plainText_(o) }
     });
   } catch (x) { /* the sheet row and email are what count */ }
 }
@@ -895,7 +895,7 @@ function mail_(m) {
   var test = S_('TEST_EMAIL');
   if (test && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(test)) {
     m = JSON.parse(JSON.stringify(m));
-    m.subject = '[TEST → ' + m.to + '] ' + m.subject;
+    m.subject = '[TEST for ' + m.to + '] ' + m.subject;
     m.to = test;
     delete m.cc; delete m.bcc;
   }
@@ -1063,7 +1063,7 @@ function orderCards_(list, b, cur) {
     return '<div style="border:1px solid #ECECEE;border-radius:6px;padding:10px 14px;margin:0 0 8px;font-size:13px;line-height:1.7;color:#444444;">' +
       '<strong style="color:' + b.dark + ';">#' + esc_(o['Order ID']) + '</strong> · ' + esc_(o.Method) + ' · <strong>' + esc_(money_(Number(o.Total) || 0, o.Currency || cur)) + '</strong>' +
       ' <span style="background:#F0F0F0;border-radius:10px;padding:1px 8px;font-size:11px;">' + esc_(o.Status) + '</span>' +
-      (o.Customer && !/^new customer$/i.test(String(o.Customer)) ? ' <span style="color:#1f4d40;font-size:11px;">↩︎ ' + esc_(o.Customer) + '</span>' : '') +
+      (o.Customer && !/^new customer$/i.test(String(o.Customer)) ? ' <span style="color:#1f4d40;font-size:11px;">Returning customer, ' + esc_(o.Customer) + '</span>' : '') +
       '<br>' + esc_(o.Name) + (o.City ? ' · ' + esc_(o.City) : '') + (o.Country ? ', ' + esc_(o.Country) : '') +
       '<br><span style="color:#777777;">' + esc_(String(o.Items || '').split('\n').join(' · ')) + '</span></div>';
   }).join('');
@@ -1093,17 +1093,17 @@ function sendDailyReport() {
           '</td><td style="padding:6px 8px;border-bottom:1px solid #ECECEE;white-space:nowrap;">' + esc_(money_(u.total, u.currency || cur)) +
           '</td><td style="padding:6px 8px;border-bottom:1px solid #ECECEE;text-align:right;color:#777777;white-space:nowrap;">' +
           (u.reminded instanceof Date ? 'reminded ' + esc_(Utilities.formatDate(u.reminded, tz, 'd MMM')) : 'since ' + esc_(Utilities.formatDate(u.received, tz, 'd MMM'))) + '</td></tr>';
-      }).join('') + '</table><p style="font-size:12px;color:#777777;margin:8px 0 0;">Sheet → click the order → menu Shop → Send payment reminder.</p>' : '') +
+      }).join('') + '</table><p style="font-size:12px;color:#777777;margin:8px 0 0;">In the sheet, click the order, then menu Shop > Send payment reminder.</p>' : '') +
     (dayReq.length ? section_('New requests', b) + dayReq.map(function (r) {
       return '<div style="border:1px solid #ECECEE;border-radius:6px;padding:10px 14px;margin:0 0 8px;font-size:13px;line-height:1.7;color:#444444;"><strong style="color:' + b.dark + ';">' +
         esc_(r.Type) + '</strong> · ' + esc_(r.Name || r.Company || r.Email || r.Phone) + '<br><span style="color:#777777;">' + esc_(String(r.Details || '').slice(0, 220)) + '</span></div>';
     }).join('') : '') +
     section_('Also', b) + '<p style="font-size:14px;color:#444444;line-height:1.8;margin:0;">' +
     'Newsletter: ' + daySubs.length + ' new sign-up' + (daySubs.length === 1 ? '' : 's') + ', ' + news.filter(function (n) { return n.Status === 'Subscribed'; }).length + ' subscribed in total.<br>' +
-    'Chat questions without an answer: ' + openQ.length + (openQ.length ? ' (latest: “' + esc_(String(openQ[openQ.length - 1].Question || '')) + '”). Add answers in Layout → Ask assistant.' : '.') +
+    'Chat questions without an answer: ' + openQ.length + (openQ.length ? ' (latest: “' + esc_(String(openQ[openQ.length - 1].Question || '')) + '”). Add answers in Layout > Ask assistant.' : '.') +
     '</p>' + button_(book.getUrl(), 'Open the sheet', b) + '</div>';
   mail_({ to: recipients_('daily'), name: shop.name,
-    subject: '📊 ' + shop.name + ' daily: ' + dayOrders.filter(isSale_).length + ' orders, ' + money_(revenue_(dayOrders), cur) + (unpaid.length ? ', ' + unpaid.length + ' unpaid' : ''),
+    subject: shop.name + ' daily: ' + dayOrders.filter(isSale_).length + ' orders, ' + money_(revenue_(dayOrders), cur) + (unpaid.length ? ', ' + unpaid.length + ' unpaid' : ''),
     body: label + '\nOrders: ' + dayOrders.length + '\nRevenue: ' + money_(revenue_(dayOrders), cur) + '\nRequests: ' + dayReq.length + '\nUnpaid: ' + unpaid.length + '\n' + book.getUrl(),
     htmlBody: wrapEmail_(banner_('Daily report', money_(revenue_(dayOrders), cur), b, revenue_(dayOrders) > 0) + body, b) });
   return 'Daily report sent to ' + recipients_('daily');
@@ -1142,7 +1142,7 @@ function sendWeeklyReport() {
       unpaidOrders_(book, S_('REMINDER_DAYS')).length + ' order(s) still unpaid for ' + S_('REMINDER_DAYS') + '+ days: see the daily report or the Orders tab.</p>' : '') +
     button_(book.getUrl(), 'Open the sheet', b) + '</div>';
   mail_({ to: recipients_('weekly'), name: shop.name,
-    subject: '📈 ' + shop.name + ' weekly: ' + money_(rev, cur) + ' from ' + sales.length + ' orders (' + (change >= 0 ? '+' : '') + change + '%)',
+    subject: shop.name + ' weekly: ' + money_(rev, cur) + ' from ' + sales.length + ' orders (' + (change >= 0 ? '+' : '') + change + '%)',
     body: range + '\nRevenue: ' + money_(rev, cur) + ' (' + change + '% vs last week)\nOrders: ' + sales.length + '\n' + book.getUrl(),
     htmlBody: wrapEmail_(banner_('Weekly report', money_(rev, cur), b, change >= 0) + body, b) });
   return 'Weekly report sent to ' + recipients_('weekly');
@@ -1187,7 +1187,7 @@ function setup() {
   var reports = reportTriggers_();
   var shop = shopSettings_();
   mail_({ to: ownerAddress_(),
-    subject: '✅ ' + shop.name + ' order inbox is ready',
+    subject: shop.name + ' order inbox is ready',
     body: 'Orders from ' + blog_() + ' will arrive in this sheet: ' + book.getUrl() + '\n\n' +
       'Settings tab: blog address, emails, Telegram, report times, test mode.\nRecipients tab: who gets alerts and reports.\n' +
       'Reports: ' + reports + '\n\nRun setup again after changing the report times.' });

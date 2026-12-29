@@ -62,7 +62,7 @@ dd = ''
 for t, st in dont:
     bg = 'background:repeating-linear-gradient(45deg,#d9a,#d9a 12px,#8bd 12px,#8bd 24px);' if t == 'Busy background' else ('background:#444;' if t == 'Low contrast' else '')
     name = 'kreislo-logo-primary-black' if t == 'Low contrast' else 'kreislo-logo-primary-colour-on-light'
-    dd += f'<div class="dont"><div class="dbox" style="{bg}">{logo(name, "80%", st)}</div><p>✕ {t}</p></div>'
+    dd += f'<div class="dont"><div class="dbox" style="{bg}">{logo(name, "80%", st)}</div><p><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-1px;margin-right:4px"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>{t}</p></div>'
 P.append(page(head('07', 'Please don’t') + f'<div class="grid3">{dd}</div>'))
 imgs = ''.join(f'<img src="file://{os.path.abspath(os.path.join(ROOT, PREV[k]))}" class="{"wide" if k in ("05","07") else ""}">' for k in ('01','02','05','06','07') if k in PREV)
 P.append(page(head('08', 'In use', 'Templates for all of these are in the Brand Kit, folder B - Templates.') + f'<div class="apps">{imgs}</div>'))

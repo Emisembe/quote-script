@@ -894,10 +894,10 @@ warehouse | 卖家仓储物流 | 我们在吉森为您存储、打包和发货�
           <b:includable id='rmItemPager'>
             <nav aria-label='More posts' class='blog-pager-nav'>
               <b:if cond='data:newerPageUrl'>
-                <a class='btn btn-outline newer' expr:href='data:newerPageUrl' expr:title='data:newerPageTitle'>&#8592; <span data-i18n=''>Newer post</span></a>
+                <a class='btn btn-outline newer' expr:href='data:newerPageUrl' expr:title='data:newerPageTitle'><svg aria-hidden='true' class='shop-ico shop-ico-back' focusable='false' height='20' viewBox='0 0 24 24' width='20'><path d='M4 12h15M13 6l6 6-6 6' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/></svg><span data-i18n=''>Newer post</span></a>
               </b:if>
               <b:if cond='data:olderPageUrl'>
-                <a class='btn btn-outline older' expr:href='data:olderPageUrl' expr:title='data:olderPageTitle'><span data-i18n=''>Older post</span> &#8594;</a>
+                <a class='btn btn-outline older' expr:href='data:olderPageUrl' expr:title='data:olderPageTitle'><span data-i18n=''>Older post</span><svg aria-hidden='true' class='shop-ico shop-ico-arrow' focusable='false' height='20' viewBox='0 0 24 24' width='20'><path d='M4 12h15M13 6l6 6-6 6' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/></svg></a>
               </b:if>
             </nav>
           </b:includable>
@@ -905,10 +905,10 @@ warehouse | 卖家仓储物流 | 我们在吉森为您存储、打包和发货�
           <b:includable id='rmListPager'>
             <nav aria-label='Pages' class='blog-pager-nav'>
               <b:if cond='data:newerPageUrl'>
-                <a class='btn btn-outline newer' expr:href='data:newerPageUrl'>&#8592; <span data-i18n=''>Newer posts</span></a>
+                <a class='btn btn-outline newer' expr:href='data:newerPageUrl'><svg aria-hidden='true' class='shop-ico shop-ico-back' focusable='false' height='20' viewBox='0 0 24 24' width='20'><path d='M4 12h15M13 6l6 6-6 6' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/></svg><span data-i18n=''>Newer posts</span></a>
               </b:if>
               <b:if cond='data:olderPageUrl'>
-                <a class='btn btn-primary older' expr:href='data:olderPageUrl'><span data-i18n=''>Older posts</span> &#8594;</a>
+                <a class='btn btn-primary older' expr:href='data:olderPageUrl'><span data-i18n=''>Older posts</span><svg aria-hidden='true' class='shop-ico shop-ico-arrow' focusable='false' height='20' viewBox='0 0 24 24' width='20'><path d='M4 12h15M13 6l6 6-6 6' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/></svg></a>
               </b:if>
             </nav>
           </b:includable>

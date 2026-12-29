@@ -96,7 +96,7 @@ ok('request alert goes to "New requests = yes" recipients', mails[0] && mails[0]
 // 6. test mode: everything to one address, real recipient in the subject
 setSetting('Test mode: send every email to', 'me@kreislo.test'); mails.length = 0;
 post({ orderId: 'WAS-261111-100003', method: 'order', customer: Object.assign({}, cust, { email: 'nina@example.com', phone: '+49 1' }), items: [{ id: '111', qty: 1 }] });
-ok('test mode: both emails redirected, subject names the real recipient', mails.length === 2 && mails.every(m => m.to === 'me@kreislo.test') && mails.some(m => /^\[TEST → nina@example\.com\]/.test(m.subject)) && mails.some(m => /^\[TEST → inbox@kreislo\.test,anna@kreislo\.test\]/.test(m.subject)), mails.map(m => m.to + ' | ' + m.subject).join(' ; '));
+ok('test mode: both emails redirected, subject names the real recipient', mails.length === 2 && mails.every(m => m.to === 'me@kreislo.test') && mails.some(m => /^\[TEST for nina@example\.com\]/.test(m.subject)) && mails.some(m => /^\[TEST for inbox@kreislo\.test,anna@kreislo\.test\]/.test(m.subject)), mails.map(m => m.to + ' | ' + m.subject).join(' ; '));
 setSetting('Test mode: send every email to', '');
 rowsOf('Orders').splice(5, 1); // drop that test order again
 
@@ -122,7 +122,7 @@ setSetting('Payment reminder after (days)', '3');
 mails.length = 0; const dres = ctx.sendDailyReport(); const daily = mails[0];
 ok('daily report goes to "Daily report = yes" recipients', daily.to === 'inbox@kreislo.test,anna@kreislo.test', daily.to);
 ok('daily: 2 website orders yesterday (paid ebook + fridge), revenue 252,90 €, WhatsApp order flagged', /2 orders, 252,90 €/.test(daily.subject) && /FRI-261111-100000/.test(daily.htmlBody) && /EBO-261111-100001/.test(daily.htmlBody) && /1 order started on WhatsApp/.test(daily.htmlBody), daily.subject);
-ok('daily: returning customer marked on the card', /↩︎ 2nd order/.test(daily.htmlBody), '');
+ok('daily: returning customer marked on the card', /Returning customer, 2nd order/.test(daily.htmlBody) && !/↩/.test(daily.htmlBody), '');
 ok('daily: unpaid 3+ days lists WAS-261110 with "reminded", 1 unpaid in subject', /Unpaid for 3\+ days/.test(daily.htmlBody) && /WAS-261110-100000/.test(daily.htmlBody) && /reminded/.test(daily.htmlBody) && /1 unpaid/.test(daily.subject), '');
 ok('daily: request, newsletter total and open chat question', /Kenya shipment/.test(daily.htmlBody) && /1 new sign-up, 1 subscribed in total/.test(daily.htmlBody) && /without an answer: 1 \(latest: “Do you ship to Uganda\?”\)/.test(daily.htmlBody), '');
 fs.writeFileSync(out + '/r5-daily.html', daily.htmlBody);

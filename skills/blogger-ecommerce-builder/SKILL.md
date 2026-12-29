@@ -187,6 +187,11 @@ controls; it warns on unknown emails/IBANs, vendor licence switches and third-pa
   phones the language `<select>` sits invisible on top of a `.shop-lang-code` badge (EN ▾) so the shop name keeps
   its room; monitors from 1700 px get `html { zoom }` instead of a narrow strip. `tests/browser-responsive.js`
   checks 5 pages × 14 widths × 2 directions.
+- **No emoji, SVG only (owner's rule):** every symbol in the shop is an inline SVG from `ICONS` via `svgIcon(name, class)`
+  or `el(tag, { icon: 'close' })` (stars, arrows flipped in RTL by `.shop-ico-arrow`/`.shop-ico-back`, close, chevrons,
+  play, FAQ plus, ticker diamond, check). No emoji, no `★ ✓ × ‹ › ← → ▶ ◆` text glyphs and no CSS `content:` symbols;
+  no `data:image` URIs in the skin (check.py rejects them). Chat order texts and Code.gs emails/subjects use words, not
+  emoji (SVG can't travel in WhatsApp/Telegram text, and Gmail blocks SVG). `tests/browser-svg-icons.js` guards this.
 - **Bold type look:** the last block of skin.css (heavier, bigger headings, uppercase buttons, heavier prices,
   4 px header line). It uses `html body … !important` to beat earlier `.shop …` rules; keep `letter-spacing: normal`
   for `:lang(ar|zh|am|ti)` so Arabic letters stay joined. Tests must measure the header, not assume 70 px.

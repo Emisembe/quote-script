@@ -64,8 +64,8 @@ cards; a photo + video gallery, option pickers, quantity and Add to cart on the 
 | `<div class="note-box">` | highlighted note |
 | `<div data-lang="de">` (`"en fr"` for several) | shown only in those languages |
 
-**Reviews** are Blogger comments. A comment that starts with `★★★★★`, `4/5`, `Rating: 4` or `4 stars`
-shows stars; the average appears under the title and in the JSON-LD. Ask the owner to set
+**Reviews** are Blogger comments. A comment that starts with `4/5`, `Rating: 4`, `4 stars` or typed stars `★★★★☆`
+shows SVG stars (never text stars); the average appears under the title and in the JSON-LD. Ask the owner to set
 **Settings → Comments → Who can comment → Anyone** so buyers don't need a Google account.
 Never add "verified buyer" claims the shop can't check.
 

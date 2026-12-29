@@ -228,6 +228,7 @@ label_prices: yes
 | Telegram ordering | Add `telegram: @yourname` to Shop settings (it is empty after every theme upload) |
 | Bold type look | Nothing |
 | EN ▾ language badge on phones, sizes that fit every screen | Nothing |
+| **No emoji anywhere:** every icon (stars, arrows, close, play, FAQ plus, news diamond, check mark) is an SVG; WhatsApp/Telegram orders and emails use plain words ("Customer:", "Phone:") instead of emoji | Upload the new theme and paste the new `Code.gs` + New version (part D) |
 | Countries without a carrier line | Check part C: each `ship_to` country should have at least one line |
 
 ## 1. What's in the folder
@@ -995,8 +996,8 @@ Deploy. The link stays the same.
 
 ## 8. Reviews
 
-Reviews are Blogger comments under each product. A comment that starts with `★★★★★`, `5/5`,
-`Rating: 4` or `4 stars` shows stars. The average appears above the reviews and next to the price,
+Reviews are Blogger comments under each product. A comment that starts with `5/5`, `Rating: 4`,
+`4 stars` (or typed stars like `★★★★★`) shows SVG stars; the typed rating itself is removed from the text. The average appears above the reviews and next to the price,
 and Google can show it in search results. Set **Settings → Comments → Who can comment → Anyone** so
 buyers don't need a Google account. Moderate comments in **Comments** in Blogger.
 

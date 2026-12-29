@@ -124,7 +124,7 @@
       'Chat on WhatsApp': 'Per WhatsApp schreiben', 'Chat on Telegram': 'Per Telegram schreiben', 'Email us': 'E-Mail schreiben',
       'Prefer to talk? Call us or join a video call at these times.': 'Lieber persönlich? Rufen Sie an oder kommen Sie zu diesen Zeiten in einen Videoanruf.',
       'Mon–Fri 9:00–18:00': 'Mo–Fr 9:00–18:00 Uhr', 'Tue & Thu 18:00–19:00': 'Di & Do 18:00–19:00 Uhr', 'Sat 10:00–12:00': 'Sa 10:00–12:00 Uhr',
-      'Start your review with a rating, for example 5/5 or ★★★★★.': 'Beginnen Sie Ihre Bewertung mit Sternen, z. B. 5/5 oder ★★★★★.',
+      'Start your review with a rating, for example 5/5.': 'Beginnen Sie Ihre Bewertung mit einer Note, z. B. 5/5.',
       'Language': 'Sprache', 'Incl. VAT, plus shipping': 'inkl. MwSt., zzgl. Versand',
       'New arrivals': 'Neuheiten', 'Shop by category': 'Nach Kategorie einkaufen', 'Categories': 'Kategorien',
       'Popular products': 'Beliebte Produkte', 'Order directly': 'Direkt bestellen', 'Why shop with us': 'Warum bei uns kaufen',
@@ -220,7 +220,7 @@
       'Chat on WhatsApp': 'Écrire sur WhatsApp', 'Chat on Telegram': 'Écrire sur Telegram', 'Email us': 'Écrivez-nous',
       'Prefer to talk? Call us or join a video call at these times.': 'Vous préférez parler ? Appelez-nous ou rejoignez un appel vidéo à ces horaires.',
       'Mon–Fri 9:00–18:00': 'lun–ven 9h00–18h00', 'Tue & Thu 18:00–19:00': 'mar et jeu 18h00–19h00', 'Sat 10:00–12:00': 'sam 10h00–12h00',
-      'Start your review with a rating, for example 5/5 or ★★★★★.': 'Commencez votre avis par une note, par ex. 5/5 ou ★★★★★.',
+      'Start your review with a rating, for example 5/5.': 'Commencez votre avis par une note, par ex. 5/5.',
       'Language': 'Langue', 'Incl. VAT, plus shipping': 'TVA incluse, hors livraison',
       'New arrivals': 'Nouveautés', 'Shop by category': 'Acheter par catégorie', 'Categories': 'Catégories',
       'Popular products': 'Produits populaires', 'Order directly': 'Commandez directement', 'Why shop with us': 'Pourquoi nous choisir',
@@ -406,7 +406,7 @@
       'Mon–Fri 9:00–18:00': "Jumatatu–Ijumaa 9:00–18:00",
       'Tue & Thu 18:00–19:00': "Jumanne na Alhamisi 18:00–19:00",
       'Sat 10:00–12:00': "Jumamosi 10:00–12:00",
-      'Start your review with a rating, for example 5/5 or ★★★★★.': "Anza maoni yako kwa alama, kwa mfano 5/5 au ★★★★★.",
+      'Start your review with a rating, for example 5/5.': "Anza maoni yako kwa alama, kwa mfano 5/5.",
       'Language': "Lugha",
       'Incl. VAT, plus shipping': "Pamoja na VAT, bila usafirishaji",
       'New arrivals': "Bidhaa mpya",
@@ -618,7 +618,7 @@
       'Mon–Fri 9:00–18:00': "الاثنين–الجمعة 9:00–18:00",
       'Tue & Thu 18:00–19:00': "الثلاثاء والخميس 18:00–19:00",
       'Sat 10:00–12:00': "السبت 10:00–12:00",
-      'Start your review with a rating, for example 5/5 or ★★★★★.': "ابدأ تقييمك بعدد النجوم، مثل 5/5 أو ★★★★★.",
+      'Start your review with a rating, for example 5/5.': "ابدأ تقييمك بعدد النجوم، مثل 5/5.",
       'Language': "اللغة",
       'Incl. VAT, plus shipping': "شامل ضريبة القيمة المضافة، دون الشحن",
       'New arrivals': "وصل حديثًا",
@@ -830,7 +830,7 @@
       'Mon–Fri 9:00–18:00': "ሰኞ–አርብ 9:00–18:00",
       'Tue & Thu 18:00–19:00': "ማክሰኞ እና ሐሙስ 18:00–19:00",
       'Sat 10:00–12:00': "ቅዳሜ 10:00–12:00",
-      'Start your review with a rating, for example 5/5 or ★★★★★.': "ግምገማዎን በደረጃ ይጀምሩ፣ ለምሳሌ 5/5 ወይም ★★★★★።",
+      'Start your review with a rating, for example 5/5.': "ግምገማዎን በደረጃ ይጀምሩ፣ ለምሳሌ 5/5።",
       'Language': "ቋንቋ",
       'Incl. VAT, plus shipping': "ተ.እ.ታ ጨምሮ፣ መላኪያ ሳይጨምር",
       'New arrivals': "አዳዲስ ዕቃዎች",
@@ -1042,7 +1042,7 @@
       'Mon–Fri 9:00–18:00': "ሰኑይ–ዓርቢ 9:00–18:00",
       'Tue & Thu 18:00–19:00': "ሰሉስን ሓሙስን 18:00–19:00",
       'Sat 10:00–12:00': "ቀዳም 10:00–12:00",
-      'Start your review with a rating, for example 5/5 or ★★★★★.': "ርእይቶኹም ብደረጃ ጀምሩ፡ ንኣብነት 5/5 ወይ ★★★★★።",
+      'Start your review with a rating, for example 5/5.': "ርእይቶኹም ብደረጃ ጀምሩ፡ ንኣብነት 5/5።",
       'Language': "ቋንቋ",
       'Incl. VAT, plus shipping': "ግብሪ ወሲኹ፡ ምልኣኽ ከይወሰኸ",
       'New arrivals': "ሓደስቲ ኣቑሑት",
@@ -1256,7 +1256,7 @@
       "Mon–Fri 9:00–18:00": "lun–vie 9:00–18:00",
       "Tue & Thu 18:00–19:00": "mar y jue 18:00–19:00",
       "Sat 10:00–12:00": "sáb 10:00–12:00",
-      "Start your review with a rating, for example 5/5 or ★★★★★.": "Empieza tu opinión con una nota, por ejemplo 5/5 o ★★★★★.",
+      "Start your review with a rating, for example 5/5.": "Empieza tu opinión con una nota, por ejemplo 5/5.",
       "Language": "Idioma",
       "Incl. VAT, plus shipping": "IVA incluido, más envío",
       "New arrivals": "Novedades",
@@ -1470,7 +1470,7 @@
       "Mon–Fri 9:00–18:00": "周一至周五 9:00–18:00",
       "Tue & Thu 18:00–19:00": "周二和周四 18:00–19:00",
       "Sat 10:00–12:00": "周六 10:00–12:00",
-      "Start your review with a rating, for example 5/5 or ★★★★★.": "请以评分开头，例如 5/5 或 ★★★★★。",
+      "Start your review with a rating, for example 5/5.": "请以评分开头，例如 5/5。",
       "Language": "语言",
       "Incl. VAT, plus shipping": "含增值税，另加运费",
       "New arrivals": "新品",
@@ -1677,13 +1677,23 @@
     var node = doc.createElement(tag);
     Object.keys(attrs || {}).forEach(function (k) {
       if (k === 'text') node.textContent = attrs[k];
+      else if (k === 'icon') return;
       else if (k.slice(0, 2) === 'on') node.addEventListener(k.slice(2), attrs[k]);
       else if (attrs[k] !== false && attrs[k] !== null && attrs[k] !== undefined) node.setAttribute(k, attrs[k]);
     });
     (children || []).forEach(function (c) {
       if (c) node.appendChild(typeof c === 'string' ? doc.createTextNode(c) : c);
     });
+    if (attrs && attrs.icon) node.appendChild(svgIcon(attrs.icon));
     return node;
+  }
+
+  // An SVG icon with a class, e.g. svgIcon('arrow', 'shop-ico-arrow') — every symbol in the shop is an SVG, never an emoji or text glyph.
+  function svgIcon(name, cls, opts) {
+    var s = svg(ICONS[name], opts || (/^(close|arrow|chevronLeft|chevronRight|check|plus)$/.test(name) ? 'stroke' : ''));
+    s.setAttribute('class', 'shop-ico' + (cls ? ' ' + cls : ''));
+    s.setAttribute('focusable', 'false');
+    return s;
   }
 
   function svg(path, opts) {
@@ -2057,7 +2067,7 @@
           type: 'button', 'class': m.type === 'video' ? 'is-video' : '',
           'aria-label': t(m.type === 'video' ? 'Video' : 'Image') + ' ' + (n + 1),
           onclick: function () { show(n, true); }
-        }, [el('img', { src: pic, alt: '', loading: 'lazy' })]);
+        }, [el('img', { src: pic, alt: '', loading: 'lazy' }), m.type === 'video' ? svgIcon('play', 'shop-ico-play') : null]);
         thumbs.push(b);
         row.appendChild(b);
       });
@@ -2101,6 +2111,11 @@
     send: 'M3 20.5 21.5 12 3 3.5 3 10l12 2-12 2z',
     pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',
     play: 'M8 5v14l11-7z',
+    close: 'M6 6l12 12M18 6 6 18',
+    arrow: 'M4 12h15M13 6l6 6-6 6',
+    chevronLeft: 'M15 5l-7 7 7 7',
+    chevronRight: 'M9 5l7 7-7 7',
+    diamond: 'M12 2 22 12 12 22 2 12z',
     // team page social icons
     instagram: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zM16 11.4A4 4 0 1 1 12.6 8 4 4 0 0 1 16 11.4zM17.5 6.5h.01',
     linkedin: 'M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.1c.5-1 1.8-2 3.7-2 4 0 4.7 2.6 4.7 6V21h-4v-5.6c0-1.3 0-3-1.9-3s-2.1 1.4-2.1 2.9V21H9z',
@@ -2141,14 +2156,13 @@
   }
 
   // ------------------------------------------------------------ reviews (Blogger comments)
-  // A comment starting with "★★★★☆", "4/5", "Rating: 4" or "4 stars" counts as a rated review.
+  // A comment starting with "4/5", typed stars "★★★★☆", "Rating: 4" or "4 stars" counts as a rated review.
   var RATING = /^\s*(?:(★{1,5})☆{0,4}|([1-5](?:[.,]5)?)\s*\/\s*5|(?:rating|bewertung|note)\s*[:=]?\s*([1-5](?:[.,]5)?)|([1-5])\s*(?:stars?|sterne?|étoiles?))\s*[.:\-–—]?\s*/i;
 
   function stars(value) {
     var box = el('span', { 'class': 'shop-stars', role: 'img', 'aria-label': t('Rated') + ' ' + value.toFixed(1) + ' ' + t('out of 5') });
     var fill = el('span', { 'class': 'shop-stars-fill', style: 'width:' + (value / 5 * 100).toFixed(0) + '%' });
-    fill.textContent = '★★★★★';
-    box.appendChild(doc.createTextNode('★★★★★'));
+    for (var i = 0; i < 5; i++) { box.appendChild(svgIcon('star')); fill.appendChild(svgIcon('star')); }
     box.appendChild(fill);
     return box;
   }
@@ -2186,7 +2200,7 @@
     var post = wrap.querySelector('#comment-post-message');
     if (post) {
       post.textContent = t('Write a review');
-      post.parentNode.insertBefore(el('p', { 'class': 'shop-note', text: t('Start your review with a rating, for example 5/5 or ★★★★★.') }), post.nextSibling);
+      post.parentNode.insertBefore(el('p', { 'class': 'shop-note', text: t('Start your review with a rating, for example 5/5.') }), post.nextSibling);
     }
     return result;
   }
@@ -2240,7 +2254,7 @@
     panel.setAttribute('data-view', view);
     panel.appendChild(el('div', { 'class': 'shop-panel-head' }, [
       el('h2', { text: title }),
-      el('button', { type: 'button', 'class': 'shop-x', 'aria-label': t('Close'), text: '×', onclick: closeDrawer })
+      el('button', { type: 'button', 'class': 'shop-x', 'aria-label': t('Close'), onclick: closeDrawer }, [svgIcon('close')])
     ]));
   }
 
@@ -2275,7 +2289,7 @@
           el('span', { 'class': 'shop-line-price', text: money(l.price) })
         ]),
         qty,
-        el('button', { type: 'button', 'class': 'shop-x', 'aria-label': t('Remove') + ': ' + l.title, text: '×',
+        el('button', { type: 'button', 'class': 'shop-x', 'aria-label': t('Remove') + ': ' + l.title, icon: 'close',
           onclick: function () { cart = cart.filter(function (x) { return x !== l; }); save(); } })
       ]));
     });
@@ -2496,7 +2510,7 @@
     var submit = el('button', { type: 'submit', 'class': 'shop-btn shop-btn-big', text: t('Send order') });
     form.appendChild(submit);
     form.appendChild(msg);
-    form.appendChild(el('button', { type: 'button', 'class': 'shop-link', text: '← ' + t('Back to cart'), onclick: renderCart }));
+    form.appendChild(el('button', { type: 'button', 'class': 'shop-link shop-back', onclick: renderCart }, [svgIcon('arrow', 'shop-ico-back'), t('Back to cart')]));
     form.addEventListener('change', function (e) {
       // Email is required only when the shop itself sends the confirmation.
       if (e.target.name === 'method') { form.elements.email.required = anyDigital || e.target.value === 'order'; remember(); }
@@ -2560,7 +2574,7 @@
   function orderText(id, c, plain) {
     var tt = totals(c.country, c.delivery);
     var rule = '────────────────';
-    var lines = ['🛍️ ' + t('New order').toUpperCase() + ' #' + id, CFG.shop, rule];
+    var lines = [t('New order').toUpperCase() + ' #' + id, CFG.shop, rule];
     cart.forEach(function (l) {
       lines.push(l.qty + ' × ' + l.title);
       if (l.chosen.length) lines.push('   ' + l.chosen.join(' · '));
@@ -2573,14 +2587,14 @@
     if (tt.hasFee) lines.push(t('Shipping') + (c.delivery ? ' – ' + dname : (c.country ? ' (' + c.country + ')' : '')) + ': ' + (tt.tbc ? t('To be confirmed') : tt.ship ? money(tt.ship) : t('Free')));
     var star = plain ? '' : '*';
     lines.push(star + t('Total') + ': ' + money(tt.total) + (tt.tbc ? ' + ' + t('shipping') : '') + star);
-    if (c.payment) lines.push('💳 ' + t('Payment') + ': ' + t(c.payment));
-    if (c.delivery) lines.push('🚚 ' + t('Delivery') + ': ' + dname + (c.deliveryTime ? ' · ' + t(c.deliveryTime) : ''));
-    if (tt.physical && tt.weight) lines.push('⚖️ ' + t('Parcel weight') + ': ' + fmtKg(tt.weight));
-    lines.push(rule, '👤 ' + c.name, '📞 ' + c.phone);
-    if (c.email) lines.push('✉️ ' + c.email);
-    if (tt.physical) lines.push('📍 ' + c.street, '    ' + c.postcode + ' ' + c.city, '    ' + c.country);
-    else lines.push('📥 ' + t('Download link to') + ': ' + c.email);
-    if (c.note) lines.push('📝 ' + c.note);
+    if (c.payment) lines.push(t('Payment') + ': ' + t(c.payment));
+    if (c.delivery) lines.push(t('Delivery') + ': ' + dname + (c.deliveryTime ? ' · ' + t(c.deliveryTime) : ''));
+    if (tt.physical && tt.weight) lines.push(t('Parcel weight') + ': ' + fmtKg(tt.weight));
+    lines.push(rule, t('Customer') + ': ' + c.name, t('Phone') + ': ' + c.phone);
+    if (c.email) lines.push(t('Email') + ': ' + c.email);
+    if (tt.physical) lines.push(t('Delivery address') + ':', '    ' + c.street, '    ' + c.postcode + ' ' + c.city, '    ' + c.country);
+    else lines.push(t('Download link to') + ': ' + c.email);
+    if (c.note) lines.push(t('Note') + ': ' + c.note);
     if (CFG.bank && (isBank(c.payment) || !CFG.payments.length)) lines.push(rule, t('Bank transfer') + ': ' + CFG.bank, t('Reference') + ': ' + id);
     return lines.join('\n');
   }
@@ -2675,7 +2689,7 @@
       var area = el('textarea', { 'class': 'shop-copy', readonly: 'readonly', rows: '8', 'aria-label': t('Order') });
       area.value = copyable;
       var again = el('button', { type: 'button', 'class': 'shop-btn shop-btn-ghost', text: t('Copy order again'),
-        onclick: function () { copyText(copyable).then(function () { again.textContent = t('Copied') + ' ✓'; }); } });
+        onclick: function () { copyText(copyable).then(function () { again.textContent = t('Copied') + ' '; again.appendChild(svgIcon('check')); }); } });
       panel.appendChild(area);
       panel.appendChild(el('div', { 'class': 'shop-ask' }, [again,
         el('a', { 'class': 'shop-btn shop-btn-tg', href: 'https://t.me/' + CFG.telegram, target: '_blank', rel: 'noopener' }, [svg(ICONS.telegram), ' ' + t('Open Telegram')])]));
@@ -2808,8 +2822,8 @@
         slides[at].classList.add('is-on'); slides[at].setAttribute('aria-hidden', 'false');
       }
       if (slides.length > 1) {
-        box.insertBefore(el('button', { type: 'button', 'class': 'shop-announce-nav is-prev', 'aria-label': t('Previous'), text: '‹', onclick: function () { show(at - 1); } }), track);
-        box.appendChild(el('button', { type: 'button', 'class': 'shop-announce-nav is-next', 'aria-label': t('Next'), text: '›', onclick: function () { show(at + 1); } }));
+        box.insertBefore(el('button', { type: 'button', 'class': 'shop-announce-nav is-prev', 'aria-label': t('Previous'), icon: 'chevronLeft', onclick: function () { show(at - 1); } }), track);
+        box.appendChild(el('button', { type: 'button', 'class': 'shop-announce-nav is-next', 'aria-label': t('Next'), icon: 'chevronRight', onclick: function () { show(at + 1); } }));
         box.addEventListener('mouseenter', function () { paused = true; });
         box.addEventListener('mouseleave', function () { paused = false; });
         box.addEventListener('focusin', function () { paused = true; });
@@ -2817,7 +2831,7 @@
         var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (!still) setInterval(function () { if (!paused && !doc.hidden) show(at + 1); }, 5000);
       }
-      box.appendChild(el('button', { type: 'button', 'class': 'shop-announce-close', 'aria-label': t('Close'), text: '×', onclick: function () {
+      box.appendChild(el('button', { type: 'button', 'class': 'shop-announce-close', 'aria-label': t('Close'), icon: 'close', onclick: function () {
         bar.hidden = true;
         try { sessionStorage.setItem(key, '1'); } catch (e) { /* fine */ }
       } }));
@@ -2947,7 +2961,7 @@
           el('span', { 'class': 'shop-service-icon' }, [svg(ICONS[icon], 'stroke')]),
           el('h3', { text: t(p[1] || '') }),
           p[2] ? el('p', { text: t(p[2]) }) : null,
-          link ? el('a', { 'class': 'shop-btn shop-btn-ghost', href: link, text: t(p[3] || 'Learn more') + ' →' }) : null
+          link ? el('a', { 'class': 'shop-btn shop-btn-ghost', href: link }, [t(p[3] || 'Learn more'), svgIcon('arrow', 'shop-ico-arrow')]) : null
         ]));
       });
       box.appendChild(grid);
@@ -2981,7 +2995,7 @@
       items.forEach(function (p) {
         var n = Math.max(0, Math.min(5, (p[0].match(/★/g) || []).length || parseInt(p[0], 10) || 5));
         row.appendChild(el('figure', { 'class': 'shop-quote' }, [
-          el('div', { 'class': 'shop-quote-stars', 'aria-label': n + ' / 5', text: '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n) }),
+          el('div', { 'class': 'shop-quote-stars', role: 'img', 'aria-label': n + ' / 5' }, [0, 1, 2, 3, 4].map(function (i) { return svgIcon('star', i < n ? 'is-on' : 'is-off'); })),
           el('blockquote', { text: '“' + t(p[1]) + '”' }),
           p[2] ? el('figcaption', { text: '– ' + p[2] }) : null]));
       });
@@ -3000,7 +3014,7 @@
       items.forEach(function (p) {
         var q = t(p[0]), a = t(p.slice(1).join(' | '));
         if (!box.closest('[hidden]')) all.push({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } });
-        box.appendChild(el('details', { 'class': 'shop-faq-item' }, [el('summary', { text: q }), el('p', { text: a })]));
+        box.appendChild(el('details', { 'class': 'shop-faq-item' }, [el('summary', {}, [q, svgIcon('plus', 'shop-faq-plus')]), el('p', { text: a })]));
       });
     });
     if (all.length) {
@@ -3113,7 +3127,7 @@
         });
         if (bad) { msg.textContent = t('Please fill in the marked fields.'); bad.focus(); return; }
         if (!form.elements.consent.checked) { msg.textContent = t('Please tick the box to agree.'); return; }
-        var text = '📩 ' + t(box.getAttribute('data-button') || 'Request') + ' – ' + CFG.shop + '\n' +
+        var text = t(box.getAttribute('data-button') || 'Request') + ' – ' + CFG.shop + '\n' +
           Object.keys(fields).filter(function (k) { return fields[k]; }).map(function (k) { return k + ': ' + fields[k]; }).join('\n');
         var fallback = function () {
           if (CFG.whatsapp) { window.open('https://wa.me/' + CFG.whatsapp + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); msg.textContent = t('WhatsApp opened with your order. Press send there to complete it.'); }
@@ -3210,7 +3224,7 @@
             ? el('a', { href: it.link, target: /^https/.test(it.link) ? '_blank' : false, rel: /^https/.test(it.link) ? 'noopener' : false }, tickerNodes(it.text))
             : el('span', {}, tickerNodes(it.text));
           ul.appendChild(el('li', { 'class': 'shop-ticker-item' }, [main,
-            it.source ? el('span', { 'class': 'shop-ticker-source', text: '(' + t(it.source.replace(/^(source|quelle)\s*:\s*/i, 'Source: ')) + ')' }) : null]));
+            it.source ? el('span', { 'class': 'shop-ticker-source', text: '(' + t(it.source.replace(/^(source|quelle)\s*:\s*/i, 'Source: ')) + ')' }) : null, svgIcon('diamond', 'shop-ticker-sep')]));
         });
         return ul;
       };
@@ -3428,7 +3442,7 @@
       el('div', { 'class': 'shop-chat-head' }, [
         el('span', { 'class': 'shop-chat-avatar' }, [svg(ICONS.chat, 'stroke')]),
         el('div', { 'class': 'shop-chat-title' }, [el('strong', { text: name }), el('span', { text: t('Answers from our help list') })]),
-        el('button', { type: 'button', 'class': 'shop-chat-close', 'aria-label': t('Close'), title: t('Close'), text: '×', onclick: close })]),
+        el('button', { type: 'button', 'class': 'shop-chat-close', 'aria-label': t('Close'), title: t('Close'), icon: 'close', onclick: close })]),
       log, el('div', { 'class': 'shop-chat-foot' }, [form, wa])]);
     var say = function (who, kids) {
       var msg = el('div', { 'class': 'shop-chat-msg is-' + who }, kids);
@@ -3565,7 +3579,7 @@
       pick.value = LANG;
       pick.addEventListener('change', function () { store('shop-lang', pick.value); location.reload(); });
       spot.appendChild(pick);
-      // A short code next to it (EN ▾) that small headers can show instead; tapping it still opens the picker.
+      // A short code next to it (EN, with a CSS arrow) that small headers can show instead; tapping it still opens the picker.
       spot.appendChild(el('span', { 'class': 'shop-lang-code', 'aria-hidden': 'true', text: LANG.toUpperCase() }));
       spot.hidden = false;
     }
@@ -3635,7 +3649,7 @@
       el('span', { 'class': 'shop-pcard-img is-wide' }, [x.img ? el('img', { src: x.img, alt: '', loading: 'lazy', decoding: 'async' }) : null]),
       el('span', { 'class': 'shop-pcard-title', text: x.title }),
       x.text ? el('span', { 'class': 'shop-pcard-text', text: x.text }) : null,
-      el('span', { 'class': 'shop-pcard-more', text: t('Learn more') + (doc.documentElement.dir === 'rtl' ? ' ←' : ' →') })]);
+      el('span', { 'class': 'shop-pcard-more' }, [t('Learn more'), svgIcon('arrow', 'shop-ico-arrow')])]);
   }
 
   // One row: title + "See all", a track that swipes on phones, arrow buttons on wide screens.
@@ -3647,7 +3661,7 @@
     var next = el('button', { type: 'button', 'class': 'shop-lane-arrow is-next', 'aria-label': t('Next'), hidden: true }, [svg('M9 18l6-6-6-6', 'stroke')]);
     var head = el('div', { 'class': 'shop-lane-head' }, [
       opts.title ? el('h3', { 'class': 'shop-lane-title', text: opts.title }) : null,
-      opts.more ? el('a', { 'class': 'shop-lane-more', href: opts.more, text: (opts.moreText || t('See all')) + (doc.documentElement.dir === 'rtl' ? ' ←' : ' →') }) : null]);
+      opts.more ? el('a', { 'class': 'shop-lane-more', href: opts.more }, [opts.moreText || t('See all'), svgIcon('arrow', 'shop-ico-arrow')]) : null]);
     var row = el('div', { 'class': 'shop-lane' + (opts.guides ? ' is-guides' : '') }, [head, el('div', { 'class': 'shop-lane-frame' }, [prev, track, next])]);
     var arrows = function () {
       var max = track.scrollWidth - track.clientWidth, pos = Math.abs(track.scrollLeft);   // right to left: scrollLeft is negative

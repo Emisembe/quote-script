@@ -56,7 +56,7 @@ body .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax
 .shop-gallery-thumbs button[aria-current="true"] { border-color: #FF3300; }
 .shop-gallery-thumbs img { width: 100%; height: 100%; object-fit: contain; }
 .shop-gallery-thumbs button.is-video img { object-fit: cover; }
-.shop-gallery-thumbs button.is-video::after { content: '▶'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 28px; height: 28px; line-height: 28px; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; text-align: center; }
+.shop-gallery-thumbs button .shop-ico-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 28px; height: 28px; padding: 7px 6px 7px 8px; box-sizing: border-box; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; pointer-events: none; }
 
 /* cart button in the header: <a href="#cart" data-cart-open aria-label="Cart">…<span data-cart-count hidden>0</span></a> */
 [data-cart-open] { position: relative; }
