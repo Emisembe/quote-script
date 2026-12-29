@@ -34,7 +34,16 @@ Three switches under Aa, Microphone. All are on; each can be switched off before
 - Android: an installed app shows it by itself after it is closed and opened again. No new installation.
 - Computer: works with every microphone and with audio interfaces. The sound of a window you added stays as it is.
 
-**New on the computer (`Teleprompter.html` 2.4)**
+**New on the computer (`Teleprompter.html` 2.5)**
+
+- **The voice switches are everywhere:** "Clear background noise", "Even volume" and "Fuller, clearer voice" are under Aa in One camera, Interview, Picture and Studio, also in the saved file.
+- **Any camera and microphone in every way of recording:** the browser shows a saved file only one of each, so Interview, Picture and One camera now open from the web address like the studio, with your script. To stay in the file, switch off "Open from the web address". Without internet it stays there by itself.
+- **The whole picture is free:** with a picture, a PDF or a video you are next to it or below it, never on it, in Desktop and in Mobile. "Me in the next corner" under Cameras moves you. To stand on the picture as before, switch off "Keep the whole picture free" under Picture. Windows and calls stay as they were.
+- On your screen the script stands above the picture and the buttons below it, so nothing covers it.
+- A chart or slide with one colour around it goes on in that colour, without grey bars.
+- Looks change only you. Slides keep their exact colours, stay in Full HD on slow computers too, and can be recorded in 4K together with a look.
+
+**New in 2.4**
 
 - **Desktop or Mobile:** choose on the first page, or at the bottom left while the camera is on. Mobile films upright, 1080 × 1920, for TikTok, Reels and WhatsApp. It works with one camera, the studio, Interview and Picture. With one camera the middle of the picture is cut out, so sit in the middle. The shape cannot change during a recording.
 - **PDF:** press Picture and choose a PDF. Every page becomes a slide, up to 200. PowerPoint and Word: save as PDF first. Nothing is sent to the internet.
