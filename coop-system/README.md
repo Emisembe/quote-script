@@ -50,3 +50,7 @@ npm run e2e     # browser test with Playwright: apply, sign, approve, set rates,
 | 3 | Loan application, guarantor requests and signing, approval, repayment schedule |
 | 4 | Repayments, reminders, follow-up ladder, monthly statements, bank matching, good record |
 | 5 | Teller work queue, tickets and booked calls, committee dashboard |
+
+## Demo (explanation only)
+
+`demo/Coop-System-Demo.html` is a clickable walkthrough with made-up data, for showing people how the app works. It runs in any browser, saves nothing and never calls Google. It is **not** the real app: the real app is `apps-script/`. To rebuild the demo after a change to the app's look, run `node demo/build.js` (it copies `apps-script/Styles.html` and `Icons.html` into the page).

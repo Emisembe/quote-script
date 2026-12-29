@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coop System demo</title>
+<meta name="claude:search" content="An interactive walkthrough of a savings and loans cooperative app, for explanation only, with made-up data. Step through applying to join, signing an agreement on a phone, staff approval, the member account, a loan calculator, exchange rates and calling a teller. A phone mock-up sits beside plain explanations of what the system does behind each screen.">
+<style>
+  :root {
+    --brand: #0F766E; --brand-ink: #ffffff; --brand-soft: #E6F2F1;
+    --ink: #111827; --muted: #6B7280; --line: #E5E7EB; --bg: #F5F7F7; --card: #ffffff;
+    --ok: #15803D; --ok-soft: #DCFCE7; --warn: #B45309; --warn-soft: #FEF3C7; --bad: #B91C1C; --bad-soft: #FEE2E2;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .icon { width: 20px; height: 20px; flex: none; vertical-align: -4px;
+    fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .icon.lg { width: 28px; height: 28px; }
+  .logo { width: 34px; height: 34px; flex: none; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
+
+  header.top { background: var(--brand); color: var(--brand-ink); }
+  header.top .wrap { display: flex; align-items: center; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+  header.top .name { font-weight: 700; font-size: 18px; flex: 1; }
+  header.top .sub { font-size: 13px; opacity: .85; font-weight: 400; }
+  header.top button.ghost { color: var(--brand-ink); border-color: rgba(255,255,255,.5); }
+
+  h1 { font-size: 24px; margin: 8px 0 4px; }
+  h2 { font-size: 19px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  h3 { font-size: 16px; margin: 16px 0 8px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 0 0 16px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(2, 1fr); }
+  @media (min-width: 640px) { .grid.four { grid-template-columns: repeat(4, 1fr); } }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .tile .label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .tile .value { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; }
+  input, select, textarea { width: 100%; font: inherit; padding: 11px 12px; border: 1px solid #CBD5E1;
+    border-radius: 8px; background: #fff; color: var(--ink); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+  .row2 { display: grid; gap: 0 12px; grid-template-columns: 1fr; }
+  @media (min-width: 560px) { .row2 { grid-template-columns: 1fr 1fr; } }
+
+  button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-weight: 600;
+    padding: 11px 18px; border-radius: 8px; border: 1px solid var(--brand); background: var(--brand); color: var(--brand-ink);
+    cursor: pointer; text-decoration: none; min-height: 44px; }
+  button.ghost, .btn.ghost { background: transparent; color: var(--brand); }
+  button.danger { background: var(--bad); border-color: var(--bad); }
+  button:disabled { opacity: .55; cursor: wait; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .actions.end { justify-content: flex-end; }
+
+  .msg { border-radius: 8px; padding: 10px 12px; margin: 12px 0; display: none; align-items: flex-start; gap: 8px; }
+  .msg.show { display: flex; }
+  .msg.bad { background: var(--bad-soft); color: var(--bad); }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); }
+  .msg.info { background: var(--brand-soft); color: var(--brand); }
+
+  .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px;
+    background: #EEF2F7; color: #374151; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+
+  table.list { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.list th, table.list td { text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--line); }
+  table.list th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  table.list td.num, table.list th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); padding: 18px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; }
+
+  .steps { display: flex; gap: 6px; margin: 4px 0 16px; }
+  .steps span { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+  .steps span.on { background: var(--brand); }
+
+  .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 10px 0; cursor: pointer; }
+  .check input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--brand); }
+
+  .sigbox { position: relative; border: 2px dashed #94A3B8; border-radius: 10px; background: #fff; touch-action: none; }
+  .sigbox canvas { display: block; width: 100%; height: 180px; border-radius: 10px; cursor: crosshair; }
+  .sigbox .hint { position: absolute; left: 14px; bottom: 34px; right: 14px; border-top: 1px solid #CBD5E1;
+    color: #94A3B8; font-size: 12px; padding-top: 4px; pointer-events: none; }
+
+  .agree-scroll { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px 16px; background: #FCFCFD; }
+  .help { display: flex; gap: 10px; flex-wrap: wrap; }
+  .help a { flex: 1 1 160px; }
+  .reason { display: flex; gap: 8px; align-items: flex-start; color: var(--warn); margin: 6px 0; }
+  .big-ref { font: 700 24px/1.3 Consolas, Menlo, monospace; letter-spacing: 1px; }
+  .nowrap { white-space: nowrap; }
+  .tile .label .cur { font-size: 11px; }
+  .hidden { display: none !important; }
+  footer.foot { text-align: center; color: var(--muted); font-size: 12px; padding: 18px; }
+</style>
+
+</head>
+<body>
+<!-- SVG icon set. Use: <svg class="icon"><use href="#i-wallet"></use></svg>
+     All icons are 24x24 line drawings; the .icon class in Styles.html gives them their stroke.
+     They take the current text colour. No emoji are used anywhere in the app. -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 48 48">
+      <circle cx="13" cy="17" r="5" fill="currentColor"/>
+      <circle cx="35" cy="17" r="5" fill="currentColor"/>
+      <circle cx="24" cy="12" r="5.5" fill="currentColor"/>
+      <path d="M6 26h36a18 18 0 0 1-36 0z" fill="currentColor"/>
+      <path d="M17 33h14" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    </symbol>
+  </defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.9.3 5 2.4 5 5.8"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/><path d="M6 6V5a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="9" cy="6.5" rx="6" ry="3"/><path d="M3 6.5v4c0 1.7 2.7 3 6 3s6-1.3 6-3v-4"/><path d="M9 13.5v3.5c0 1.7 2.7 3 6 3s6-1.3 6-3v-4c0-1.7-2.7-3-6-3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9"/><path d="m16 7 3 3"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/><path d="M14 20h6"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M3.5 20.5l1.4-4.2A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 10.5h.01M12.5 10.5h.01M16 10.5h.01"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H5v16h5"/><path d="M15 8l4 4-4 4"/><path d="M19 12H9"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-exchange" viewBox="0 0 24 24"><path d="M4 8h14"/><path d="m14 4 4 4-4 4"/><path d="M20 16H6"/><path d="m10 12-4 4 4 4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/></symbol>
+</svg>
+
+<style>
+  /* Demo-only layout. The app's own look comes from the real Styles.html above. */
+  body { background: #E9EEED; color-scheme: light; }
+  .dbar { background: var(--warn-soft); color: #7C2D12; border-bottom: 1px solid #F3D98B; }
+  .dbar .in { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+  .dhead { background: var(--brand); color: #fff; }
+  .dhead .in { max-width: 1240px; margin: 0 auto; padding: 22px 16px 18px; }
+  .dhead h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.1; margin: 0 0 6px; display: flex; gap: 12px; align-items: center; }
+  .dhead h1 .logo { width: 44px; height: 44px; }
+  .dhead p { margin: 0; opacity: .9; max-width: 70ch; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 14px 0 2px; scrollbar-width: thin; }
+  .chips button { flex: none; min-height: 36px; padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 99px;
+    background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.35); color: #fff; }
+  .chips button.on { background: #fff; color: var(--brand); border-color: #fff; }
+  .chips button.done { background: rgba(255,255,255,.28); }
+
+  .demo { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 960px) { .demo { grid-template-columns: minmax(0, 1fr) 410px; align-items: start; } .explain { position: sticky; top: 16px; } }
+  .explain .card { padding: 22px; }
+  .explain h2 { font-size: 24px; line-height: 1.2; margin-bottom: 8px; }
+  .who { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700; color: var(--brand);
+    background: var(--brand-soft); border-radius: 99px; padding: 3px 10px; margin-bottom: 10px; }
+  .explain p { max-width: 68ch; }
+  .behind { margin: 14px 0 0; padding: 0; list-style: none; }
+  .behind li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
+  .behind li .icon { color: var(--brand); margin-top: 2px; }
+  .lbl { font-size: 13px; font-weight: 700; color: var(--muted); margin: 18px 0 6px; display: flex; gap: 6px; align-items: center; }
+  .scroll { overflow-x: auto; }
+  table.sheet { border-collapse: collapse; font-size: 13px; width: 100%; background: #fff; }
+  table.sheet th, table.sheet td { border: 1px solid #D7DCE1; padding: 5px 8px; text-align: left; white-space: nowrap; }
+  table.sheet th { background: #F1F3F4; font-weight: 600; color: #374151; }
+  table.sheet tr.new td { background: #E6F4EA; }
+  .tab { display: inline-block; font-size: 12px; font-weight: 700; background: #fff; border: 1px solid #D7DCE1; border-bottom: 0;
+    border-radius: 6px 6px 0 0; padding: 3px 10px; color: var(--ok); }
+  .mail { border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; }
+  .mail .mh { background: #F8FAFC; border-bottom: 1px solid var(--line); padding: 8px 12px; font-size: 13px; color: var(--muted); }
+  .mail .mh b { color: var(--ink); }
+  .mail .mb { padding: 12px; font-size: 14px; }
+  .mail .mb .big-ref { font-size: 22px; color: var(--brand); }
+  .formula { font: 14px/1.6 Consolas, Menlo, monospace; background: #F8FAFC; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  .formula div { white-space: pre-wrap; }
+  .formula div + div.f { margin-top: 6px; }
+  .formula .r { padding-left: 1.5em; color: var(--brand); font-weight: 700; }
+  @media (max-width: 600px) { .formula { font-size: 13px; } }
+  .stepnav { display: flex; gap: 10px; justify-content: space-between; margin-top: 18px; }
+  .stepnav .count { align-self: center; color: var(--muted); font-size: 13px; flex: 1; text-align: center; }
+  .stepnav button { padding-inline: 14px; }
+
+  .device { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .phone { width: 100%; max-width: 400px; height: 780px; border: 12px solid #1F2937; border-radius: 40px; background: var(--bg);
+    overflow: hidden; overflow: clip; box-shadow: 0 18px 40px rgba(15, 40, 38, .25); position: relative; }
+  .phone .screen { height: 100%; overflow-y: auto; overflow-x: hidden; }
+  .phone .wrap { padding: 14px; }
+  .phone h1 { font-size: 22px; }
+  .phone .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .phone .row2 { grid-template-columns: 1fr; }
+  .phone .tile .value { font-size: 18px; }
+  .stamp { position: absolute; bottom: 14px; right: -34px; transform: rotate(-35deg); background: var(--warn); color: #fff;
+    font-size: 11px; font-weight: 800; padding: 3px 40px; z-index: 5; pointer-events: none; }
+  .devcap { font-size: 13px; color: var(--muted); text-align: center; }
+  @media (max-width: 959px) { .phone { height: auto; max-height: none; border-width: 8px; border-radius: 28px; } .phone .screen { height: auto; } }
+
+  .tabs { display: flex; gap: 6px; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 10px; overflow-x: auto; }
+  .tabs span { flex: none; font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 8px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  .tabs span.on { background: var(--brand-soft); color: var(--brand); }
+  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: 14px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .agree-scroll { max-height: 300px; font-family: "Times New Roman", Times, serif; font-size: 15px; }
+  .agree-scroll h4 { margin: 12px 0 4px; font-size: 15px; }
+  .ladder { display: grid; gap: 6px; }
+  .ladder div { display: grid; grid-template-columns: 3.5em minmax(0, 1fr); gap: 8px; align-items: center; font-size: 14px; }
+  .ladder b { font-variant-numeric: tabular-nums; color: var(--warn); }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 4px; }
+  .bar span { display: block; height: 100%; background: var(--brand); }
+  .bar span.over { background: var(--bad); }
+  :focus-visible { outline: 3px solid #F59E0B; outline-offset: 2px; }
+</style>
+
+<div class="dbar" role="note"><div class="in">
+  <svg class="icon"><use href="#i-alert"></use></svg>
+  <div><b>Demo for explanation only.</b> Every name, number and amount here is made up. Nothing is saved, sent or charged, and no Google account is used. The real app is the code in folder <b>1 Apps Script code</b>, installed with the guide in folder <b>2 Guides</b>.</div>
+</div></div>
+
+<header class="dhead"><div class="in">
+  <h1><svg class="logo"><use href="#i-logo"></use></svg>How the Coop System works</h1>
+  <p>Follow one new member, Amina, from her application to her first loan check. The phone shows what each person sees; the left side explains what the system does behind the screen.</p>
+  <nav class="chips" id="chips" aria-label="Demo steps"></nav>
+</div></header>
+
+<main class="demo">
+  <section class="explain" id="explain" aria-live="polite"></section>
+  <section class="device">
+    <div class="phone"><div class="stamp">DEMO</div><div class="screen" id="screen"></div></div>
+    <div class="devcap" id="devcap"></div>
+    <div class="stepnav" id="nav2" style="width:100%;max-width:400px"></div>
+  </section>
+</main>
+
+<script>
+{
+  // ---------- helpers ----------
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ic = (n, c) => '<svg class="icon ' + (c || '') + '"><use href="#i-' + n + '"></use></svg>';
+
+  // Sample settings, as a cooperative would set them in the Settings tab.
+  const SET = { coop: 'Harvest Coop', cur: 'UGX', dec: 0, fee: 20000, minSave: 50000, minMonths: 6, mult: 3, rate: 0.01,
+    maxMonths: 24, ratio: 0.333, phone: '+256 555 0100', wa: '256 555 0100', email: 'office@harvestcoop.example', staff: 'Grace Namuli' };
+
+  const TODAY = new Date(); TODAY.setHours(12, 0, 0, 0);
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const monthsAgo = n => { const d = new Date(TODAY); d.setMonth(d.getMonth() - n); return d; };
+  const nice = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const stampOf = d => ymd(d).replace(/-/g, '') + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+  const num = (n, d) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const money = (n, cur) => { cur = cur || SET.cur; return cur + ' ' + num(n, cur === SET.cur ? SET.dec : 2); };
+  const fmtRate = r => Number(r).toLocaleString('en-US', { maximumSignificantDigits: 6 });
+  const digits = n => { let s = ''; for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 10); return s.replace(/^0/, '7'); };
+  const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const receiptOf = i => { let s = '', x = (i + 7) * 2654435761 % 4294967296; for (let k = 0; k < 8; k++) { s += ALPH[x % ALPH.length]; x = Math.floor(x / ALPH.length) + (k + 3) * 977; } return s.slice(0, 4) + '-' + s.slice(4); };
+
+  // ---------- sample data ----------
+  const PAY = [];
+  PAY.push({ d: monthsAgo(11), type: 'Entrance Fee', amt: SET.fee });
+  PAY.push({ d: monthsAgo(11), type: 'Share', amt: 200000 });
+  for (let m = 10; m >= 1; m--) {
+    if (m === 3) PAY.push({ d: monthsAgo(m), type: 'Saving', amt: 111000, orig: 30, cur: 'USD', fx: 3700 });
+    else PAY.push({ d: monthsAgo(m), type: 'Saving', amt: 100000 });
+  }
+  PAY.forEach((p, i) => { p.rc = receiptOf(i); });
+  const PLEDGE = { borrower: 'Ben Mugisha', loan: 'LN-' + stampOf(monthsAgo(2)), amt: 150000, status: 'Accepted' };
+
+  const S = {
+    step: 0,
+    app: { name: 'Amina Okello', dob: '1990-04-12', nid: 'CM90012345678', phone: '+256 555 0101', email: 'amina@example.com',
+      address: 'Plot 12, Market Road', occupation: 'Tailor', income: '1500000', kin: 'Joseph Okello', kinPhone: '+256 555 0102',
+      ref: 'MEM-20250114-091500' },
+    consents: {}, signName: '', sig: '', code: '', codeIn: '', submitted: false, agr: '', appliedAt: '',
+    approved: false, memberId: '', pin: '', payCode: 'C0007', rejectNote: '',
+    view: 'UGX', amount: '2000000', months: '12',
+    rates: [
+      { cur: 'USD', rate: 3650, from: ymd(monthsAgo(6)), at: nice(monthsAgo(6)), note: 'Bank selling rate' },
+      { cur: 'USD', rate: 3700, from: ymd(monthsAgo(4)), at: nice(monthsAgo(4)), note: 'Bank selling rate' },
+      { cur: 'EUR', rate: 4050.5, from: ymd(monthsAgo(2)), at: nice(monthsAgo(2)), note: '' },
+      { cur: 'KES', rate: 28.6, from: ymd(monthsAgo(2)), at: nice(monthsAgo(2)), note: 'Mobile money rate' }
+    ],
+    rCur: 'USD', rVal: '3750', rNote: 'Bank selling rate', rMsg: ''
+  };
+
+  const CONSENTS = [
+    ['rules', 'I agree to the rules of the Cooperative (section 1).'],
+    ['followup', 'I agree to be followed up if I do not pay, as set out in section 3.'],
+    ['setoff', 'I agree that money I owe may be deducted from my savings (section 3.3).'],
+    ['data', 'I agree that my personal information is stored and used as set out in section 5.'],
+    ['esign', 'I agree to sign electronically (section 7).']
+  ];
+
+  // ---------- the same rules as Rules.gs ----------
+  const rateOn = (cur, date) => {
+    let best = null;
+    S.rates.forEach(r => { if (r.cur === cur && r.from <= date && (!best || r.from >= best.from)) best = r; });
+    return best;
+  };
+  const currentRates = () => [...new Set(S.rates.map(r => r.cur))].map(c => rateOn(c, ymd(TODAY))).filter(Boolean);
+  const savings = () => PAY.filter(p => p.type === 'Saving' || p.type === 'Share').reduce((a, p) => a + p.amt, 0);
+  const freeSavings = () => Math.max(0, savings() - PLEDGE.amt);
+  const owed = 0;
+  const limit = () => savings() * SET.mult - owed;
+  const instalment = (P, n) => { const r = SET.rate; return r === 0 ? P / n : P * r / (1 - Math.pow(1 + r, -n)); };
+  const income = () => Number(String(S.app.income).replace(/[^0-9.]/g, '')) || 0;
+  function checkLoan() {
+    const P = Number(String(S.amount).replace(/[^0-9.]/g, '')) || 0, n = Math.round(Number(S.months) || 0);
+    const out = { P, n, reasons: [] };
+    if (P <= 0) { out.reasons.push('Enter an amount.'); return out; }
+    if (n < 1 || n > SET.maxMonths) { out.reasons.push('Choose between 1 and ' + SET.maxMonths + ' months.'); return out; }
+    out.inst = Math.round(instalment(P, n));
+    out.total = out.inst * n;
+    out.self = Math.min(freeSavings(), P);
+    out.guar = P - out.self;
+    out.maxInst = Math.round(income() * SET.ratio);
+    if (P > limit()) out.reasons.push('The amount is above your loan limit of ' + money(limit()) + '.');
+    if (out.inst > out.maxInst) out.reasons.push('The monthly instalment of ' + money(out.inst) + ' is more than a third of your monthly income (at most ' + money(out.maxInst) + ').');
+    return out;
+  }
+  const viewNum = amt => { const r = S.view === SET.cur ? null : rateOn(S.view, ymd(TODAY)); return r ? num(amt / r.rate, 2) : num(amt, SET.dec); };
+  const view = amt => S.view === SET.cur ? money(amt) : (r => r ? money(amt / r.rate, S.view) : money(amt))(rateOn(S.view, ymd(TODAY)));
+
+  // ---------- small shared screen parts ----------
+  const top = (sub, right) => '<header class="top"><div class="wrap"><svg class="logo"><use href="#i-logo"></use></svg>' +
+    '<div class="name">' + esc(SET.coop) + '<div class="sub">' + sub + '</div></div>' + (right || '') + '</div></header>';
+  const logoutBtn = '<button class="ghost" data-act="goto" data-to="login" style="min-height:36px;padding:6px 10px">' + ic('logout') + 'Log out</button>';
+  const help = () => '<div class="card"><h2>' + ic('phone', 'lg') + 'Need help?</h2><div class="help">' +
+    '<a class="btn ghost" href="tel:' + esc(SET.phone.replace(/\s/g, '')) + '" data-act="fake">' + ic('phone') + 'Call a teller</a>' +
+    '<a class="btn ghost" href="#" data-act="fake">' + ic('chat') + 'WhatsApp</a>' +
+    '<a class="btn ghost" href="#" data-act="fake">' + ic('mail') + 'Email us</a></div>' +
+    '<p class="small muted" style="margin-top:10px">Phone ' + esc(SET.phone) + ', WhatsApp ' + esc(SET.wa) + ', ' + esc(SET.email) + ' (sample numbers)</p>' +
+    '<div class="msg info" id="fakeMsg">' + ic('alert') + '<span>In the real app this button opens the phone, WhatsApp or email app with the teller\'s number. In the demo nothing is called.</span></div></div>';
+  const field = (k, label, type, extra) => '<label for="f_' + k + '">' + label + '</label><input id="f_' + k + '" data-bind="app.' + k + '" type="' + (type || 'text') + '" value="' + esc(S.app[k]) + '"' + (extra || '') + '>';
+  const msg = (id, cls, html) => '<div class="msg ' + cls + (html ? ' show' : '') + '" id="' + id + '">' + (html || '') + '</div>';
+  const sheet = (tab, cols, rows) => '<div class="lbl">' + ic('file') + 'Google Sheet</div><span class="tab">' + esc(tab) + '</span>' +
+    '<div class="scroll"><table class="sheet"><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr>' +
+    rows.map(r => '<tr class="' + (r.cls || '') + '">' + r.cells.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table></div>';
+  const mail = (to, subject, body) => '<div class="lbl">' + ic('mail') + 'Email that is sent</div><div class="mail"><div class="mh">To: <b>' + esc(to) +
+    '</b><br>Subject: <b>' + esc(subject) + '</b></div><div class="mb">' + body + '</div></div>';
+
+  // ---------- the steps ----------
+  const STEPS = [
+    { id: 'welcome', chip: 'Start', who: ['user', 'Applicant, on her phone'], title: 'Amina opens the link',
+      text: 'A member who recruited Amina sent her the cooperative\'s link. It opens like a website and can be added to the phone\'s home screen, where it works like an app. There is nothing to download from an app store.',
+      behind: ['The link carries the recruiter\'s member ID, so the form fills in "Introduced by" for her.',
+        'One web address serves everyone. Members, applicants and staff each see only their own pages.'],
+      screen: () => top('Member portal') + '<div class="wrap">' +
+        '<div class="card"><h2>' + ic('lock', 'lg') + 'Log in to my account</h2><label>Member ID</label><input disabled placeholder="MEM-..."><label>PIN</label><input disabled placeholder="PIN">' +
+        '<div class="actions"><button disabled>' + ic('arrow-right') + 'Log in</button></div></div>' +
+        '<div class="card"><h2>' + ic('users', 'lg') + 'Become a member</h2><p class="muted">Apply on your phone in about 5 minutes. You sign the membership agreement here.</p>' +
+        '<div class="actions"><button data-act="next">' + ic('pen') + 'Apply to join</button></div></div>' + help() + '</div>',
+      cap: 'Tap "Apply to join" or use Next.' },
+
+    { id: 'details', chip: 'Details', who: ['user', 'Applicant'], title: 'She fills in her details',
+      text: 'The form asks for what the cooperative needs to know her and to judge loans later: ID number, contact details, income and next of kin. The sample answers are filled in already; change any of them.',
+      behind: ['Monthly income is kept for the affordability check: a loan instalment may not be more than a third of it.',
+        'One email address belongs to one member, so the same person cannot apply twice.',
+        'Nothing is saved yet. Her details are stored only once she signs.'],
+      screen: () => top('Apply to join') + '<div class="wrap"><div class="steps"><span class="on"></span><span class="on"></span><span></span><span></span></div>' +
+        '<div class="card"><h2>' + ic('user', 'lg') + 'Your details</h2>' + field('name', 'Full name') + field('dob', 'Date of birth', 'date') + field('nid', 'National ID number') +
+        field('phone', 'Phone', 'tel') + field('email', 'Email', 'email') + field('address', 'Address') + '</div>' +
+        '<div class="card"><h2>' + ic('wallet', 'lg') + 'Work and next of kin</h2>' + field('occupation', 'Occupation') +
+        field('income', 'Monthly income (' + SET.cur + ')', 'text', ' inputmode="numeric"') + field('kin', 'Next of kin') + field('kinPhone', 'Next of kin phone', 'tel') +
+        '<label>Introduced by</label><input value="' + esc(S.app.ref) + '" disabled></div>' + msg('detMsg', 'bad') +
+        '<div class="actions end"><button data-act="details">Next' + ic('arrow-right') + '</button></div></div>',
+      cap: 'Edit anything, then press Next.' },
+
+    { id: 'agreement', chip: 'Agreement', who: ['file', 'Applicant'], title: 'She reads her own agreement and ticks each consent',
+      text: 'The membership agreement is shown with her name, ID and income already in it, and with this cooperative\'s fees and rules. She must tick five consents one by one, including agreeing to be followed up if she does not pay and that money she owes may be taken from her savings.',
+      behind: ['The fee, minimum saving and the months before borrowing come from the Settings tab, so every cooperative gets its own numbers.',
+        'All five boxes must be ticked; the system refuses an application with any box empty.',
+        'The full text is in folder 3 Agreements, as a draft for a lawyer to check.'],
+      screen: () => { const a = S.app; return top('Apply to join') + '<div class="wrap"><div class="steps"><span class="on"></span><span class="on"></span><span class="on"></span><span></span></div>' +
+        '<div class="card"><h2>' + ic('file', 'lg') + 'Read the agreement</h2><div class="agree-scroll">' +
+        '<p style="text-align:center"><b>' + esc(SET.coop) + '</b><br>Membership Application and Agreement</p>' +
+        '<p>Full name: ' + esc(a.name) + '<br>National ID number: ' + esc(a.nid) + '<br>Phone: ' + esc(a.phone) + '<br>Monthly income: ' + esc(SET.cur) + ' ' + esc(num(income(), 0)) + '<br>Introduced by: ' + esc(a.ref) + '</p>' +
+        '<h4>1. The rules of the Cooperative</h4><p>I will pay the entrance fee of ' + money(SET.fee) + ' and save at least ' + money(SET.minSave) + ' each month.</p>' +
+        '<h4>2. Loans</h4><p>I may apply for a loan after ' + SET.minMonths + ' months of membership. Any loan is secured first by my own free savings, and for the rest by guarantors.</p>' +
+        '<h4>3. Follow-up if I do not pay</h4><p>I agree that the Cooperative may remind me after 3 days, call me after 7, write after 14, inform my guarantors after 30, deduct from my savings after 45, recover from my guarantors after 60 and take legal action after 90 days.</p>' +
+        '<h4>5. My information</h4><p>I agree that my information is stored and used to run my membership, and kept private.</p>' +
+        '<h4>7. Electronic signature</h4><p>My typed name, drawn signature and the code sent to my email together are my signature.</p>' +
+        '<p class="small muted">Shortened for the demo.</p></div>' +
+        CONSENTS.map(c => '<label class="check"><input type="checkbox" id="c_' + c[0] + '" data-consent="' + c[0] + '"' + (S.consents[c[0]] ? ' checked' : '') + '><span>' + esc(c[1]) + '</span></label>').join('') +
+        msg('agrMsg', 'bad') + '</div><div class="actions end"><button class="ghost" data-act="tickall">' + ic('check') + 'Tick all for me</button><button data-act="agreement">Next' + ic('arrow-right') + '</button></div></div>'; },
+      cap: 'Tick the five boxes, then press Next.' },
+
+    { id: 'sign', chip: 'Sign', who: ['pen', 'Applicant'], title: 'She signs three ways at once',
+      text: 'She types her full name, draws her signature with her finger and enters a 6-digit code sent to her email. Together these prove that she, the owner of that email, signed. Press "Send me the code": the email appears below.',
+      behind: ['The typed name must match the name on the form.',
+        'The code works once, for 10 minutes, with at most 5 tries; at most 3 codes can be requested in 10 minutes.',
+        'The drawn signature becomes an image that is printed on her signed PDF.'],
+      extra: () => S.code ? mail(S.app.email, 'Your signing code for ' + SET.coop,
+        '<p>Use this code to sign your membership application. It works for 10 minutes.</p><div class="big-ref">' + esc(S.code) + '</div>') : '',
+      screen: () => top('Apply to join') + '<div class="wrap"><div class="steps"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span></div>' +
+        '<div class="card"><h2>' + ic('pen', 'lg') + 'Sign</h2>' +
+        '<label for="f_signName">Type your full name</label><input id="f_signName" data-bind="signName" value="' + esc(S.signName) + '" placeholder="' + esc(S.app.name) + '">' +
+        '<label>Draw your signature</label><div class="sigbox"><canvas id="sig" width="600" height="180" aria-label="Signature pad"></canvas><div class="hint">Sign above the line</div></div>' +
+        '<div class="actions" style="margin-top:8px"><button class="ghost" data-act="sigclear">' + ic('x') + 'Clear</button><button class="ghost" data-act="sigsample">' + ic('pen') + 'Draw one for me</button></div>' +
+        '<label for="f_codeIn">Code from your email</label><input id="f_codeIn" data-bind="codeIn" inputmode="numeric" maxlength="6" value="' + esc(S.codeIn) + '" placeholder="6 digits">' +
+        '<button class="ghost" data-act="sendcode" style="width:100%;margin-top:8px">' + ic('mail') + (S.code ? 'Send a new code' : 'Send me the code') + '</button>' +
+        msg('signMsg', 'bad') + '</div><div class="actions end"><button data-act="submit">' + ic('pen') + 'Sign and submit</button></div></div>',
+      after: () => initSig(),
+      cap: 'Type the name, draw, get the code, then Sign and submit.' },
+
+    { id: 'submitted', chip: 'Saved', who: ['check-circle', 'The system'], title: 'Her signed application is saved and emailed',
+      text: 'In about two seconds the system writes her application into the Sheet as Pending, makes a signed PDF with her signature in it, files it in the cooperative\'s private Drive folder and emails her a copy. The office gets a copy too.',
+      behind: ['Drive: Records (private) / Members / her reference / the signed PDF and the signature image.',
+        'The Agreements tab records what she signed, which version, when, and that her email was confirmed.',
+        'If the email fails, the application is still saved; nothing is lost.'],
+      extra: () => { ensureSubmitted(); return sheet('Members', ['Member ID', 'Full Name', 'Email', 'Status', 'Applied At', 'Agreement ID'],
+          [{ cls: 'new', cells: ['(given on approval)', S.app.name, S.app.email, 'Pending', S.appliedAt, S.agr] }]) +
+        sheet('Agreements', ['Agreement ID', 'Type', 'Signed Name', 'Email Verified', 'Consents'],
+          [{ cls: 'new', cells: [S.agr, 'Membership', S.signName || S.app.name, 'Yes', CONSENTS.map(c => c[0]).join(',')] }]) +
+        mail(S.app.email + ' (copy to the office)', 'Your signed membership application', '<p>Dear ' + esc(S.app.name) + ', thank you for applying. Your signed application is attached as a PDF. We will let you know when it is approved.</p><p class="small muted">' + ic('file') + ' Attachment: Membership application ' + esc(S.agr) + '.pdf</p>'); },
+      screen: () => { ensureSubmitted(); return top('Apply to join') + '<div class="wrap"><div class="card"><h2 style="color:var(--ok)">' + ic('check-circle', 'lg') + 'Application received</h2>' +
+        '<p>Thank you, ' + esc(S.app.name) + '. Your signed application has been emailed to you.</p><p class="muted small">Your reference</p><div class="big-ref">' + esc(S.agr) + '</div>' +
+        '<p class="muted" style="margin-top:12px">A manager will check it. You will receive your member ID and PIN by email.</p></div></div>'; },
+      cap: 'This is what Amina sees after signing.' },
+
+    { id: 'approve', chip: 'Approve', who: ['shield', 'Manager, on the staff page'], title: 'A manager checks and approves her',
+      text: 'Staff log in to their own page with a Staff ID and PIN, so every action carries a name. Only a manager can approve. She compares the application with Amina\'s ID card and presses Approve, or Reject with a reason that is emailed to the applicant.',
+      behind: ['Approval gives Amina a member ID, a PIN and a personal payment code to write on every payment.',
+        'The PIN is stored only in coded form. Nobody, not even the manager, can look it up later; a lost PIN is replaced, never resent.',
+        'The action is written to the AuditLog tab with the manager\'s name.'],
+      extra: () => S.approved ? sheet('Members', ['Member ID', 'Full Name', 'Status', 'Joined Date', 'Approved By', 'Payment Code', 'PIN Hash'],
+          [{ cls: 'new', cells: [S.memberId, S.app.name, 'Active', nice(TODAY), SET.staff, S.payCode, '9f3ac2...(coded)'] }]) +
+        mail(S.app.email, 'Welcome to ' + SET.coop + ': your member ID and PIN', '<p>Your membership is approved.</p><div class="kv"><dt>Member ID</dt><dd><b>' + esc(S.memberId) + '</b></dd><dt>PIN</dt><dd><b>' + esc(S.pin) + '</b></dd><dt>Payment code</dt><dd><b>' + esc(S.payCode) + '</b></dd></div><p class="small muted" style="margin-top:8px">Write the payment code as the reference on every payment.</p>') : '',
+      screen: () => { ensureSubmitted(); return top('Staff', '<span class="small" style="opacity:.9">' + esc(SET.staff) + ', Manager</span>') +
+        '<div class="tabs"><span class="on">' + ic('users') + 'Applications</span><span>' + ic('search') + 'Find a member</span><span>' + ic('exchange') + 'Exchange rates</span></div><div class="wrap">' +
+        (S.approved ? '<div class="card"><h2 style="color:var(--ok)">' + ic('check-circle', 'lg') + 'Approved</h2><p>' + esc(S.app.name) + ' is now a member. Her member ID, PIN and payment code were emailed to her.</p><div class="kv"><dt>Member ID</dt><dd>' + esc(S.memberId) + '</dd><dt>Payment code</dt><dd>' + esc(S.payCode) + '</dd></div></div><div class="empty">No more applications waiting.</div>'
+          : '<p class="muted small">1 application waiting</p><div class="card"><h2>' + ic('user', 'lg') + esc(S.app.name) + '</h2><dl class="kv">' +
+          '<dt>Applied</dt><dd>' + esc(S.appliedAt) + '</dd><dt>ID number</dt><dd>' + esc(S.app.nid) + '</dd><dt>Phone</dt><dd>' + esc(S.app.phone) + '</dd><dt>Email</dt><dd>' + esc(S.app.email) + '</dd>' +
+          '<dt>Income</dt><dd>' + money(income()) + '</dd><dt>Introduced by</dt><dd>' + esc(S.app.ref) + '</dd><dt>Consents</dt><dd><span class="pill ok">' + ic('check') + 'All 5</span></dd></dl>' +
+          '<p class="small" style="margin-top:10px">' + ic('file') + ' Signed PDF ' + esc(S.agr) + '</p>' +
+          '<label for="f_rejectNote">Reason, if rejecting</label><input id="f_rejectNote" data-bind="rejectNote" value="' + esc(S.rejectNote) + '" placeholder="For example: ID number does not match">' +
+          msg('apMsg', 'info') + '<div class="actions"><button data-act="approve">' + ic('check') + 'Approve</button><button class="danger" data-act="reject">' + ic('x') + 'Reject</button></div></div>') + '</div>'; },
+      cap: 'Press Approve. The email to Amina appears on the left.' },
+
+    { id: 'login', chip: 'Log in', who: ['lock', 'Member'], title: 'Amina logs in with her ID and PIN',
+      text: 'Members do not need a Google account. They log in with the member ID and PIN from their welcome email. The page keeps them only while it is open.',
+      behind: ['After 5 wrong tries an ID is locked for 10 minutes, and the whole site slows down after 50 wrong tries, so PINs cannot be guessed.',
+        'A wrong login never says whether the ID or the PIN was wrong.',
+        'A lost PIN: a teller presses New PIN and a fresh one is emailed. The old one stops working.'],
+      screen: () => { ensureApproved(); return top('Member portal') + '<div class="wrap"><div class="card"><h2>' + ic('lock', 'lg') + 'Log in to my account</h2>' +
+        '<label for="f_lid">Member ID</label><input id="f_lid" value="' + esc(S.memberId) + '"><label for="f_lpin">PIN</label><input id="f_lpin" type="password" value="' + esc(S.pin) + '">' +
+        '<div class="actions"><button data-act="next">' + ic('arrow-right') + 'Log in</button></div></div>' + help() + '</div>'; },
+      cap: 'The demo has filled in her ID and PIN.' },
+
+    { id: 'account', chip: 'Account', who: ['wallet', 'Member'], title: 'Eleven months later: what her account shows',
+      text: 'The demo now jumps ahead. Amina has saved every month, once in US dollars, and has agreed to guarantee a friend\'s loan. Her page shows her money and what she may borrow, worked out from verified payments only.',
+      extra: () => { const s = savings(); return '<div class="lbl">' + ic('calc') + 'How the numbers are worked out</div><div class="formula">' +
+        '<div class="f">savings = shares + savings - withdrawals</div><div class="r">= ' + num(s, 0) + '</div>' +
+        '<div class="f">free savings = savings - pledged for others</div><div class="r">= ' + num(s, 0) + ' - ' + num(PLEDGE.amt, 0) + ' = ' + num(freeSavings(), 0) + '</div>' +
+        '<div class="f">loan limit = savings x ' + SET.mult + ' - owed</div><div class="r">= ' + num(limit(), 0) + '</div></div>' +
+        '<p class="small muted" style="margin-top:8px">The entrance fee is income for the cooperative, so it does not count as her savings.</p>'; },
+      behind: ['Only payments that a second staff member has verified count (payments arrive in version 0.2).',
+        'Free savings is the part not locked as security. She can only borrow against, or guarantee with, that part.',
+        'She can borrow because she has been a member for more than ' + SET.minMonths + ' months and has no late loans.'],
+      screen: () => account(false),
+      cap: 'Scroll inside the phone to see everything.' },
+
+    { id: 'calculator', chip: 'Loan check', who: ['calc', 'Member'], title: 'She checks a loan before applying',
+      text: 'The calculator uses the cooperative\'s own rules. Change the amount or months on the phone: the instalment, the part her own savings cover and the part guarantors must cover change at once. Try 5,000,000 to see a refusal with its reasons.',
+      extra: () => { const c = checkLoan(); if (!c.inst) return ''; return '<div class="lbl">' + ic('calc') + 'This calculation</div><div class="formula">' +
+        '<div class="f">instalment = P x r / (1 - (1 + r)^-n)</div><div class="r">= ' + num(c.P, 0) + ' x ' + SET.rate + ' / (1 - ' + (1 + SET.rate) + '^-' + c.n + ')</div><div class="r">= ' + num(c.inst, 0) + '</div>' +
+        '<div class="f">self cover = smaller of free savings and amount</div><div class="r">= ' + num(c.self, 0) + '</div><div class="f">guarantors = amount - self cover</div><div class="r">= ' + num(c.guar, 0) + '</div>' +
+        '<div class="f">affordable = at most a third of income</div><div class="r">= ' + num(c.maxInst, 0) + '</div></div>'; },
+      behind: ['Interest is ' + (SET.rate * 100) + '% a month on the reducing balance, with equal monthly instalments.',
+        'Guarantors must be active members and can pledge only their own free savings; at most 3 per loan.',
+        'Applying, guarantors signing on their phones and approval come in version 0.3.'],
+      screen: () => account(true),
+      after: () => { const c = $('calcCard'); if (c) $('screen').scrollTop = c.offsetTop - 8; },
+      cap: 'Change the amount or months.' },
+
+    { id: 'rates', chip: 'Rates', who: ['exchange', 'Manager'], title: 'A manager updates an exchange rate',
+      text: 'The books are kept in one home currency, ' + SET.cur + ', but members may pay in others. A manager can change a rate as often as needed. Save the new USD rate on the phone and watch the history grow.',
+      behind: ['Every change is a new row with who made it and from which date. Nothing is overwritten.',
+        'A payment uses the rate on its payment date, and that rate stays on the payment. Amina\'s USD payment keeps 3,700 even after the rate changes.',
+        'A payment in a currency with no rate is refused until a manager adds one.'],
+      extra: () => sheet('ExchangeRates', ['Currency', 'Rate', 'Effective From', 'Set By', 'Notes'],
+        S.rates.map((r, i) => ({ cls: r.added ? 'new' : '', cells: [r.cur, fmtRate(r.rate), r.from, SET.staff, r.note] }))),
+      screen: () => top('Staff', '<span class="small" style="opacity:.9">' + esc(SET.staff) + ', Manager</span>') +
+        '<div class="tabs"><span>' + ic('users') + 'Applications</span><span>' + ic('search') + 'Find a member</span><span class="on">' + ic('exchange') + 'Exchange rates</span></div><div class="wrap">' +
+        '<div class="card"><h2>' + ic('exchange', 'lg') + 'Rates today</h2><table class="list"><tr><th>Currency</th><th class="num">1 unit = ' + SET.cur + '</th><th>Since</th></tr>' +
+        currentRates().map(r => '<tr><td>' + esc(r.cur) + '</td><td class="num">' + fmtRate(r.rate) + '</td><td class="nowrap">' + nice(new Date(r.from + 'T12:00:00')) + '</td></tr>').join('') + '</table></div>' +
+        '<div class="card"><h2>' + ic('pen', 'lg') + 'Set a rate</h2><div class="row2"><div><label for="f_rCur">Currency code</label><input id="f_rCur" data-bind="rCur" maxlength="3" value="' + esc(S.rCur) + '"></div>' +
+        '<div><label for="f_rVal">1 unit is worth (' + SET.cur + ')</label><input id="f_rVal" data-bind="rVal" inputmode="decimal" value="' + esc(S.rVal) + '"></div></div>' +
+        '<label for="f_rFrom">Starts on</label><input id="f_rFrom" type="date" value="' + ymd(TODAY) + '" disabled><label for="f_rNote">Note</label><input id="f_rNote" data-bind="rNote" value="' + esc(S.rNote) + '">' +
+        msg('rateMsg', S.rMsg && S.rMsg[0] === '!' ? 'bad' : 'ok', S.rMsg ? ic(S.rMsg[0] === '!' ? 'alert' : 'check-circle') + '<span>' + esc(S.rMsg.replace(/^!/, '')) + '</span>' : '') +
+        '<div class="actions"><button data-act="setrate">' + ic('check') + 'Save rate</button></div></div>' +
+        '<div class="card"><h2>' + ic('clock', 'lg') + 'History</h2><table class="list"><tr><th>Currency</th><th class="num">Rate</th><th>From</th></tr>' +
+        S.rates.slice().reverse().map(r => '<tr><td>' + esc(r.cur) + '</td><td class="num">' + fmtRate(r.rate) + '</td><td class="nowrap">' + esc(r.from) + '</td></tr>').join('') + '</table></div></div>',
+      cap: 'Change the rate and press Save rate.' },
+
+    { id: 'currency', chip: 'Currency', who: ['exchange', 'Member'], title: 'Amina views her money in dollars',
+      text: 'Members abroad or paid in another currency can choose how amounts are shown. The demo has switched her view to USD at today\'s rate. Switch back to ' + SET.cur + ' on the phone.',
+      behind: ['This view is approximate and for display only. Her savings and loans stay in ' + SET.cur + '.',
+        'If you saved a new USD rate in the last step, the tiles use it, while her old USD payment still shows the rate it was paid at.'],
+      enter: () => { S.view = 'USD'; },
+      screen: () => account(false),
+      cap: 'Use "Show amounts in" at the top of her account.' },
+
+    { id: 'teller', chip: 'Call a teller', who: ['phone', 'Member'], title: 'She can reach a teller from any page',
+      text: 'Every member page ends with buttons to call, WhatsApp or email a teller. On a phone the call button dials straight away, and the WhatsApp message already says who she is.',
+      behind: ['The numbers come from the Settings tab: SUPPORT_PHONE, SUPPORT_WHATSAPP and SUPPORT_EMAIL.',
+        'Version 0.5 adds help tickets and booked calls, so tellers see who asked and when.'],
+      screen: () => account(false),
+      after: () => { const h = $('helpCard'); if (h) $('screen').scrollTop = h.offsetTop - 8; },
+      cap: 'Press a button to see what would happen.' },
+
+    { id: 'next', chip: 'Coming next', who: ['refresh', 'Plan'], title: 'What the next versions add',
+      text: 'Version 0.1.1 is what you can install today: applying, signing, approving, logging in, the account page, the loan check and exchange rates. The next versions add the money flow.',
+      behind: ['0.2: staff record payments, members upload a photo of their payment slip, a second person verifies, and a PDF receipt is sent.',
+        '0.3: loan applications, guarantor requests that guarantors sign on their phones, approval and the repayment schedule.',
+        '0.4: repayments, reminders and the follow-up steps for late payments, monthly statements.',
+        '0.5: teller work queue, help tickets, booked calls, committee dashboard.'],
+      screen: () => top('Coming next') + '<div class="wrap">' +
+        '<div class="card"><h2>' + ic('receipt', 'lg') + 'Version 0.2: payments</h2><p class="small muted">Preview of the planned flow</p>' +
+        '<div class="ladder"><div><b>1</b><span>Amina pays at the bank with her code ' + esc(S.payCode || 'C0007') + '</span></div><div><b>2</b><span>She uploads a photo of the slip, or a teller records it</span></div>' +
+        '<div><b>3</b><span>A second staff member checks and verifies it; the same person can never do both</span></div><div><b>4</b><span>Her savings go up and she receives a PDF receipt with a number like ' + esc(PAY[PAY.length - 1].rc) + '</span></div></div></div>' +
+        '<div class="card"><h2>' + ic('alert', 'lg') + 'Version 0.4: if a payment is late</h2><div class="ladder">' +
+        [['3 days', 'Friendly reminder'], ['7 days', 'Call from a teller'], ['14 days', 'Formal letter'], ['30 days', 'Guarantors informed'], ['45 days', 'Taken from her free savings'], ['60 days', 'Recovered from guarantors'], ['90 days', 'Legal action']]
+          .map(r => '<div><b>' + r[0] + '</b><span>' + r[1] + '</span></div>').join('') + '</div><p class="small muted" style="margin-top:8px">She agreed to these steps when she signed.</p></div>' +
+        '<div class="card"><h2>' + ic('check-circle', 'lg') + 'End of the demo</h2><div class="actions"><button class="ghost" data-act="restart">' + ic('refresh') + 'Start again</button></div></div></div>',
+      cap: 'Planned features, not yet in the app.' }
+  ];
+
+  function account(withCalcFocus) {
+    ensureApproved();
+    const cur = S.view, opts = [SET.cur].concat(currentRates().map(r => r.cur));
+    const c = checkLoan();
+    const pays = PAY.slice().reverse().map(p => '<tr><td class="nowrap">' + nice(p.d) + '</td><td>' + esc(p.type) +
+      (p.cur ? '<div class="small muted">paid ' + esc(p.cur) + ' ' + num(p.orig, 2) + ' at ' + fmtRate(p.fx) + '</div>' : '') + '<div class="small muted">' + esc(p.rc) + '</div></td>' +
+      '<td class="num nowrap">' + num(p.amt, SET.dec) + '</td></tr>').join('');
+    return top('Member portal', logoutBtn) + '<div class="wrap">' +
+      '<h1>' + esc(S.app.name) + '</h1><p class="muted small">' + esc(S.memberId) + ' · Payment code <b>' + esc(S.payCode) + '</b> · Member since ' + nice(monthsAgo(11)) + '</p>' +
+      '<label for="f_view">Show amounts in</label><select id="f_view" data-act-change="view">' + opts.map(o => '<option' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>' +
+      (cur !== SET.cur ? '<p class="small muted" style="margin:6px 0 0">Approximate, at today\'s rate of ' + fmtRate(rateOn(cur, ymd(TODAY)).rate) + ' ' + SET.cur + '. Your account stays in ' + SET.cur + '.</p>' : '') +
+      '<div class="grid" style="margin-top:12px">' +
+      [['coins', 'Savings', savings()], ['lock', 'Free savings', freeSavings()], ['wallet', 'Loan limit', limit()], ['receipt', 'I owe', owed]]
+        .map(t => '<div class="tile"><div class="label">' + ic(t[0]) + t[1] + ' <span class="cur">' + esc(cur) + '</span></div><div class="value nowrap">' + esc(viewNum(t[2])) + '</div></div>').join('') + '</div>' +
+      '<div class="card" style="margin-top:16px"><h2 style="color:var(--ok)">' + ic('check-circle', 'lg') + 'You can apply for a loan</h2><p class="muted small">Member for 11 months, no late loans.</p></div>' +
+      '<div class="card" id="calcCard"><h2>' + ic('calc', 'lg') + 'Loan calculator</h2><div class="row2">' +
+      '<div><label for="f_amount">Amount (' + SET.cur + ')</label><input id="f_amount" data-bind="amount" inputmode="numeric" value="' + esc(S.amount) + '"></div>' +
+      '<div><label for="f_months">Months</label><input id="f_months" data-bind="months" inputmode="numeric" value="' + esc(S.months) + '"></div></div>' +
+      '<div id="calcOut">' + calcOut(c) + '</div></div>' +
+      '<div class="card"><h2>' + ic('receipt', 'lg') + 'My payments</h2><table class="list"><tr><th>Date</th><th>Type</th><th class="num">' + SET.cur + '</th></tr>' + pays + '</table></div>' +
+      '<div class="card"><h2>' + ic('shield', 'lg') + 'Loans I guarantee</h2><table class="list"><tr><th>Borrower</th><th class="num">Pledged</th><th>Status</th></tr>' +
+      '<tr><td>' + esc(PLEDGE.borrower) + '<div class="small muted">' + esc(PLEDGE.loan) + '</div></td><td class="num nowrap">' + esc(view(PLEDGE.amt)) + '</td><td><span class="pill ok">' + PLEDGE.status + '</span></td></tr></table></div>' +
+      '<div id="helpCard">' + help() + '</div></div>';
+  }
+  function calcOut(c) {
+    if (!c.inst) return '<div class="reason">' + ic('alert') + '<span>' + esc(c.reasons[0]) + '</span></div>';
+    const pct = Math.min(100, Math.round(c.inst / Math.max(1, c.maxInst) * 100));
+    return '<dl class="kv" style="margin-top:12px"><dt>Monthly instalment</dt><dd><b>' + esc(view(c.inst)) + '</b></dd><dt>Total to repay</dt><dd>' + esc(view(c.total)) + '</dd>' +
+      '<dt>Covered by my savings</dt><dd>' + esc(view(c.self)) + '</dd><dt>Needed from guarantors</dt><dd>' + esc(view(c.guar)) + '</dd></dl>' +
+      '<p class="small muted" style="margin:10px 0 0">Instalment against a third of income</p><div class="bar"><span class="' + (pct >= 100 && c.inst > c.maxInst ? 'over' : '') + '" style="width:' + pct + '%"></span></div>' +
+      (c.reasons.length ? c.reasons.map(r => '<div class="reason">' + ic('alert') + '<span>' + esc(r) + '</span></div>').join('')
+        : '<div class="msg ok show">' + ic('check-circle') + '<span>This loan fits the rules. ' + (c.guar > 0 ? 'You need guarantors for ' + esc(view(c.guar)) + '.' : 'Your own savings cover it.') + '</span></div>');
+  }
+
+  function ensureSubmitted() {
+    if (S.submitted) return;
+    const d = new Date();
+    S.submitted = true; S.agr = 'AGR-' + stampOf(d); S.appliedAt = nice(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    CONSENTS.forEach(c => { S.consents[c[0]] = true; });
+    if (!S.signName) S.signName = S.app.name;
+  }
+  function ensureApproved() {
+    ensureSubmitted();
+    if (S.approved) return;
+    S.approved = true; S.memberId = 'MEM-' + stampOf(new Date()); S.pin = digits(6);
+  }
+
+  // ---------- signature pad ----------
+  function initSig() {
+    const cv = $('sig'); if (!cv) return;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111827';
+    if (S.sig) { const im = new Image(); im.onload = () => g.drawImage(im, 0, 0); im.src = S.sig; }
+    let down = false;
+    const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+    cv.addEventListener('pointerdown', e => { down = true; cv.setPointerCapture(e.pointerId); const p = pt(e); g.beginPath(); g.moveTo(p[0], p[1]); });
+    cv.addEventListener('pointermove', e => { if (!down) return; const p = pt(e); g.lineTo(p[0], p[1]); g.stroke(); });
+    const up = () => { if (down) { down = false; S.sig = cv.toDataURL('image/png'); } };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointerleave', up);
+  }
+  function sampleSig() {
+    const cv = $('sig'); if (!cv) return;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    g.beginPath(); g.moveTo(60, 120);
+    for (let x = 60; x <= 520; x += 4) g.lineTo(x, 110 - Math.sin(x / 18) * 30 * Math.sin(x / 90) - (x > 300 ? 10 : 0));
+    g.moveTo(80, 140); g.quadraticCurveTo(300, 160, 540, 132); g.stroke();
+    S.sig = cv.toDataURL('image/png');
+  }
+
+  // ---------- rendering ----------
+  const show = (id, cls, text) => { const m = $(id); if (!m) return; m.className = 'msg show ' + cls; m.innerHTML = ic(cls === 'bad' ? 'alert' : cls === 'ok' ? 'check-circle' : 'alert') + '<span>' + esc(text) + '</span>'; };
+  const navHtml = () => '<button class="ghost" data-act="prev"' + (S.step === 0 ? ' disabled' : '') + '>' + ic('arrow-left') + 'Previous</button>' +
+    '<span class="count">' + (S.step + 1) + ' of ' + STEPS.length + '</span>' +
+    (S.step < STEPS.length - 1 ? '<button data-act="next">Next' + ic('arrow-right') + '</button>' : '<button data-act="restart">' + ic('refresh') + 'Start again</button>');
+
+  function renderExplain() {
+    const st = STEPS[S.step];
+    $('explain').innerHTML = '<div class="card"><div class="who">' + ic(st.who[0]) + esc(st.who[1]) + '</div><h2>' + esc(st.title) + '</h2><p>' + esc(st.text) + '</p>' +
+      '<div class="lbl">' + ic('search') + 'Behind the screen</div><ul class="behind">' + st.behind.map(b => '<li>' + ic('check') + '<span>' + esc(b) + '</span></li>').join('') + '</ul>' +
+      (st.extra ? st.extra() : '') + '<div class="stepnav">' + navHtml() + '</div></div>';
+  }
+  function render(keepScroll) {
+    const st = STEPS[S.step];
+    if (st.enter && !keepScroll) st.enter();
+    $('chips').innerHTML = STEPS.map((s, i) => '<button data-act="jump" data-i="' + i + '" class="' + (i === S.step ? 'on' : i < S.step ? 'done' : '') + '"' + (i === S.step ? ' aria-current="step"' : '') + '>' + (i + 1) + ' ' + esc(s.chip) + '</button>').join('');
+    const screen = $('screen'), y = screen.scrollTop;
+    screen.innerHTML = st.screen();
+    renderExplain();
+    $('nav2').innerHTML = navHtml();
+    $('devcap').textContent = st.cap || '';
+    if (keepScroll) screen.scrollTop = y; else { screen.scrollTop = 0; if (st.after) st.after(); }
+    if (keepScroll && st.id === 'sign') initSig();
+    const chips = $('chips'), chip = chips.children[S.step]; if (chip && !keepScroll) chips.scrollLeft = chip.offsetLeft - chips.clientWidth / 2 + chip.offsetWidth / 2;
+    if (location.hash.slice(1) !== st.id) history.replaceState(null, '', '#' + st.id);
+  }
+  function go(i) { S.step = Math.max(0, Math.min(STEPS.length - 1, i)); render(); window.scrollTo({ top: 0 }); }
+
+  // ---------- actions ----------
+  const ACT = {
+    next: () => go(S.step + 1), prev: () => go(S.step - 1), jump: el => go(Number(el.dataset.i)),
+    goto: el => go(STEPS.findIndex(s => s.id === el.dataset.to)),
+    restart: () => { Object.assign(S, { consents: {}, signName: '', sig: '', code: '', codeIn: '', submitted: false, approved: false, memberId: '', pin: '', rejectNote: '', view: 'UGX', amount: '2000000', months: '12', rMsg: '' }); S.rates = S.rates.filter(r => !r.added); go(0); },
+    fake: () => { document.querySelectorAll('#fakeMsg').forEach(m => m.classList.add('show')); },
+    details: () => {
+      const a = S.app, miss = [['name', 'full name'], ['nid', 'ID number'], ['phone', 'phone'], ['email', 'email'], ['income', 'monthly income']].filter(f => !String(a[f[0]]).trim()).map(f => f[1]);
+      if (miss.length) return show('detMsg', 'bad', 'Please fill in: ' + miss.join(', ') + '.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email)) return show('detMsg', 'bad', 'Please check the email address.');
+      go(S.step + 1);
+    },
+    tickall: () => { CONSENTS.forEach(c => { S.consents[c[0]] = true; }); render(true); },
+    agreement: () => { const left = CONSENTS.filter(c => !S.consents[c[0]]).length; if (left) return show('agrMsg', 'bad', 'Please tick every box. ' + left + ' still empty.'); go(S.step + 1); },
+    sigclear: () => { S.sig = ''; initSig(); },
+    sigsample: () => sampleSig(),
+    sendcode: () => { S.code = digits(6); S.codeIn = ''; render(true); show('signMsg', 'info', 'Code sent to ' + S.app.email + '. In the demo, the email is shown on the left.'); },
+    submit: () => {
+      if (S.signName.trim().toLowerCase() !== S.app.name.trim().toLowerCase()) return show('signMsg', 'bad', 'Type your name exactly as on the form: ' + S.app.name + '.');
+      if (!S.sig) return show('signMsg', 'bad', 'Please draw your signature.');
+      if (!S.code) return show('signMsg', 'bad', 'Press "Send me the code" first.');
+      if (S.codeIn.trim() !== S.code) return show('signMsg', 'bad', 'That code is not right. Check the email on the left.');
+      S.submitted = false; ensureSubmitted(); go(S.step + 1);
+    },
+    approve: () => { ensureApproved(); render(true); },
+    reject: () => { if (!S.rejectNote.trim()) return show('apMsg', 'bad', 'A rejection needs a reason, which is emailed to the applicant.'); show('apMsg', 'info', 'In the real app Amina would now get an email with your reason. The demo goes on as if you had approved her.'); },
+    setrate: () => {
+      const cur = S.rCur.trim().toUpperCase(), r = Number(String(S.rVal).replace(/,/g, ''));
+      if (!/^[A-Z]{3}$/.test(cur)) S.rMsg = '!Use a 3-letter currency code, for example USD.';
+      else if (cur === SET.cur) S.rMsg = '!' + SET.cur + ' is the home currency; its rate is always 1.';
+      else if (!(r > 0)) S.rMsg = '!The rate must be more than 0.';
+      else { S.rates.push({ cur, rate: r, from: ymd(TODAY), at: nice(TODAY), note: S.rNote.trim(), added: true }); S.rMsg = 'Saved. 1 ' + cur + ' = ' + fmtRate(r) + ' ' + SET.cur + ' from today. Old payments keep their rate.'; }
+      render(true);
+    }
+  };
+
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]'); if (!el || !ACT[el.dataset.act]) return;
+    e.preventDefault(); ACT[el.dataset.act](el);
+  });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.dataset.bind) {
+      const path = el.dataset.bind.split('.');
+      if (path.length === 2) S[path[0]][path[1]] = el.value; else S[path[0]] = el.value;
+      if (el.dataset.bind === 'amount' || el.dataset.bind === 'months') { const o = $('calcOut'); if (o) o.innerHTML = calcOut(checkLoan()); if (STEPS[S.step].extra) renderExplain(); }
+    }
+    if (el.dataset.consent) { S.consents[el.dataset.consent] = el.checked; const m = $('agrMsg'); if (m) m.classList.remove('show'); }
+  });
+  document.addEventListener('change', e => {
+    if (e.target.dataset.actChange === 'view') { S.view = e.target.value; render(true); }
+  });
+  document.addEventListener('keydown', e => {
+    if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if (e.key === 'ArrowRight') go(S.step + 1); else if (e.key === 'ArrowLeft') go(S.step - 1);
+  });
+  addEventListener('hashchange', () => { const i = STEPS.findIndex(s => s.id === location.hash.slice(1)); if (i >= 0 && i !== S.step) go(i); });
+
+  // ---------- start ----------
+  function start(saved) {
+    if (saved && typeof saved.step === 'number') {
+      ['step', 'app', 'consents', 'signName', 'sig', 'code', 'codeIn', 'submitted', 'agr', 'appliedAt', 'approved', 'memberId', 'pin', 'rejectNote', 'view', 'amount', 'months', 'rCur', 'rVal', 'rNote']
+        .forEach(k => { if (k in saved) S[k] = saved[k]; });
+      if (Array.isArray(saved.added)) saved.added.forEach(r => S.rates.push(r));
+    }
+    const i = STEPS.findIndex(s => s.id === location.hash.slice(1));
+    if (i >= 0) S.step = i;
+    render();
+  }
+  const hot = window.claude && window.claude.hot;
+  if (hot) hot.snapshot(() => Object.assign({}, S, { rates: undefined, added: S.rates.filter(r => r.added), rMsg: '' }));
+  if (hot && hot.ready) hot.ready(start); else start(hot && hot.data ? hot.data : {});
+}
+</script>
+
+</body>
+</html>
