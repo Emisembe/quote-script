@@ -148,8 +148,8 @@ const VARIANTS = {
     await p.goto('file://' + PV + 'layout.html', {waitUntil: 'networkidle'});
     const l = await p.evaluate(() => { const s = document.getElementById('stats'); return s && {vis: s.offsetHeight > 0, head: s.querySelector('h4').textContent, add: !!s.querySelector('.add_widget'),
       gadgets: [...s.querySelectorAll('.layout-title')].map(t => t.textContent)}; });
-    ok(l && l.vis && l.add && l.head === 'Numbers band (homepage)' && l.gadgets.join(' | ') === 'Key figures',
-      'Layout shows "Numbers band (homepage)" with its one Key figures gadget and Add a Gadget ' + JSON.stringify(l));
+    ok(l && l.vis && l.add && l.head === 'Numbers band (homepage)' && l.gadgets[0] === 'Key figures',
+      'Layout shows "Numbers band (homepage)" with Key figures first (then any gadgets you added in Layout) and Add a Gadget ' + JSON.stringify(l));
     await c.close();
   }
   await b.close();

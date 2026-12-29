@@ -129,6 +129,12 @@ for w in widgets:
         problems.append(f'version {w.get("version")!r} not proven')
     for st in w.iter(f'{B}widget-setting'):
         key, value = st.get('name'), (st.text or '').strip()
+        # Menu and link lists: link number N is the same setting for any N (text-0 ... text-30).
+        numbered = re.fullmatch(r'(text|link)-\d+', key or '')
+        if numbered and any(re.fullmatch(numbered.group(1) + r'-\d+', k) for k in proven['settings']):
+            if not value:
+                problems.append(f'setting "{key}" is blank (Blogger rejects blank required settings)')
+            continue
         if key not in proven['settings']:
             problems.append(f'setting "{key}" not proven')
         elif not value and key not in proven['blank_ok']:

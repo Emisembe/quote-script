@@ -3196,6 +3196,12 @@ html { scroll-padding-top: 84px; }
   #outer-wrapper.index:not(.home) #header-wrapper { padding-top: 80px; }
   div#sora_blogger_cntct_form { padding: 24px 16px 56px; box-sizing: border-box; }
   .contact_list_wrapper .contact-list-info li { display: block; padding: 4px 0; }
+  /* Phones: the same cards and steps, less height, so the page is quicker to scroll. */
+  .special-tiles-link, .about-tiles-link, .works-tiles-link { padding: 8px 6px; }
+  .special-tiles { padding: 26px 20px 22px; }
+  .special-icons { width: 56px; height: 56px; line-height: 56px; font-size: 24px; margin-bottom: 16px; }
+  .works-icons { margin-bottom: 6px; }
+  .works-icons li { transform: scale(0.75); margin: -9px; }
 }
 @media only screen and (max-width: 480px) {
   #header h1, #header h1 a { font-size: 32px; }
@@ -3953,12 +3959,35 @@ var pagenav_next = "Next";
         <b:section class='menu' id='menu' maxwidgets='1' name='Main Menu' showaddelement='yes'>
           <b:widget id='LinkList210' locked='true' title='Menu' type='LinkList' version='1'>
             <b:widget-settings>
+              <b:widget-setting name='text-22'>_Event Calendar</b:widget-setting>
+              <b:widget-setting name='text-23'>_Video Library</b:widget-setting>
+              <b:widget-setting name='text-9'>_Project Management</b:widget-setting>
+              <b:widget-setting name='text-8'>Business Process Optimization</b:widget-setting>
+              <b:widget-setting name='text-20'>_Event Calendar</b:widget-setting>
+              <b:widget-setting name='text-21'>_Video Library</b:widget-setting>
+              <b:widget-setting name='text-1'>_ISO Compliance</b:widget-setting>
+              <b:widget-setting name='text-0'>Quality Management</b:widget-setting>
+              <b:widget-setting name='text-3'>Logistics</b:widget-setting>
+              <b:widget-setting name='text-2'>_Certification</b:widget-setting>
+              <b:widget-setting name='text-5'>_Risk Management</b:widget-setting>
+              <b:widget-setting name='text-4'>_Supplier Audits</b:widget-setting>
+              <b:widget-setting name='text-7'>_Trade Facilitation</b:widget-setting>
+              <b:widget-setting name='text-6'>_Supply Chain Optimization</b:widget-setting>
+              <b:widget-setting name='text-19'>_Story</b:widget-setting>
+              <b:widget-setting name='text-15'>_Finance</b:widget-setting>
+              <b:widget-setting name='text-16'>_Products</b:widget-setting>
+              <b:widget-setting name='text-17'>_Track</b:widget-setting>
+              <b:widget-setting name='text-18'>News</b:widget-setting>
+              <b:widget-setting name='text-11'>contact</b:widget-setting>
+              <b:widget-setting name='text-12'>Our Services</b:widget-setting>
+              <b:widget-setting name='text-13'>_Client Interest Form</b:widget-setting>
+              <b:widget-setting name='text-14'>_Our Partners</b:widget-setting>
               <b:widget-setting name='text-10'>_Process Mapping</b:widget-setting>
-              <b:widget-setting name='link-17'>/p/news.html</b:widget-setting>
+              <b:widget-setting name='link-17'>/p/track.html</b:widget-setting>
               <b:widget-setting name='link-16'>/p/efic-product-catalog-grid-shop-style.html</b:widget-setting>
-              <b:widget-setting name='link-19'>/p/efic-consultancy-event-calendar_9.html</b:widget-setting>
+              <b:widget-setting name='link-19'>/p/blog-page.html</b:widget-setting>
               <b:widget-setting name='sorting'>NONE</b:widget-setting>
-              <b:widget-setting name='link-18'>/p/blog-page.html</b:widget-setting>
+              <b:widget-setting name='link-18'>/p/news.html</b:widget-setting>
               <b:widget-setting name='link-1'>/p/iso-compliance_24.html</b:widget-setting>
               <b:widget-setting name='link-13'>/p/services.html</b:widget-setting>
               <b:widget-setting name='link-2'>/p/certification_24.html</b:widget-setting>
@@ -3968,34 +3997,17 @@ var pagenav_next = "Next";
               <b:widget-setting name='link-14'>/p/name_7.html</b:widget-setting>
               <b:widget-setting name='link-11'>/p/contact-us.html</b:widget-setting>
               <b:widget-setting name='link-10'>/p/process-mapping.html</b:widget-setting>
-              <b:widget-setting name='text-9'>_Project Management</b:widget-setting>
               <b:widget-setting name='link-9'>/p/project-management.html</b:widget-setting>
-              <b:widget-setting name='text-8'>Business Process Optimization</b:widget-setting>
               <b:widget-setting name='link-7'>/p/trade-facilitation.html</b:widget-setting>
-              <b:widget-setting name='text-20'>_Video Library</b:widget-setting>
               <b:widget-setting name='link-8'>/p/project-management.html</b:widget-setting>
               <b:widget-setting name='link-5'>/p/risk-management-in-logistics.html</b:widget-setting>
               <b:widget-setting name='link-6'>/p/supply-chain-optimization.html</b:widget-setting>
               <b:widget-setting name='link-3'>/p/our-services.html</b:widget-setting>
               <b:widget-setting name='link-4'>/p/supplier-audits.html</b:widget-setting>
-              <b:widget-setting name='text-1'>_ISO Compliance</b:widget-setting>
-              <b:widget-setting name='text-0'>Quality Management</b:widget-setting>
-              <b:widget-setting name='text-3'>Logistics</b:widget-setting>
-              <b:widget-setting name='text-2'>_Certification</b:widget-setting>
-              <b:widget-setting name='text-5'>_Risk Management</b:widget-setting>
-              <b:widget-setting name='text-4'>_Supplier Audits</b:widget-setting>
-              <b:widget-setting name='text-7'>_Trade Facilitation</b:widget-setting>
-              <b:widget-setting name='text-6'>_Supply Chain Optimization</b:widget-setting>
-              <b:widget-setting name='text-19'>_Event Calendar</b:widget-setting>
-              <b:widget-setting name='text-15'>_Finance</b:widget-setting>
-              <b:widget-setting name='text-16'>_Products</b:widget-setting>
-              <b:widget-setting name='text-17'>News</b:widget-setting>
-              <b:widget-setting name='text-18'>_Story</b:widget-setting>
-              <b:widget-setting name='text-11'>contact</b:widget-setting>
-              <b:widget-setting name='link-20'>/p/efic-videos-font-family-open-sans-sans.html</b:widget-setting>
-              <b:widget-setting name='text-12'>Our Services</b:widget-setting>
-              <b:widget-setting name='text-13'>_Client Interest Form</b:widget-setting>
-              <b:widget-setting name='text-14'>_Our Partners</b:widget-setting>
+              <b:widget-setting name='link-23'>/p/efic-videos-font-family-open-sans-sans.html</b:widget-setting>
+              <b:widget-setting name='link-20'>/p/efic-consultancy-event-calendar_9.html</b:widget-setting>
+              <b:widget-setting name='link-22'>/p/efic-consultancy-event-calendar_9.html</b:widget-setting>
+              <b:widget-setting name='link-21'>/p/efic-videos-font-family-open-sans-sans.html</b:widget-setting>
             </b:widget-settings>
             <b:includable id='main'>
             <div class='widget-content'>
@@ -4031,7 +4043,6 @@ var pagenav_next = "Next";
       <b:section class='header' id='header' maxwidgets='1' name='Logo &amp; Title' showaddelement='no'>
         <b:widget id='Header1' locked='true' title='Efic Consultancy Ltd (Header)' type='Header' version='1'>
           <b:widget-settings>
-            <b:widget-setting name='displayUrl'/>
             <b:widget-setting name='displayHeight'>0</b:widget-setting>
             <b:widget-setting name='sectionWidth'>600</b:widget-setting>
             <b:widget-setting name='useImage'>false</b:widget-setting>
@@ -4341,7 +4352,6 @@ Driving Efficacy and Effective Solutions.
          <b:widget-setting name='showCommentLink'>true</b:widget-setting>
          <b:widget-setting name='showAuthor'>false</b:widget-setting>
          <b:widget-setting name='style.unittype'>TextAndImage</b:widget-setting>
-         <b:widget-setting name='reactionsLabel'/>
          <b:widget-setting name='showAuthorProfile'>false</b:widget-setting>
          <b:widget-setting name='style.layout'>1x1</b:widget-setting>
          <b:widget-setting name='showLabels'>true</b:widget-setting>
@@ -5618,7 +5628,7 @@ width: 100%;
   <b:include name='quickedit'/>
 </b:includable>
      </b:widget>
-     <b:widget id='HTML2' locked='false' title='' type='HTML'>
+     <b:widget id='HTML2' locked='false' title='Search News Stories' type='HTML'>
        <b:includable id='main'>
   <!-- only display title if it's non-empty -->
   <b:if cond='data:title != &quot;&quot;'>
@@ -5788,7 +5798,6 @@ height: 100%;
     <b:widget-settings>
       <b:widget-setting name='sorting'>ALPHA</b:widget-setting>
       <b:widget-setting name='display'>CLOUD</b:widget-setting>
-      <b:widget-setting name='selectedLabelsList'/>
       <b:widget-setting name='showType'>ALL</b:widget-setting>
       <b:widget-setting name='showFreqNumbers'>false</b:widget-setting>
     </b:widget-settings>
@@ -5984,7 +5993,6 @@ height: 100%;
     <b:widget-settings>
       <b:widget-setting name='sorting'>ALPHA</b:widget-setting>
       <b:widget-setting name='display'>LIST</b:widget-setting>
-      <b:widget-setting name='selectedLabelsList'/>
       <b:widget-setting name='showType'>ALL</b:widget-setting>
       <b:widget-setting name='showFreqNumbers'>false</b:widget-setting>
     </b:widget-settings>
@@ -6139,6 +6147,54 @@ https://www.youtube.com/watch?v=2bjBiOVQrUs]]></b:widget-setting>
 [number] | Global Presence<br/>
 [number] | Happy Clients<br/>
 [number] | Recognitions]]></b:widget-setting>
+    </b:widget-settings>
+    <b:includable id='main'>
+  <!-- only display title if it's non-empty -->
+  <b:if cond='data:title != &quot;&quot;'>
+    <h2 class='title'><data:title/></h2>
+  </b:if>
+  <div class='widget-content'>
+    <data:content/>
+  </div>
+
+  <b:include name='quickedit'/>
+</b:includable>
+  </b:widget>
+  <b:widget id='HTML14' locked='false' title='Global Presence' type='HTML'>
+    <b:widget-settings>
+      <b:widget-setting name='content'>250+</b:widget-setting>
+    </b:widget-settings>
+    <b:includable id='main'>
+  <!-- only display title if it's non-empty -->
+  <b:if cond='data:title != &quot;&quot;'>
+    <h2 class='title'><data:title/></h2>
+  </b:if>
+  <div class='widget-content'>
+    <data:content/>
+  </div>
+
+  <b:include name='quickedit'/>
+</b:includable>
+  </b:widget>
+  <b:widget id='HTML15' locked='false' title='Happy Clients' type='HTML'>
+    <b:widget-settings>
+      <b:widget-setting name='content'>250+</b:widget-setting>
+    </b:widget-settings>
+    <b:includable id='main'>
+  <!-- only display title if it's non-empty -->
+  <b:if cond='data:title != &quot;&quot;'>
+    <h2 class='title'><data:title/></h2>
+  </b:if>
+  <div class='widget-content'>
+    <data:content/>
+  </div>
+
+  <b:include name='quickedit'/>
+</b:includable>
+  </b:widget>
+  <b:widget id='HTML16' locked='false' title='Recognitions' type='HTML'>
+    <b:widget-settings>
+      <b:widget-setting name='content'>250+</b:widget-setting>
     </b:widget-settings>
     <b:includable id='main'>
   <!-- only display title if it's non-empty -->

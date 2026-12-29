@@ -724,6 +724,12 @@ html { scroll-padding-top: 84px; }
   #outer-wrapper.index:not(.home) #header-wrapper { padding-top: 80px; }
   div#sora_blogger_cntct_form { padding: 24px 16px 56px; box-sizing: border-box; }
   .contact_list_wrapper .contact-list-info li { display: block; padding: 4px 0; }
+  /* Phones: the same cards and steps, less height, so the page is quicker to scroll. */
+  .special-tiles-link, .about-tiles-link, .works-tiles-link { padding: 8px 6px; }
+  .special-tiles { padding: 26px 20px 22px; }
+  .special-icons { width: 56px; height: 56px; line-height: 56px; font-size: 24px; margin-bottom: 16px; }
+  .works-icons { margin-bottom: 6px; }
+  .works-icons li { transform: scale(0.75); margin: -9px; }
 }
 @media only screen and (max-width: 480px) {
   #header h1, #header h1 a { font-size: 32px; }

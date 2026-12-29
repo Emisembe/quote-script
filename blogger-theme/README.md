@@ -6,17 +6,20 @@ The theme for eficc.blogspot.com, rebranded to the EFIC Brand Colour Guide v1.0.
 | --- | --- |
 | `theme-eficc.xml` | **The file to upload to Blogger.** Generated, so don't edit it by hand. |
 | `original/theme-eficc-backup.xml` | The blog's own backup, the theme Blogger already accepts. |
+| `live/theme-live.xml` | **The newest backup of the theme running on the blog.** Everything set in Layout (menu, gadget text, numbers, gadgets you added) is copied from it into `theme-eficc.xml`, so an upload never undoes Layout work. Replace it with a fresh backup before each change. |
 | `src/brand.css` | The EFIC brand layer (colours, type, layout polish). |
 | `scripts/build.py` | Applies the brand layer and the fixes to the backup, then writes `theme-eficc.xml`. |
 | `scripts/check.py` | Pre-upload audit. Everything must be proven by the original theme. |
 | `reference/proven.json` | What the original theme proves Blogger accepts, plus two documented exceptions. |
 | `scripts/preview.py` | Writes `preview/home.html` and `preview/post.html` for browser testing. |
-| `tests/` | Browser tests (Playwright): `full.js` menus and sharing, `langtest.js` languages and office cards, `slidetest.js` slideshow, `featuretest.js` Technology tile, message & video, newsletter, certifications, `statstest.js` numbers band, `contacttest.js` contact form prospect number, `cardtest.js` post cards (pictures, videos playing in the card), `booktest.js` booking button and menu link. |
+| `tests/` | Browser tests (Playwright): `full.js` menus and sharing, `langtest.js` languages and office cards, `slidetest.js` slideshow, `featuretest.js` Technology tile, message & video, newsletter, certifications, `statstest.js` numbers band, `contacttest.js` contact form prospect number, `cardtest.js` post cards (pictures, videos playing in the card), `booktest.js` booking button and menu link, `carryovertest.py` your Layout content is kept. |
 
 ```bash
 python3 scripts/build.py && python3 scripts/check.py theme-eficc.xml && python3 scripts/preview.py
-node tests/full.js && node tests/langtest.js && node tests/slidetest.js && node tests/featuretest.js && node tests/statstest.js && node tests/contacttest.js && node tests/cardtest.js && node tests/booktest.js
+node tests/full.js && node tests/langtest.js && node tests/slidetest.js && node tests/featuretest.js && node tests/statstest.js && node tests/contacttest.js && node tests/cardtest.js && node tests/booktest.js && python3 tests/carryovertest.py
 ```
+
+**Before every theme change:** in Blogger, **Theme → ▾ → Backup → Download**, and save that file as `live/theme-live.xml`. The build then starts from what is live, Layout included. It prints how many gadgets it kept and added. A gadget you deleted in Layout but which is still in the theme comes back after an upload: delete it again, or tell whoever builds the theme so it is removed here too.
 
 ## Install
 

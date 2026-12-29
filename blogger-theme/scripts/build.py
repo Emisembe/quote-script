@@ -1362,6 +1362,80 @@ sub("<span>Feel free to drop us a line to contact us</span>\n</div>",
     "<a class='efic-btn efic-btn-gold' href='/p/booking.html'>Book an appointment</a>"
     "<a class='efic-track-link' href='/p/track.html'>Already a client? Track your order</a></div>")
 
+# ------------------------------------------------------------ your Layout
+# live/theme-live.xml is the newest backup of the theme running on the blog
+# (Theme > arrow > Backup > Download). Everything set in Layout is kept from it:
+# each gadget's content and settings (menu links, numbers, newsletter text ...),
+# its title, and gadgets added in Layout (in the same section and order).
+# So uploading this file never undoes your Layout work. Replace the file with a
+# fresh backup before each build.
+LIVE = ROOT / 'live' / 'theme-live.xml'
+WIDGET_RE = re.compile(r"<b:widget id='([^']+)'[^>]*>.*?</b:widget>", re.S)
+SETTINGS_RE = re.compile(r"\s*<b:widget-settings>.*?</b:widget-settings>|\s*<b:widget-settings/>", re.S)
+
+
+def carry_over(built, live):
+    def parts(xml):
+        out = {}
+        for m in WIDGET_RE.finditer(xml):
+            sec = xml.rfind('<b:section ', 0, m.start())
+            sid = re.match(r"<b:section [^>]*id='([^']*)'", xml[sec:]).group(1)
+            out[m.group(1)] = (m.group(0), sid)
+        return out
+    mine, theirs = parts(built), parts(live)
+    kept = added = 0
+    for wid, (block, _sid) in theirs.items():
+        if wid not in mine:
+            continue
+        cur = mine[wid][0]
+        new = cur
+        title = re.match(r"<b:widget [^>]*title='([^']*)'", block)
+        if title:
+            new = re.sub(r"^(<b:widget [^>]*title=')[^']*'", lambda m: m.group(1) + title.group(1) + "'", new, count=1)
+        ls = SETTINGS_RE.search(block)
+        if ls:
+            # An empty setting (a gadget saved with nothing in it) can make an upload fail: leave it out.
+            body = re.sub(r"\s*<b:widget-setting name='[^']*'/>", '', ls.group(0))
+            ls = None if re.fullmatch(r"\s*<b:widget-settings>\s*</b:widget-settings>|\s*<b:widget-settings/>", body) else re.match(r'(?s).*', body)
+        ms = SETTINGS_RE.search(new)
+        if ls and ms:
+            new = new[:ms.start()] + ls.group(0) + new[ms.end():]
+        elif ls:
+            head = re.match(r"<b:widget [^>]*>", new).group(0)
+            new = head + ls.group(0) + new[len(head):]
+        if new != cur:
+            built = built.replace(cur, new, 1)
+            kept += 1
+    order = list(theirs)
+    for i, wid in enumerate(order):
+        if wid in mine:
+            continue
+        block, sid = theirs[wid]
+        prev = [w for w in order[:i] if theirs[w][1] == sid and w in WIDGET_IDS(built)]
+        if prev:
+            end = re.search(r"<b:widget id='" + re.escape(prev[-1]) + r"'.*?</b:widget>", built, re.S).end()
+        else:
+            sec = re.search(r"<b:section [^>]*id='" + re.escape(sid) + r"'[^>]*?(/?)>", built)
+            if not sec:
+                print(f'build: Layout gadget {wid} skipped, section {sid} is not in the theme')
+                continue
+            if sec.group(1):   # empty section written as <b:section .../>
+                built = built[:sec.start()] + sec.group(0)[:-2] + '>\n</b:section>' + built[sec.end():]
+                sec = re.search(r"<b:section [^>]*id='" + re.escape(sid) + r"'[^>]*>", built)
+            end = sec.end()
+        built = built[:end] + '\n  ' + block + built[end:]
+        added += 1
+    print(f'build: kept your Layout content in {kept} gadget(s), added {added} gadget(s) you made in Layout')
+    return built
+
+
+def WIDGET_IDS(xml):
+    return set(re.findall(r"<b:widget id='([^']+)'", xml))
+
+
+if LIVE.exists():
+    text = carry_over(text, LIVE.read_text(encoding='utf-8'))
+
 out = text
 if '--check' in sys.argv:
     if not OUT.exists() or OUT.read_text(encoding='utf-8') != out:
