@@ -151,11 +151,16 @@ node tests/full.js && node tests/langtest.js && node tests/slidetest.js && node 
 - **Layout:** side by side on computers, stacked on phones. Delete both gadgets to remove the block.
 - **Please edit the wording.** The text and the video (`2bjBiOVQrUs`, one of your own videos from the Videos section) are starting points.
 
+**Track your order (Get in Touch section)**
+- Under **Book an appointment**: "Already a client? Track your order", navy with a gold underline, to `/p/track.html` (the tracking page from `order-tracking/efic-tracking-page.html`).
+- For the menu, add it in **Layout → Main Menu** like any link: `Track your order` → `/p/track.html` (or as a dropdown item under Contact: `_Track your order`).
+
 **Newsletter sign-up (every page, above the footer)**
 - **Layout → Newsletter sign-up**. In the gadget, the title is the heading and the text is the invitation. Then add one line with the address that receives sign-ups (`askeficc@gmail.com`; never shown on the page).
 - Visitors enter their email and tick the consent box ("I agree to receive emails from Efic Consultancy Ltd. I can unsubscribe at any time.").
-- **Now:** each sign-up opens the visitor's email app with a request addressed to you.
-- **Better, and free:** keep a real list. Add one more line with a form address from one of these:
+- **Without a list:** each sign-up opens the visitor's email app with a request addressed to you.
+- **Best for EFIC: your Client Leads CRM.** Add one more line with the CRM's web app link (Apps Script → Deploy → Manage deployments → Web app URL, ends with `/exec`). Each sign-up then lands on the CRM's **Contacts** tab: group **Newsletter**, OK to Email **Yes**, the date and the consent in Notes, language from the menu bar. Same address twice is saved once; an existing contact is updated, not copied. Send newsletters with **EFIC Outreach → Send Batch Email** (tick the Newsletter group); the Unsubscribe link in every newsletter keeps working. The link is never shown on the page.
+- **Or another free list.** Add one more line with a form address from one of these:
   - **Google Forms** (simplest; sign-ups land in a Google Sheet):
     1. Create a form with one short-answer question "Email".
     2. ⋮ → **Get pre-filled link**, type `x` in the answer, then **Get link**.

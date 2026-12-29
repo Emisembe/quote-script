@@ -1238,6 +1238,8 @@ html.efic-rtl .ef-kicker:before { margin: 0 0 4px 12px; }
 /* ---------- Booking: button in the contact section; a menu link to /p/booking.html is gold (a button when it is a main item) ---------- */
 .efic-book-cta { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px 18px; margin: -6px auto 36px; padding: 0 16px; text-align: center; }
 .efic-book-cta span { font-size: 17px; color: #4A5568; }
+.efic-book-cta .efic-track-link { flex: 0 0 100%; font-size: 16px; font-weight: 600; color: #14213D; text-decoration: underline; text-decoration-color: #E7B165; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.efic-book-cta .efic-track-link:hover, .efic-book-cta .efic-track-link:focus-visible { color: #0F1A30; text-decoration-color: #C9924A; }
 /* The gold sits behind the link, so the link keeps its size and the menu-fit check is not upset. */
 #outer-wrapper #menu ul#nav1 > li > a[href*='/p/booking'] { position: relative; z-index: 0; color: #14213D; margin-left: 8px; padding: 0 16px; }
 #outer-wrapper #menu ul#nav1 > li > a[href*='/p/booking']:before {

@@ -16,6 +16,7 @@ const VARIANTS = {
   gforms: h => h.replace('askeficc@gmail.com</div>', 'https://docs.google.com/forms/d/e/1FAIpQLSdTEST/formResponse?entry.123456</div>'),
   mailchimp: h => h.replace('askeficc@gmail.com</div>', 'https://efic.us21.list-manage.com/subscribe/post?u=abc&amp;id=def</div>'),
   mailerlite: h => h.replace('askeficc@gmail.com</div>', 'https://assets.mailerlite.com/jsonp/12345/forms/67890/subscribe</div>'),
+  crm: h => h.replace('askeficc@gmail.com</div>', 'askeficc@gmail.com<br/>https://script.google.com/macros/s/AKfycbCRMTEST/exec</div>'),
   noCerts: h => h.replace(/(id='footer-certifications'[^>]*>)[\s\S]*?(<\/div>\s*<\/div>\s*<div style='clear:both'>)/, '$1$2'),
   empty: h => h.replace(/(id='feature-story'[^>]*>)[\s\S]*?(<\/div>\s*<\/div>\s*<div class='insta-wrap')/, '$1$2'),
 };
@@ -30,6 +31,12 @@ const VARIANTS = {
     await c.route(/youtube\.com\/embed|google\.com\/maps|translate\.google|youtube-nocookie\.com/, r => r.fulfill({body: '<html><body>video</body></html>', contentType: 'text/html'}));
     await c.route(/i\.ytimg\.com|googleusercontent\.com\/img/, r => r.fulfill({path: S + '/fixtures/ytthumb.jpg', contentType: 'image/jpeg'}));
     await c.route(/docs\.google\.com|list-manage\.com|mailerlite\.com/, r => { posts.push({url: r.request().url(), method: r.request().method(), body: r.request().postData() || ''}); return r.fulfill({body: '<html><body>Thanks</body></html>', contentType: 'text/html'}); });
+    await c.route(/script\.google\.com\/macros/, r => {
+      posts.push({url: r.request().url(), method: r.request().method(), body: r.request().postData() || '', type: r.request().headers()['content-type'] || ''});
+      if (opts.crmDown) return r.abort('internetdisconnected');
+      const body = opts.crmAnswer || {success: true};
+      return r.fulfill({status: 200, contentType: 'application/json', headers: {'Access-Control-Allow-Origin': '*'}, body: JSON.stringify(body)});
+    });
     await c.route(/^https:\/\/eficc\.blogspot\.com\//, r => {
       if (r.request().resourceType() !== 'document') return r.fulfill({body: ''});
       let html = new URL(r.request().url()).pathname.length > 1 ? POST : HOME;
@@ -165,6 +172,34 @@ const VARIANTS = {
     await tab.waitForLoadState().catch(() => {}); await p.waitForTimeout(300);
     const sent = posts[0] || {};
     ok(sent.method === 'POST' && host.test(sent.url) && sent.body === field + '=test%40example.com' && (v === 'gforms' ? /now on our mailing list/ : /check your inbox/).test(await p.textContent('.en-msg')), `${v}: email posted to the list in a new tab (${sent.url} ${sent.body})`);
+    await c.close();
+  }
+  // EFIC CRM link in the gadget: the sign-up goes to the CRM (Contacts tab, group Newsletter)
+  {
+    const {c, p, posts, errs} = await open(1440, {variants: ['crm']});
+    ok(!(await p.textContent('.efic-newsletter')).includes('script.google.com'), 'CRM link in the gadget is not shown on the page');
+    await p.fill('.en-email', ' reader@example.com '); await p.check('.en-consent input'); await p.click('.en-submit');
+    await p.waitForFunction(() => /Thank you/.test(document.querySelector('.en-msg').textContent), null, {timeout: 5000}).catch(() => {});
+    const sent = posts[0] || {}, body = (() => { try { return JSON.parse(sent.body); } catch (e) { return {}; } })();
+    ok(sent.method === 'POST' && /AKfycbCRMTEST\/exec$/.test(sent.url) && /^text\/plain/.test(sent.type), 'CRM: a plain-text post to the CRM link ' + sent.url + ' ' + sent.type);
+    ok(body.action === 'subscribe' && body.email === 'reader@example.com' && body.consent === true && body.lang === 'EN', 'CRM: sends the address, the consent tick and the language ' + sent.body);
+    ok(/now on our mailing list/.test(await p.textContent('.en-msg')) && await p.evaluate(() => document.querySelector('.en-form').classList.contains('is-done')) && c.pages().length === 1, 'CRM: thank-you message, no new tab, no email app');
+    ok(!errs.length, 'CRM: no JS errors ' + errs.join('; '));
+    await p.locator('.efic-newsletter-wrap').screenshot({path: S + '/shots/newsletter-crm-1440.png'});
+    await c.close();
+  }
+  {
+    const {c, p} = await open(1440, {variants: ['crm'], crmAnswer: {success: false, message: 'Too many sign-ups right now. Please try again in an hour.'}});
+    await p.fill('.en-email', 'reader@example.com'); await p.check('.en-consent input'); await p.click('.en-submit');
+    await p.waitForFunction(() => document.querySelector('.en-msg').classList.contains('is-error'), null, {timeout: 5000}).catch(() => {});
+    ok(/Too many sign-ups/.test(await p.textContent('.en-msg')) && await p.isEnabled('.en-submit'), 'CRM says no: its message shows, the button works again');
+    await c.close();
+  }
+  {
+    const {c, p} = await open(1440, {variants: ['crm'], crmDown: true});
+    await p.fill('.en-email', 'reader@example.com'); await p.check('.en-consent input'); await p.click('.en-submit');
+    await p.waitForFunction(() => document.querySelector('.en-msg').classList.contains('is-error'), null, {timeout: 5000}).catch(() => {});
+    ok(/Could not sign you up/.test(await p.textContent('.en-msg')) && await p.isEnabled('.en-submit'), 'CRM unreachable: clear message, try again possible');
     await c.close();
   }
   {

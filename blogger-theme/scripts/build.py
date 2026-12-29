@@ -1233,8 +1233,9 @@ sub("""// Desktop menu: if the Layout menu needs more than one row""", """// Pos
 })();
 
 // Newsletter sign-up (Layout > Newsletter sign-up). The gadget holds the text, an
-// email address (sign-ups are emailed there) and optionally a form address from
-// Google Forms, Mailchimp, Brevo or MailerLite (sign-ups then go to that list).
+// email address (sign-ups are emailed there) and optionally a list address: your
+// EFIC CRM web app link (ends with /exec; sign-ups go to its Contacts tab, group
+// Newsletter) or a form address from Google Forms, Mailchimp, Brevo or MailerLite.
 (function () {
   var sec = document.getElementById('newsletter');
   if (!sec || document.body.id === 'layout') { return; }
@@ -1245,8 +1246,9 @@ sub("""// Desktop menu: if the Layout menu needs more than one row""", """// Pos
   var ls = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.textContent.split('\\n')
     .map(function (l) { return l.replace(/\\s+/g, ' ').trim(); }).filter(Boolean);
   var EMAIL = /^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$/i, URL_LINE = /^https?:\\/\\/\\S+$/i;
-  var to = '', action = '', words = [];
-  ls.forEach(function (l) { if (EMAIL.test(l)) { to = l; } else if (URL_LINE.test(l)) { action = l; } else { words.push(l); } });
+  var CRM = /^https:\\/\\/script\\.google\\.com\\/(?:a\\/macros\\/[^\\/\\s]+|macros)\\/s\\/[A-Za-z0-9_-]+\\/exec$/;
+  var to = '', action = '', crm = '', words = [];
+  ls.forEach(function (l) { if (EMAIL.test(l)) { to = l; } else if (CRM.test(l)) { crm = l; } else if (URL_LINE.test(l)) { action = l; } else { words.push(l); } });
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text) { e.textContent = text; } return e; }
   // Which field name each service expects for the email address.
   function field(url) {
@@ -1278,6 +1280,26 @@ sub("""// Desktop menu: if the Layout menu needs more than one row""", """// Pos
     if (!EMAIL.test(input.value.trim())) { msg.className = 'en-msg is-error'; msg.textContent = 'Please enter a valid email address.'; input.focus(); return; }
     if (!tick.checked) { msg.className = 'en-msg is-error'; msg.textContent = 'Please tick the box to agree to receive our emails.'; tick.focus(); return; }
     var email = input.value.trim(), name = action && field(action);
+    if (crm) {
+      // EFIC CRM: a plain-text post (a "simple" request, which Apps Script answers from any site)
+      var lang = ((document.getElementById('lang-select') || {}).value || 'en').toUpperCase();
+      btn.disabled = true; msg.textContent = 'Signing you up\\u2026';
+      var fail = function (text) {
+        btn.disabled = false;
+        msg.className = 'en-msg is-error';
+        msg.textContent = text || 'Could not sign you up right now. Please try again in a minute.';
+      };
+      fetch(crm, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+        body: JSON.stringify({action: 'subscribe', email: email, consent: true, lang: lang})})
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (!res || !res.success) { fail(res && res.message); return; }
+          msg.className = 'en-msg'; msg.textContent = 'Thank you! You are now on our mailing list.';
+          form.className += ' is-done';
+        })
+        .catch(function () { fail(); });
+      return;
+    }
     if (action && name) {
       var post = el('form'), hidden = el('input');
       post.method = 'post'; post.action = action.replace(/[?&]entry\\.\\d+=?[^&]*/, '').replace(/\\?$/, ''); post.target = '_blank'; post.style.display = 'none';
@@ -1337,7 +1359,8 @@ sub("""// Desktop menu: if the Layout menu needs more than one row""", """// Pos
 sub("<span>Feel free to drop us a line to contact us</span>\n</div>",
     "<span>Feel free to drop us a line to contact us</span>\n</div>\n"
     "<div class='efic-book-cta'><span>Prefer to talk it through?</span>"
-    "<a class='efic-btn efic-btn-gold' href='/p/booking.html'>Book an appointment</a></div>")
+    "<a class='efic-btn efic-btn-gold' href='/p/booking.html'>Book an appointment</a>"
+    "<a class='efic-track-link' href='/p/track.html'>Already a client? Track your order</a></div>")
 
 out = text
 if '--check' in sys.argv:

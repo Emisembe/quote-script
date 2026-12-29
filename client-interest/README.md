@@ -13,7 +13,7 @@ Your working Client Interest Form (Apps Script + Google Sheet) now also lives as
 | `apps-script/original/` | Your Code.gs and Index.html as you sent them (kept for the tests and as a backup; nothing to paste). |
 | `src/page.src.html`, `build.py` | The page's source. `build.py` copies your texts, countries and services from `original/Index.html` into it, so the Sheet gets exactly the same words as from your old form. |
 | `preview/` | Screenshots from the tests. |
-| `tests/` | `bridgetest.js` runs your real Code.gs with the bridge (45 checks), `pagetest.js` runs the page in the EFIC theme against it (76 checks), `outreachtest.js` runs Code.gs + bridge + Outreach together and opens the Batch Email window in a browser (214 checks), `securitytest.js` checks that a visitor of your form page can only use the form (21 checks), `dashboardtest.js` checks the new Dashboard, also as an upgrade of your current one, and the emails on a 375px phone (52 checks). |
+| `tests/` | `bridgetest.js` runs your real Code.gs with the bridge (45 checks), `pagetest.js` runs the page in the EFIC theme against it (76 checks), `outreachtest.js` runs Code.gs + bridge + Outreach together and opens the Batch Email window in a browser (214 checks), `securitytest.js` checks that a visitor of your form page can only use the form (21 checks), `dashboardtest.js` checks the new Dashboard, also as an upgrade of your current one, and the emails on a 375px phone (52 checks), `newslettertest.js` checks website newsletter sign-ups landing on the Contacts tab (22 checks). |
 
 **Why a bridge file:** your form talks to the script with `google.script.run`, which only works on pages Apps Script serves itself. A Blogger page has to send the answers over the web link instead. `WebsiteBridge.gs` receives them (`doPost`), checks them again and passes them to your own `submitForm()`.
 
@@ -118,6 +118,16 @@ Also: `{{FirstName}}`, `{{Name}}`, `{{OrgName}}`, `{{Website}}`, and for payment
 
 **Adding contacts:** type them on the Contacts tab, or bring in a list from a file: **File → Import → Upload** your CSV file, then choose **Append to current sheet** while the Contacts tab is open. Columns in this order: Contact ID (leave empty), Added On (leave empty), Full Name, Email, Phone, Company, Country, City, Group, OK to Email, Notes, Client Number, Last Emailed, Emails Sent (these three empty), Language. You can add more columns after Language (for example "Favourite Product") and use them as tokens.
 
+### Newsletter sign-ups from the website
+
+The "Stay informed" box on every page of the blog can send sign-ups straight to this CRM. In **Layout → Newsletter sign-up**, add a line with this CRM's web app link (ends with `/exec`). Each sign-up is saved on the **Contacts** tab:
+
+- Group **Newsletter**, OK to Email **Yes**, the sign-up date and "agreed to receive emails" in Notes, language from the website's language menu.
+- The same address twice is saved once. Someone who is already a contact keeps their row, group and notes; OK to Email becomes Yes and the sign-up is added to their notes.
+- Checks: a real email address, the consent tick, a hidden spam field, at most 60 sign-ups an hour.
+- If EFIC Outreach was never set up, the first sign-up makes the Contacts tab.
+- Send with **EFIC Outreach → Send Batch Email** and tick the **Newsletter** group. People on Do Not Email or who replied "Unsubscribe" are skipped as always.
+
 ## One file instead of three
 
 `apps-script/one-file/Code.gs` is Code.gs, WebsiteBridge.gs and Outreach.gs in one file (built by `build_onefile.py`), so there is only one paste:
@@ -150,6 +160,7 @@ To use it: replace all of Code.gs with it, Save, then **CRM Setup → 3. Create 
 python3 blogger-theme/scripts/preview.py            # theme preview the page test runs in
 python3 client-interest/build.py --check             # page is up to date and ASCII-only
 node client-interest/tests/bridgetest.js
+node client-interest/tests/newslettertest.js
 node client-interest/tests/pagetest.js
 node client-interest/tests/outreachtest.js
 node client-interest/tests/dashboardtest.js

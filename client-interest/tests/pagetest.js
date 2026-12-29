@@ -140,7 +140,8 @@ function newSim() { const s = G.create({now: '2026-12-24T15:42:13+01:00', code: 
     await p.click('#eci-next');
     ok((await shownErrs(p)).join() === 'comm', 'no contact method: flagged');
     await p.click('#eci-comms input[value="whatsapp"]', {force: true});
-    ok(await p.$eval('#eci-followUp', x => x.min) === '2026-12-24', 'follow-up date cannot be in the past');
+    const today = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+    ok(await p.$eval('#eci-followUp', x => x.min) === today, 'follow-up date cannot be in the past (earliest: today, ' + today + ')');
     await p.fill('#eci-followUp', '2027-01-10');
     await p.selectOption('#eci-source', 'linkedin');
     await p.fill('#eci-comments', 'Thanks');

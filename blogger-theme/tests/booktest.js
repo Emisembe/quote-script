@@ -39,6 +39,14 @@ if (HOME === BASE || HOME_MAIN === BASE) throw new Error('sample menu changed: u
     ok(cta && cta.href === '/p/booking.html' && /Book an appointment/.test(cta.text), 'contact section has a "Book an appointment" button to /p/booking.html');
     ok(cta && cta.below && cta.bg === 'rgb(231, 177, 101)' && cta.color === 'rgb(20, 33, 61)', 'button sits under "Get in Touch", gold with navy text');
     ok(cta && /Prefer to talk it through/.test(cta.lead), 'with the line "Prefer to talk it through?"');
+    const tr = await p.evaluate(() => {
+      const a = document.querySelector('#section-6 .efic-book-cta .efic-track-link'), b = document.querySelector('#section-6 .efic-book-cta .efic-btn');
+      if (!a) return null;
+      const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(), cs = getComputedStyle(a);
+      return {href: a.getAttribute('href'), text: a.textContent, below: r.top >= q.bottom - 1, color: cs.color, line: cs.textDecorationLine, lineColor: cs.textDecorationColor};
+    });
+    ok(tr && tr.href === '/p/track.html' && tr.text === 'Already a client? Track your order', 'contact section has "Already a client? Track your order" to /p/track.html');
+    ok(tr && tr.below && tr.color === 'rgb(20, 33, 61)' && /underline/.test(tr.line) && tr.lineColor === 'rgb(231, 177, 101)', 'on its own line under the button, navy text with a gold underline');
     await p.evaluate(() => document.getElementById('section-6').scrollIntoView());
     await p.waitForTimeout(300);
     const y = await p.$eval('#section-6', e => e.getBoundingClientRect().top + window.scrollY);
