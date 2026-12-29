@@ -16,7 +16,7 @@
 const APP = {
   name: 'AfroKauf Market Data',
   menu: 'AfroKauf Data',
-  version: '1.7',
+  version: '1.8',
   versionProp: 'AKMD_VERSION',
   buildProp: 'AKMD_BUILD',
   backupProp: 'AKMD_BACKUP',
@@ -248,12 +248,12 @@ const TAB_HELP = {
     watch: ['The market comes from official figures. The share spent in African shops and the sales a shop needs are our assumptions (yellow).',
       'Nobody counts African shops officially: count them yourself (Google Maps, member lists). A supermarket also needs its customers within about 15–20 minutes.'] },
   germany: { title: 'Germany_Market – how much of the German market one business can win',
-    what: ['What people in Germany spend on eating out, on bread and cakes from craft bakeries, and on coffee shops; what Germans have to spend (purchasing power).',
+    what: ['What people in Germany spend on eating out, snack bars, coffee shops, craft bakeries, food and drinks, and personal care (hair and beauty); what Germans have to spend (purchasing power).',
       'For your town and your type of business: the local market, what you win at each market share, how many customers a day that means, and the share you need to cover your costs.'],
     read: ['Pick your town from the list in part 1 (the people come from the Census 2022), then change the other yellow cells (purchasing power, business type, your target, spend per customer, costs). Everything below changes at once.',
       'The key number is "Share you need to cover your costs". If your target share is above it, the plan pays for itself. If not, lower the costs, raise the spend per customer or find more customers.'],
     say: ['"Germans spend about €88.6 billion a year on eating out. In our town that is this much. If we win just this small share, that is this many customers a day – enough to cover our costs."'],
-    watch: ['The national figures are verified (part 2, with sources). The coffee-shop share is our estimate: no one publishes a reliable figure for cafés alone.',
+    watch: ['The national figures are verified (part 2, with sources). The coffee-shop and snack-bar shares are our estimates (yellow): no one publishes reliable figures for them alone.',
       'A market share is won customer by customer: by being better, closer or different. Most of a town\'s market goes to chains (about 41% of eating out).'] },
   costs: { title: 'Business_Costs – what it costs to run a shop like ours',
     what: ['Official figures for all "other food shops" in Germany (the group African shops belong to) next to supermarkets: sales, margin, staff, rent and energy, what is left over.',
@@ -449,7 +449,7 @@ function cityLayout_() {
 }
 function germanyLayout_() {
   const T = top_('germany'), inHead = T + 1, inFirst = T + 2, figT = inFirst + GERMANY_INPUTS.length + 3, figHead = figT + 1, figFirst = figT + 2;
-  const resT = figFirst + GERMANY_FIGURES.length + 2, resHead = resT + 1, resFirst = resT + 2, resN = 11, show = resFirst + resN + 1;
+  const resT = figFirst + GERMANY_FIGURES.length + 4, resHead = resT + 1, resFirst = resT + 2, resN = 11, show = resFirst + resN + 1;
   const ladT = show + 3, ladHead = ladT + 1, ladFirst = ladT + 2, ladN = GERMANY_LADDER.length + 1;
   const datT = ladFirst + ladN + 2, chartT = datT + 18;
   return { T, inHead, inFirst, figT, figHead, figFirst, resT, resHead, resFirst, resN, show, ladT, ladHead, ladFirst, ladN, datT, chartT };
@@ -712,7 +712,7 @@ function restoreInputs_(ss) {
   if (snap.germany && snap.built === '1.6' && snap.germany[1] === 200000) snap.germany[1] = ''; // the old starting figure, not typed by you
   [['GERMANY_INPUTS', snap.germany, GERMANY_INPUTS], ['GERMANY_FIGURES', snap.germanyFig, GERMANY_FIGURES]].forEach(([n, vals, rows]) => {
     const g = getRange_(n);
-    if (g && vals && vals.length === rows.length) vals.forEach((v, i) => { if (v !== '' && v !== null) g.getCell(i + 1, 1).setValue(v); });
+    if (g && vals && vals.length && vals.length <= rows.length) vals.forEach((v, i) => { if (v !== '' && v !== null) g.getCell(i + 1, 1).setValue(v); });
   });
   delBig_(APP.backupProp);
 }
@@ -1033,7 +1033,8 @@ const FAQ = [
   ['How many shops can a city carry?', 'City_Potential: the money a place spends in African shops (market × the yellow share) ÷ the sales one shop needs. Compare with the shops you count there: many more shops than it carries = they share too little money, so buy together and later merge.'],
   ['Why is Household_Reach only an estimate?', 'No official figure counts partners, children or friends of Africans by country. Only the new German citizens are counted (the sheet adds up the last 20 years). The yellow cells are our assumptions: change them when you know better.'],
   ['How much of the market can one business win?', 'Germany_Market: put in your town, the people living there, its purchasing-power index and your business. The tab shows the local market, what each share brings, and the share you need to cover your costs. Most single businesses win well under 1–2%.'],
-  ['Why is there no exact figure for coffee shops?', 'Statistics count "eating out" as a whole. No one publishes a reliable sales figure for cafés alone, so the sheet uses our estimate (8% of eating out). It is yellow: change it when you find better.'],
+  ['Why is there no exact figure for coffee shops or snack bars?', 'Statistics count "eating out" as a whole. No one publishes reliable sales figures for cafés or snack bars alone, so the sheet uses our estimates (8% and 15% of eating out). They are yellow: change them when you find better.'],
+  ['Which business types can I pick on Germany_Market?', 'Restaurant, Snack bar or takeaway (Imbiss), Coffee shop, Bakery-café, Food shop (groceries) and Hair and beauty (shop or salon). Food shop and Hair and beauty use the Eurostat spending per person that the sheet downloads, so run Get the real data first.'],
   ['What is purchasing power?', 'The money people have left to spend in a year after tax and social charges (NIQ: €31,193 per person in 2026). Rent, insurance and savings also come out of it, so it is not what people spend in shops.'],
   ['Is this tax or legal advice?', 'No. These are market figures. For tax and legal questions, AfroKauf connects members with licensed tax advisers (Steuerberater) and lawyers.'],
 ];
@@ -2092,13 +2093,13 @@ function buildCity_(ss) {
   [330, 130, 130, 130, 130, 130, 110, 110, 110, 120, 120, 100, 300, 230, 30].forEach((w, i) => sh.setColumnWidth(i + 1, w));
 }
 // ------------------------------------------------------------------ Germany_Market: market shares, purchasing power, what one business can win
-const GERMANY_TYPES = ['Restaurant', 'Bakery-café', 'Coffee shop'];
+const GERMANY_TYPES = ['Restaurant', 'Snack bar or takeaway (Imbiss)', 'Coffee shop', 'Bakery-café', 'Food shop (groceries)', 'Hair and beauty (shop or salon)'];
 // [label, default, number format (null = text, 'list' = business type), why]
 const GERMANY_INPUTS = [
   ['Your town or city (pick from the list)', 'Kassel', 'place', 'All about 400 cities and districts of the Census 2022. Type the first letters to find yours. "(district)" = the Landkreis around the city.'],
   ['People living there – only if you want your own figure', '', '#,##0', 'Leave empty: the sheet takes the Census 2022 figure for the place you picked. Type a number for a town that is not on the list or for a newer figure.'],
   ['Purchasing-power index of the town (Germany = 100)', 100, '0', 'Above 100 = people there have more to spend than the German average. Search "Kaufkraftindex" with the town name (NIQ, GfK or the IHK). 100 if you do not know.'],
-  ['Your type of business', 'Restaurant', 'list', 'Restaurant = eating out without coffee shops. Bakery-café = what craft bakeries sell. Coffee shop = our estimate for cafés.'],
+  ['Your type of business', 'Restaurant', 'list', 'Restaurant = eating out without coffee shops and snack bars. Snack bar and Coffee shop = our estimates. Bakery-café = what craft bakeries sell. Food shop = what households spend on food and drinks. Hair and beauty = personal care, salons included.'],
   ['The share of the local market you want to win', 0.005, '0.00%', '0.5% = half a euro of every €100 that the town spends on this. Start small: one business rarely wins more than 1–2%.'],
   ['Average spend per customer visit', 12, '€#,##0.00', 'What one customer pays on average (one receipt). Check your till: sales ÷ number of receipts.'],
   ['Opening days a year', 300, '#,##0', 'For example 6 days a week = about 300 days.'],
@@ -2115,6 +2116,7 @@ const GERMANY_FIGURES = [
   ['Part of eating out spent in coffee shops and cafés (ESTIMATE)', 0.08, '0%', 'OUR ESTIMATE – no one publishes a reliable figure for cafés alone. 8% of eating out = about €7 billion. Change it if you find a better figure.'],
   ['Purchasing power per person: Bayern (highest state)', 33666, '€#,##0', 'NIQ Kaufkraft 2026.'],
   ['Purchasing power per person: Bremen (lowest state)', 27172, '€#,##0', 'NIQ Kaufkraft 2026.'],
+  ['Part of eating out spent in snack bars and takeaways (ESTIMATE)', 0.15, '0%', 'OUR ESTIMATE – kebab, pizza, Imbiss and takeaways that are not chains; no reliable public figure. 15% of eating out = about €13 billion. Change it if you find better.'],
 ];
 const GERMANY_LADDER = [0.001, 0.0025, 0.005, 0.01, 0.02, 0.05];
 function buildGermany_(ss) {
@@ -2147,16 +2149,26 @@ function buildGermany_(ss) {
   // 2. National figures
   heading_(sh, L.figT, '2. Germany: the verified figures (with sources)');
   header_(sh.getRange(L.figHead, 1, 1, 3), ['Figure', 'Value', 'Source and what it covers']);
-  GERMANY_FIGURES.forEach((x, i) => { const c = row3(F + i, x[0], null, x[3]).setValue(x[1]).setNumberFormat(x[2]); if (i === 6) c.setBackground(APP.color.input).setFontWeight('bold'); });
-  note_(sh, F + GERMANY_FIGURES.length, 1, 'These figures stay when you update the sheet. Change them when new figures come out (yellow = our estimate).');
+  GERMANY_FIGURES.forEach((x, i) => { const c = row3(F + i, x[0], null, x[3]).setValue(x[1]).setNumberFormat(x[2]); if (/ESTIMATE/.test(x[0])) c.setBackground(APP.color.input).setFontWeight('bold'); });
+  const E = F + GERMANY_FIGURES.length, ML = marketLayout_(), mk = row => `${APP.sheets.market}!$B$${ML.facts + row}`;
+  [['Food and drinks: spent per person a year (Eurostat)', 2, 'household spending on food and non-alcoholic drinks (CP011)'],
+    ['Personal care: spent per person a year (Eurostat)', 3, 'household spending on personal care, hairdressers and salons included (CP121)']].forEach(([label, row, what], i) => {
+    sh.getRange(E + i, 1).setValue(label).setWrap(true);
+    sh.getRange(E + i, 2).setFormula(`=IF(ISNUMBER(${mk(row)}),${mk(row)},"")`).setNumberFormat('€#,##0');
+    sh.getRange(E + i, 3).setFormula(`=IF(B${E + i}="","No figure yet: run AfroKauf Data › Get the real data.","Eurostat national accounts: ${what}, raised to today's prices. Comes from Market_Size and updates with the data.")`)
+      .setFontStyle('italic').setFontColor('#5f6b7a').setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW);
+  });
+  note_(sh, E + 2, 1, 'These figures stay when you update the sheet. Change them when new figures come out (yellow = our estimate).');
   ss.setNamedRange('GERMANY_FIGURES', sh.getRange(F, 2, GERMANY_FIGURES.length, 1));
   // 3. Results
-  const type = n(3), nat = `IF(${type}="Restaurant",${g(2)}*(1-${g(6)}),IF(${type}="Coffee shop",${g(2)}*${g(6)},${g(4)}))`;
+  const type = n(3), eu = i => `$B$${F + GERMANY_FIGURES.length + i}`;
+  const nat = `IF(${type}="Restaurant",${g(2)}*(1-${g(6)}-${g(9)}),IF(${type}="Coffee shop",${g(2)}*${g(6)},IF(LEFT(${type},9)="Snack bar",${g(2)}*${g(9)},` +
+    `IF(${type}="Bakery-café",${g(4)},IF(LEFT(${type},9)="Food shop",${eu(0)}*${g(0)},IF(LEFT(${type},4)="Hair",${eu(1)}*${g(0)},""))))))`;
   heading_(sh, L.resT, '3. What it means for your town and your business');
   header_(sh.getRange(L.resHead, 1, 1, 3), ['Result', 'Value', 'How it is worked out']);
   const res = [
     ['Purchasing power of the town a year', `=IF(${n(1)}="","",IFERROR(${n(1)}*${g(1)}*${n(2)}/100,""))`, FMT.eurB, 'People × purchasing power per person × index ÷ 100. What everyone in the town has to spend in a year, after tax.'],
-    ['Germany: market for your type of business a year', `=IFERROR(${nat},"")`, FMT.eurB, 'Part 2: Restaurant = eating out minus coffee shops; Bakery-café = craft bakery sales; Coffee shop = the café estimate.'],
+    ['Germany: market for your type of business a year', `=IFERROR(${nat},"")`, FMT.eurB, 'Part 2: Restaurant = eating out minus coffee shops and snack bars; Snack bar, Coffee shop = the estimates; Bakery-café = craft bakery sales; Food shop, Hair and beauty = Eurostat per person × people in Germany.'],
     ['Spent on it per person a year (Germany)', `=IFERROR(${r(1)}/${g(0)},"")`, '€#,##0', 'The German market ÷ people in Germany.'],
     ['Local market for your type of business a year', `=IF(${n(1)}="","",IFERROR(${r(2)}*${n(1)}*${n(2)}/100,""))`, FMT.eurB, 'Per person × people in the town × index ÷ 100.'],
     ['Part of the town\'s purchasing power that goes to it', `=IFERROR(${r(3)}/${r(0)},"")`, '0.0%', 'Local market ÷ purchasing power.'],
@@ -2196,22 +2208,23 @@ function buildGermany_(ss) {
   const D = L.datT + 1, tbl = (row, head, rows, fmt) => { header_(sh.getRange(row, 1, 1, 2), head);
     rows.forEach((x, i) => { const a = sh.getRange(row + 1 + i, 1); if (String(x[0]).charAt(0) === '=') a.setFormula(x[0]); else a.setValue(x[0]); sh.getRange(row + 1 + i, 2).setFormula(x[1]).setNumberFormat(fmt); }); };
   tbl(D, ['Eating out in Germany 2025', 'Sales a year'], [['Chains', `=${g(2)}*${g(3)}`], ['Independent restaurants, cafés, snack bars', `=${g(2)}*(1-${g(3)})`]], FMT.eurB);
-  tbl(D + 4, ['Market', 'Sales a year'], [['Eating out (all places)', `=${g(2)}`], ['Craft bakeries', `=${g(4)}`], ['Coffee shops and cafés (estimate)', `=${g(2)}*${g(6)}`]], FMT.eurB);
-  tbl(D + 9, ['Purchasing power per person', 'Euros a year'], [['Bayern (highest)', `=${g(7)}`], ['Germany average', `=${g(1)}`], [`=${n(0)}&" (index "&${n(2)}&")"`, `=${g(1)}*${n(2)}/100`], ['Bremen (lowest)', `=${g(8)}`]], '€#,##0');
+  tbl(D + 4, ['Market', 'Sales a year'], [['Food and drinks (all shops)', `=IFERROR(${eu(0)}*${g(0)},0)`], ['Eating out (all places)', `=${g(2)}`],
+    ['Personal care (shops and salons)', `=IFERROR(${eu(1)}*${g(0)},0)`], ['Craft bakeries', `=${g(4)}`], ['Snack bars and takeaways (estimate)', `=${g(2)}*${g(9)}`], ['Coffee shops and cafés (estimate)', `=${g(2)}*${g(6)}`]], FMT.eurB);
+  tbl(D + 12, ['Purchasing power per person', 'Euros a year'], [['Bayern (highest)', `=${g(7)}`], ['Germany average', `=${g(1)}`], [`=${n(0)}&" (index "&${n(2)}&")"`, `=${g(1)}*${n(2)}/100`], ['Bremen (lowest)', `=${g(8)}`]], '€#,##0');
   [330, 150, 150, 150, 150, 30, 30, 30, 30, 200].forEach((w, i) => sh.setColumnWidth(i + 1, w));
 }
 function writeGermany_(ss) {
   const sh = ss.getSheetByName(APP.sheets.germany), L = germanyLayout_(), D = L.datT + 1, C = L.chartT;
   sh.getCharts().forEach(x => sh.removeChart(x));
   heading_(sh, C, '6. Charts');
-  const A = (row, k, col) => sh.getRange(row, col || 1, k + 1, 1), S1 = 'BdS from Circana CREST, 2025', S2 = 'BdS/Circana, ZV Bäckerhandwerk; estimate';
+  const A = (row, k, col) => sh.getRange(row, col || 1, k + 1, 1), S1 = 'BdS from Circana CREST, 2025', S2 = 'Eurostat, BdS, ZV Bäckerhandwerk; estimates';
   chart_(sh, { kind: 'column', ranges: [A(D, 2), A(D, 2, 2)], title: 'Eating out in Germany: chains and independent places (€ a year)', src: S1, row: C + 1, col: 1, format: 'short' });
-  chart_(sh, { kind: 'bar', ranges: [A(D + 4, 3), A(D + 4, 3, 2)], colors: [PALETTE.accent], title: 'The German markets: eating out, bakeries, cafés (€ a year)', src: S2, row: C + 1, col: 4, format: 'short' });
+  chart_(sh, { kind: 'bar', ranges: [A(D + 4, 6), A(D + 4, 6, 2)], colors: [PALETTE.accent], title: 'The German markets: food, eating out, care, bakeries, cafés (€ a year)', src: S2, row: C + 1, col: 4, format: 'short' });
   chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 3, L.ladN + 1, 1)], title: 'What each market share brings in your town (sales € a year)',
     src: 'AfroKauf, from part 1 and 2', row: C + 1 + CHART_ROWS, col: 1, format: 'short' });
   chart_(sh, { kind: 'column', ranges: [A(L.ladHead, L.ladN), sh.getRange(L.ladHead, 4, L.ladN + 1, 1)], colors: [PALETTE.clay], title: 'Customers a day you need for each market share (number)',
     src: 'AfroKauf, from part 1 and 2', row: C + 1 + CHART_ROWS, col: 4, format: '#,##0' });
-  chart_(sh, { kind: 'bar', ranges: [A(D + 9, 4), A(D + 9, 4, 2)], colors: [PALETTE.blue], title: 'Purchasing power per person a year: your town and Germany (€)',
+  chart_(sh, { kind: 'bar', ranges: [A(D + 12, 4), A(D + 12, 4, 2)], colors: [PALETTE.blue], title: 'Purchasing power per person a year: your town and Germany (€)',
     src: 'NIQ Kaufkraft 2026', row: C + 1 + 2 * CHART_ROWS, col: 1, format: '#,##0' });
 }
 function buildCosts_(ss) {

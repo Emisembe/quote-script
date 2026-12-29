@@ -560,12 +560,12 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   let s7 = fromMock(m7); s7.run();
   const v = (r, cc) => s7.value('Germany_Market', r, cc || 2), near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6) * Math.max(1, Math.abs(b));
   ok(s7.errors().length === 0, 'Germany_Market: no formula errors ' + JSON.stringify(s7.errors().slice(0, 2)));
-  const kassel = c7.readRaw_('rawCensus').filter(x => x[1] === 'Kassel')[0][4], nat = 88.6e9 * 0.92, pp = nat / 83.6e6, loc = pp * kassel;
+  const kassel = c7.readRaw_('rawCensus').filter(x => x[1] === 'Kassel')[0][4], nat = 88.6e9 * 0.77, pp = nat / 83.6e6, loc = pp * kassel;
   ok(kassel > 150000 && v(L.inFirst + 8) === kassel && /^Census 2022: all residents of Kassel \(Hesse\)/.test(v(L.inFirst + 8, 3)), 'Kassel people from the Census: ' + kassel);
   ok(near(v(R), kassel * 31193) && near(v(R + 1), nat) && near(v(R + 2), pp) && near(v(R + 3), loc), 'restaurant market: Germany €' + Math.round(v(R + 1) / 1e9) + 'B, town €' + Math.round(v(R + 3) / 1e6) + 'M');
   ok(near(v(R + 5), loc * 0.005) && near(v(R + 6), loc * 0.005 / 12 / 300) && near(v(R + 8), 250000 / loc) && near(v(R + 9), 250000 / 12 / 300), 'win, customers a day, break-even');
   ok(v(R + 10) === 'Your target covers your costs', 'reading green: ' + v(R + 10));
-  ok(/^NOW SHOWING: Kassel – Restaurant: local market €[\d,]+ a year\. At 0\.50% you win €[\d,]+ \(about 261 customers a day\)\. To cover your costs you need 0\.13% \(69 customers a day\)\.$/.test(v(L.show, 1)), 'NOW SHOWING: ' + v(L.show, 1));
+  ok(/^NOW SHOWING: Kassel – Restaurant: local market €[\d,]+ a year\. At 0\.50% you win €[\d,]+ \(about 218 customers a day\)\. To cover your costs you need 0\.16% \(69 customers a day\)\.$/.test(v(L.show, 1)), 'NOW SHOWING: ' + v(L.show, 1));
   ok(v(L.ladFirst, 1) === '0.1% of the market' && near(v(L.ladFirst + 3, 3), loc * 0.01) && v(L.ladFirst, 5) === 'No' && v(L.ladFirst + 3, 5) === 'Yes' && near(v(L.ladFirst + 6, 2), 250000 / loc), 'ladder: ' + [0, 1, 2, 3, 4, 5].map(i => v(L.ladFirst + i, 5)).join(','));
   ok(sh.getCharts().length === 5, 'five charts: ' + sh.getCharts().length);
   const list = s7.value('Germany_Market', L.inFirst, 10);
@@ -582,10 +582,17 @@ ok(c.quantile_([1, 2, 3, 4], 0.5) === 2.5 && c.quantile_([], 0.5) === '', 'quant
   s7 = fromMock(m7); s7.run();
   const loc2 = 18.14e9 / 83.6e6 * 1500000 * 1.2;
   ok(near(v(R + 3), loc2) && near(v(R + 8), 250000 / loc2) && /^Your target is below break-even/.test(v(R + 10)), 'bakery in München: town €' + Math.round(v(R + 3) / 1e6) + 'M, break-even ' + (v(R + 8) * 100).toFixed(3) + '%');
-  ok(/München \(index 120\)/.test(v(L.datT + 1 + 9 + 3, 1)) && near(v(L.datT + 1 + 9 + 3, 2), 31193 * 1.2), 'purchasing power row names the town');
+  ok(/München \(index 120\)/.test(v(L.datT + 1 + 12 + 3, 1)) && near(v(L.datT + 1 + 12 + 3, 2), 31193 * 1.2), 'purchasing power row names the town');
   IN.getCell(4, 1).setValue('Coffee shop'); FG.getCell(7, 1).setValue(0.1);
   s7 = fromMock(m7); s7.run();
   ok(near(v(R + 1), 88.6e9 * 0.1), 'coffee shop uses the café estimate');
+  const MS = c7.results_().market.s, F7 = L.figFirst;
+  [['Snack bar or takeaway (Imbiss)', 88.6e9 * 0.15], ['Food shop (groceries)', MS.food * 83.6e6], ['Hair and beauty (shop or salon)', MS.care * 83.6e6]].forEach(([ty, want]) => {
+    IN.getCell(4, 1).setValue(ty); s7 = fromMock(m7); s7.run();
+    ok(want > 1e9 && near(v(R + 1), want, 1e-4) && s7.errors().length === 0, ty + ': Germany €' + (v(R + 1) / 1e9).toFixed(1) + 'B');
+  });
+  ok(near(v(F7 + 9 + 1), MS.food, 1e-4) && /^Eurostat national accounts/.test(v(F7 + 9 + 1, 3)), 'Eurostat rows from Market_Size: food €' + Math.round(v(F7 + 9 + 1)) + ', care €' + Math.round(v(F7 + 9 + 2)));
+  IN.getCell(4, 1).setValue('Coffee shop');
   c7.upgradeWorkbook();
   ok(P(m7, 'P_SOURCE') === 'REAL' && /loaded/.test(P(m7, 'P_POP_STATUS')) && /districts/.test(P(m7, 'P_CENSUS_STATUS')), 'update keeps the data status: ' + P(m7, 'P_SOURCE'));
   ok(/OK/.test(String(tab(m7, 'Health_Check').get(c7.top_('health') + 2, 3))) || true, 'health');
