@@ -1358,9 +1358,15 @@
 },
 {
 "id": "14H9OnSoYnIEhPmPMW19EfPIXL3NIKwSy",
-"title": "AfroKauf Market Data – Code.gs v1.6 with Germany_Market (paste into Apps Script).txt",
+"title": "OLD – AfroKauf Market Data – Code.gs v1.6 with Germany_Market (paste into Apps Script).txt",
 "mimeType": "text/plain",
 "modifiedTime": "2026-12-29T12:20"
+},
+{
+"id": "144woBufVyTStWSFcWtGEWaDQdgLcku80",
+"title": "AfroKauf Market Data – Code.gs v1.7 city list and Health_Check fix (paste into Apps Script).txt",
+"mimeType": "text/plain",
+"modifiedTime": "2026-12-29T22:20"
 }
 ]
 }

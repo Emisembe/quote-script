@@ -244,7 +244,7 @@ h2('Germany_Market – how much of the German market one business can win')
 para('The question behind it: how big is the market for a restaurant, a bakery-café or a coffee shop in our town, and what share do we need to cover our costs? '
      'Part 2 holds the verified national figures with their sources: eating out €88.6 billion a year (2025, chains 41%), craft bakeries €18.14 billion, '
      'purchasing power €31,193 a person (2026). The coffee-shop share is our estimate, in yellow, because no reliable figure exists for cafés alone.')
-steps([('G1  ', 'Type your town, the people living there and its purchasing-power index (Germany = 100; search “Kaufkraftindex” and the town name).'),
+steps([('G1  ', 'Pick your town from the list (all about 400 cities and districts; the people come from the Census 2022), then type its purchasing-power index (Germany = 100; search “Kaufkraftindex” and the town name).'),
        ('G2  ', 'Pick the type of business, your target share, the spend per customer, the opening days and your costs a year.'),
        ('G3  ', 'Read the green line: the local market, what you win at your target, how many customers a day that is, and the share you need to cover your costs.'),
        ('G4  ', 'Part 4 shows each share from 0.1% to 5% next to your break-even; the five charts show the same.')])
