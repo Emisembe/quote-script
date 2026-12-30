@@ -98,7 +98,7 @@ def end_card():
     img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     fs = font(SEMI, 46)
-    t = 'Excellence, delivered.'
+    t = 'Driving Efficacy and Effective Solutions.'
     spaced(d, ((W - width(t, fs, 2)) / 2, 670), t, fs, GOLD + (255,), spacing=2)
     img.save(os.path.join(D, 'end2.png'))
     # 3: contact

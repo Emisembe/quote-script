@@ -33,8 +33,8 @@ OVL = [
     ('step4.png', 39.8, 40.9),
     ('lt_book.png', 43.4, 47.9),
     ('end1.png', 48.4, TOTAL),
-    ('end2.png', 50.2, TOTAL),
-    ('end3.png', 52.3, TOTAL),
+    ('end2.png', 50.7, TOTAL),
+    ('end3.png', 54.4, TOTAL),
 ]
 
 
