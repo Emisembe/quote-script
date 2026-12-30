@@ -1,0 +1,60 @@
+# Builds and tries the small Camera Check app only.
+name: Camera Check app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/teleprompter-web-app-qi98hj]
+    paths:
+      - 'teleprompter-camera-check/**'
+      - '.github/workflows/teleprompter-camera-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Build
+        working-directory: teleprompter-camera-check
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Camera-Check.apk"
+          ls -l "$GITHUB_WORKSPACE/Camera-Check.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: camera-check, path: Camera-Check.apk }
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Try it on an emulator
+        timeout-minutes: 12
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: bash teleprompter-camera-check/try.sh
+      - name: The app and the pictures, in the log
+        if: always()
+        run: |
+          python3 -m pip install -q pillow
+          for f in shot-*.png; do python3 -c "
+          import base64,io,sys
+          from PIL import Image
+          i=Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((420,900)); b=io.BytesIO(); i.save(b,'JPEG',quality=60)
+          print('SHOT',sys.argv[1],base64.b64encode(b.getvalue()).decode())" "$f"; done
+          sha256sum Camera-Check.apk
+          base64 -w 4000 Camera-Check.apk | sed 's/^/APK64 /'
