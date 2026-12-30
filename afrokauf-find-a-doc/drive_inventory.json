@@ -1388,9 +1388,15 @@
 },
 {
 "id": "1szitOk6Sg0Eps6dO8_eLqJYf3WcMOl3f",
-"title": "AfroKauf Market Data – Code.gs v1.9.2 clearer Germany charts (paste into Apps Script).txt",
+"title": "OLD – AfroKauf Market Data – Code.gs v1.9.2 clearer Germany charts (paste into Apps Script).txt",
 "mimeType": "text/plain",
 "modifiedTime": "2026-12-29T23:42"
+},
+{
+"id": "1EfcLMhfj7XYnqJbFMiB4yETfI0M4ZqeZ",
+"title": "AfroKauf Market Data – Code.gs v1.9.3 charts never overlap, labels never hidden (paste into Apps Script).txt",
+"mimeType": "text/plain",
+"modifiedTime": "2026-12-30T00:39"
 }
 ]
 }

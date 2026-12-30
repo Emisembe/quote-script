@@ -16,7 +16,7 @@
 const APP = {
   name: 'AfroKauf Market Data',
   menu: 'AfroKauf Data',
-  version: '1.9.2',
+  version: '1.9.3',
   versionProp: 'AKMD_VERSION',
   buildProp: 'AKMD_BUILD',
   backupProp: 'AKMD_BACKUP',
@@ -1895,9 +1895,12 @@ function chart_(sh, spec) {
   } else {
     // Gridlines drawn in white: a gridline count of 0 left some charts blank in a real sheet.
     value.gridlines = { color: '#FFFFFF', count: 3 };
-    const max = Math.max(Number(spec.max) || 0, 0);
-    value.viewWindow = { min: Number(spec.min) < 0 ? -niceMax_(-spec.min * 1.25) : 0 };
-    if (max > 0) value.viewWindow.max = niceMax_(max * 1.25);
+    // Room for the value labels at both ends: a label outside a negative bar sits left of (or under) it, so
+    // without room it runs into the category names. Every bar has its value, so the value axis shows no numbers.
+    const max = Math.max(Number(spec.max) || 0, 0), min = Math.min(Number(spec.min) || 0, 0), span = max - min;
+    value.viewWindow = { min: min < 0 ? min - 0.22 * span : 0 };
+    if (max > 0) value.viewWindow.max = min < 0 ? max + 0.22 * span : niceMax_(max * 1.25);
+    value.textPosition = 'none';
     cat.gridlines = { count: 0 };
     opts[spec.kind === 'bar' ? 'hAxis' : 'vAxis'] = value;
     opts[spec.kind === 'bar' ? 'vAxis' : 'hAxis'] = cat;
@@ -2694,7 +2697,7 @@ function importsLiveCharts_(sh) {
     title: `${pick}: price at the EU border, € per kg, ${Y - YEARS_BACK}–${Y}`, src: S, row: L.T + CHART_ROWS - 2, col: 8, height: 380 });
   const s = sh.getRange(L.supFirst, 1, L.supN, 2).getValues().filter(r => r[0] !== '' && typeof r[1] === 'number');
   if (s.length) chart_(sh, { kind: 'bar', ranges: [sh.getRange(L.supHead, 1, s.length + 1, 1), sh.getRange(L.supHead, 2, s.length + 1, 1)], max: maxOf_(s.map(r => [r[1]])),
-    liveLegend: true, title: `${pick}: main African suppliers to the EU, € in ${Y}`, src: S, row: L.supHead, col: 4, height: 380, width: 560 });
+    liveLegend: true, title: `${pick}: main African suppliers to the EU, € in ${Y}`, src: S, row: L.supHead, col: 3, height: 380, width: 600 }); // C to the gap before H: never under the price chart
 }
 
 function writePrices_(ss, R) {

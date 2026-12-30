@@ -48,6 +48,22 @@ ok(findText(tab(m, 'Monthly_Report'), /^SAMPLE DATA/).length === 1, 'report warn
 ok(m.alerts.length === 0, 'no alerts during quick start: ' + m.alerts.join(' | '));
 
 // Every chart follows the rules
+// Where a chart sits in pixels: column widths from setColumnWidth (100 px default), rows 21 px.
+function chartBox(sh, ch) {
+  const w = col => (sh.widths && sh.widths[col]) || 100;
+  let x = 0; for (let c2 = 1; c2 < ch.pos.c; c2++) x += w(c2);
+  return { x, y: (ch.pos.r - 1) * 21, w: ch.opts.width, h: ch.opts.height, t: String(ch.opts.title).slice(0, 45) };
+}
+/** Charts on the same tab must not overlap (a chart on top hides the title or bars of the one below). */
+function chartOverlaps(m) {
+  const out = [];
+  m.sheets.forEach(sh => { const b = sh.getCharts().map(ch => chartBox(sh, ch));
+    for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) {
+      const A = b[i], B = b[j];
+      if (A.x < B.x + B.w - 2 && B.x < A.x + A.w - 2 && A.y < B.y + B.h - 2 && B.y < A.y + A.h - 2) out.push(`${sh.name}: "${A.t}" and "${B.t}"`);
+    } });
+  return out;
+}
 function checkCharts(m, label) {
   let n = 0;
   m.sheets.forEach(sh => sh.getCharts().forEach(ch => {
@@ -58,6 +74,11 @@ function checkCharts(m, label) {
     if (ch.type === 'BAR' || ch.type === 'COLUMN') {
       const ax = ch.type === 'BAR' ? o.hAxis : o.vAxis;
       ok(ax && ax.viewWindow && ax.viewWindow.min <= 0, 'axis from zero or below: ' + where);
+      const vals = ch.ranges.slice(1).flatMap(r => r.getValues().slice(1).flat()).filter(v => typeof v === 'number');
+      const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), span = hi - lo;
+      if (vals.length) ok(lo === 0 || ax.viewWindow.min <= lo - 0.15 * span + 1e-9, 'room for the label of the most negative bar: ' + where + ' ' + ax.viewWindow.min + ' vs ' + lo);
+      if (vals.length && hi > 0 && ax.viewWindow.max !== undefined) ok(ax.viewWindow.max >= hi + 0.15 * span - 1e-9, 'room for the label of the longest bar: ' + where);
+      ok(ax.textPosition === 'none', 'no axis numbers next to labelled bars: ' + where);
       ok(o.series && o.series[0].dataLabel === 'value' && o.series[0].dataLabelTextStyle.color === '#1F2933', 'data labels: ' + where);
       ok(!o.isStacked, 'not stacked: ' + where);
     }
@@ -164,6 +185,19 @@ ok(checkCharts(m, 'real') >= 18, 'charts with real data');
       if (v !== '' && v !== null && v !== undefined) covered.push(`${sh.name} ${String.fromCharCode(64 + cc)}${r} under "${String(ch.opts.title).slice(0, 40)}"`);
     }
   }));
+  const ovp = [];
+  // Live charts read worked-out values, which the mock keeps as formulas: put the computed values in, draw, put the formulas back.
+  const withValues = (name, fn) => { const sh = tab(m, name), keep = new Map(sh.cells), s2 = fromMock(m); s2.run(8, [name]);
+    const R2 = sh.getLastRow() + 40;
+    for (let r = 1; r <= R2; r++) for (let cc = 1; cc <= 12; cc++) { const v = s2.value(name, r, cc); if (v !== null && v !== undefined && v !== '' && !Array.isArray(v)) sh.cells.set(r + ',' + cc, v); }
+    try { return fn(); } finally { sh.cells = keep; } };
+  let supCharts = 0;
+  c.readProducts_(false).forEach(p => { m.named.PICK_PRODUCT.setValue(p.name);
+    withValues('Imports', () => { c.importsLiveCharts_(); if (tab(m, 'Imports').getCharts().some(x => /main African suppliers/.test(x.opts.title))) supCharts++;
+      chartOverlaps(m).forEach(x => ovp.push(p.name + ' ' + x)); checkCharts(m, 'pick ' + p.name); }); });
+  ok(supCharts > 5 && ovp.length === 0, `no overlap on Imports for any product (${supCharts} with a suppliers chart): ` + ovp.slice(0, 4).join(' | '));
+  const ov = chartOverlaps(m);
+  ok(ov.length === 0, 'no two charts overlap: ' + ov.length + ' ' + ov.slice(0, 8).join(' | '));
   ok(covered.length === 0, 'no chart covers a filled cell: ' + covered.length + ' ' + covered.slice(0, 6).join(' | '));
 }
 c.runFullAudit();
