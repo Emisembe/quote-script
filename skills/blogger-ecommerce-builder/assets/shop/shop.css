@@ -545,3 +545,17 @@ body .shop-benefit-list > li { margin: 0; padding: 0; list-style: none; }
 .shop-benefit-text span { color: #777; }
 @media (max-width: 900px) { .shop-benefit-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .shop-benefit-text span { display: none; } }
+
+/* withdrawal waiver (digital products) and discount code at checkout */
+.shop-waiver { margin: 14px 0 8px; padding: 12px 14px; background: #fafafa; border: 1px solid #e4e4e4; border-radius: 6px; color: #333; }
+.shop-promo { margin: 4px 0 12px; }
+.shop-promo-row { display: flex; gap: 8px; }
+.shop-promo-row input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .04em; }
+.shop-promo-row .shop-btn { padding: 10px 18px; white-space: nowrap; margin: 0; }
+.shop-promo-on { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 10px 12px; background: #eef6f3; border: 1px solid #cfe5dc; border-radius: 6px; color: #1f4d40; font-size: .92rem; }
+.shop-promo-on svg { width: 16px; height: 16px; flex: none; }
+.shop-promo-remove { margin-left: auto; }
+.shop-promo-msg:empty { display: none; }
+/* footer "Follow us": network icons in front of the links (the footer must have class site-footer) */
+.site-footer a.has-net-icon { display: inline-flex; align-items: center; gap: 10px; }
+.site-footer a.has-net-icon svg { width: 18px; height: 18px; flex: none; }

@@ -83,7 +83,7 @@ mails.length = 0;
 r = post({ orderId: 'FRI-261111-100000', method: 'order', customer: Object.assign({}, cust, { email: 'GRACE@example.com', phone: '0712345678' }), items: [{ id: '333', qty: 1 }] });
 const om2 = mails.find(m => /New order/.test(m.subject));
 ok('2nd order (email in capitals): "2nd order · last WAS-…" in the sheet and the alert', /^2nd order · last WAS-261110-100000$/.test(rowsOf('Orders')[2][col('Orders', 'Customer')]) && /Returning customer: 2nd order/.test(om2.htmlBody), rowsOf('Orders')[2][col('Orders', 'Customer')]);
-r = post({ orderId: 'EBO-261111-100001', method: 'order', customer: { name: 'G. Wanjiru', phone: '+254712345678', email: 'other@example.com' }, items: [{ id: '222', qty: 1 }] });
+r = post({ orderId: 'EBO-261111-100001', method: 'order', customer: { name: 'G. Wanjiru', phone: '+254712345678', email: 'other@example.com', waiver: true }, items: [{ id: '222', qty: 1 }] });
 ok('3rd order matched by phone only (different email)', /^3rd order/.test(rowsOf('Orders')[3][col('Orders', 'Customer')]), rowsOf('Orders')[3][col('Orders', 'Customer')]);
 r = post({ orderId: 'WAS-261111-100002', method: 'whatsapp', customer: { name: 'Peter', phone: '+49 170 1', email: 'peter@example.com', street: 'x', city: 'Gießen', country: 'Germany' }, items: [{ id: '111', qty: 1 }] });
 ok('unknown customer stays New customer', rowsOf('Orders')[4][col('Orders', 'Customer')] === 'New customer', rowsOf('Orders')[4][col('Orders', 'Customer')]);

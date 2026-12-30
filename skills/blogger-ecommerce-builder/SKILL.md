@@ -138,6 +138,20 @@ are defaults copied in once), a **Recipients** tab (per-person yes/no for orders
 recipient in the subject), a **Customer** column ("New customer" / "3rd order · last ID", matched by email or
 phone), menu **Send payment reminder** (bank/PayPal details, `Reminder sent` column), `sendDailyReport` /
 `sendWeeklyReport` with triggers rebuilt by `setup` from Settings (`off` disables), and a Status dropdown.
+v3 (CRM round) adds: **Discounts** tab (`?discount=CODE` GET lookup for the checkout field, throttled 600/h;
+`doPost` re-validates and applies it: percent, amount capped at the subtotal, free shipping; minimum, end date,
+max uses, once per customer by email/phone; website orders with a bad code are refused, chat orders saved at
+full price as "CODE (refused: …)"; `free_shipping_over` compares the total after the discount); the
+**withdrawal waiver** for digital products (`customer.waiver === true` required for website orders unless
+`digital_waiver: no`; column "Agreed dd.MM.yyyy HH:mm", confirmed in the buyer and download emails, § 356 (5) BGB);
+a **Customers** tab (`updateCustomers_`: union-find over Orders/Requests/Newsletter by email or last 9 phone
+digits; stages; Tags/Notes/Next contact and C-#### IDs kept; rebuilt before the daily report) and
+**Follow-ups due** in the daily report; **Campaigns** tab + menu (test to owner; send only to `Subscribed`,
+one per address, per-subscriber unsubscribe token, `MailApp.getRemainingDailyQuota()` minus 10, 4½-minute
+stop, one-off `resumeCampaigns` trigger, refused in test mode); Settings rows for the email header/footer
+(tagline, logo, social links https-only as text buttons because Gmail blocks SVG, support email, phone,
+address, page links, legal line, notice) via `footer_(b)`. On the site, `renderFooterSocial()` puts SVG icons on
+footer links to known networks. New Orders columns are only appended: Discount code, Discount, Withdrawal waiver.
 Deliberately not built: tax advice, instalments, maintenance contracts, timestamp invoice numbers (German
 invoices need gapless sequential numbers). Give the owner a copy with `BLOG_URL`/`OWNER_EMAIL` filled in,
 but never commit their email to a repository.
@@ -169,7 +183,7 @@ controls; it warns on unknown emails/IBANs, vendor licence switches and third-pa
 - **Browser:** serve the project over http (`python3 -m http.server 8765`; feed-based features need http, not
   `file://`) and run `assets/night-shop/tests/browser-full.js`: four device sizes, every page, every
   checkout method, digital checkout, forms, newsletter, WhatsApp button. Look at the screenshots.
-- **Inbox:** `tests/inbox-orders.js`, `tests/inbox-requests.js` and `tests/inbox-reports.js` run Code.gs in Node
+- **Inbox:** `tests/inbox-orders.js`, `tests/inbox-requests.js`, `tests/inbox-reports.js` and `tests/inbox-crm.js` run Code.gs in Node
   with fake Google services; a fake low cart price must come back as the feed price. Never define a second
   function with an existing name in Code.gs (Apps Script keeps the last one silently).
 - **Homepage shop blocks** (zooplus-style): `.shop-rows` (`title | label | sale|max N`, `count:`), `.shop-campaign`
@@ -199,6 +213,11 @@ controls; it warns on unknown emails/IBANs, vendor licence switches and third-pa
   `tbc: true` (no fee, "To be confirmed", total "+ shipping", no PayPal pay-now); Code.gs accepts it only with text
   and `delivery_other` not `no`, saves `Other: …` with an empty Shipping cell, and reminders skip it until Shipping
   is filled. Off → the old fallback to the first real option. Checkout choices persist in `shop-checkout-v1`.
+- **Discount codes / waiver:** `promo` (localStorage `shop-promo`, cleared in `done()`), `totals()` returns
+  `discount`, `freeShip`, `code`, `short` (minimum not reached) and `net`, with the same rounding as Code.gs;
+  `payload()` sends `discountCode`; PayPal `_cart` gets `discount_amount_cart`. The waiver checkbox is
+  `name=waiver` (required, `.shop-consent.shop-waiver`). `tests/browser-discount-waiver.js` covers both and
+  the footer icons. Test digital website orders with `waiver: true`.
 - Order channels (WhatsApp/Telegram/email/Place order) only appear when configured: "Telegram is missing" is
   almost always an empty `telegram:` line, not a code bug.
 - A failing check can be the test: read the reason before changing shop code.

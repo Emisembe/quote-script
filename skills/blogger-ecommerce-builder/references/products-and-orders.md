@@ -130,9 +130,23 @@ WhatsApp" button) and the buyer (with bank details if set); stores customer text
 Limits: MailApp sends about 100 emails/day on a free account (each order uses 2). There's no stock decrement.
 The owner updates `data-stock` by hand.
 
+### 4a. Discount codes, customers, campaigns, email footer
+
+- **Discount codes:** owner fills the **Discounts** tab (Code, Type Percent/Amount/Free shipping, Value,
+  Minimum order, Valid until, Max uses, Used, Once per customer, Active, Note) and adds `discount_codes: yes`
+  to Shop settings. The checkout field asks `GET …/exec?discount=CODE`; the order is checked again in `doPost`.
+- **Customers tab** (rebuilt daily and from the Shop menu) with stages and the owner's Tags, Notes and
+  **Next contact** date; due dates are listed in the daily report.
+- **Campaigns tab:** newsletter to confirmed subscribers only, test first, daily limit respected, each email
+  with its own unsubscribe link. Needs the business address in Settings (legal requirement in Germany/EU).
+- **Settings rows for every email:** tagline/logo at the top; social links, page links, contact, legal line
+  and address at the bottom. Website footer icons come from the owner's "Follow us" links.
+
 ### 4b. Digital products and download links
 
 1. The product block gets `data-digital="yes"` (sample `assets/samples/07-digital-download.html`).
+   Checkout then asks for the withdrawal waiver (required; `digital_waiver: no` removes it) and the sheet
+   stores "Agreed + date"; both emails confirm it (EU right of withdrawal, § 356 (5) BGB).
 2. The owner uploads the file to Google Drive → Share → "Anyone with the link" → copies the link.
 3. The first order of that product adds a row to the **Downloads** tab (Product | Post ID | Download link |
    Message). The owner pastes the link there once (or adds the row by hand: the Post ID is in Order lines).

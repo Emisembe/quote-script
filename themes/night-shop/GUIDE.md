@@ -32,7 +32,7 @@ it is the complete setup in order, with what to type and a test list. The other 
 5o. Our branches (addresses, phone numbers, WhatsApp, directions)
 5p. Homepage shop blocks: product rows, campaign band (Black Friday), category tiles, guides, benefit strip, search
 6. How orders reach you
-7. Saving every order in a Google Sheet
+7. Saving every order in a Google Sheet (7d discount codes, 7e Customers tab and follow-ups, 7f newsletter campaigns, 7g email header and footer: social media, contact, legal line)
 8. Reviews
 9. Footer pages (Shipping, Delivery partners, Returns, Contact, Impressum, Privacy)
 10. Troubleshooting
@@ -129,12 +129,15 @@ label_prices: yes
 **D. Order sheet** (once, about 15 minutes; section 7)
 - [ ] **sheets.new** → name it "Kreislo orders".
 - [ ] Extensions → **Apps Script** → select all (Ctrl+A) → delete → paste the **whole** `Code.gs` Claude sent
-      (about 1,300 lines) → Save.
+      (about 1,700 lines) → Save.
 - [ ] Function list → **setup** → Run → allow (Advanced → Go to … (unsafe) is normal for your own script).
       You get a test email; the tabs Settings, Recipients, Orders, Order lines, Downloads, Requests,
-      Newsletter and Questions appear.
+      Newsletter, Questions, Discounts, Customers and Campaigns appear.
 - [ ] **Settings tab:** Blog address (`https://yourshop.blogspot.com`), Owner email, Time zone
       (`Europe/Berlin`), and **Test mode: send every email to** = your own email while you test.
+      Further down: your **Instagram, TikTok, Facebook, YouTube, WhatsApp … links**, Support email, Business
+      address, Impressum/Privacy/Returns page and the legal line (company, VAT ID). They appear at the bottom
+      of every email (section 7g). Blank rows are simply not shown.
 - [ ] **Recipients tab:** one row per person who should get orders/requests/reports (or leave it empty:
       everything goes to the Owner email).
 - [ ] **Deploy → New deployment** → gear → **Web app** → Execute as **Me** → Who has access **Anyone** → Deploy
@@ -223,6 +226,13 @@ label_prices: yes
 
 | Change | What you do |
 |---|---|
+| **Discount codes** at checkout, checked by the sheet (percent, amount or free shipping; minimum order, end date, number of uses, once per customer) | Paste the new `Code.gs`, run **setup**, New version (part D). Write your codes in the new **Discounts** tab, then add `discount_codes: yes` to Shop settings (section 7d) |
+| **Digital products: withdrawal waiver.** The buyer ticks "I agree that you deliver before the 14-day withdrawal period ends…"; the sheet stores "Agreed + date" and both emails confirm it | Upload the new theme **and** paste the new `Code.gs` + New version. Without the new theme, digital website orders are refused (section 5e) |
+| **Customers tab:** one row per person from orders, requests and newsletter, with stage (New, Returning, Regular, Inactive, Lead, Subscriber), totals, your own Tags, Notes and **Next contact** date | Nothing; it updates every morning and from **Shop → Update the Customers tab** (section 7e) |
+| **Follow-ups due** in the daily report (customers whose Next contact date has come) | Type a date in **Next contact** in the Customers tab |
+| **Newsletter campaigns:** write in the **Campaigns** tab, send a test to yourself, then to confirmed subscribers only; the daily email limit is respected | Section 7f. Fill **Business address** in Settings first (the law asks for it under newsletters) |
+| **Social media, contact and legal line in every email** | Fill the new rows in the **Settings** tab (section 7g) |
+| **Footer icons:** Layout → **Follow us** links to Instagram, TikTok, Facebook, YouTube, LinkedIn, X, Pinterest, WhatsApp or Telegram get their SVG icon | Put your real profile links in the Follow us gadget (section 7g) |
 | **Other delivery** at checkout (buyer types their own carrier; price confirmed by you) | Upload the new theme **and** paste the new `Code.gs` + New version (part D). Without the new Code.gs, an "Other" order is charged the first carrier's price |
 | Delivery and order channel labelled apart, choices remembered | Nothing (comes with the theme) |
 | Telegram ordering | Add `telegram: @yourname` to Shop settings (it is empty after every theme upload) |
@@ -308,6 +318,8 @@ banner_image:
 | `email` | Adds "Send order by email" (opens the buyer's email app) |
 | `google_sheet` | The link of your order inbox (section 7). Every order is then saved in the sheet |
 | `place_order` | `yes` shows "Place order (we confirm by email)", which sends straight to the sheet. `no` hides it but still records WhatsApp/Telegram orders |
+| `discount_codes` | `yes` shows a **Discount code** field at checkout. Needs `google_sheet`; the codes live in the Discounts tab (section 7d) |
+| `digital_waiver` | Leave it out: carts with digital products show the required withdrawal-waiver checkbox (section 5e). `no` switches it off (only if you give buyers a 14-day right of withdrawal anyway) |
 | `delivery_other` | Optional. Leave it out (or `yes`) and checkout offers **Other delivery**: the buyer types their own carrier or wish and you confirm the price (section 5d). `no` switches it off |
 | `paypal` | Your **PayPal.Me name** (the part after `paypal.me/`). Buyers who choose PayPal get a "Pay now with PayPal" button with the amount filled in. Works with any PayPal account. (A PayPal email instead uses PayPal's older cart page, which needs a verified business account and often shows "Things don't appear to be working".) |
 | `payment` | The answers to "How will you pay?" at checkout, in your own words. "Bank transfer" shows your bank details after ordering; "PayPal" shows the PayPal button; anything else (Cash on delivery, Cash on pickup…) is just noted on the order. Empty = Bank transfer and/or PayPal if `bank`/`paypal` are filled in |
@@ -589,6 +601,15 @@ with the short title `delivery` and paste `pages/delivery.html`. Each partner ha
    buyer gets an email with a big Download button, and **Downloads sent** shows the date.
    If the link is missing you see "Missing link: (product)": add it, then set Status to Paid again.
    To send again: click the order's row → menu **Shop → Send download links for the selected order**.
+
+**Right of withdrawal (EU / Germany).** Normally a buyer may cancel within 14 days. For a download that
+right ends when you start the delivery, but only if the buyer agreed to that first and you confirm it
+(§ 356 (5) BGB). So when the cart has a digital product, checkout shows a required box: *"I agree that you
+deliver the digital products before the 14-day withdrawal period ends. I know that I lose my right of
+withdrawal once delivery has started."* (translated into every shop language). The **Withdrawal waiver**
+column in Orders says `Agreed 12.03.2026 14:05`, and the order email and the download email both repeat the
+confirmation, so the buyer has it in writing. Chat orders show "Not confirmed" if the box was not ticked:
+ask in the chat before you send the link. `digital_waiver: no` in Shop settings removes the box.
 
 This needs the newest `Code.gs` (section 7) and running **setup** once more (it asks for one extra
 permission to watch the Status column). Honest limit: a Drive link can be passed on. For valuable files,
@@ -917,7 +938,7 @@ You can't paste a normal Sheet link into the shop: a sheet can't receive orders 
 script acts as the sheet's "inbox". **Where is it?** In the kit zip, folder `apps-script`, file `Code.gs`
 (Claude also sends it as its own file, already filled in with your blog address and email).
 
-**Paste the whole file, unchanged.** It is about 1,200 lines long. If you only have a short version
+**Paste the whole file, unchanged.** It is about 1,700 lines long. If you only have a short version
 (for example one an AI "tidied up"), orders fail with "Sorry, the order could not be sent", because
 the part that receives orders (`doPost`) is missing. Set it up once (about 5 minutes):
 
@@ -926,8 +947,8 @@ the part that receives orders (`doPost`) is missing. Set it up once (about 5 min
    Save (disk icon). You don't need to change anything in the code.
 3. Choose **setup** in the function list next to Run, press **Run**, and allow the permissions
    ("Advanced → Go to … (unsafe)" is normal for your own script). You get a test email, and the tabs
-   **Settings**, **Recipients**, **Orders**, **Order lines**, **Downloads**, **Requests**, **Newsletter**
-   and **Questions** appear.
+   **Settings**, **Recipients**, **Orders**, **Order lines**, **Downloads**, **Requests**, **Newsletter**,
+   **Questions**, **Discounts**, **Customers** and **Campaigns** appear.
 4. Open the **Settings** tab and fill in **Blog address** (e.g. `https://yourshop.blogspot.com`) and
    **Owner email**. Everything else can stay as it is. The third column explains each line.
 5. **Deploy → New deployment** → gear icon → **Web app** → Execute as **Me** → Who has access
@@ -958,6 +979,13 @@ the Settings tab the first time, so you don't type them again.
 | Time zone | e.g. `Europe/Berlin` or `Africa/Nairobi`. |
 | Payment reminder after (days) | Unpaid bank-transfer or PayPal orders older than this appear in the daily report. |
 | Email colours | Header and button colours of the emails. |
+| Regular customer from (orders) / Inactive customer after (days) | Stages in the Customers tab (default 4 orders, 180 days). |
+| Tagline, Logo link | Top of every email: a short line under the shop name, or your logo picture (an `https://` link) instead of the name. |
+| Support email, Phone (email footer), Business address | Bottom of every email. Replies to newsletters go to the Support email. |
+| Impressum / Privacy / Returns / Contact page | Links at the bottom of every email. `/p/impressum.html` is enough (the blog address is added). |
+| Company name, Managing director, Commercial register, VAT ID | The small legal line at the bottom of every email. Blank = not shown. |
+| Email notice (very bottom) | Optional small print, e.g. a confidentiality note. |
+| Instagram, TikTok, Facebook, YouTube, LinkedIn, X, Pinterest, WhatsApp, Telegram link | Buttons at the bottom of every email. Full `https://` links only (WhatsApp: `https://wa.me/49157…`). |
 
 ### 7b. The Recipients tab (who gets what)
 
@@ -993,6 +1021,90 @@ Settings changes.
 
 **After changing the script:** Deploy → **Manage deployments** → pencil → Version: **New version** →
 Deploy. The link stays the same.
+
+### 7d. Discount codes
+
+1. Open the **Discounts** tab. One row per code:
+
+| Code | Type | Value | Minimum order | Valid until | Max uses | Used | Once per customer | Active | Note |
+|---|---|---|---|---|---|---|---|---|---|
+| WELCOME10 | Percent | 10 | | | | 0 | yes | yes | 10 % for new customers |
+| SUMMER5 | Amount | 5 | 30 | 31.08.2026 | 100 | 0 | | yes | 5 € off from 30 € |
+| FREESHIP | Free shipping | | 50 | | | 0 | | yes | |
+
+   Codes use letters, numbers, `-` and `_`; buyers can type them in small letters. **Minimum order** is the
+   products total. **Used** is counted by the script. **Once per customer** checks the email and phone of
+   earlier orders. **Active** `no` pauses a code (blank counts as yes). The example row WELCOME10 starts
+   with Active `no`: write `yes` to use it.
+2. Blogger → Shop settings → add `discount_codes: yes` → Save.
+3. Checkout now has a **Discount code** field with **Apply**. The sheet answers "applied", "not valid",
+   "expired", "used up" or "valid from 30,00 €"; the summary shows "Discount (SUMMER5) −5,00 €".
+   The code goes into the WhatsApp/Telegram/email text, the PayPal cart and the emails.
+4. **Safe:** when the order arrives, the sheet checks the code again and works out the discount itself.
+   A made-up or edited code changes nothing. A website order with a code that is no longer valid is
+   refused with the reason; a chat order is saved at full price with "CODE (refused: …)" in **Discount
+   code**, and your email has a yellow note so you can tell the buyer the right amount.
+5. Columns **Discount code** and **Discount** in Orders; the weekly report lists how often each code was used.
+   "Free shipping from" (`free_shipping_over`) counts the total after the discount.
+
+### 7e. Customers tab and follow-ups
+
+The **Customers** tab is your customer list (CRM). It is rebuilt every morning before the daily report,
+when you run setup, and from **Shop → Update the Customers tab**. One row per person: orders, requests and
+newsletter sign-ups with the same email, or the same phone number written differently, are joined.
+
+- **Stage** (automatic): **New** (1 order), **Returning** (2–3), **Regular** (from 4, see Settings),
+  **Inactive** (no order for 180 days: a good list for a "we miss you" code), **Lead** (asked or started a
+  chat order, nothing paid yet), **Subscriber** (newsletter only).
+- **Orders** and **Total spent** count website orders and chat orders whose Status you changed (e.g. to
+  Paid). Cancelled and refunded orders don't count.
+- **Tags, Notes, Next contact** are yours and are kept every time, as is the Customer ID (C-0001 …).
+  A row you type yourself (someone you met at a market) stays as it is.
+- **Next contact:** type a date. From that day the customer appears in the daily report under
+  **Follow-ups due** with phone, email, notes and "2 days late". Done? Clear or move the date.
+
+### 7f. Newsletter campaigns
+
+1. Settings: fill **Business address** (newsletters need your postal address by law) and **Support email**
+   (replies go there).
+2. **Campaigns** tab, one row per email: **Campaign** (a name for you), **Subject**, **Message** (plain
+   text; a blank line starts a new paragraph), optional **Button text** and **Button link** (`https://…`
+   or `/p/…`), **Language** (blank = everyone; `de` = only German sign-ups).
+3. Click the row → **Shop → Send a test of the selected campaign to me**. Check it on your phone.
+4. **Shop → Send the selected campaign to subscribers.** A window says how many confirmed subscribers get
+   it and whether the daily email limit allows all today. Press Yes.
+5. Only **Subscribed** (confirmed) addresses get it, each once. Every email has its own **Unsubscribe**
+   link. The Newsletter tab notes the last campaign per person. **Status** shows Sent, or "Paused: 120 left,
+   continues tomorrow by itself" when Google's daily limit (about 100 emails a day on a free Gmail account)
+   is reached: the rest goes out automatically. Test mode blocks sending to subscribers.
+
+### 7g. Email header and footer: social media, contact, legal line
+
+The **Settings** tab now has rows for what customers see around every
+email (order confirmations, download links, reminders, newsletters, reports):
+
+- **Top:** Tagline, or your Logo (picture link) instead of the shop name.
+- **Bottom:** buttons for Instagram, TikTok, Facebook, YouTube, LinkedIn, X, Pinterest, WhatsApp and
+  Telegram; links to Contact, Returns, Privacy and Impressum; Support email and phone; the legal line
+  (company, managing director, register, VAT ID); © and your address; optional small print.
+
+Only filled rows are shown. Emails use small text buttons, because Gmail and Outlook block SVG icons.
+
+**On the website:** Layout → footer gadget **Follow us** (HTML). Put your real profile links there, one
+per line, for example:
+
+```html
+<ul>
+<li><a href="https://www.instagram.com/yourshop">Instagram</a></li>
+<li><a href="https://www.tiktok.com/@yourshop">TikTok</a></li>
+<li><a href="https://www.facebook.com/yourshop">Facebook</a></li>
+<li><a href="https://www.youtube.com/@yourshop">YouTube</a></li>
+</ul>
+```
+
+Each link to Instagram, TikTok, Facebook, YouTube, LinkedIn, X, Pinterest, WhatsApp (`wa.me`) or Telegram
+(`t.me`) gets its SVG icon in front of the name and opens in a new tab. Other links stay plain text. Keep
+a copy: a theme upload resets the gadget to the empty profile links.
 
 ## 8. Reviews
 
@@ -1040,6 +1152,12 @@ Impressum and Widerruf at all.
 | Request form or newsletter says "Something went wrong" | The newest Code.gs isn't deployed: paste it, run setup, Deploy → Manage deployments → New version |
 | Menu on the phone seems to freeze, or opens nowhere | Fixed in this version: upload the new theme (Theme → ⋮ → Restore). The menu now opens under the header wherever you are on the page |
 | A product row, the campaign band or the guides row is missing | They hide when nothing matches: check the label is spelled exactly like in your posts (capital letters count), the campaign's `until` date, and that sale products have an old price |
+| No "Discount code" field at checkout | Shop settings needs `discount_codes: yes` **and** `google_sheet:` |
+| Every discount code says "not valid" | The Discounts tab is missing (run **setup**), the code has a typo or a space, or the new Code.gs isn't deployed (New version) |
+| "please tick the box about the right of withdrawal" | The buyer has a digital product in the cart and didn't tick the waiver box; or the theme is old while Code.gs is new: upload the new theme |
+| A campaign says "Paused … continues tomorrow" | Google's daily email limit is reached; the rest is sent automatically. Nothing to do |
+| No social buttons in the emails | Fill the Instagram/TikTok/… rows in the Settings tab with full `https://` links |
+| No icons next to Instagram/TikTok in the website footer | The Follow us links still point to `#` or to the bare site; use your full profile link |
 | No daily or weekly report arrives | Settings → report time not `off`, then run **setup** once (it makes the triggers); check the Recipients tab has a `yes` under Daily/Weekly report |
 | Customers get emails while I'm testing | Settings → **Test mode: send every email to** = your address. Clear it before you go live |
 | The returning-customer column is empty for old orders | It is filled from now on; old rows stay as they are |
@@ -1076,7 +1194,6 @@ Keep the newest `theme-night-shop.xml` and your backup files. To undo an update,
 ## 12. Ideas for next steps
 
 - **Stock that updates itself:** the sheet lowers `data-stock` when an order is marked Paid (needs the Blogger API).
-- **Discount codes** checked by the sheet, so nobody can invent one.
 - **Order status page:** buyers enter their order number and see "Paid / Shipped".
 - **Google Shopping:** a product feed from the sheet for free listings in Google Merchant Center.
 - **Filters** on category pages: price range, size, in stock only.

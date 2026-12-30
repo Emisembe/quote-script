@@ -48,7 +48,7 @@ console.log('D Austria (picks pickup by name – lenient):', r.total);
 r=post({orderId:'BOO-261104-171504',method:'order',customer:{...cust,country:'Austria',delivery:'DHL International'},items:[{id:'333',qty:3}]});
 console.log('E 5.4kg over all AT tiers => error:', JSON.stringify(r));
 // digital only, no address
-r=post({orderId:'EBO-261104-171505',method:'order',customer:{name:'Dee',phone:'+49 1',email:'dee@example.com',payment:'PayPal',country:'',street:''},items:[{id:'222',qty:1}]});
+r=post({orderId:'EBO-261104-171505',method:'order',customer:{name:'Dee',phone:'+49 1',email:'dee@example.com',payment:'PayPal',country:'',street:'',waiver:true},items:[{id:'222',qty:1}]});
 console.log('F digital only:', JSON.stringify(r));
 r=post({orderId:'EBO-261104-171506',method:'order',customer:{name:'Dee',phone:'+49 1',email:'',country:''},items:[{id:'222',qty:1}]});
 console.log('G digital no email:', JSON.stringify(r));

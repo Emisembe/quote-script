@@ -21,6 +21,15 @@
  *   - Menu Shop -> Send payment reminder: a friendly reminder with the bank details for an unpaid order.
  *   - Daily report (yesterday's orders, unpaid orders, new requests, sign-ups, unanswered chat questions) and
  *     weekly report (revenue, top products, countries, methods). Times in Settings; setup makes the triggers.
+ *   - Discount codes: the "Discounts" tab (percent, amount or free shipping, minimum order, end date, uses).
+ *     Checked again here for every order, so a code can't be invented or changed in the browser.
+ *   - Digital products: the buyer agrees to delivery before the withdrawal period ends (EU / German law,
+ *     § 356 (5) BGB); the agreement is stored with the order and confirmed in the emails.
+ *   - "Customers" tab: one row per person from orders, requests and the newsletter, with stage, totals,
+ *     your own tags and notes, and a "Next contact" date that shows up in the daily report when it is due.
+ *   - Newsletter campaigns: write them in the "Campaigns" tab, send from the Shop menu to confirmed
+ *     subscribers only. The daily email limit is respected; the rest goes out automatically the next day.
+ *   - Social media links (Instagram, TikTok, …) in the Settings tab appear at the bottom of every email.
  *
  * Setup (5 minutes) — full steps with pictures-free wording in the theme's GUIDE.md
  *   1. sheets.new -> Extensions -> Apps Script -> paste this file -> Save.
@@ -46,6 +55,13 @@ var SETTINGS = {
   REPORT_WEEKLY: '08:00',                   // weekly report time
   TIMEZONE: '',                             // blank = the script's time zone (File > Project settings)
   REMINDER_DAYS: 3,                         // unpaid orders older than this are listed in the daily report
+  CRM_REGULAR_ORDERS: 4,                    // Customers tab: from this many orders a customer is "Regular"
+  CRM_INACTIVE_DAYS: 180,                   // Customers tab: no order for this many days = "Inactive"
+  // Email header and footer (every email: orders, downloads, reminders, newsletters):
+  TAGLINE: '', LOGO_URL: '', SUPPORT_EMAIL: '', PHONE: '', ADDRESS: '',
+  IMPRESSUM_URL: '', PRIVACY_URL: '', RETURNS_URL: '', CONTACT_URL: '',
+  COMPANY_NAME: '', MANAGING_DIRECTOR: '', REGISTER: '', VAT_ID: '', EMAIL_NOTICE: '',
+  INSTAGRAM: '', TIKTOK: '', FACEBOOK: '', YOUTUBE: '', LINKEDIN: '', X: '', PINTEREST: '', WHATSAPP: '', TELEGRAM: '', // links
   // Used only if the blog's Shop settings can't be read:
   SHOP_NAME: 'My Shop',
   CURRENCY: 'EUR',
@@ -66,6 +82,31 @@ var SETTING_ROWS = [
   ['REPORT_WEEKLY', 'Weekly report time', 'e.g. 08:00 (whole hours are used)'],
   ['TIMEZONE', 'Time zone', 'e.g. Europe/Berlin or Africa/Nairobi. Blank = the script\'s time zone'],
   ['REMINDER_DAYS', 'Payment reminder after (days)', 'Unpaid bank-transfer / PayPal orders older than this are listed in the daily report. Send the reminder from the Shop menu'],
+  ['CRM_REGULAR_ORDERS', 'Regular customer from (orders)', 'Customers tab: a customer with this many orders or more gets the stage "Regular"'],
+  ['CRM_INACTIVE_DAYS', 'Inactive customer after (days)', 'Customers tab: no order for this many days = stage "Inactive" (a good list for a comeback offer)'],
+  ['TAGLINE', 'Tagline', 'Short line under the shop name at the top of every email, e.g. "Second life for good things". Blank = none'],
+  ['LOGO_URL', 'Logo link', 'Optional: https:// link to your logo picture (PNG or JPG, about 400 px wide). Shown at the top of every email instead of the name'],
+  ['SUPPORT_EMAIL', 'Support email', 'Shown at the bottom of every email, and replies to newsletters go here. Blank = not shown'],
+  ['PHONE', 'Phone (email footer)', 'Shown at the bottom of every email. Blank = not shown'],
+  ['ADDRESS', 'Business address', 'Street, postcode and city. Shown at the bottom of every email; newsletters need it by law (e.g. in Germany)'],
+  ['IMPRESSUM_URL', 'Impressum page', 'Link at the bottom of every email, e.g. /p/impressum.html (a /p/… page of your blog) or a full https:// link'],
+  ['PRIVACY_URL', 'Privacy page', 'Link at the bottom of every email, e.g. /p/privacy.html'],
+  ['RETURNS_URL', 'Returns / withdrawal page', 'Link at the bottom of every email, e.g. /p/returns.html'],
+  ['CONTACT_URL', 'Contact page', 'Link at the bottom of every email, e.g. /p/contact.html'],
+  ['COMPANY_NAME', 'Company name (legal)', 'Your full legal name or company, e.g. "Kreislo UG (haftungsbeschränkt)". Shown in the legal line at the bottom of every email'],
+  ['MANAGING_DIRECTOR', 'Managing director / owner', 'Legal line at the bottom of every email (companies such as a GmbH or UG must name it). Blank = not shown'],
+  ['REGISTER', 'Commercial register', 'e.g. "HRB 12345, Amtsgericht Gießen". Legal line at the bottom of every email. Blank = not shown'],
+  ['VAT_ID', 'VAT ID (USt-IdNr.)', 'e.g. DE123456789. Legal line at the bottom of every email. Blank = not shown'],
+  ['EMAIL_NOTICE', 'Email notice (very bottom)', 'Optional small print at the very bottom of every email, e.g. a confidentiality note. Blank = none'],
+  ['INSTAGRAM', 'Instagram link', 'Full link, e.g. https://www.instagram.com/yourshop. Shown at the bottom of every email. Blank = not shown'],
+  ['TIKTOK', 'TikTok link', 'Full link, e.g. https://www.tiktok.com/@yourshop. Shown at the bottom of every email'],
+  ['FACEBOOK', 'Facebook link', 'Full link, e.g. https://www.facebook.com/yourshop. Shown at the bottom of every email'],
+  ['YOUTUBE', 'YouTube link', 'Full link, e.g. https://www.youtube.com/@yourshop. Shown at the bottom of every email'],
+  ['LINKEDIN', 'LinkedIn link', 'Full link to your page. Shown at the bottom of every email'],
+  ['X', 'X (Twitter) link', 'Full link, e.g. https://x.com/yourshop. Shown at the bottom of every email'],
+  ['PINTEREST', 'Pinterest link', 'Full link, e.g. https://www.pinterest.com/yourshop. Shown at the bottom of every email'],
+  ['WHATSAPP', 'WhatsApp link', 'Click-to-chat link, e.g. https://wa.me/4915700000000 (country code, no + or spaces). Shown at the bottom of every email'],
+  ['TELEGRAM', 'Telegram link', 'e.g. https://t.me/yourshop. Shown at the bottom of every email. (On the website these icons come from Layout > Follow us)'],
   ['SHOP_NAME', 'Shop name (fallback)', 'Only used if the blog\'s Shop settings can\'t be read'],
   ['CURRENCY', 'Currency (fallback)', 'Only used if the blog\'s Shop settings can\'t be read'],
   ['COLOR_DARK', 'Email colour: dark', 'Hex colour for email headers, e.g. #111111'],
@@ -78,13 +119,20 @@ var ORDER_STATUSES = ['New', 'Paid', 'Packed', 'Shipped', 'Delivered', 'Cancelle
 // New columns are only ever added at the end, so an existing sheet is extended instead of replaced.
 var ORDER_HEADERS = ['Order ID', 'Received', 'Status', 'Method', 'Payment', 'Name', 'Phone', 'Email', 'Street', 'Postcode', 'City',
                      'Country', 'Note', 'Items', 'Subtotal', 'Shipping', 'Total', 'Currency', 'Language', 'Page',
-                     'Delivery', 'Delivery time', 'Weight (kg)', 'Downloads sent', 'Customer', 'Reminder sent'];
+                     'Delivery', 'Delivery time', 'Weight (kg)', 'Downloads sent', 'Customer', 'Reminder sent',
+                     'Discount code', 'Discount', 'Withdrawal waiver'];
 var LINE_HEADERS = ['Order ID', 'Received', 'Product', 'Options', 'Qty', 'Price', 'Line total', 'Post ID', 'Link', 'Type'];
 var DOWNLOAD_HEADERS = ['Product', 'Post ID', 'Download link', 'Message to the buyer (optional)'];
 var PAID = /^(paid|bezahlt|payé|paye|pagado)$/i;
 var REQUEST_HEADERS = ['Received', 'Type', 'Name', 'Email', 'Phone', 'Company', 'Details', 'Status', 'Language', 'Page'];
-var NEWS_HEADERS = ['Received', 'Email', 'Status', 'Confirmed', 'Language', 'Page', 'Token'];
+var NEWS_HEADERS = ['Received', 'Email', 'Status', 'Confirmed', 'Language', 'Page', 'Token', 'Last campaign', 'Last campaign sent'];
 var QUESTION_HEADERS = ['Received', 'Question', 'Language', 'Page', 'Added to the assistant?'];
+var DISCOUNT_HEADERS = ['Code', 'Type', 'Value', 'Minimum order', 'Valid until', 'Max uses', 'Used', 'Once per customer', 'Active', 'Note'];
+var DISCOUNT_TYPES = ['Percent', 'Amount', 'Free shipping'];
+// Customers: rebuilt from Orders, Requests and Newsletter; Tags, Notes and Next contact are yours and are kept.
+var CUSTOMER_HEADERS = ['Customer ID', 'Name', 'Email', 'Phone', 'City', 'Country', 'Language', 'Stage', 'Orders', 'Total spent',
+                        'First order', 'Last order', 'Newsletter', 'Requests', 'Last activity', 'Tags', 'Notes', 'Next contact'];
+var CAMPAIGN_HEADERS = ['Campaign', 'Subject', 'Message', 'Button text', 'Button link', 'Language (blank = all)', 'Status', 'Sent to', 'Last sent'];
 var LEAD_NAMES = { quote: 'Fulfilment quote', kenya: 'Kenya shipment', newsletter: 'Newsletter', request: 'Request' };
 var METHOD_NAMES = { order: 'Website', whatsapp: 'WhatsApp', telegram: 'Telegram', email: 'Email', paypal: 'PayPal' };
 
@@ -113,6 +161,24 @@ function doPost(e) {
     if (physical && !(c.street || c.address)) return reply_({ ok: false, error: 'missing delivery address' });
     if (digital && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email || '')) return reply_({ ok: false, error: 'email needed for the download link' });
     var sub = lines.reduce(function (s, l) { return s + l.total; }, 0);
+    var now = new Date();
+    // Digital products: in the EU the buyer must agree to delivery before the withdrawal period ends (§ 356 (5) BGB).
+    var waiver = digital ? 'Not asked' : 'n/a';
+    if (digital && shop.digitalWaiver) {
+      if (c.waiver === true) waiver = 'Agreed ' + Utilities.formatDate(now, tz_(), 'dd.MM.yyyy HH:mm');
+      else if (method === 'order') return reply_({ ok: false, error: 'please tick the box about the right of withdrawal for digital products' });
+      else waiver = 'Not confirmed';
+    }
+    // Discount code: looked up again here, so the browser can't invent one or change its value.
+    var disc = null, discount = 0, discNote = '';
+    if (order.discountCode) {
+      var d = discountLookup_(SpreadsheetApp.getActiveSpreadsheet(), order.discountCode, c);
+      if (d.ok && sub < d.min) d = { ok: false, error: 'the code is valid from ' + money_(d.min, shop.currency) };
+      if (d.ok) { disc = d; discount = discountAmount_(d, sub); }
+      else if (method === 'order') return reply_({ ok: false, error: d.error });
+      else discNote = String(order.discountCode).trim().toUpperCase().slice(0, 30) + ' (refused: ' + d.error + ')';
+    }
+    var net = Math.round((sub - discount) * 100) / 100;
     var weight = lines.reduce(function (s, l) { return s + (l.digital ? 0 : l.weight * l.qty); }, 0);
     var fee = 0, option = null, tbc = false;
     if (physical && shop.delivery.length && c.delivery === '*other*' && shop.deliveryOther) {
@@ -134,10 +200,9 @@ function doPost(e) {
     } else if (physical) {
       fee = shippingFor_(shop, c.country);
     }
-    var ship = fee && !(shop.freeOver && sub >= shop.freeOver) ? fee : 0;
+    var ship = fee && !(shop.freeOver && net >= shop.freeOver) && !(disc && disc.type === 'freeship') ? fee : 0;
     sub = Math.round(sub * 100) / 100;
-    var total = Math.round((sub + ship) * 100) / 100;
-    var now = new Date();
+    var total = Math.round((net + ship) * 100) / 100;
     var status = method === 'order' ? 'New' : 'Sent via ' + METHOD_NAMES[method] + ' – check the chat';
     var summary = lines.map(function (l) {
       return l.qty + ' x ' + l.title + (l.chosen.length ? ' (' + l.chosen.join(', ') + ')' : '') + (l.digital ? ' [digital]' : '') + ' @ ' + l.price.toFixed(2);
@@ -153,7 +218,8 @@ function doPost(e) {
                       text_(c.street || c.address), "'" + (c.postcode || ''), text_(c.city), text_(c.country), text_(c.note),
                       text_(summary), sub, tbc ? '' : ship, total, shop.currency, text_(order.lang), text_(order.page),
                       option ? text_(option.name) : '', option ? text_(option.time) : '', physical && weight ? Math.round(weight * 1000) / 1000 : '',
-                      digital ? '' : 'n/a', returning.label, '']);
+                      digital ? '' : 'n/a', returning.label, '', disc ? disc.code : discNote, discount || '', waiver]);
+    if (disc) discountUsed_(book, disc);
     var linesSheet = sheet_(book, 'Order lines', LINE_HEADERS);
     linesSheet.getRange(linesSheet.getLastRow() + 1, 1, lines.length, LINE_HEADERS.length).setValues(lines.map(function (l) {
       return [id, now, text_(l.title), text_(l.chosen.join(', ')), l.qty, l.price, l.total, "'" + l.id, l.url, l.digital ? 'Digital' : 'Physical'];
@@ -162,7 +228,8 @@ function doPost(e) {
     lock.releaseLock();
 
     var o = { id: id, method: method, customer: c, lines: lines, sub: sub, ship: ship, total: total, shop: shop,
-              option: option, tbc: tbc, weight: weight, physical: physical, digital: digital, returning: returning };
+              option: option, tbc: tbc, weight: weight, physical: physical, digital: digital, returning: returning,
+              discount: discount, discountCode: disc ? disc.code : '', discountType: disc ? disc.type : '', waiver: waiver, discountNote: discNote };
     if (method === 'order' || S_('EMAIL_OWNER_FOR_CHAT_ORDERS')) {
       mail_({
         to: recipients_('orders'),
@@ -210,6 +277,7 @@ function uniqueId_(orders, wanted, now) {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.confirm || p.unsubscribe) return newsletterLink_(p.confirm ? 'confirm' : 'unsubscribe', String(p.confirm || p.unsubscribe));
+  if (p.discount) return discountCheck_(String(p.discount));
   return reply_({ ok: true, shop: shopSettings_().name });
 }
 
@@ -400,7 +468,9 @@ function shopSettings_() {
     paypalMe: /@/.test(s.paypal || '') ? '' : (s.paypal || '').replace(/^https?:\/\/(www\.)?(paypal\.me|paypal\.com\/paypalme)\//i, '').split(/[/?#\s]/)[0],
     labelPrices: /^(yes|true|on|1|ja|oui)$/i.test(s.label_prices || ''),
     // "Other delivery" at checkout (the buyer names a carrier; you confirm the price). On unless "delivery_other: no".
-    deliveryOther: !/^(no|off|false|0|nein|non)$/i.test(String(s.delivery_other || '').trim())
+    deliveryOther: !/^(no|off|false|0|nein|non)$/i.test(String(s.delivery_other || '').trim()),
+    // Withdrawal-right agreement for digital products at checkout. On unless "digital_waiver: no".
+    digitalWaiver: !/^(no|off|false|0|nein|non)$/i.test(String(s.digital_waiver || '').trim())
   };
 }
 
@@ -517,12 +587,15 @@ function plainText_(o) {
   o.lines.forEach(function (l) {
     out.push(l.qty + ' x ' + l.title + (l.chosen.length ? ' (' + l.chosen.join(', ') + ')' : '') + ' = ' + money_(l.total, cur));
   });
-  out.push('', 'Subtotal: ' + money_(o.sub, cur), 'Shipping' + (o.option ? ' (' + o.option.name + ')' : '') + ': ' + (o.tbc ? 'to be confirmed' : money_(o.ship, cur)),
+  out.push('', 'Subtotal: ' + money_(o.sub, cur));
+  if (o.discount) out.push('Discount (' + o.discountCode + '): -' + money_(o.discount, cur));
+  out.push('Shipping' + (o.option ? ' (' + o.option.name + ')' : '') + ': ' + (o.tbc ? 'to be confirmed' : money_(o.ship, cur)),
     'Total: ' + money_(o.total, cur) + (o.tbc ? ' + shipping (to be confirmed)' : ''));
   if (c.payment) out.push('Payment: ' + c.payment);
   if (o.option) out.push('Delivery: ' + o.option.name + (o.option.time ? ' · ' + o.option.time : ''));
   if (o.physical && o.weight) out.push('Parcel weight: ' + (Math.round(o.weight * 1000) / 1000) + ' kg');
   if (o.digital) out.push('Digital products: the download link is emailed after payment.');
+  if (waived_(o)) out.push(WAIVER_TEXT);
   out.push('', c.name, c.phone, c.email || '');
   if (o.physical) out.push(c.street || c.address || '', (c.postcode || '') + ' ' + (c.city || ''), c.country || '');
   if (c.note) out.push('', 'Note: ' + c.note);
@@ -538,21 +611,67 @@ function brand_(o) {
 }
 
 function wrapEmail_(inner, b) {
+  var logo = String(S_('LOGO_URL') || '').trim(), tagline = String(S_('TAGLINE') || '').trim();
+  var head = /^https:\/\/[^\s"'<>]+$/.test(logo)
+    ? '<img src="' + esc_(logo) + '" alt="' + esc_(b.name) + '" style="max-width:220px;max-height:80px;height:auto;border:0;display:inline-block;">'
+    : '<h1 style="color:#ffffff;margin:0;font-size:24px;line-height:1.3;font-family:Arial,Helvetica,sans-serif;font-weight:700;letter-spacing:1px;text-transform:uppercase;">' +
+      esc_(b.name) + '<span style="color:' + b.accent + ';">.</span></h1>';
   return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">' +
     '<style>body{margin:0;padding:0;background:#ffffff;-webkit-text-size-adjust:100%;}table{border-collapse:collapse;}' +
     '@media only screen and (max-width:600px){.email-body{padding:20px 16px!important;}}</style></head><body style="margin:0;padding:0;background:#f0f0f0;">' +
     '<div style="width:100%;background:#f0f0f0;padding:16px 0;">' +
     '<div style="max-width:600px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #ECECEE;font-family:Arial,Helvetica,sans-serif;">' +
-    '<div style="background:' + b.dark + ';padding:26px 24px;text-align:center;">' +
-    '<h1 style="color:#ffffff;margin:0;font-size:24px;line-height:1.3;font-family:Arial,Helvetica,sans-serif;font-weight:700;letter-spacing:1px;text-transform:uppercase;">' +
-    esc_(b.name) + '<span style="color:' + b.accent + ';">.</span></h1></div>' +
+    '<div style="background:' + b.dark + ';padding:26px 24px;text-align:center;">' + head +
+    (tagline ? '<p style="color:' + b.accent + ';margin:8px 0 0;font-size:12px;letter-spacing:.5px;">' + esc_(tagline) + '</p>' : '') + '</div>' +
     '<div style="height:4px;background:' + b.accent + ';"></div>' +
-    inner +
-    '<div style="background:#F7F7F9;padding:22px 20px;text-align:center;border-top:1px solid #ECECEE;">' +
-    '<p style="font-size:11px;color:#9A9AA2;margin:0 0 6px;line-height:1.8;"><a href="' + esc_(b.site) + '" style="color:#9A9AA2;text-decoration:none;">' +
-    esc_(b.site.replace(/^https?:\/\//, '')) + '</a></p>' +
-    '<p style="font-size:11px;color:#9A9AA2;margin:0;">© ' + new Date().getFullYear() + ' ' + esc_(b.name) + '</p></div>' +
+    inner + footer_(b) +
     '</div></div></body></html>';
+}
+
+/** Footer of every email: social media, page links, contact, legal line, address, small print (all from Settings). */
+function footer_(b) {
+  var small = function (html, size) { return '<p style="font-size:' + (size || 11) + 'px;color:#9A9AA2;margin:0 0 6px;line-height:1.8;">' + html + '</p>'; };
+  var link = function (href, label) { return '<a href="' + esc_(href) + '" style="color:#555555;text-decoration:none;white-space:nowrap;">' + esc_(label) + '</a>'; };
+  var page = function (key) {
+    var v = String(S_(key) || '').trim();
+    if (/^\/[^\s"'<>]*$/.test(v) && b.site) return b.site + v;
+    return /^https:\/\/[^\s"'<>]+$/.test(v) ? v : '';
+  };
+  var pages = [['CONTACT_URL', 'Contact'], ['RETURNS_URL', 'Returns'], ['PRIVACY_URL', 'Privacy'], ['IMPRESSUM_URL', 'Impressum']]
+    .map(function (p) { return [page(p[0]), p[1]]; }).filter(function (p) { return p[0]; });
+  var mail = String(S_('SUPPORT_EMAIL') || '').trim(), phone = String(S_('PHONE') || '').trim();
+  var contact = [];
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) contact.push(link('mailto:' + mail, mail));
+  if (phone) contact.push(link('tel:' + phone.replace(/[^\d+]/g, ''), phone));
+  var legal = [S_('COMPANY_NAME'), S_('MANAGING_DIRECTOR') ? 'Managing director: ' + S_('MANAGING_DIRECTOR') : '',
+    S_('REGISTER'), S_('VAT_ID') ? 'VAT ID: ' + S_('VAT_ID') : ''].map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+  var address = String(S_('ADDRESS') || '').trim(), notice = String(S_('EMAIL_NOTICE') || '').trim();
+  var site = b.site ? link(b.site, b.site.replace(/^https?:\/\//, '')) : '';
+  return '<div style="background:#F7F7F9;padding:22px 20px;text-align:center;border-top:1px solid #ECECEE;">' +
+    socialHtml_() +
+    (pages.length ? small(pages.map(function (p) { return link(p[0], p[1]); }).join(' &nbsp;|&nbsp; '), 12) : '') +
+    (contact.length || site ? small([site].concat(contact).filter(Boolean).join(' &nbsp;·&nbsp; ')) : '') +
+    (legal.length ? small(legal.map(esc_).join(' &nbsp;·&nbsp; '), 10) : '') +
+    small('© ' + new Date().getFullYear() + ' ' + esc_(b.name) + (address ? ' &nbsp;·&nbsp; ' + esc_(address) : '')) +
+    (b.extraFooter || '') +
+    (notice ? '<p style="font-size:9px;color:#AAAAAA;margin:12px 0 0;line-height:1.6;">' + esc_(notice) + '</p>' : '') +
+    '</div>';
+}
+
+/** Social media links from the Settings tab, as small buttons (Gmail shows no SVG icons in emails). */
+var SOCIAL_NETWORKS = [['INSTAGRAM', 'Instagram'], ['TIKTOK', 'TikTok'], ['FACEBOOK', 'Facebook'], ['YOUTUBE', 'YouTube'],
+                       ['LINKEDIN', 'LinkedIn'], ['X', 'X'], ['PINTEREST', 'Pinterest'], ['WHATSAPP', 'WhatsApp'], ['TELEGRAM', 'Telegram']];
+function socialLinks_() {
+  return SOCIAL_NETWORKS.map(function (n) { return [n[1], String(S_(n[0]) || '').trim()]; })
+    .filter(function (n) { return /^https:\/\/[^\s"'<>]+$/.test(n[1]); });
+}
+function socialHtml_() {
+  var nets = socialLinks_();
+  if (!nets.length) return '';
+  return '<p style="margin:0 0 12px;line-height:2.4;">' + nets.map(function (n) {
+    return '<a href="' + esc_(n[1]) + '" style="display:inline-block;margin:0 3px;padding:6px 12px;border:1px solid #D8D8DC;border-radius:4px;' +
+      'font-size:12px;color:#222222;text-decoration:none;background:#ffffff;">' + esc_(n[0]) + '</a>';
+  }).join('') + '</p>';
 }
 
 function banner_(label, title, b, positive) {
@@ -585,6 +704,7 @@ function itemsTable_(o, b) {
   };
   return '<table role="presentation" style="width:100%;border-collapse:collapse;margin-bottom:8px;">' + rows +
     sum('Subtotal', money_(o.sub, cur)) +
+    (o.discount ? sum('Discount · ' + o.discountCode, '-' + money_(o.discount, cur)) : '') +
     (o.physical === false ? '' : sum('Shipping' + (o.option ? ' · ' + o.option.name : ''), o.tbc ? 'To be confirmed' : o.ship ? money_(o.ship, cur) : 'Free')) +
     sum(o.tbc ? 'Total (without shipping)' : 'Total', money_(o.total, cur), true) + '</table>';
 }
@@ -634,6 +754,8 @@ function ownerEmail_(o) {
       esc_(METHOD_NAMES[o.method]) + ' to finish the order. Check that the message arrived.</p>') +
     (o.tbc ? '<p style="font-size:13px;color:#7A5800;background:#FFF3CD;padding:10px 12px;margin:10px 0 0;"><strong>Own delivery:</strong> the buyer chose <strong>' +
       esc_(o.option.name.replace(/^Other: /, '')) + '</strong>. Confirm it and the shipping price with them, then write the price in the Shipping column and update the Total.</p>' : '') +
+    (o.discountNote ? '<p style="font-size:13px;color:#7A5800;background:#FFF3CD;padding:10px 12px;margin:10px 0 0;">Discount code ' + esc_(o.discountNote) +
+      '. The buyer may have seen a lower total in the chat: tell them the right amount.</p>' : '') +
     (o.returning && o.returning.count ? '<p style="font-size:13px;color:#1f4d40;background:#EEF6F3;padding:10px 12px;margin:10px 0 0;">Returning customer: ' +
       esc_(o.returning.label) + '</p>' : '') +
     section_('Products', b) + itemsTable_(o, b) +
@@ -660,7 +782,7 @@ function buyerEmail_(o) {
     (o.physical ? section_('Delivery to', b) + detailsTable_([['Name', c.name], ['Address', address_(c)], ['Phone', c.phone],
       ['Delivery', o.option ? o.option.name : ''], ['Estimated delivery', o.option ? o.option.time : '']], b) : '') +
     (o.digital ? section_('Your download', b) + '<p style="font-size:14px;color:#444444;line-height:1.7;margin:0;">We send the download link to <strong>' +
-      esc_(c.email) + '</strong> as soon as your payment has arrived.</p>' : '') +
+      esc_(c.email) + '</strong> as soon as your payment has arrived.</p>' + waiverNote_(o) : '') +
     (contact.length ? '<p style="font-size:14px;color:#444444;line-height:1.7;margin:18px 0 0;text-align:center;">Questions? ' +
       contact.map(function (x) { return '<a href="' + esc_(x[1]) + '" style="color:' + b.accent + ';font-weight:700;text-decoration:none;">' + x[0] + '</a>'; }).join(' &nbsp;·&nbsp; ') + '</p>' : '') +
     '</div>';
@@ -731,10 +853,12 @@ function sendDownloads_(row, force) {
         button_(d.link, 'Download ' + it.title, b) +
         '<p style="font-size:12px;color:#777777;text-align:center;margin:4px 0 0;word-break:break-all;">' + esc_(d.link) + '</p>';
     }).join('') +
+    waiverNote_({ waiver: String(r[col('Withdrawal waiver')] || '') }) +
     '<p style="font-size:13px;color:#666666;line-height:1.7;margin:22px 0 0;">Please keep this email. If a link does not open, just reply to it.</p>' +
     '</div>';
   var text = 'Hello ' + name + ',\n\nyour payment for order #' + id + ' has arrived. Your download:\n\n' +
-    items.map(function (it) { return it.title + ': ' + links[it.postId].link + (links[it.postId].message ? '\n' + links[it.postId].message : ''); }).join('\n\n');
+    items.map(function (it) { return it.title + ': ' + links[it.postId].link + (links[it.postId].message ? '\n' + links[it.postId].message : ''); }).join('\n\n') +
+    (waived_({ waiver: String(r[col('Withdrawal waiver')] || '') }) ? '\n\n' + WAIVER_TEXT : '');
   mail_({ to: email, subject: shop.name + ': your download for order #' + id, body: text,
     htmlBody: wrapEmail_(banner_('Payment received', 'Your download', b, true) + body, b), name: shop.name,
     replyTo: S_('OWNER_EMAIL') || undefined });
@@ -760,6 +884,10 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Shop')
     .addItem('Send payment reminder for the selected order', 'menuSendReminder')
     .addItem('Send download links for the selected order', 'menuSendDownloads')
+    .addSeparator()
+    .addItem('Update the Customers tab', 'menuUpdateCustomers')
+    .addItem('Send a test of the selected campaign to me', 'menuTestCampaign')
+    .addItem('Send the selected campaign to subscribers', 'menuSendCampaign')
     .addSeparator()
     .addItem('Send the daily report now', 'sendDailyReport')
     .addItem('Send the weekly report now', 'sendWeeklyReport')
@@ -949,7 +1077,8 @@ function orderFromRow_(book, row) {
     tbc: /^Other: /.test(String(r[col('Delivery')] || '')) && r[col('Shipping')] === '',
     option: r[col('Delivery')] ? { name: String(r[col('Delivery')]), time: String(r[col('Delivery time')] || '') } : null,
     physical: lines.some(function (l) { return !l.digital; }) || !lines.length, digital: lines.some(function (l) { return l.digital; }),
-    weight: Number(r[col('Weight (kg)')]) || 0, reminded: r[col('Reminder sent')]
+    weight: Number(r[col('Weight (kg)')]) || 0, reminded: r[col('Reminder sent')],
+    discount: Number(r[col('Discount')]) || 0, discountCode: String(r[col('Discount code')] || ''), waiver: String(r[col('Withdrawal waiver')] || '')
   };
 }
 
@@ -1009,6 +1138,355 @@ function menuSendReminder() {
   var row = sheet.getActiveRange().getRow();
   if (row < 2) { ui.alert('Click the row of the order first.'); return; }
   ui.alert(sendReminder_(row));
+}
+
+// ---------------------------------------------------------------- withdrawal waiver (digital products)
+
+var WAIVER_TEXT = 'Digital products: you agreed that we deliver them before the 14-day withdrawal period ends, and you confirmed that you know ' +
+  'you lose your right of withdrawal once the delivery has started (§ 356 (5) BGB).';
+function waived_(o) { return /^Agreed/.test(String(o.waiver || '')); }
+function waiverNote_(o) {
+  return waived_(o) ? '<p style="font-size:12px;color:#666666;line-height:1.6;margin:12px 0 0;">' + esc_(WAIVER_TEXT) + ' ' +
+    esc_(String(o.waiver).replace(/^Agreed\s*/, 'Agreed on ')) + '.</p>' : '';
+}
+
+// ---------------------------------------------------------------- discount codes
+
+/** "Percent", "%", "Prozent" -> percent; "Amount", "Betrag", "€" -> amount; "Free shipping", "Versandkostenfrei" -> freeship. */
+function discountType_(v) {
+  var x = String(v || '').trim().toLowerCase();
+  if (/free|frei|gratuit|gratis|versand|shipping/.test(x)) return 'freeship';
+  if (/^(%|percent|per cent|prozent|pourcent|porcentaje)/.test(x)) return 'percent';
+  if (/^(amount|fixed|betrag|fest|montant|importe|€|eur)/.test(x)) return 'amount';
+  return '';
+}
+
+/** A date cell: a real date, "31.12.2026", "2026-12-31" or "31/12/2026". Null if empty or unreadable. */
+function dateCell_(v) {
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  var x = String(v || '').trim(), m;
+  if (!x) return null;
+  if ((m = /^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/.exec(x))) return new Date(Number(m[3].length === 2 ? '20' + m[3] : m[3]), Number(m[2]) - 1, Number(m[1]));
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(x))) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return null;
+}
+
+var NO_ = /^(no|nein|non|off|false|0)$/i, YES_ = /^(yes|ja|oui|sí|si|true|on|1|x)$/i;
+
+/**
+ * Looks a code up in the "Discounts" tab: { ok, code, type, value, min, once, row } or { ok: false, error }.
+ * With a customer, "Once per customer" is checked against earlier orders (same email or phone).
+ */
+function discountLookup_(book, code, customer) {
+  code = String(code || '').trim().toUpperCase();
+  var bad = { ok: false, error: 'this code is not valid' };
+  if (!/^[A-Z0-9][A-Z0-9_-]{1,29}$/.test(code)) return bad;
+  var sheet = book.getSheetByName('Discounts');
+  if (!sheet || sheet.getLastRow() < 2) return bad;
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, DISCOUNT_HEADERS.length).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (String(r[0]).trim().toUpperCase() !== code) continue;
+    var type = discountType_(r[1]), value = num_(r[2]);
+    if (!type || (type !== 'freeship' && !(value > 0))) return bad;
+    if (NO_.test(String(r[8]).trim())) return { ok: false, error: 'this code is not active' };
+    var until = dateCell_(r[4]);
+    if (until) { until.setHours(23, 59, 59, 999); if (new Date() > until) return { ok: false, error: 'this code has expired' }; }
+    var max = num_(r[5]), used = Number(r[6]) || 0;
+    if (max > 0 && used >= max) return { ok: false, error: 'this code has been used up' };
+    var once = YES_.test(String(r[7]).trim());
+    if (once && customer && codeUsedBy_(book, code, customer)) return { ok: false, error: 'you have already used this code' };
+    return { ok: true, code: code, type: type, value: type === 'freeship' ? 0 : (type === 'percent' ? Math.min(value, 100) : value),
+             min: num_(r[3]) > 0 ? num_(r[3]) : 0, once: once, row: i + 2 };
+  }
+  return bad;
+}
+
+/** The discount in money for a products subtotal (free shipping is applied to the shipping fee instead). */
+function discountAmount_(d, sub) {
+  if (!d || !d.ok || sub < d.min) return 0;
+  if (d.type === 'percent') return Math.round(sub * d.value) / 100;
+  if (d.type === 'amount') return Math.min(d.value, Math.round(sub * 100) / 100);
+  return 0;
+}
+
+/** Earlier orders (not cancelled) by the same email or phone that used this code. */
+function codeUsedBy_(book, code, c) {
+  var orders = book.getSheetByName('Orders');
+  if (!orders || orders.getLastRow() < 2) return false;
+  var email = String(c.email || '').trim().toLowerCase(), phone = String(c.phone || '').replace(/\D/g, '').replace(/^0+/, '');
+  var width = Math.min(orders.getLastColumn(), ORDER_HEADERS.length);
+  var iE = ORDER_HEADERS.indexOf('Email'), iP = ORDER_HEADERS.indexOf('Phone'), iS = ORDER_HEADERS.indexOf('Status'), iC = ORDER_HEADERS.indexOf('Discount code');
+  if (iC >= width) return false;
+  return orders.getRange(2, 1, orders.getLastRow() - 1, width).getValues().some(function (r) {
+    if (String(r[iC]).trim().toUpperCase() !== code || /cancel|refund/i.test(String(r[iS] || ''))) return false;
+    var e = String(r[iE] || '').trim().toLowerCase(), p = String(r[iP] || '').replace(/\D/g, '').replace(/^0+/, '');
+    return (email && e === email) || (phone.length >= 6 && p.length >= 6 && p.slice(-9) === phone.slice(-9));
+  });
+}
+
+/** Counts one use in the "Used" column (called inside the order lock). */
+function discountUsed_(book, d) {
+  var sheet = book.getSheetByName('Discounts');
+  if (!sheet || !d.row) return;
+  var cell = sheet.getRange(d.row, DISCOUNT_HEADERS.indexOf('Used') + 1);
+  cell.setValue((Number(cell.getValue()) || 0) + 1);
+}
+
+/** GET ?discount=CODE from the checkout: is the code valid, and what does it give? At most 600 checks an hour. */
+function discountCheck_(code) {
+  var cache = CacheService.getScriptCache(), key = 'discount-checks-' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMddHH');
+  var n = Number(cache.get(key) || 0);
+  if (n >= 600) return reply_({ ok: false, error: 'please try again later' });
+  cache.put(key, String(n + 1), 3700);
+  var d = discountLookup_(SpreadsheetApp.getActiveSpreadsheet(), code, null);
+  if (!d.ok) return reply_({ ok: false, error: d.error });
+  return reply_({ ok: true, code: d.code, type: d.type, value: d.value, min: d.min, once: d.once });
+}
+
+// ---------------------------------------------------------------- customers (CRM)
+
+/** An order that counts for the customer: a website order, or a chat order whose Status you have changed; not cancelled. */
+function countedOrder_(o) {
+  var st = String(o.Status || '');
+  return !/cancel|refund|storn|erstatt/i.test(st) && (o.Method === 'Website' || !/^Sent via /.test(st));
+}
+
+/**
+ * Rebuilds the "Customers" tab: one row per person, matched by email or phone across Orders, Requests and Newsletter.
+ * Customer ID, Tags, Notes and Next contact are kept. A row you typed yourself (no matching orders) stays as it is.
+ */
+function updateCustomers_(book) {
+  book = book || SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = sheet_(book, 'Customers', CUSTOMER_HEADERS);
+  var orders = rowsOf_(book, 'Orders', ORDER_HEADERS, 'Received');
+  var requests = rowsOf_(book, 'Requests', REQUEST_HEADERS, 'Received');
+  var news = rowsOf_(book, 'Newsletter', NEWS_HEADERS, 'Received');
+  var old = rowsOf_(book, 'Customers', CUSTOMER_HEADERS, 'Last activity');
+  var parent = [], recs = [], byKey = {};
+  var find = function (i) { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  var keysOf = function (email, phone) {
+    var k = [], e = String(email || '').trim().toLowerCase(), p = String(phone || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) k.push('e:' + e);
+    if (p.length >= 6) k.push('p:' + p.slice(-9));
+    return k;
+  };
+  var add = function (kind, row, email, phone) {
+    var id = recs.length;
+    parent.push(id);
+    recs.push({ kind: kind, row: row });
+    keysOf(email, phone).forEach(function (k) {
+      if (k in byKey) { var a = find(byKey[k]), b = find(id); if (a !== b) parent[a] = b; } else byKey[k] = id;
+    });
+  };
+  old.forEach(function (r) { add('old', r, r.Email, r.Phone); });
+  orders.forEach(function (r) { if (r['Order ID']) add('order', r, r.Email, r.Phone); });
+  requests.forEach(function (r) { add('request', r, r.Email, r.Phone); });
+  news.forEach(function (r) { add('news', r, r.Email, ''); });
+
+  var groups = {};
+  recs.forEach(function (rec, i) { var g = find(i); (groups[g] = groups[g] || []).push(rec); });
+  var maxId = 0;
+  old.forEach(function (r) { var m = /^C-(\d+)$/.exec(String(r['Customer ID'])); if (m) maxId = Math.max(maxId, Number(m[1])); });
+  var regular = Math.max(2, S_('CRM_REGULAR_ORDERS')), inactiveDays = S_('CRM_INACTIVE_DAYS');
+  var inactiveFrom = new Date(); inactiveFrom.setDate(inactiveFrom.getDate() - inactiveDays);
+  var later = function (a, b) { return !a ? b : (!b ? a : (b > a ? b : a)); };
+  var out = [];
+  Object.keys(groups).forEach(function (g) {
+    var list = groups[g];
+    var mine = list.filter(function (x) { return x.kind === 'old'; }).map(function (x) { return x.row; });
+    var fresh = list.filter(function (x) { return x.kind !== 'old'; });
+    if (!fresh.length) { // typed by you, or its orders were deleted: keep the row as it is
+      mine.forEach(function (r) { out.push(CUSTOMER_HEADERS.map(function (h) { return r[h]; })); });
+      return;
+    }
+    var byTime = fresh.slice().sort(function (a, b) { return (a.row.when || 0) - (b.row.when || 0); });
+    var latest = function (field, kinds) {
+      var v = '';
+      byTime.forEach(function (x) { if ((!kinds || kinds.indexOf(x.kind) > -1) && String(x.row[field] || '').trim()) v = String(x.row[field]).trim(); });
+      return v;
+    };
+    var ords = byTime.filter(function (x) { return x.kind === 'order'; }).map(function (x) { return x.row; });
+    var counted = ords.filter(countedOrder_);
+    var reqs = byTime.filter(function (x) { return x.kind === 'request'; });
+    var subs = byTime.filter(function (x) { return x.kind === 'news'; });
+    var spent = Math.round(counted.reduce(function (s, o) { return s + (Number(o.Total) || 0); }, 0) * 100) / 100;
+    var first = counted.length ? counted[0].when : '', last = counted.length ? counted[counted.length - 1].when : '';
+    var activity = '';
+    fresh.forEach(function (x) { activity = later(activity, x.row.when); });
+    var newsStatus = subs.length ? String(subs[subs.length - 1].row.Status || '') : '';
+    var stage;
+    if (!counted.length) stage = reqs.length || ords.length ? 'Lead' : (/^subscribed$/i.test(newsStatus) ? 'Subscriber' : 'Contact');
+    else if (last && last < inactiveFrom) stage = 'Inactive';
+    else if (counted.length >= regular) stage = 'Regular';
+    else if (counted.length >= 2) stage = 'Returning';
+    else stage = 'New';
+    var join = function (field) {
+      var seen = [];
+      mine.forEach(function (r) { var v = r[field]; if (v !== '' && v !== null && v !== undefined && seen.map(String).indexOf(String(v)) === -1) seen.push(v); });
+      return seen.length === 1 ? seen[0] : seen.map(String).join(' | ');
+    };
+    var nextDates = mine.map(function (r) { return dateCell_(r['Next contact']); }).filter(Boolean).sort(function (a, b) { return a - b; });
+    var id = mine.map(function (r) { return String(r['Customer ID'] || ''); }).filter(Boolean)[0] || ('C-' + ('000' + (++maxId)).slice(-4));
+    var phone = latest('Phone', ['order', 'request']) || join('Phone');
+    out.push([id, latest('Name', ['order', 'request']) || join('Name'), (latest('Email') || String(join('Email'))).toLowerCase(), phone ? "'" + String(phone).replace(/^'/, '') : '',
+      latest('City', ['order']), latest('Country', ['order']), latest('Language').toUpperCase(), stage, counted.length, counted.length ? spent : '',
+      first, last, newsStatus, reqs.length || '', activity, join('Tags'), join('Notes'), nextDates.length ? nextDates[0] : join('Next contact')]);
+  });
+  out.sort(function (a, b) { return (b[14] || 0) - (a[14] || 0); });
+  if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, CUSTOMER_HEADERS.length).clearContent();
+  if (out.length) sheet.getRange(2, 1, out.length, CUSTOMER_HEADERS.length).setValues(out);
+  return out.length;
+}
+
+function menuUpdateCustomers() {
+  var n = updateCustomers_();
+  SpreadsheetApp.getUi().alert('Customers tab updated: ' + n + ' customer' + (n === 1 ? '' : 's') + '.\n\n' +
+    'Tags, Notes and Next contact are yours: they are kept every time. A "Next contact" date appears in the daily report when it is due.');
+}
+
+/** Customers whose "Next contact" date is today or earlier. */
+function followUps_(book) {
+  var end = dayStart_(new Date()); end.setDate(end.getDate() + 1);
+  return rowsOf_(book, 'Customers', CUSTOMER_HEADERS, 'Next contact').filter(function (c) { return c.when && c.when < end; })
+    .sort(function (a, b) { return a.when - b.when; });
+}
+
+// ---------------------------------------------------------------- newsletter campaigns
+
+/** One campaign row as an object (the Campaign name is filled in if blank). */
+function campaignAt_(sheet, row) {
+  var r = sheet.getRange(row, 1, 1, CAMPAIGN_HEADERS.length).getValues()[0];
+  var c = {};
+  CAMPAIGN_HEADERS.forEach(function (h, i) { c[h] = r[i]; });
+  c.row = row;
+  c.id = String(c.Campaign || '').trim();
+  if (!c.id) { c.id = 'Campaign ' + row; sheet.getRange(row, 1).setValue(c.id); }
+  c.lang = String(c['Language (blank = all)'] || '').trim().toLowerCase().slice(0, 2);
+  return c;
+}
+
+/** Confirmed subscribers who have not had this campaign yet (one per email address). */
+function campaignRecipients_(book, c) {
+  var news = sheet_(book, 'Newsletter', NEWS_HEADERS), seen = {}, out = [];
+  if (news.getLastRow() < 2) return out;
+  news.getRange(2, 1, news.getLastRow() - 1, NEWS_HEADERS.length).getValues().forEach(function (r, i) {
+    var email = String(r[1]).trim(), key = email.toLowerCase();
+    if (r[2] !== 'Subscribed' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !/^[\w-]{20,60}$/.test(String(r[6]))) return;
+    if (c.lang && String(r[4] || '').toLowerCase().slice(0, 2) !== c.lang) return;
+    if (seen[key]) return;
+    seen[key] = true;
+    if (String(r[7]) === c.id) return; // already sent
+    out.push({ row: i + 2, email: email, token: String(r[6]) });
+  });
+  return out;
+}
+
+/** The newsletter email: your text (paragraphs from blank lines), an optional button, the unsubscribe link. */
+function campaignEmail_(c, token, shop) {
+  var b = { name: shop.name, dark: S_('COLOR_DARK'), accent: S_('COLOR_ACCENT'), site: blog_() };
+  var url = ScriptApp.getService().getUrl() + '?unsubscribe=' + token;
+  var text = String(c.Message || '').replace(/\r/g, '').trim();
+  var paras = text.split(/\n\s*\n/).map(function (p) {
+    return '<p style="font-size:15px;color:#222222;line-height:1.7;margin:0 0 14px;">' + esc_(p.trim()).replace(/\n/g, '<br>') + '</p>';
+  }).join('');
+  var link = String(c['Button link'] || '').trim();
+  if (/^\/[^\s]*$/.test(link) && b.site) link = b.site + link;
+  var button = /^https:\/\/[^\s"'<>]+$/.test(link) ? button_(link, String(c['Button text'] || '').trim() || 'Visit the shop', b) : '';
+  b.extraFooter = '<p style="font-size:11px;color:#9A9AA2;margin:10px 0 0;line-height:1.7;">You get this email because you subscribed to the ' +
+    esc_(shop.name) + ' newsletter. <a href="' + esc_(url) + '" style="color:#777777;">Unsubscribe</a></p>';
+  return {
+    subject: String(c.Subject || '').trim(),
+    htmlBody: wrapEmail_('<div class="email-body" style="padding:26px 32px;">' + paras + button + '</div>', b),
+    body: text + (button ? '\n\n' + link : '') + '\n\n--\nUnsubscribe: ' + url
+  };
+}
+
+/**
+ * Sends a campaign to the subscribers who have not had it yet. Stops before the daily email limit (keeps 10 for orders)
+ * and after 4½ minutes; then it continues automatically (in a minute, or tomorrow when the limit is reached).
+ */
+function sendCampaign_(row) {
+  var book = SpreadsheetApp.getActiveSpreadsheet(), sheet = sheet_(book, 'Campaigns', CAMPAIGN_HEADERS);
+  var c = campaignAt_(sheet, row);
+  if (!String(c.Subject || '').trim() || !String(c.Message || '').trim()) return 'Row ' + row + ' needs a Subject and a Message.';
+  if (S_('TEST_EMAIL')) return 'Test mode is on: campaigns are not sent to subscribers. Clear "Test mode: send every email to" in Settings first.';
+  var props = PropertiesService.getScriptProperties(), busy = Number(props.getProperty('campaign-running') || 0);
+  if (busy && new Date().getTime() - busy < 7 * 60 * 1000) return 'A campaign is being sent right now. Try again in a few minutes.';
+  props.setProperty('campaign-running', String(new Date().getTime()));
+  try {
+    var shop = shopSettings_(), list = campaignRecipients_(book, c), news = sheet_(book, 'Newsletter', NEWS_HEADERS);
+    var start = new Date().getTime(), sent = 0, why = '';
+    var quota = Math.max(0, MailApp.getRemainingDailyQuota() - 10);
+    var reply = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(S_('SUPPORT_EMAIL') || '')) ? String(S_('SUPPORT_EMAIL')) : ownerAddress_();
+    for (var i = 0; i < list.length; i++) {
+      if (sent >= quota) { why = 'quota'; break; }
+      if (new Date().getTime() - start > 270000) { why = 'time'; break; }
+      var m = campaignEmail_(c, list[i].token, shop);
+      mail_({ to: list[i].email, subject: m.subject, body: m.body, htmlBody: m.htmlBody, name: shop.name, replyTo: reply });
+      news.getRange(list[i].row, NEWS_HEADERS.indexOf('Last campaign') + 1, 1, 2).setValues([[c.id, new Date()]]);
+      sent++;
+    }
+    var left = list.length - sent;
+    var total = (Number(c['Sent to']) || 0) + sent;
+    var status = left ? 'Paused: ' + left + ' left, continues ' + (why === 'quota' ? 'tomorrow' : 'in a minute') + ' by itself' : 'Sent';
+    sheet.getRange(row, CAMPAIGN_HEADERS.indexOf('Status') + 1, 1, 3).setValues([[status, total, new Date()]]);
+    if (left) resumeLater_(why === 'quota' ? 20 * 3600 * 1000 : 60 * 1000);
+    return 'Campaign "' + c.id + '": sent to ' + sent + ' subscriber' + (sent === 1 ? '' : 's') + (left ? '. ' + left + ' still to go: ' +
+      (why === 'quota' ? 'the daily email limit is reached, the rest goes out tomorrow automatically.' : 'it continues in a minute automatically.') : '.');
+  } finally {
+    props.deleteProperty('campaign-running');
+  }
+}
+
+function resumeLater_(ms) {
+  var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'resumeCampaigns'; });
+  if (!has) ScriptApp.newTrigger('resumeCampaigns').timeBased().after(ms).create();
+}
+
+/** Trigger: continues every paused campaign. */
+function resumeCampaigns() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'resumeCampaigns') ScriptApp.deleteTrigger(t); });
+  var book = SpreadsheetApp.getActiveSpreadsheet(), sheet = book.getSheetByName('Campaigns');
+  if (!sheet || sheet.getLastRow() < 2) return;
+  var col = CAMPAIGN_HEADERS.indexOf('Status');
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, CAMPAIGN_HEADERS.length).getValues().forEach(function (r, i) {
+    if (/^Paused/.test(String(r[col]))) sendCampaign_(i + 2);
+  });
+}
+
+function selectedCampaignRow_() {
+  var sheet = SpreadsheetApp.getActiveSheet(), ui = SpreadsheetApp.getUi();
+  if (sheet.getName() !== 'Campaigns') { ui.alert('Click a row in the "Campaigns" tab first.'); return 0; }
+  var row = sheet.getActiveRange().getRow();
+  if (row < 2) { ui.alert('Click the row of the campaign first.'); return 0; }
+  return row;
+}
+
+/** Menu: one copy of the selected campaign to you, to check how it looks. */
+function menuTestCampaign() {
+  var row = selectedCampaignRow_(); if (!row) return;
+  var book = SpreadsheetApp.getActiveSpreadsheet(), c = campaignAt_(sheet_(book, 'Campaigns', CAMPAIGN_HEADERS), row);
+  if (!String(c.Subject || '').trim() || !String(c.Message || '').trim()) { SpreadsheetApp.getUi().alert('Write a Subject and a Message first.'); return; }
+  var shop = shopSettings_(), m = campaignEmail_(c, 'TEST-ONLY-the-real-email-has-a-working-link', shop);
+  mail_({ to: ownerAddress_(), subject: '[Preview] ' + m.subject, body: m.body, htmlBody: m.htmlBody, name: shop.name });
+  SpreadsheetApp.getUi().alert('A preview of "' + c.id + '" was sent to ' + (S_('TEST_EMAIL') || ownerAddress_()) + '.');
+}
+
+/** Menu: send the selected campaign to all confirmed subscribers who have not had it yet. */
+function menuSendCampaign() {
+  var row = selectedCampaignRow_(); if (!row) return;
+  var ui = SpreadsheetApp.getUi(), book = SpreadsheetApp.getActiveSpreadsheet();
+  var c = campaignAt_(sheet_(book, 'Campaigns', CAMPAIGN_HEADERS), row);
+  if (!String(c.Subject || '').trim() || !String(c.Message || '').trim()) { ui.alert('Write a Subject and a Message first.'); return; }
+  if (S_('TEST_EMAIL')) { ui.alert('Test mode is on (Settings: "Test mode: send every email to"). Use "Send a test of the selected campaign to me", or clear test mode to send to your subscribers.'); return; }
+  var n = campaignRecipients_(book, c).length;
+  if (!n) { ui.alert('Nobody to send to: every confirmed subscriber' + (c.lang ? ' in language ' + c.lang.toUpperCase() : '') + ' already has "' + c.id + '".'); return; }
+  var quota = Math.max(0, MailApp.getRemainingDailyQuota() - 10);
+  var go = ui.alert('Send "' + String(c.Subject).trim() + '"?', 'To ' + n + ' confirmed subscriber' + (n === 1 ? '' : 's') + (c.lang ? ' (language ' + c.lang.toUpperCase() + ')' : '') + '.\n' +
+    (n > quota ? 'You can send about ' + quota + ' more emails today; the rest goes out tomorrow automatically.' : 'Everyone gets it today.'), ui.ButtonSet.YES_NO);
+  if (go !== ui.Button.YES) return;
+  ui.alert(sendCampaign_(row));
 }
 
 // ---------------------------------------------------------------- daily and weekly reports
@@ -1072,6 +1550,8 @@ function orderCards_(list, b, cur) {
 /** Yesterday's orders and revenue, unpaid orders, new requests, sign-ups, unanswered questions. */
 function sendDailyReport() {
   var book = SpreadsheetApp.getActiveSpreadsheet(), shop = shopSettings_(), tz = tz_();
+  try { updateCustomers_(book); } catch (x) { /* the report still goes out */ }
+  var due = followUps_(book);
   var b = { name: shop.name, dark: S_('COLOR_DARK'), accent: S_('COLOR_ACCENT'), site: blog_() }, cur = shop.currency;
   var today = dayStart_(new Date()), yday = new Date(today); yday.setDate(today.getDate() - 1);
   var label = Utilities.formatDate(yday, tz, 'EEEE, d MMMM yyyy');
@@ -1094,6 +1574,13 @@ function sendDailyReport() {
           '</td><td style="padding:6px 8px;border-bottom:1px solid #ECECEE;text-align:right;color:#777777;white-space:nowrap;">' +
           (u.reminded instanceof Date ? 'reminded ' + esc_(Utilities.formatDate(u.reminded, tz, 'd MMM')) : 'since ' + esc_(Utilities.formatDate(u.received, tz, 'd MMM'))) + '</td></tr>';
       }).join('') + '</table><p style="font-size:12px;color:#777777;margin:8px 0 0;">In the sheet, click the order, then menu Shop > Send payment reminder.</p>' : '') +
+    (due.length ? section_('Follow-ups due (' + due.length + ')', b) + due.map(function (f) {
+      var late = Math.round((dayStart_(new Date()) - dayStart_(f.when)) / 86400000);
+      return '<div style="border:1px solid #ECECEE;border-radius:6px;padding:10px 14px;margin:0 0 8px;font-size:13px;line-height:1.7;color:#444444;"><strong style="color:' + b.dark + ';">' +
+        esc_(f.Name || f.Email || f.Phone || f['Customer ID']) + '</strong> · ' + esc_(f.Stage || '') + (f.Phone ? ' · ' + esc_(String(f.Phone).replace(/^'/, '')) : '') + (f.Email ? ' · ' + esc_(f.Email) : '') +
+        ' <span style="background:' + (late > 0 ? '#FFF3CD' : '#EEF6F3') + ';border-radius:10px;padding:1px 8px;font-size:11px;">' + (late > 0 ? late + ' day' + (late === 1 ? '' : 's') + ' late' : 'today') + '</span>' +
+        (f.Notes ? '<br><span style="color:#777777;">' + esc_(String(f.Notes).slice(0, 220)) + '</span>' : '') + (f.Tags ? '<br><span style="color:#777777;font-size:12px;">Tags: ' + esc_(f.Tags) + '</span>' : '') + '</div>';
+    }).join('') + '<p style="font-size:12px;color:#777777;margin:0;">Done? Clear or move the "Next contact" date in the Customers tab.</p>' : '') +
     (dayReq.length ? section_('New requests', b) + dayReq.map(function (r) {
       return '<div style="border:1px solid #ECECEE;border-radius:6px;padding:10px 14px;margin:0 0 8px;font-size:13px;line-height:1.7;color:#444444;"><strong style="color:' + b.dark + ';">' +
         esc_(r.Type) + '</strong> · ' + esc_(r.Name || r.Company || r.Email || r.Phone) + '<br><span style="color:#777777;">' + esc_(String(r.Details || '').slice(0, 220)) + '</span></div>';
@@ -1103,8 +1590,9 @@ function sendDailyReport() {
     'Chat questions without an answer: ' + openQ.length + (openQ.length ? ' (latest: “' + esc_(String(openQ[openQ.length - 1].Question || '')) + '”). Add answers in Layout > Ask assistant.' : '.') +
     '</p>' + button_(book.getUrl(), 'Open the sheet', b) + '</div>';
   mail_({ to: recipients_('daily'), name: shop.name,
-    subject: shop.name + ' daily: ' + dayOrders.filter(isSale_).length + ' orders, ' + money_(revenue_(dayOrders), cur) + (unpaid.length ? ', ' + unpaid.length + ' unpaid' : ''),
-    body: label + '\nOrders: ' + dayOrders.length + '\nRevenue: ' + money_(revenue_(dayOrders), cur) + '\nRequests: ' + dayReq.length + '\nUnpaid: ' + unpaid.length + '\n' + book.getUrl(),
+    subject: shop.name + ' daily: ' + dayOrders.filter(isSale_).length + ' orders, ' + money_(revenue_(dayOrders), cur) + (unpaid.length ? ', ' + unpaid.length + ' unpaid' : '') +
+      (due.length ? ', ' + due.length + ' follow-up' + (due.length === 1 ? '' : 's') : ''),
+    body: label + '\nOrders: ' + dayOrders.length + '\nRevenue: ' + money_(revenue_(dayOrders), cur) + '\nRequests: ' + dayReq.length + '\nUnpaid: ' + unpaid.length + '\nFollow-ups due: ' + due.length + '\n' + book.getUrl(),
     htmlBody: wrapEmail_(banner_('Daily report', money_(revenue_(dayOrders), cur), b, revenue_(dayOrders) > 0) + body, b) });
   return 'Daily report sent to ' + recipients_('daily');
 }
@@ -1134,6 +1622,8 @@ function sendWeeklyReport() {
     countTable_('How people ordered', countBy_(week, function (o) { return o.Method; }), b) +
     countTable_('Shop language', countBy_(week, function (o) { return String(o.Language || '').toUpperCase(); }), b) +
     countTable_('Payment', countBy_(sales, function (o) { return o.Payment; }), b) +
+    countTable_('Discount codes used', sumBy_(sales.filter(function (o) { return o['Discount code'] && !/refused/.test(o['Discount code']); }),
+      function (o) { return o['Discount code']; }, function () { return 1; }), b, function (v) { return v + ' order' + (v === 1 ? '' : 's'); }) +
     countTable_('Requests this week', countBy_(between_(requests, from, today), function (r) { return r.Type; }), b) +
     section_('Newsletter and chat', b) + '<p style="font-size:14px;color:#444444;line-height:1.8;margin:0;">' +
     between_(news, from, today).length + ' new sign-ups this week, ' + news.filter(function (n) { return n.Status === 'Subscribed'; }).length + ' subscribed in total.<br>' +
@@ -1177,6 +1667,30 @@ function setup() {
   sheet_(book, 'Requests', REQUEST_HEADERS);
   sheet_(book, 'Newsletter', NEWS_HEADERS);
   sheet_(book, 'Questions', QUESTION_HEADERS);
+  var discounts = sheet_(book, 'Discounts', DISCOUNT_HEADERS);
+  if (discounts.getLastRow() < 2) discounts.appendRow(['WELCOME10', 'Percent', 10, '', '', '', 0, 'yes', 'no', 'Example: 10 % off, once per customer. Write yes in Active to use it']);
+  var customers = sheet_(book, 'Customers', CUSTOMER_HEADERS);
+  var campaigns = sheet_(book, 'Campaigns', CAMPAIGN_HEADERS);
+  try {
+    var notes = {
+      Discounts: ['Code the buyer types, e.g. WELCOME10 (letters, numbers, - and _)', 'Percent, Amount or Free shipping', 'e.g. 10 (= 10 % or 10 €). Empty for Free shipping',
+        'Optional: products total the order needs, e.g. 30', 'Optional: last day, e.g. 31.12.2026', 'Optional: how many orders may use it in total',
+        'Counted by the script', 'yes = each customer (email or phone) only once', 'yes / no. Blank counts as yes', 'For you'],
+      Customers: ['Kept every time', '', '', '', '', '', '', 'New, Returning, Regular, Inactive, Lead (asked or chatted, no order yet), Subscriber', 'Orders that count (not cancelled; chat orders once you change their Status)', '',
+        '', '', 'Newsletter status', 'Number of requests', '', 'Yours: e.g. trader, vintage, Kenya', 'Yours', 'Yours: a date. It appears in the daily report when it is due'],
+      Campaigns: ['A name for you, e.g. January sale', 'Email subject', 'Your text. A blank line starts a new paragraph', 'Optional, e.g. See the offers', 'Optional: https://… or /p/… page',
+        'Blank = every subscriber; de = only German sign-ups', 'Written by the script', 'Written by the script', 'Written by the script']
+    };
+    [[discounts, 'Discounts'], [customers, 'Customers'], [campaigns, 'Campaigns']].forEach(function (x) {
+      notes[x[1]].forEach(function (n, i) { if (n) x[0].getRange(1, i + 1).setNote(n); });
+    });
+    var list = function (l) { return SpreadsheetApp.newDataValidation().requireValueInList(l, true).setAllowInvalid(true).build(); };
+    discounts.getRange(2, 2, Math.max(discounts.getMaxRows() - 1, 1), 1).setDataValidation(list(DISCOUNT_TYPES));
+    discounts.getRange(2, 8, Math.max(discounts.getMaxRows() - 1, 1), 2).setDataValidation(list(['yes', 'no']));
+    customers.getRange(2, CUSTOMER_HEADERS.indexOf('Next contact') + 1, Math.max(customers.getMaxRows() - 1, 1), 1)
+      .setDataValidation(SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(true).build());
+  } catch (x) { /* cosmetic */ }
+  try { updateCustomers_(book); } catch (x) { Logger.log('Customers tab: ' + x); }
   // Status dropdown (other texts such as "Sent via WhatsApp – check the chat" stay allowed).
   try {
     orders.getRange(2, ORDER_HEADERS.indexOf('Status') + 1, Math.max(orders.getMaxRows() - 1, 1), 1).setDataValidation(
