@@ -11,7 +11,7 @@ const css = face(400, 'BricolageGrotesque-Regular.ttf') + face(600, 'BricolageGr
   const b = await chromium.launch();
   for (const f of files) {
     const svg = fs.readFileSync(f, 'utf8').replace(/^<\?xml[^>]*>/, '');
-    const w = +svg.match(/width="([\d.]+)/)[1], h = +svg.match(/height="([\d.]+)/)[1];
+    const w = Math.floor(+svg.match(/width="([\d.]+)/)[1]), h = Math.floor(+svg.match(/height="([\d.]+)/)[1]); // whole pixels; floor so no white edge
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: SCALE });
     await p.setContent(`<!doctype html><html><head><style>${css}html,body{margin:0}svg{display:block}</style></head><body>${svg}</body></html>`);
     await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(150);
