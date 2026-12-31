@@ -479,6 +479,28 @@ FILMS['06_WhyVerbund_OrganiseTheMarket'] = {
                 '[pause] We share buying and marketing. [pause] Never selling prices.',
              text='Your shop. Your prices.\nYour key.', small='We share buying, never selling prices.',
              img='REUSE|01_07', move='in'),
+        # --- the future: our own brand (film 6 v3) ---
+        dict(vo='And then, the next step. Our own brand. EDEKA has its own brands. We can have ours.',
+             text='The next step: our own brand', small='Like EDEKA. Made by us, for all our shops.',
+             img='Inside a warm, modern African grocery shop in Germany: a neat wooden shelf of new own-brand products, '
+                 'plain kraft paper bags and glass jars of tea, ginger and porridge flour, all with the same simple deep '
+                 'green and gold band and no readable writing, soft morning light, a proud African woman shop owner '
+                 'arranging them.', move='in'),
+        dict(vo='Kenyan tea with ginger. A warm ginger porridge. Fresh chapati. And samosas.',
+             text='Ginger tea  ·  Chapati  ·  Samosa', small='And a warm ginger porridge.',
+             img='Morning still life on a rustic wooden bakery counter: a glass of steaming milky Kenyan chai with fresh '
+                 'ginger root beside it, a stack of soft golden chapati, a plate of crispy golden samosas, and a small '
+                 'bowl of warm porridge with grated ginger, steam rising, warm window light, appetising and inviting.',
+             move='right'),
+        dict(vo='Germans spend about eighteen billion euros a year at the bakery. Bread is culture here.',
+             text='€18 billion', small='a year at German bakeries (2025, bakers’ association)',
+             img=None, card='green', move='in'),
+        dict(vo='But a morning can also be ginger tea and chapati. At the Christmas market, people already love our food.',
+             text='Next to the bread', small='ginger tea, chapati, samosa', img='REUSE|04_15', move='in'),
+        dict(vo='Even half a percent of that market is ninety million euros a year. Made by us. '
+                'Sold in all our shops. Under one name.',
+             text='0.5 % = €90 million', small='a year. An example, not a forecast.',
+             img=None, card='cream', move='in'),
         dict(vo='[slower] If twenty-one small shops could do it in eighteen ninety-eight, [pause] without phones, '
                 'without internet, [pause] [warm, powerful] we can do it now.',
              text='If 21 shops could do it in 1898,', small='we can do it now.',

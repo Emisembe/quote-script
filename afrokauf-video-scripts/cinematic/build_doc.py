@@ -52,7 +52,7 @@ def main(out):
             if s.get('small'):
                 words += (' — ' if words else '') + s['small']
             pic = s['img'] or ('%s card' % s.get('card', 'green'))
-            pic = ('Same picture as film 1' + (' (city from above)' if pic == 'REUSE|01_06' else '')) if pic.startswith('REUSE') else \
+            pic = (('Same picture as film 4 (Christmas market)' if pic == 'REUSE|04_15' else 'Same picture as film 1' + (' (city from above)' if pic == 'REUSE|01_06' else ''))) if pic.startswith('REUSE') else \
                   ('Chart made from the figures (brand colours)' if pic.startswith('CHART') else pic.replace('COLD|', '(cold blue-grey look) '))
             p.append('<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % (
                 mmss(times[i] + 0.6), e(clean(s['vo'])), e(words), e(pic)))
