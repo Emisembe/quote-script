@@ -7,7 +7,7 @@
 | 03 Principles – *Ten sticks, one bundle* (~87 s) | members, future members, partners | one stick breaks, a bundle does not: 10 principles = 10 sticks | Ten promises. One bundle. Unbreakable. |
 | 04 *Komm rein. Probier Afrika.* (German, ~2:02) | Germans who walk past African shops and never go in | the open door: from a cold grey street into a warm golden world of tea, coffee, food and care products, a Christmas market stall, and many countries (Kenya, Ethiopia, Ghana, Nigeria, Cameroon, Senegal, Congo) | Komm rein. Probier Afrika. Gleich um die Ecke. |
 | 05 *Come in. Taste Africa.* (English, ~2:06) | Europeans and English speakers | same film and pictures, English voice (Steven) | Come in. Taste Africa. Just around the corner. |
-| 06 *The market is already here. Let us organise it.* (English, ~3:02) | shop, kiosk and restaurant owners who could become members | the figures (Eurostat market, 4 groups hold 88 %), the proof (21 grocers in 1898 became EDEKA), the projections and the three steps | The market is already here. Let us organise it. |
+| 06 *The market is already here. Let us organise it.* (English, ~2:38) | shop, kiosk and restaurant owners who could become members | the figures (Eurostat market, 4 groups hold 88 %), the proof (21 grocers in 1898 became EDEKA), the projections and the three steps | The market is already here. Let us organise it. |
 
 Files here:
 
@@ -23,6 +23,8 @@ Files here:
 Made with ElevenLabs: voice "Steven – West African Narrator" (German film: "Taron", a German advertising voice) (eleven_v4, brand name in IPA so it is said the
 German way), Eleven Music, GPT Image 2K stills. Videos, pictures and audio are not in git (too big); they are in
 Google Drive, folder "AfroKauf Cinematic Films (ElevenLabs) – members, team, 10 principles".
+
+Film 6 uses `steady_voice`: no [tags] in the voice text (tags made the voice whisper and pause unevenly) and the voice is levelled in `render.py`.
 
 Rebuild (pictures, audio and logo in a work folder):
 

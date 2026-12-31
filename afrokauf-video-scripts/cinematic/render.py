@@ -261,7 +261,10 @@ def render(key, work, preview=False):
     # ---- sound: voice on top, music under it (ducked while the voice speaks), loud enough for phones
     tempo = min(1.0, max(0.94, mud / total)) if mud < total else 1.0
     final = os.path.join(out, key + '_1080p.mp4')
-    flt = ('[1:a]adelay=%d|%d,apad,atrim=0:%.2f,asplit=2[v][sc];'
+    # steady_voice films: even out the voice level so no line drops to a whisper
+    lev = 'dynaudnorm=f=200:g=11:p=0.9:m=6,acompressor=threshold=0.125:ratio=3:attack=8:release=180:makeup=1.5,' \
+        if ads.FILMS[key].get('steady_voice') else ''
+    flt = ('[1:a]' + lev + 'adelay=%d|%d,apad,atrim=0:%.2f,asplit=2[v][sc];'
            '[2:a]atempo=%.4f,volume=0.42,afade=t=in:d=0.8,afade=t=out:st=%.2f:d=2.4,apad,atrim=0:%.2f[m];'
            '[m][sc]sidechaincompress=threshold=0.03:ratio=6:attack=40:release=500[md];'
            '[v][md]amix=inputs=2:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11[a]'

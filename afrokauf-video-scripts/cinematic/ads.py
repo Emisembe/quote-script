@@ -391,6 +391,7 @@ FILMS['06_WhyVerbund_OrganiseTheMarket'] = {
     'idea': 'Show the money, then show the proof: 21 small grocers in 1898 organised and became EDEKA. '
             'Our market is already here; we only need to organise it.',
     'ending': 'The market is already here. Let us organise it.',
+    'steady_voice': True,   # no tags: even level, no whispers (see vo_text)
     'music': WHY_MUSIC,
     'scenes': [
         dict(vo='[calm, low] Let me show you something about our market. [pause] Something most of us never see.',
@@ -508,8 +509,16 @@ def spoken(t):
 
 
 def vo_text(film):
-    """Whole voiceover for one film, scenes joined with a pause."""
-    return spoken(' [pause] '.join(s['vo'] for s in FILMS[film]['scenes'])).replace('[pause] [pause]', '[long pause]')
+    """Whole voiceover for one film, scenes joined with a pause.
+    Films with steady_voice=True drop every [tag]: one even, confident delivery with natural pauses
+    from punctuation only (tags made the voice whisper and pause unevenly in film 6, first take)."""
+    f = FILMS[film]
+    if f.get('steady_voice'):
+        import re
+        t = ' '.join(re.sub(r'\[[^\]]*\]', ' ', s['vo']) for s in f['scenes'])
+        t = re.sub(r'\s+', ' ', t).replace(' ,', ',').replace(' .', '.').strip()
+        return spoken(t)
+    return spoken(' [pause] '.join(s['vo'] for s in f['scenes'])).replace('[pause] [pause]', '[long pause]')
 
 
 if __name__ == '__main__':
