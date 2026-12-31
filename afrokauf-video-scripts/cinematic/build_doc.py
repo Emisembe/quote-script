@@ -27,7 +27,7 @@ def mmss(s):
 def main(out):
     e = html.escape
     p = ['<html><head><meta charset="utf-8"></head><body style="font-family:Arial">',
-         '<h1 style="color:%s">AfroKauf Verbund – cinematic films (members, team, 10 principles, and Come in for Germans)</h1>' % G,
+         '<h1 style="color:%s">AfroKauf Verbund – cinematic films (members, team, 10 principles, Come in for Germans, and Why the Verbund)</h1>' % G,
          '<p><b>Made with ElevenLabs:</b> voices “Steven – West African Narrator” and, for the German film, “Taron” (eleven_v4), music (Eleven Music), '
          'pictures (GPT Image, 2K). Put together with slow camera moves, cinema bars, brand words in '
          'Bricolage Grotesque and the brand colours.</p>',
@@ -52,7 +52,8 @@ def main(out):
             if s.get('small'):
                 words += (' — ' if words else '') + s['small']
             pic = s['img'] or ('%s card' % s.get('card', 'green'))
-            pic = 'Same city picture as film 1' if pic.startswith('REUSE') else pic.replace('COLD|', '(cold blue-grey look) ')
+            pic = ('Same picture as film 1' + (' (city from above)' if pic == 'REUSE|01_06' else '')) if pic.startswith('REUSE') else \
+                  ('Chart made from the figures (brand colours)' if pic.startswith('CHART') else pic.replace('COLD|', '(cold blue-grey look) '))
             p.append('<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % (
                 mmss(times[i] + 0.6), e(clean(s['vo'])), e(words), e(pic)))
         p.append('</table>')

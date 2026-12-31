@@ -373,8 +373,127 @@ def _come_in(lang):
 FILMS['04_ComeIn_TasteAfrica_DE'] = _come_in('de')
 FILMS['05_ComeIn_TasteAfrica_EN'] = _come_in('en')
 
+# ---------------------------------------------------------------- 6. WHY THE VERBUND (for members)
+# Figures from the launch and vision decks (Eurostat 2025, Konzernatlas 2024, Bundestag WD 5-120/24, EDEKA 2025).
+# Projections are labelled as estimates, never as promises.
+WHY_MUSIC = ('Cinematic instrumental, 150 seconds, instrumental only, no vocals, no singing, no choir. Opens quiet and '
+             'thoughtful: soft felt piano and a low warm cello, like a documentary about money and power. At 30 seconds '
+             'a pulse of light percussion and a ticking rhythm, serious and focused. At 55 seconds it turns warm and '
+             'historic with a gentle kora and strings, telling an old story. From 80 seconds hope grows: talking drum, '
+             'warm bass, a proud rising melody. From 115 seconds a confident, uplifting full finale with big drums and '
+             'strings, ending on one warm, resolved chord.')
+FILMS['06_WhyVerbund_OrganiseTheMarket'] = {
+    'title': 'The market is already here. Let us organise it.',
+    'for': 'African shop, kiosk and restaurant owners in Germany who could become members',
+    'voice': 'Steven (West African narrator)',
+    'insight': 'Our shops think they are small. But together the community spends billions every year. '
+               'The money is not missing. What is missing is organisation. The big chains buy together, so they win.',
+    'idea': 'Show the money, then show the proof: 21 small grocers in 1898 organised and became EDEKA. '
+            'Our market is already here; we only need to organise it.',
+    'ending': 'The market is already here. Let us organise it.',
+    'music': WHY_MUSIC,
+    'scenes': [
+        dict(vo='[calm, low] Let me show you something about our market. [pause] Something most of us never see.',
+             text='', small='', img='REUSE|01_06', move='in'),
+        dict(vo='Seven hundred and twelve thousand African citizens live in Germany.',
+             text='712,899', small='African citizens in Germany  ·  Eurostat, 2025', img=None, card='green', move='in'),
+        dict(vo='Every year, they spend two point three billion euros on food and personal care.',
+             text='€2.3 billion', small='a year on food and personal care  ·  Eurostat', img=None, card='green', move='in'),
+        dict(vo='[slower] Billion. [pause] With a B.',
+             text='', small='',
+             img='Close-up at the counter of a small African grocery shop in Germany: a customer\'s hand passes euro '
+                 'banknotes to the shop owner\'s hand, a basket of plantains, palm oil bottles and spices blurred behind, '
+                 'warm golden light.', move='in'),
+        dict(vo='And it grows. [pause] Five and a half percent more people, every year.',
+             text='+5.5 % a year', small='more African citizens every year  ·  Eurostat', img=None, card='cream', move='in'),
+        dict(vo='[pause] So the money is already here. [pause] The real question is: [pause] who gets it?',
+             text='The money is already here.', small='Who gets it?',
+             img='A long, bright aisle in a huge German chain supermarket under cold white light, with a full shelf of '
+                 'plantains, yams, gari bags and palm oil bottles, a shopper with a trolley far away, a sense of scale '
+                 'and power.', move='left'),
+        dict(vo='In nineteen ninety-five, the four biggest groups held fifty-five percent of food retail in Germany. '
+                '[pause] Today: about eighty-eight percent.',
+             text='', small='', img='CHART|share', move='in'),
+        dict(vo='They buy by the container. [pause] So they pay less for the same sack of gari than we do.',
+             text='They buy by the container.', small='So they pay less.',
+             img='A huge container port at dusk, endless rows of shipping containers, giant cranes loading a cargo ship, '
+                 'cold blue light with warm orange lamps, epic scale.', move='out'),
+        dict(vo='And our shops? [pause] Each one buys alone. [pause] Orders small. [pause] Pays big prices.',
+             text='Alone, we pay more.', small='', img='REUSE|01_03', move='in'),
+        dict(vo='[pause] But here is what most people do not know.',
+             text='But look closer.', small='', img=None, card='green', move='in'),
+        dict(vo='Berlin, eighteen ninety-eight. [pause] Twenty-one small grocers had exactly our problem.',
+             text='Berlin, 1898', small='21 small grocers. Our problem.',
+             img='Historic scene, Berlin in 1898: a small old grocery shop with wooden shelves, sacks and jars, a group of '
+                 'grocers in period clothes, men and women, gathered around a wooden table by gas light, talking '
+                 'seriously, warm sepia and amber tones, like an old photograph come to life.', move='in'),
+        dict(vo='So they joined forces. [pause] They bought together. Advertised together. [pause] '
+                'And they owned their group together.',
+             text='Buy together.\nOwn it together.', small='',
+             img='Historic scene, Berlin around 1900: several small grocers in period clothes unload one shared horse cart '
+                 'full of sacks and crates together in front of a row of small shops on a cobbled street, morning light, '
+                 'warm sepia and amber tones, teamwork.', move='right'),
+        dict(vo='Today we call them EDEKA. [pause] The market leader in Germany. [pause] '
+                'Still owned by about three thousand two hundred independent shop owners.',
+             text='EDEKA today', small='about 3,200 independent owners  ·  5,629 stores (2025)',
+             img=None, card='cream', move='in'),
+        dict(vo='Each one keeps their own shop. [pause] But none of them is alone.',
+             text='', small='', img='REUSE|01_08', move='in'),
+        dict(vo='[warm] Now picture our market. [pause] Organised.',
+             text='Now picture us.', small='Organised.', img=None, card='green', move='in'),
+        dict(vo='About one euro in five already goes to African shops. [pause] Four hundred and sixty million euros a year. '
+                '[pause] Split between hundreds of shops, each one on its own.',
+             text='€460 million', small='a year already spent in African shops  ·  our estimate',
+             img=None, card='green', move='in'),
+        dict(vo='Every one percent of the market we win together [pause] is twenty-three million euros a year. '
+                '[pause] [firm] For our shops. [pause] Not for a chain. Not for a middleman.',
+             text='1 % = €23 million', small='a year, for our shops', img=None, card='cream', move='in'),
+        dict(vo='And if the community keeps growing, the market reaches about three billion euros in five years. '
+                '[pause] That is a projection, not a promise. [pause] But the direction is clear.',
+             text='', small='', img='CHART|growth', move='in'),
+        dict(vo='The money is already there for about eighteen hundred small shops. [pause] '
+                'Or one hundred and fifty real African supermarkets. [pause] Owned by us.',
+             text='Room for 1,838 shops', small='or 153 African supermarkets  ·  our estimate',
+             img='Opening day of a large, modern, bright African supermarket in a German city: wide clean aisles full of '
+                 'African products, proud African shop owners, men and women, standing together at the entrance, '
+                 'customers of all backgrounds walking in, golden evening light.', move='in'),
+        dict(vo='[warm] This is AfroKauf Verbund. [pause] Step one: [pause] we are found together, and we market together.',
+             text='Step 1  ·  The network', small='Found together. Marketed together.',
+             img='Inside a warm African grocery shop in Germany, a young African woman holds a smartphone on a small tripod '
+                 'and films a live show, smiling, presenting products to the camera, ring light glow, shelves full of '
+                 'colourful products behind her.', move='in'),
+        dict(vo='Step two: [pause] we buy together. [pause] Gari, rice, palm oil. [pause] '
+                'And better contracts for energy, insurance and transport.',
+             text='Step 2  ·  Buy together', small='Better prices. Better contracts.',
+             img='Early morning outside a row of small African shops on a German street: a delivery truck unloads pallets '
+                 'of rice sacks and palm oil, and several African shop owners, men and women, share the delivery and '
+                 'shake hands, warm sunrise light.', move='right'),
+        dict(vo='Step three: [pause] our own cooperative. [pause] One member, one vote. [pause] '
+                'And what we earn stays with the members.',
+             text='Step 3  ·  The cooperative', small='One member, one vote.',
+             img='A community hall in Germany: African shop owners, men and women of different ages, sit together at a '
+                 'members\' meeting and raise their hands to vote, smiling, warm light, a feeling of ownership and trust.',
+             move='in'),
+        dict(vo='[firm] You keep your shop. [pause] Your prices. [pause] Your key. '
+                '[pause] We share buying and marketing. [pause] Never selling prices.',
+             text='Your shop. Your prices.\nYour key.', small='We share buying, never selling prices.',
+             img='REUSE|01_07', move='in'),
+        dict(vo='[slower] If twenty-one small shops could do it in eighteen ninety-eight, [pause] without phones, '
+                'without internet, [pause] [warm, powerful] we can do it now.',
+             text='If 21 shops could do it in 1898,', small='we can do it now.',
+             img='Golden hour on a German street: a proud group of African shop, kiosk and restaurant owners, men and '
+                 'women of different ages, stand side by side in front of their shops, looking into the camera with '
+                 'confidence, warm sunlight, heroic and dignified.', move='out'),
+        dict(vo='[pause] [slow, powerful] The market is already here. [pause] Let us organise it.',
+             text='The market is already here.', small='Let us organise it.', img=None, card='green', move='in'),
+        dict(vo='AfroKauf Verbund. [pause] Stronger together. [pause] Become a founding member.',
+             text='LOGO', small='Stronger together. Become a founding member.', img=None, card='green', move='in'),
+    ],
+}
+
+
 # Spoken form: German brand name in IPA so the voice says it right; tags the model knows.
-SAY = [('AfroKauf Verbund', '/ˈafroˌkau̯f fɛɐ̯ˈbʊnt/'),
+SAY = [('AfroKauf Verbund', '/ˈafroˌkau̯f fɛɐ̯ˈbʊnt/'), ('EDEKA', '/ˈeːdəka/'),
        ('[calm, low]', '[deep voice] [slowly]'), ('[slow, deep]', '[deep voice] [slowly]'),
        ('[slower]', '[softly]'), ('[softer]', '[softly]'), ('[calm]', '[warmly]'),
        ('[firm]', '[dramatically]'), ('[rising]', '[excited]'), ('[warm]', '[warmly]'),
