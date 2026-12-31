@@ -1,10 +1,12 @@
-# AfroKauf Verbund – 3 cinematic films (ElevenLabs)
+# AfroKauf Verbund – cinematic films (ElevenLabs)
 
 | Film | For | Idea | Last line |
 |---|---|---|---|
 | 01 Members – *Every shop keeps its own key* (~62 s) | shop, kiosk and restaurant owners | the key: stronger together, you never hand over your key | Alone, you open a shop. Together, we open a market. |
 | 02 Team – *Pull up a chair* (~59 s) | people who want to join the team | a long table being set; every role is a chair | Pull up a chair. |
 | 03 Principles – *Ten sticks, one bundle* (~87 s) | members, future members, partners | one stick breaks, a bundle does not: 10 principles = 10 sticks | Ten promises. One bundle. Unbreakable. |
+| 04 *Komm rein. Probier Afrika.* (German, ~96 s) | Germans who walk past African shops and never go in | the open door: from a cold grey street into a warm golden world of tea, coffee, food and care products | Komm rein. Probier Afrika. Gleich um die Ecke. |
+| 05 *Come in. Taste Africa.* (English, ~103 s) | Europeans and English speakers | same film and pictures, English voice (Steven) | Come in. Taste Africa. Just around the corner. |
 
 Files here:
 
@@ -16,7 +18,7 @@ Files here:
 - `build_doc.py` – the script book (Google Doc) with script, shots and timings.
 - `timing.py` – fallback: finds scene starts from pauses when no word timings exist.
 
-Made with ElevenLabs: voice "Steven – West African Narrator" (eleven_v4, brand name in IPA so it is said the
+Made with ElevenLabs: voice "Steven – West African Narrator" (German film: "Taron", a German advertising voice) (eleven_v4, brand name in IPA so it is said the
 German way), Eleven Music, GPT Image 2K stills. Videos, pictures and audio are not in git (too big); they are in
 Google Drive, folder "AfroKauf Cinematic Films (ElevenLabs) – members, team, 10 principles".
 

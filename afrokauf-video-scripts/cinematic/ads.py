@@ -213,6 +213,154 @@ FILMS['03_Principles_TenSticks'] = {
 }
 
 
+
+# ---------------------------------------------------------------- 4 + 5. FOR GERMANS AND EUROPEANS: COME IN
+COLD = ("Cinematic film still, shot on 35mm film, anamorphic lens, shallow depth of field, cool desaturated "
+        "blue-grey tones, rainy, gentle film grain, documentary realism, no text, no letters, no logos, "
+        "no signs with writing.")
+# one row per scene: German voice, English voice, German words, English words, German small, English small,
+#                    picture (None = card), move, card colour
+COME_IN = [
+    ('[deep voice] [slowly] Jeden Tag gehst du daran vorbei.',
+     '[deep voice] [slowly] Every day, you walk right past it.', '', '', '', '',
+     'COLD|A grey rainy morning on a German street with old stone buildings. People with dark umbrellas and a '
+     'cyclist hurry past without looking. Between them, one small African grocery shop window glows warm gold, '
+     'the only warm colour in the cold street.', 'in', None),
+    ('Ein kleines Schaufenster. Bunte Dosen. Leise Musik von drinnen.',
+     'A small shop window. Colourful tins. Soft music from inside.', '', '', '', '',
+     'COLD|Close-up through a rain-streaked shop window at eye level. Behind the glass, warmly lit: colourful '
+     'tins, stacked sacks of rice, bunches of green plantains, jars of red palm oil. Reflections of passing '
+     'umbrellas on the wet glass.', 'right', None),
+    ('[softly] Und du fragst dich: [pause] Was gibt es da drin eigentlich?',
+     '[softly] And you wonder: [pause] what is actually in there?',
+     'Was gibt es da drin?', 'What is in there?', '', '', None, 'in', 'green'),
+    ('[warmly] Komm rein. [pause] Wir zeigen es dir.',
+     '[warmly] Come in. [pause] Let us show you.', '', '', '', '',
+     'Seen from the rainy street through an open shop door: a smiling African shop owner in his fifties with '
+     'a green apron holds the door wide open with a welcoming gesture. Golden warm light floods out of the '
+     'colourful shop onto the wet pavement.', 'in', None),
+    ('Tee aus Kenia. [pause] Gepflückt im Hochland, wo der Morgennebel über den Hügeln liegt.',
+     'Tea from Kenya. [pause] Picked in the highlands, where the morning mist lies over the hills.',
+     'Tee aus Kenia', 'Tea from Kenya', 'Aus dem Hochland.', 'From the highlands.',
+     'Sunrise over endless bright green tea fields on rolling hills in the Kenyan highlands, soft morning mist '
+     'in the valleys. A Kenyan woman tea picker with a woven basket on her back smiles among the bushes, '
+     'golden sunbeams.', 'left', None),
+    ('Kräftig. Goldbraun. [pause] Mit einem Schuss Milch, einfach perfekt.',
+     'Strong. Golden brown. [pause] With a splash of milk, just perfect.',
+     'Kräftig. Goldbraun.', 'Strong. Golden.', 'Mit einem Schuss Milch.', 'With a splash of milk.',
+     'Macro shot of strong black tea being poured from a pot into a clear glass cup, a swirl of milk blooming '
+     'into deep amber and gold, steam rising, warm backlight on a dark wooden table.', 'in', None),
+    ('Kaffee aus Äthiopien, dem Land, in dem der Kaffee zu Hause ist.',
+     'Coffee from Ethiopia, the land where coffee was born.',
+     'Kaffee aus Äthiopien', 'Coffee from Ethiopia', 'Wo der Kaffee zu Hause ist.', 'Where coffee was born.',
+     'A traditional Ethiopian coffee ceremony: an Ethiopian woman in a white embroidered dress pours dark '
+     'coffee in a long stream from a black clay jebena pot into small white cups, fresh roasted beans smoking '
+     'in a pan, incense smoke in warm light.', 'right', None),
+    ('Hibiskusblüten. [pause] Als Eistee: tiefrot, frisch und ein bisschen sauer.',
+     'Hibiscus flowers. [pause] As iced tea: deep red, fresh and a little tart.',
+     'Hibiskus', 'Hibiscus', 'Als Eistee. Tiefrot und frisch.', 'Iced. Deep red. Fresh.',
+     'A tall glass of deep ruby-red hibiscus iced tea with ice cubes and fresh mint, condensation drops, dried '
+     'dark red hibiscus flowers scattered on a wooden table, sunlight shining through the red drink.', 'up', None),
+    ('Kochbananen, Yams und Maniok. [pause] Goldbraun gebraten, süß und knusprig.',
+     'Plantain, yam and cassava. [pause] Fried golden, sweet and crispy.',
+     'Kochbananen · Yams · Maniok', 'Plantain · Yam · Cassava', '', '',
+     'Close-up of ripe plantain slices sizzling golden brown in a black iron pan, oil glistening, steam, next '
+     'to a wooden crate of fresh plantains, yams and cassava roots in a warm kitchen.', 'in', None),
+    ('Gewürze, die du noch nie gerochen hast. [pause] Und nie wieder vergisst.',
+     'Spices you have never smelled before. [pause] And will never forget.',
+     'Gewürze', 'Spices', 'Die du nie vergisst.', 'You will never forget.',
+     'Overhead shot of many small bowls of vivid African spices in red, orange, ochre and brown, dried chillies, '
+     'grains of selim, a hand scooping deep red suya pepper with a wooden spoon, fine spice dust in a beam of '
+     'warm light.', 'out', None),
+    ('Reine Sheabutter für Haut und Haar. [pause] Pflege aus Westafrika, von Hand gemacht.',
+     'Pure shea butter for skin and hair. [pause] Care from West Africa, made by hand.',
+     'Sheabutter', 'Shea butter', 'Für Haut und Haar.', 'For skin and hair.',
+     'Close-up of a West African woman\'s hands holding a wooden bowl of creamy ivory shea butter, shea nuts '
+     'around it on woven cloth, soft natural window light, calm and pure.', 'in', None),
+    ('[excited] Und wenn du Hunger hast: [pause] Jollof-Reis. Rauchig, würzig, leuchtend rot.',
+     '[excited] And when you are hungry: [pause] jollof rice. Smoky, spicy, glowing red.',
+     'Jollof-Reis', 'Jollof rice', 'Rauchig. Würzig. Rot.', 'Smoky. Spicy. Red.',
+     'A beautiful plate of glowing red-orange jollof rice with grilled chicken, fried plantain and fresh salad '
+     'in a warm, stylish African restaurant in Germany, steam rising, candlelight, appetising close-up.', 'in', None),
+    ('Suya vom Grill, mit Erdnuss und Chili.',
+     'Suya from the grill, with peanut and chilli.',
+     'Suya vom Grill', 'Suya from the grill', 'Mit Erdnuss und Chili.', 'Peanut and chilli.',
+     'Night, a smoky charcoal grill with skewers of suya beef coated in red peanut and chilli spice, flames '
+     'and glowing embers, a Nigerian grill master turning the skewers, smoke catching warm street light.', 'left', None),
+    ('Injera zum Teilen, mitten auf dem Tisch. [pause] Gegessen mit den Händen, und mit Freunden.',
+     'Injera to share, right in the middle of the table. [pause] Eaten with your hands, and with friends.',
+     'Zum Teilen gemacht.', 'Made for sharing.', '', '',
+     'A big round platter of Ethiopian injera with colourful stews in the middle of a table, a happy mixed group '
+     'of friends, German and African, reaching in with their hands and laughing, warm restaurant light.', 'right', None),
+    ('[warmly] Du weißt nicht, wie man das kocht? [pause] Frag einfach. [pause] Wir erklären es dir gern, mit Rezept.',
+     '[warmly] Not sure how to cook it? [pause] Just ask. [pause] We love to explain, recipe included.',
+     'Frag einfach.', 'Just ask.', 'Wir erklären es dir gern.', 'We love to explain.',
+     'Inside a colourful African grocery shop, a friendly African woman shop owner in a patterned headwrap '
+     'shows a curious young German woman how to choose a ripe plantain, both laughing, shelves of products '
+     'behind them, warm light.', 'in', None),
+    ('[softly] Pizza war hier auch mal neu. [pause] Döner auch. [pause] Heute gehören sie dazu.',
+     '[softly] Pizza was new here once. [pause] So was the kebab. [pause] Today, they feel like home.',
+     'Pizza war auch mal neu.', 'Pizza was new once, too.', 'Heute gehört sie dazu.', 'Today it feels like home.',
+     None, 'in', 'cream'),
+    ('[warmly] Dein nächstes Lieblingsessen wartet schon. [pause] Vielleicht gleich um die Ecke.',
+     '[warmly] Your next favourite food is already waiting. [pause] Maybe just around the corner.',
+     'Dein nächstes Lieblingsessen', 'Your next favourite food', 'wartet schon.', 'is already waiting.',
+     'A German family at home on a cosy evening, parents and two children around a wooden dinner table with '
+     'African dishes, jollof rice, fried plantain and a pot of stew, the children laughing and reaching for '
+     'more, warm golden lamp light.', 'out', None),
+    ('Wir sind der AfroKauf Verbund: [pause] afrikanische Läden, Kioske und Restaurants, hier in deiner Stadt.',
+     'We are AfroKauf Verbund: [pause] African shops, kiosks and restaurants, right here in your city.',
+     'AfroKauf Verbund', 'AfroKauf Verbund', 'Afrikanische Läden, Kioske und Restaurants.',
+     'African shops, kiosks and restaurants.', 'REUSE|01_06', 'in', None),
+    ('Echt. Frisch. [pause] Mit Herz gemacht.',
+     'Real. Fresh. [pause] Made with heart.',
+     'Echt. Frisch. Mit Herz.', 'Real. Fresh. With heart.', '', '',
+     'Evening on a warm-lit German street after the rain: a smiling German couple steps out of a small African '
+     'shop carrying a paper bag full of plantains, tea and spices, the shop owner waving goodbye from the glowing '
+     'doorway.', 'in', None),
+    ('[pause] Also: [pause] Komm rein.',
+     '[pause] So: [pause] come in.',
+     'Komm rein.', 'Come in.', 'Probier Afrika.', 'Taste Africa.', None, 'in', 'green'),
+    ('AfroKauf Verbund. [pause] Probier Afrika. Gleich um die Ecke.',
+     'AfroKauf Verbund. [pause] Taste Africa. Just around the corner.',
+     'LOGO', 'LOGO', 'Probier Afrika. Gleich um die Ecke.', 'Taste Africa. Just around the corner.',
+     None, 'in', 'green'),
+]
+COME_IN_MUSIC = ('Cinematic instrumental, 125 seconds, instrumental only, no vocals, no singing, no choir. '
+                 'Opens cool and quiet like a rainy morning: soft felt piano and light rain texture. At 12 seconds a '
+                 'door opens: a warm kora melody and soft shakers enter. From 20 seconds a joyful, elegant West and '
+                 'East African groove grows: highlife guitar, warm bass, talking drum, light percussion, inviting '
+                 'and appetising, a premium food commercial. At 85 seconds it softens to a warm, tender moment with '
+                 'kora and strings. From 100 seconds it rises to a proud, happy, full finale and ends on one warm, '
+                 'resolved chord.')
+
+
+def _come_in(lang):
+    de = lang == 'de'
+    scenes = []
+    for v_de, v_en, t_de, t_en, s_de, s_en, img, move, card in COME_IN:
+        sc = dict(vo=v_de if de else v_en, text=t_de if de else t_en, small=s_de if de else s_en,
+                  img=img, move=move)
+        if card:
+            sc['card'] = card
+        scenes.append(sc)
+    return {
+        'title': 'Komm rein. Probier Afrika.' if de else 'Come in. Taste Africa.',
+        'for': ('Germans' if de else 'Europeans and English speakers in Germany') +
+               ' who walk past African shops and restaurants but have never gone in',
+        'insight': 'People walk past the African shop every day. They are curious, but they do not know what is '
+                   'inside or how to cook it, so they never go in. And yet pizza and kebab were new here once too.',
+        'idea': 'The open door: from a cold grey street into a warm, golden world of taste. Come in. Taste Africa.',
+        'ending': 'Komm rein. Probier Afrika. Gleich um die Ecke.' if de else 'Come in. Taste Africa. Just around the corner.',
+        'music': COME_IN_MUSIC,
+        'voice': 'Taron (German, warm, inviting)' if de else 'Steven (West African narrator)',
+        'scenes': scenes,
+    }
+
+
+FILMS['04_ComeIn_TasteAfrica_DE'] = _come_in('de')
+FILMS['05_ComeIn_TasteAfrica_EN'] = _come_in('en')
+
 # Spoken form: German brand name in IPA so the voice says it right; tags the model knows.
 SAY = [('AfroKauf Verbund', '/ˈafroˌkau̯f fɛɐ̯ˈbʊnt/'),
        ('[calm, low]', '[deep voice] [slowly]'), ('[slow, deep]', '[deep voice] [slowly]'),
