@@ -266,9 +266,9 @@ COME_IN = [
      'Kochbananen · Yams · Maniok', 'Plantain · Yam · Cassava', '', '',
      'Close-up of ripe plantain slices sizzling golden brown in a black iron pan, oil glistening, steam, next '
      'to a wooden crate of fresh plantains, yams and cassava roots in a warm kitchen.', 'in', None),
-    ('Gewürze, die du noch nie gerochen hast. [pause] Und nie wieder vergisst.',
-     'Spices you have never smelled before. [pause] And will never forget.',
-     'Gewürze', 'Spices', 'Die du nie vergisst.', 'You will never forget.',
+    ('Gewürze, die du noch nie gerochen hast. [pause] Wie weißer Pfeffer aus Penja in Kamerun. [pause] Einmal probiert, nie vergessen.',
+     'Spices you have never smelled before. [pause] Like white pepper from Penja in Cameroon. [pause] Taste it once, never forget it.',
+     'Gewürze', 'Spices', 'Wie Penja-Pfeffer aus Kamerun.', 'Like Penja pepper from Cameroon.',
      'Overhead shot of many small bowls of vivid African spices in red, orange, ochre and brown, dried chillies, '
      'grains of selim, a hand scooping deep red suya pepper with a wooden spoon, fine spice dust in a beam of '
      'warm light.', 'out', None),
@@ -277,9 +277,9 @@ COME_IN = [
      'Sheabutter', 'Shea butter', 'Für Haut und Haar.', 'For skin and hair.',
      'Close-up of a West African woman\'s hands holding a wooden bowl of creamy ivory shea butter, shea nuts '
      'around it on woven cloth, soft natural window light, calm and pure.', 'in', None),
-    ('[excited] Und wenn du Hunger hast: [pause] Jollof-Reis. Rauchig, würzig, leuchtend rot.',
-     '[excited] And when you are hungry: [pause] jollof rice. Smoky, spicy, glowing red.',
-     'Jollof-Reis', 'Jollof rice', 'Rauchig. Würzig. Rot.', 'Smoky. Spicy. Red.',
+    ('[excited] Und wenn du Hunger hast: [pause] Jollof-Reis. Rauchig, würzig, leuchtend rot. [pause] Aus dem Senegal, aus Ghana und Nigeria. [pause] Und jeder sagt: Unserer ist der beste.',
+     '[excited] And when you are hungry: [pause] jollof rice. Smoky, spicy, glowing red. [pause] From Senegal, Ghana and Nigeria. [pause] And everyone says: ours is the best.',
+     'Jollof-Reis', 'Jollof rice', 'Senegal · Ghana · Nigeria', 'Senegal · Ghana · Nigeria',
      'A beautiful plate of glowing red-orange jollof rice with grilled chicken, fried plantain and fresh salad '
      'in a warm, stylish African restaurant in Germany, steam rising, candlelight, appetising close-up.', 'in', None),
     ('Suya vom Grill, mit Erdnuss und Chili.',
@@ -298,6 +298,13 @@ COME_IN = [
      'Inside a colourful African grocery shop, a friendly African woman shop owner in a patterned headwrap '
      'shows a curious young German woman how to choose a ripe plantain, both laughing, shelves of products '
      'behind them, warm light.', 'in', None),
+    ('Auf deutschen Weihnachtsmärkten gibt es sie schon: [pause] afrikanische Leckereien, zwischen Glühwein und Bratwurst. [pause] [warmly] Und die Leute genießen es.',
+     'At German Christmas markets, you can already find them: [pause] African delicacies, between mulled wine and bratwurst. [pause] [warmly] And people love them.',
+     'Auf dem Weihnachtsmarkt', 'At the Christmas market', 'Afrikanische Leckereien. Mitten in Deutschland.',
+     'African delicacies. In the heart of Germany.',
+     'Night at a traditional German Christmas market with wooden huts, warm fairy lights, a decorated tree and light '
+     'snow falling. At one wooden stall, a smiling African woman serves fried plantain and grilled suya skewers to a '
+     'happy group of Germans in winter coats holding steaming mugs of mulled wine, everyone tasting and laughing.', 'in', None),
     ('[softly] Pizza war hier auch mal neu. [pause] Döner auch. [pause] Heute gehören sie dazu.',
      '[softly] Pizza was new here once. [pause] So was the kebab. [pause] Today, they feel like home.',
      'Pizza war auch mal neu.', 'Pizza was new once, too.', 'Heute gehört sie dazu.', 'Today it feels like home.',
@@ -308,6 +315,11 @@ COME_IN = [
      'A German family at home on a cosy evening, parents and two children around a wooden dinner table with '
      'African dishes, jollof rice, fried plantain and a pot of stew, the children laughing and reaching for '
      'more, warm golden lamp light.', 'out', None),
+    ('Aus Kenia, Äthiopien, Ghana, Nigeria, Kamerun, dem Senegal, dem Kongo, [pause] und vielen Ländern mehr. [pause] Ein Kontinent. [pause] Vierundfünfzig Länder.',
+     'From Kenya, Ethiopia, Ghana, Nigeria, Cameroon, Senegal, Congo, [pause] and many more. [pause] One continent. [pause] Fifty-four countries.',
+     'Ein Kontinent. 54 Länder.', 'One continent. 54 countries.',
+     'Kenia · Äthiopien · Ghana · Nigeria · Kamerun · Senegal · Kongo · und mehr',
+     'Kenya · Ethiopia · Ghana · Nigeria · Cameroon · Senegal · Congo · and more', None, 'in', 'green'),
     ('Wir sind der AfroKauf Verbund: [pause] afrikanische Läden, Kioske und Restaurants, hier in deiner Stadt.',
      'We are AfroKauf Verbund: [pause] African shops, kiosks and restaurants, right here in your city.',
      'AfroKauf Verbund', 'AfroKauf Verbund', 'Afrikanische Läden, Kioske und Restaurants.',

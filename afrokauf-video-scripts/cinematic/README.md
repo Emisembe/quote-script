@@ -5,8 +5,8 @@
 | 01 Members – *Every shop keeps its own key* (~62 s) | shop, kiosk and restaurant owners | the key: stronger together, you never hand over your key | Alone, you open a shop. Together, we open a market. |
 | 02 Team – *Pull up a chair* (~59 s) | people who want to join the team | a long table being set; every role is a chair | Pull up a chair. |
 | 03 Principles – *Ten sticks, one bundle* (~87 s) | members, future members, partners | one stick breaks, a bundle does not: 10 principles = 10 sticks | Ten promises. One bundle. Unbreakable. |
-| 04 *Komm rein. Probier Afrika.* (German, ~96 s) | Germans who walk past African shops and never go in | the open door: from a cold grey street into a warm golden world of tea, coffee, food and care products | Komm rein. Probier Afrika. Gleich um die Ecke. |
-| 05 *Come in. Taste Africa.* (English, ~103 s) | Europeans and English speakers | same film and pictures, English voice (Steven) | Come in. Taste Africa. Just around the corner. |
+| 04 *Komm rein. Probier Afrika.* (German, ~2:02) | Germans who walk past African shops and never go in | the open door: from a cold grey street into a warm golden world of tea, coffee, food and care products, a Christmas market stall, and many countries (Kenya, Ethiopia, Ghana, Nigeria, Cameroon, Senegal, Congo) | Komm rein. Probier Afrika. Gleich um die Ecke. |
+| 05 *Come in. Taste Africa.* (English, ~2:06) | Europeans and English speakers | same film and pictures, English voice (Steven) | Come in. Taste Africa. Just around the corner. |
 
 Files here:
 
