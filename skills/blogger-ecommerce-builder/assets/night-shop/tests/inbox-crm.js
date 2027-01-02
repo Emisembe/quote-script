@@ -20,7 +20,7 @@ function mkSheet(name, rows) { rows = rows || []; const sh = { rows, name, getNa
       while (rows.length > 1 && rows[rows.length - 1].every(x => x === '' || x === undefined)) rows.pop(); return rg; },
     setNote(t) { notes.push([sh.name, c, t]); return rg; },
     setDataValidation() { return rg; }, getRow: () => r, getColumn: () => c, getNumRows: () => n, getSheet: () => sh }; return rg; } }; return sh; }
-const home = `<div class='shop-settings'>shop_name: Kreislo<br/>currency: EUR<br/>shipping: 4,90<br/>free_shipping_over: 50<br/>bank: Sparkasse Gießen, IBAN DE00 1234</div>
+let home = `<div class='shop-settings'>shop_name: Kreislo<br/>currency: EUR<br/>shipping: 4,90<br/>free_shipping_over: 50<br/>bank: Sparkasse Gießen, IBAN DE00 1234</div>
 <div class='shop-delivery'>DHL | 4,90 up to 2 kg; 9,90 up to 30 kg | 2–4 working days | /p/delivery.html | Germany</div>`;
 const prod = (t, attrs) => ({ entry: { title: { $t: t }, link: [{ rel: 'alternate', href: 'https://x.blogspot.com/' + t + '.html' }], content: { $t: '<div class="product" ' + attrs + '>x</div>' } } });
 const feed = { '111': prod('Lamp', 'data-price="40" data-weight="2"'), '222': prod('Ebook', 'data-price="20" data-digital="yes"'), '333': prod('Chair', 'data-price="100" data-weight="8"') };
@@ -44,7 +44,7 @@ const ctx = { JSON, Date, Math, String, Number, parseInt, parseFloat, isNaN, Reg
   Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@kreislo.test' }), getScriptTimeZone: () => 'Europe/Berlin' },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
   Utilities: { formatDate: fmt, getUuid: () => 'tok-' + Math.random().toString(36).slice(2).padEnd(30, '0') },
-  CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => cache[k] = v }) },
+  CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { if (String(v).length > 100000) throw new Error('Argument too large: value'); cache[k] = v; } }) },
   UrlFetchApp: { fetch: u => { if (/feeds/.test(u)) { const id = u.match(/default\/(\d+)/)[1]; return { getResponseCode: () => feed[id] ? 200 : 404, getContentText: () => JSON.stringify(feed[id]) }; }
     return { getContentText: () => home, getResponseCode: () => 200 }; } },
   HtmlService: { createHtmlOutput: h => ({ setTitle: () => h }) },
@@ -239,6 +239,15 @@ ok('no social links filled: no button row', !/Instagram|TikTok/.test(mails.find(
 rowsOf('Orders').slice(1).forEach(x => { if (x[col('Orders', 'Discount code')]) x[1] = daysAgo(1); });
 mails.length = 0; ctx.sendWeeklyReport();
 ok('weekly report: "Discount codes used" table', /Discount codes used/.test(mails[0].htmlBody) && /SPRING10/.test(mails[0].htmlBody) && !/refused/.test(mails[0].htmlBody.split('Discount codes used')[1] || ''), '');
+
+// 10. a huge Shop settings gadget (e.g. a pasted picture) must not stop setup: the cache refuses over 100 KB
+home = home.replace('currency: EUR<br/>', 'currency: EUR<br/>' + ('note: ' + 'x'.repeat(2000) + '<br/>').repeat(80));
+Object.keys(cache).forEach(k => delete cache[k]); ctx.settingsCache_ = null;
+let err = '';
+try { ctx.setup(); } catch (x) { err = String(x); }
+ok('setup with a 160 KB settings gadget: no "Argument too large", settings still read', !err && ctx.shopSettings_().currency === 'EUR' && ctx.shopSettings_().name === 'Kreislo', err);
+r = post({ orderId: 'LAM-30', method: 'order', customer: cust({ email: 'w@example.com', phone: '+49 30' }), items: [{ id: '111', qty: 1 }] });
+ok('orders still work with the huge gadget', r.ok && r.total === 44.9, JSON.stringify(r));
 
 const fails = results.filter(r => r[0] === 'FAIL');
 results.forEach(r => console.log(r[0], r[1], r[0] === 'FAIL' ? '→ ' + r[2] : ''));

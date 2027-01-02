@@ -422,6 +422,12 @@ function sheet_(book, name, headers) {
 
 // ---------------------------------------------------------------- blog data
 
+/** The cache only holds values up to 100 KB ("Argument too large: value"): skip bigger ones, never stop the script. */
+function cachePut_(cache, key, value, seconds) {
+  if (String(value).length > 90000) return;
+  try { cache.put(key, value, seconds); } catch (x) { Logger.log('cache skipped for ' + key + ': ' + x); }
+}
+
 /** The blog's "Shop settings" gadget, read from the homepage (cached 10 minutes). */
 function shopSettings_() {
   var cache = CacheService.getScriptCache();
@@ -435,7 +441,11 @@ function shopSettings_() {
       raw.delivery = gadget_(html, 'shop-delivery');
       raw.contact = gadget_(html, 'shop-contact');
     } catch (x) { /* fall back to SETTINGS */ }
-    cache.put('shop-settings-3', JSON.stringify(raw), 600);
+    // Keep only what a settings gadget can sensibly hold (a pasted picture or page would be huge).
+    ['lines', 'delivery', 'contact'].forEach(function (k) {
+      raw[k] = raw[k].map(function (l) { return String(l).trim().slice(0, 500); }).filter(Boolean).slice(0, 300);
+    });
+    cachePut_(cache, 'shop-settings-3', JSON.stringify(raw), 600);
   }
   var s = {}, shipTo = [];
   raw.lines.forEach(function (line) {
@@ -546,7 +556,7 @@ function productById_(postId) {
     });
   }
   if (isNaN(product.price)) return null;
-  cache.put('p' + postId, JSON.stringify(product), 600);
+  cachePut_(cache, 'p' + postId, JSON.stringify(product), 600);
   return product;
 }
 
@@ -922,7 +932,7 @@ function question_(fields, data) {
   var cache = CacheService.getScriptCache(), key = 'questions-' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd');
   var count = Number(cache.get(key) || 0);
   if (count >= 300) return reply_({ ok: true, skipped: true });
-  cache.put(key, String(count + 1), 21600);
+  cachePut_(cache, key, String(count + 1), 21600);
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
@@ -1238,7 +1248,7 @@ function discountCheck_(code) {
   var cache = CacheService.getScriptCache(), key = 'discount-checks-' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMddHH');
   var n = Number(cache.get(key) || 0);
   if (n >= 600) return reply_({ ok: false, error: 'please try again later' });
-  cache.put(key, String(n + 1), 3700);
+  cachePut_(cache, key, String(n + 1), 3700);
   var d = discountLookup_(SpreadsheetApp.getActiveSpreadsheet(), code, null);
   if (!d.ok) return reply_({ ok: false, error: d.error });
   return reply_({ ok: true, code: d.code, type: d.type, value: d.value, min: d.min, once: d.once });
